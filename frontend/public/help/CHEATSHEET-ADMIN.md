@@ -81,6 +81,7 @@ Benutzerliste → Aktionsspalte → **„Deaktivieren"** (Person mit X); das **l
 **Reihenfolge:** Deaktivieren → **14-Tage-Sperrfrist** → Anonymisieren → endgültig löschen
 - **Anonymisieren** (nach 14-Tage-Sperrfrist): entfernt persönliche Daten (Name/E-Mail/Lichtbild/2FA), **Zeiteinträge bleiben** (§16 ArbZG), Abwesenheiten weg
 - **Endgültig löschen (Purge):** vollständige Löschung – erst möglich, wenn die jüngste Aufzeichnung **≥ 730 Tage** alt ist (sonst blockiert)
+- **Verwaltungspersonen:** ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) sperren die Löschung 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung; wer selbst endgültig gelöscht oder das Kettenende neu gesetzt hat, ist **nie** endgültig löschbar → Anonymisieren genügt
 - Anonymisierte Nutzer können erst **nach 730 Tagen** endgültig gelöscht werden; alles wird im Änderungsprotokoll vermerkt
 - **Inaktive anzeigen** einblenden → System zeigt Sperrfrist + ob Anonymisierung/Löschung möglich
 

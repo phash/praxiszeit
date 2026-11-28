@@ -123,6 +123,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht
    - Audit-Log-Eintrag bleibt als Nachweis erhalten
+   - Verwaltungspersonen (Sicherheitsaudit 2026-11-28, B-1): Protokollzeilen über mandantenweite Vorgänge und Zugriffe auf Gesundheitsdaten (Art.-9-Nachweis) tragen die handelnde Verwaltung; die Endlöschung ist erst 730 Tage nach dem jüngsten solchen Vorgang und nach der Deaktivierung möglich. Vermerke über frühere Endlöschungen, entfernte Protokollzeilen oder das Neusetzen des Kettenendes werden nie gelöscht — eine Person mit solchen Vermerken wird nur anonymisiert (HTTP 409 mit Hinweis).
 
 ---
 

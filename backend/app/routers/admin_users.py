@@ -1179,6 +1179,15 @@ def purge_user(
                 detail=f"Aufbewahrungsfrist noch nicht abgelaufen. Jüngste Aufzeichnung: {latest.strftime('%d.%m.%Y')} ({days_since} Tage, Pflicht: 730 Tage gem. ArbZG §16)."
             )
 
+    # Sicherheitsaudit 2026-11-28, B-1: Zeilen mit user_id = Person, die
+    # Nachweise ueber DRITTE sind (Vermerke frueherer Endloeschungen/des
+    # Neusetzens, Verwaltungsvorgaenge, Art.-9-Zugriffe), gingen sonst mit —
+    # user_id ist NOT NULL und steht in der Pruefsumme, stehen lassen geht nicht.
+    from app.services import audit_chain_service
+    blocker = audit_chain_service.purge_blocker(db, current_user.tenant_id, user)
+    if blocker is not None:
+        raise HTTPException(status_code=409, detail=blocker)
+
     # Remove FK dependencies before deleting user.
     # #537 (Migration 076): das App-Konto darf Protokollzeilen nicht mehr
     # loeschen oder aendern. Die EIGENEN Zeilen der Person (user_id) gehen ueber
@@ -1189,7 +1198,6 @@ def purge_user(
     # der Prüfsumme (die hält die feste Kopie changed_by_ref). Vorher wurden sie
     # auf den handelnden Verwalter umgehängt und die Urheberschaft damit
     # umgeschrieben (A2-8). F-026: tenant-gefiltert.
-    from app.services import audit_chain_service
     own_rows = db.query(TimeEntryAuditLog).filter(
         TimeEntryAuditLog.user_id == user.id,
         TimeEntryAuditLog.tenant_id == current_user.tenant_id,
@@ -1206,6 +1214,10 @@ def purge_user(
         # ersten Schreibschritt der Protokollzeilen.
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc))
+    except audit_chain_service.ProtectedAuditRows as exc:
+        # Zweite Linie hinter purge_blocker (wirft vor jedem Schreibschritt).
+        db.rollback()
+        raise HTTPException(status_code=409, detail=f"{exc} {audit_chain_service.ANONYMIZE_INSTEAD_HINT}")
     db.flush()
 
     # Audit after cleaning up the user's logs (use admin's own ID since target will be deleted)
@@ -1213,7 +1225,7 @@ def purge_user(
         time_entry_id=None,
         user_id=current_user.id,
         changed_by=current_user.id,
-        action="dsgvo_purge",
+        action=audit_chain_service.DSGVO_PURGE_ACTION,
         source="dsgvo",
         # DSGVO: KEIN Klarname im Audit-Log — der Zweck der Purge ist gerade die
         # Namenslöschung; ein Klarname hier konservierte ihn über die Aufbewahrungs-

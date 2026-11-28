@@ -53,6 +53,40 @@ _MARKER_RE = re.compile(r"Kettenglieder ([0-9,\-]+)")
 # Aktionen, deren Zeilen an einem Zeiteintrag hingen (Altbestand, A2-1).
 _ENTRY_ACTIONS = ("create", "update", "delete")
 
+# Sicherheitsaudit 2026-11-28, B-1: Vermerke. Sie erklaeren Kettenluecken
+# (``audit_rows_purged``) bzw. belegen eine Endloeschung (``dsgvo_purge``,
+# Rechenschaft nach Art. 5 Abs. 2 DSGVO) oder das Neusetzen des Kettenendes.
+# Ihre ``user_id`` ist die HANDELNDE Verwaltung. ``delete_rows`` entfernt sie
+# nie — verschwaende einer, waeren die von ihm erklaerten Glieder unerklaert und
+# die Pruefung meldete dauerhaft ``audit_integrity_failed``.
+DSGVO_PURGE_ACTION = "dsgvo_purge"
+MARKER_ACTIONS = (PURGE_ACTION, DSGVO_PURGE_ACTION, REANCHOR_ACTION)
+# Ausnahme: der Vermerk des naechtlichen Aufbewahrungs-Purges
+# (``lifecycle_service.purge_expired_vacation_audit_logs``) traegt die
+# BETROFFENE Person als ``user_id`` und erklaert nur deren eigene Zeilen. Er
+# darf mit ihr gehen; seine Glieder wandern in den neuen Vermerk.
+RETENTION_SOURCE = "retention"
+
+# B-1: Vorgaenge, die eine Verwaltung mit ihrer EIGENEN ``user_id`` protokolliert
+# (mandantenweite Aenderungen, Art.-9-Nachweise) — Nachweise ueber Dritte, die
+# die Endloeschung der Verwaltung frühestens nach der Frist mitnehmen darf.
+ADMIN_PROCESS_ACTIONS = (
+    "health_export", "health_data_read", "arbzg_superadmin_export",
+    "setting_change", "holiday_change", "reduced_day_change",
+)
+ADMIN_PROCESS_SOURCES = ("settings", "holidays", "company_closure", REANCHOR_SOURCE)
+
+
+class ProtectedAuditRows(Exception):
+    """``delete_rows`` sollte einen Vermerk entfernen (B-1)."""
+
+
+def is_protected_marker(row) -> bool:
+    """Vermerk, der nie geloescht werden darf (B-1)."""
+    if row.action not in MARKER_ACTIONS:
+        return False
+    return not (row.action == PURGE_ACTION and row.source == RETENTION_SOURCE)
+
 
 def _is_pg(db: Session) -> bool:
     return db.get_bind().dialect.name == "postgresql"
@@ -279,6 +313,18 @@ def delete_rows(db: Session, rows, *, tenant_id, user_id, changed_by, source: st
     rows = [r for r in rows if r.tenant_id == tenant_id]  # F-026
     if not rows:
         return 0
+    if any(is_protected_marker(r) for r in rows):
+        raise ProtectedAuditRows(
+            "Vermerke im Änderungsprotokoll (Endlöschung, entfernte Protokollzeilen, "
+            "Neusetzen des Kettenendes) dürfen nicht gelöscht werden.")
+    # Ein mitgeloeschter Aufbewahrungs-Vermerk reicht die von ihm erklaerten
+    # Glieder an den neuen Vermerk weiter — nur mit gueltiger Pruefsumme (wie
+    # ``verify_tenant``), sonst wuerde ein gefaelschter Vermerk reingewaschen.
+    carried: set = set()
+    for r in rows:
+        if r.action == PURGE_ACTION and r.hash_version == audit_integrity.CURRENT_HASH_VERSION \
+                and audit_integrity.verify_row(r):
+            carried |= parse_marker_seqs(r.new_note)
     seal_chain(db, tenant_id)
     # Kettenglieder aus der DATENBANK lesen, nicht von den Objekten: hat eine
     # andere Sitzung (parallele Endloeschung, naechtliche Pruefung) die Zeilen
@@ -316,11 +362,58 @@ def delete_rows(db: Session, rows, *, tenant_id, user_id, changed_by, source: st
         changed_by=changed_by,
         action=PURGE_ACTION,
         source=source,
-        new_note=f"Kettenglieder {_ranges(seqs)} entfernt ({deleted} Zeilen): {reason}",
+        new_note=(f"Kettenglieder {_ranges(set(seqs) | carried)} entfernt ({deleted} Zeilen"
+                  f"{', inkl. früher vermerkter Glieder' if carried else ''}): {reason}"),
         tenant_id=tenant_id,
     ))
     db.flush()
     return int(deleted or 0)
+
+
+ADMIN_PROCESS_RETENTION_DAYS = 730
+ANONYMIZE_INSTEAD_HINT = "Bitte das Konto stattdessen anonymisieren."
+
+
+def _aware(ts):
+    return ts.replace(tzinfo=timezone.utc) if ts is not None and ts.tzinfo is None else ts
+
+
+def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
+    """B-1: Grund, warum die Endloeschung von ``user`` Nachweise ueber Dritte
+    vernichten wuerde (Text fuer HTTP 409), sonst ``None``.
+
+    * Vermerke (``is_protected_marker``) mit ``user_id`` = Person: nie.
+    * Verwaltungsvorgaenge (``ADMIN_PROCESS_ACTIONS``/``_SOURCES``) mit
+      ``user_id`` = Person: erst 730 Tage nach dem juengsten Vorgang UND nach der
+      Deaktivierung (``deactivated_at``)."""
+    q = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.user_id == user.id,
+    )
+    markers = q.filter(TimeEntryAuditLog.action.in_(MARKER_ACTIONS)).all()
+    if any(is_protected_marker(r) for r in markers):
+        return ("Endgültiges Löschen nicht möglich: Diese Person hat als Verwaltung "
+                "Endlöschungen oder ein Neusetzen des Kettenendes vorgenommen. Die Vermerke "
+                "dazu belegen das Änderungsprotokoll dauerhaft und dürfen nicht entfernt "
+                f"werden. {ANONYMIZE_INSTEAD_HINT}")
+    latest = q.filter(
+        (TimeEntryAuditLog.action.in_(ADMIN_PROCESS_ACTIONS))
+        | (TimeEntryAuditLog.source.in_(ADMIN_PROCESS_SOURCES))
+    ).order_by(TimeEntryAuditLog.created_at.desc()).with_entities(
+        TimeEntryAuditLog.created_at).limit(1).scalar()
+    if latest is None:
+        return None
+    since = max(t for t in (_aware(latest), _aware(user.deactivated_at)) if t is not None)
+    now = now or datetime.now(timezone.utc)
+    days = (now - since).days
+    if days < ADMIN_PROCESS_RETENTION_DAYS:
+        return ("Aufbewahrungsfrist für Verwaltungsvorgänge noch nicht abgelaufen: Diese "
+                "Person hat als Verwaltung Vorgänge ausgelöst (z. B. Einstellungen, Feiertage, "
+                "Betriebsferien, Zugriffe auf Gesundheitsdaten), deren Nachweis "
+                f"{ADMIN_PROCESS_RETENTION_DAYS} Tage erhalten bleibt. Jüngster Vorgang bzw. "
+                f"Deaktivierung: {since.strftime('%d.%m.%Y')} ({days} Tage). "
+                f"{ANONYMIZE_INSTEAD_HINT}")
+    return None
 
 
 # ── Pruefung ────────────────────────────────────────────────────────────────
