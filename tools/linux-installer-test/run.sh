@@ -13,6 +13,8 @@
 #   3 Update ohne Link in data/, aber mit bin/python -> /usr/local/pz-canary:
 #     PG-Upgrade-Zweig laeuft durch (alles als Dienstkonto), bin/ wird ersetzt,
 #     das Linkziel bleibt unangetastet.
+#     Der Lauf haengt an einem Terminal (script); die alten PG-Binaries laufen
+#     ohne steuerndes Terminal und ohne Terminal-FDs (TIOCSTI, SR-01-Review).
 # Ohne Argument wird das Skript aus dem Repo geprueft; mit dem Pfad einer
 # aelteren Fassung (z. B. `git show v1.26.0:installer/linux/install.sh > /tmp/old.sh`)
 # zeigt Szenario 2 den alten Fehler (Exit != 0 des Testlaufs).

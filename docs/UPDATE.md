@@ -272,6 +272,18 @@ sudo ./install.sh                                       # erkennt die bestehende
 sudo systemctl status praxiszeit
 ```
 
+**Ab dem Sicherheitsaudit 2026-11-28 (SR-01):** Der Installer bricht mit
+„Sicherheitsabbruch: … ist ein symbolischer Link, der nicht root gehoert“ ab,
+wenn unter `data/` oder `config/` ein Link liegt, der nicht `root` gehört.
+Frühere Installer haben auch selbst angelegte Links (z. B. `data/backups` oder
+`data/db` auf eine andere Platte) per `chown -R` dem Dienstkonto übertragen.
+Wer so etwas eingerichtet hat, gibt den Link vor dem Update an root zurück:
+`sudo chown -h root:root /opt/praxiszeit/data/backups` (Pfad anpassen). Ein
+Link, den Sie nicht kennen, gehört entfernt und geprüft, wer ihn angelegt hat.
+Kommandos von `praxiszeit-server.py` (`backup`, `restore`,
+`reset-admin-password`) laufen nur noch als Dienstkonto (`sudo -u praxiszeit …`);
+als root brechen sie mit der kopierfertigen Zeile ab.
+
 ### macOS
 
 Auf dem Mac weichen drei Dinge ab: der Installationsordner ist

@@ -24,11 +24,23 @@ error() { echo -e "${RED}>>>${NC} $*" >&2; }
 # per `chown -R` alles dem Dienst — ein zweiter Lauf startete dann dessen
 # venv/bin/pip als root.
 as_service() {
-    if command -v runuser >/dev/null 2>&1; then
-        runuser -u "${SERVICE_USER}" -- "$@"
-    else
-        sudo -u "${SERVICE_USER}" -- "$@"
-    fi
+    # SR-01-Review: im Update-Fall laufen hierueber auch Programme, die das
+    # Dienstkonto bis 1.26.0 veraendern konnte (alte PG-Binaries). Am Terminal
+    # von root koennten sie per TIOCSTI Befehle in root's Shell tippen oder
+    # Eingaben mitlesen — auch als zurueckgelassener Hintergrundprozess. Darum
+    # eigene Sitzung ohne steuerndes Terminal (setsid) und keine
+    # Terminal-Deskriptoren: stdin /dev/null, stdout/stderr ueber eine Pipe
+    # (cat laeuft als root). Pipes/Dateien bleiben unveraendert.
+    (
+        [ -t 0 ] && exec </dev/null
+        [ -t 1 ] && exec > >(cat)
+        [ -t 2 ] && exec 2> >(cat >&2)
+        if command -v runuser >/dev/null 2>&1; then
+            exec runuser -u "${SERVICE_USER}" -- setsid --wait "$@"
+        else
+            exec sudo -u "${SERVICE_USER}" -- setsid --wait "$@"
+        fi
+    )
 }
 
 # Abbruch bei Symlinks, die nicht root gehoeren (kann das Dienstkonto gelegt haben).

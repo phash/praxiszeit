@@ -198,3 +198,22 @@ def test_pipefail_runs_in_bash_not_dash():
     for line in _logical_lines(_INSTALL_SH):
         if "set -o pipefail" in line:
             assert 'bash -c "set -o pipefail' in line, line
+
+
+@pytest.mark.parametrize("script", _SCRIPTS, ids=lambda p: p.name)
+def test_service_account_child_runs_detached_from_roots_terminal(script):
+    # SR-01-Review: im Update-Fall laufen vom Dienstkonto veraenderbare alte
+    # PG-Binaries ueber as_service. Am Terminal von root koennten sie per
+    # TIOCSTI Befehle in root's Shell tippen oder Eingaben mitlesen. Darum:
+    # eigene Sitzung (setsid, kein steuerndes Terminal) und keine
+    # Terminal-Deskriptoren (stdin /dev/null, stdout/stderr ueber eine Pipe).
+    text = script.read_text(encoding="utf-8")
+    body = text[text.index("as_service() {"):]
+    body = body[:body.index("\n}\n")]
+    runs = [l for l in body.splitlines() if re.search(r"\b(runuser|sudo)\s+-u\b", l)]
+    assert runs, body
+    for line in runs:
+        assert "setsid --wait" in line, line
+    assert "[ -t 0 ] && exec </dev/null" in body
+    assert "[ -t 1 ] && exec > >(cat)" in body
+    assert "[ -t 2 ] && exec 2> >(cat >&2)" in body

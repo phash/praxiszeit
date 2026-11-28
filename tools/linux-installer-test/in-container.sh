@@ -52,6 +52,15 @@ run_installer() {  # $1 = Antwortdatei, Ausgabe nach /tmp/out.txt
     return $rc
 }
 
+# Wie run_installer, aber stdout/stderr des Installers an einem Terminal (pty
+# ueber script(1)) — wie ein Betreiber in der SSH-Sitzung.
+run_installer_tty() {
+    script -qec "timeout 180 bash $PKG/install.sh < $1" /dev/null > /tmp/out.txt 2>&1
+    local rc=$?
+    sed 's/^/    | /' /tmp/out.txt | tail -25
+    return $rc
+}
+
 # Alt-Installation wie bis 1.26.0: alles gehoert dem Dienstkonto, PG16-Daten,
 # alte PG-Binaries (Stubs) in bin/, Dienst laeuft.
 make_legacy() {
@@ -64,6 +73,11 @@ make_legacy() {
     cat > "$I/bin/postgresql/bin/pg_ctl" <<'STUB'
 #!/bin/sh
 echo "pg_ctl als $(id -un): $*" >> /tmp/pgcalls.txt
+# SR-01-Review: steuerndes Terminal (Feld tty_nr in /proc/<pid>/stat, 0 = keins)
+# und Terminal-Deskriptoren des Kindes festhalten (TIOCSTI-Weg).
+read -r st < /proc/$$/stat
+set -- ${st##*) }
+echo "pg_ctl-tty tty_nr=$5 fd0=$([ -t 0 ] && echo tty || echo -) fd1=$([ -t 1 ] && echo tty || echo -) fd2=$([ -t 2 ] && echo tty || echo -)" >> /tmp/pgcalls.txt
 STUB
     cat > "$I/bin/postgresql/bin/pg_dump" <<'STUB'
 #!/bin/sh
@@ -119,8 +133,12 @@ rm -rf "$I/bin/python"
 runuser -u praxiszeit -- ln -s /usr/local/pz-canary "$I/bin/python"
 # SSL aktiv, Zertifikat fehlt -> der Update-Lauf erzeugt es (als Dienstkonto)
 sed -i 's|^# ssl_cert = ""|ssl_cert = "config/ssl/cert.pem"|' "$I/config/praxiszeit.conf"
-run_installer /tmp/answers-update.txt; rc=$?
+run_installer_tty /tmp/answers-update.txt; rc=$?
 check "Update endet mit 0 (rc=$rc)" [ "$rc" = 0 ]
+check "Installer lief an einem Terminal" grep -q "^pg_ctl-tty" /tmp/pgcalls.txt
+check "alte PG-Binaries ohne steuerndes Terminal und ohne Terminal-FDs" \
+    sh -c '! grep "^pg_ctl-tty" /tmp/pgcalls.txt | grep -qv "tty_nr=0 fd0=- fd1=- fd2=-"'
+grep "^pg_ctl-tty" /tmp/pgcalls.txt | sed 's/^/    | /' 
 check "Linkziel unangetastet" [ "$(ls -A /usr/local/pz-canary)" = "datei" ]
 check "Linkziel gehoert root" [ "$(owner /usr/local/pz-canary)" = "root:root" ]
 check "bin/python ist jetzt ein echtes Verzeichnis" [ ! -L "$I/bin/python" ]

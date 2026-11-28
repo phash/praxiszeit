@@ -29,11 +29,23 @@ error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 # runuser -u startet das Programm direkt (keine Login-Shell, nologin stoert
 # nicht) und gehoert zu util-linux; sudo nur als Rueckfall.
 as_service() {
-    if command -v runuser >/dev/null 2>&1; then
-        runuser -u "${SERVICE_USER}" -- "$@"
-    else
-        sudo -u "${SERVICE_USER}" -- "$@"
-    fi
+    # SR-01-Review: im Update-Fall laufen hierueber auch Programme, die das
+    # Dienstkonto bis 1.26.0 veraendern konnte (alte PG-Binaries). Am Terminal
+    # von root koennten sie per TIOCSTI Befehle in root's Shell tippen oder
+    # Eingaben mitlesen — auch als zurueckgelassener Hintergrundprozess. Darum
+    # eigene Sitzung ohne steuerndes Terminal (setsid) und keine
+    # Terminal-Deskriptoren: stdin /dev/null, stdout/stderr ueber eine Pipe
+    # (cat laeuft als root). Pipes/Dateien bleiben unveraendert.
+    (
+        [ -t 0 ] && exec </dev/null
+        [ -t 1 ] && exec > >(cat)
+        [ -t 2 ] && exec 2> >(cat >&2)
+        if command -v runuser >/dev/null 2>&1; then
+            exec runuser -u "${SERVICE_USER}" -- setsid --wait "$@"
+        else
+            exec sudo -u "${SERVICE_USER}" -- setsid --wait "$@"
+        fi
+    )
 }
 
 # Bricht ab, wenn einer der Pfade ein Symlink ist, der nicht root gehoert —

@@ -485,18 +485,18 @@ Wenn ein Backup von `config/.db-credentials` existiert (z.B. aus dem
 naechtlichen `data/backups/`-Verzeichnis oder einem externen Backup):
 
 ```bash
-# Linux
-sudo cp /pfad/zum/backup/.db-credentials /opt/praxiszeit/config/.db-credentials
-sudo chmod 600 /opt/praxiszeit/config/.db-credentials
-sudo chown praxiszeit:praxiszeit /opt/praxiszeit/config/.db-credentials
+# Linux — die Datei als Dienstkonto schreiben, nie per `sudo cp`/`chown` als
+# root: config/ gehoert dem Dienstkonto, und root wuerde einem dort gelegten
+# Link folgen (Sicherheitsaudit 2026-11-28, SR-01)
+sudo cat /pfad/zum/backup/.db-credentials \
+  | sudo -u praxiszeit sh -c 'umask 077; cat > /opt/praxiszeit/config/.db-credentials'
 sudo systemctl start praxiszeit
 ```
 
 ```bash
 # macOS (Dienstkonto _praxiszeit, Ordner /usr/local/praxiszeit, launchd statt systemd)
-sudo cp /pfad/zum/backup/.db-credentials /usr/local/praxiszeit/config/.db-credentials
-sudo chmod 600 /usr/local/praxiszeit/config/.db-credentials
-sudo chown _praxiszeit:_praxiszeit /usr/local/praxiszeit/config/.db-credentials
+sudo cat /pfad/zum/backup/.db-credentials \
+  | sudo -u _praxiszeit sh -c 'umask 077; cat > /usr/local/praxiszeit/config/.db-credentials'
 sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist 2>/dev/null
 sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
 ```
