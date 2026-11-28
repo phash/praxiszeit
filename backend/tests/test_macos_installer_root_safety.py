@@ -1,0 +1,226 @@
+"""SR-02 (Security-Audit 2026-11-28): der macOS-Installer darf als root nichts
+ausfuehren oder beschreiben, was das Dienstkonto ``_praxiszeit`` vorher
+veraendern konnte.
+
+Befund: ``chown -R _praxiszeit "${INSTALL_DIR}"`` gab bin/ und app/ dem
+Dienstkonto, ``cp -R`` entfernte keine Fremddateien, und danach lief
+``"${INSTALL_DIR}/bin/python/bin/python3" -c ...`` als root — eine vom
+Dienstkonto eingeschleuste ``.pth``/``sitecustomize.py`` lief beim naechsten
+Update als root. Dazu kamen root-Schreibzugriffe (``mkdir -p``, ``cat >``,
+``chmod``, ``chown -R``) in Ordnern, die dem Dienstkonto gehoeren (Symlink- und
+Hardlink-Folgen; macOS kennt kein ``fs.protected_hardlinks``).
+
+Die Tests sind bewusst statisch: auf dem Build-/CI-Host gibt es kein macOS
+(kein ``dscl``, ``launchctl``, ``hdiutil``), ein echter Installationslauf ist
+nur auf einem Mac moeglich. Geprueft werden die ausfuehrbaren Zeilen von
+``installer/macos/install.sh`` (Kommentare erklaeren teils den alten Weg) und
+die Syntax per ``bash -n``.
+
+Wie die anderen Installer-Tests ueberspringt sich das Modul, wenn das Repo
+nicht eingebunden ist (Backend-Image ohne ``../installer``).
+"""
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+_REPO = Path(__file__).resolve().parents[2]
+_INSTALL_SH = _REPO / "installer" / "macos" / "install.sh"
+
+pytestmark = pytest.mark.skipif(
+    not _INSTALL_SH.exists(),
+    reason=f"installer/macos/install.sh not reachable at {_INSTALL_SH}",
+)
+
+
+def _code() -> str:
+    """Nur ausfuehrbare Zeilen, ohne Kommentarzeilen."""
+    text = _INSTALL_SH.read_text(encoding="utf-8")
+    return "\n".join(line for line in text.splitlines()
+                     if not line.strip().startswith("#"))
+
+
+def _shell_lines() -> list[str]:
+    """Ausfuehrbare Zeilen ohne den Inhalt der Heredocs (plist/conf)."""
+    out, in_doc, end = [], False, ""
+    for line in _code().splitlines():
+        if in_doc:
+            if line.strip() == end:
+                in_doc = False
+            continue
+        m = re.search(r"<<-?\s*'?(\w+)'?", line)
+        if m and "<<<" not in line:
+            in_doc, end = True, m.group(1)
+        out.append(line)
+    return out
+
+
+def _pos(code: str, needle: str) -> int:
+    assert needle in code, f"fehlt im Installer: {needle}"
+    return code.index(needle)
+
+
+# --- 1. Nichts aus INSTALL_DIR laeuft als root -----------------------------------
+
+def test_no_interpreter_from_install_dir_runs_as_root():
+    """Der Interpreter unter INSTALL_DIR darf nur in den launchd-Plists stehen
+    (dort laeuft er als _praxiszeit), nie als Befehl des Installers."""
+    command_start = re.compile(r'(^|[;&|(`]|\$\(|\bthen|\bdo|\belse)\s*"?\$\{INSTALL_DIR\}')
+    for line in _shell_lines():
+        if line.lstrip().startswith(("error ", "warn ", "info ", "echo ")):
+            continue  # Meldungstexte
+        assert not command_start.search(line), line
+        # auch nicht als Argument eines Interpreters/einer Shell
+        assert not re.search(r'\b(python3?|bash|sh|env|exec)\s+"?\$\{INSTALL_DIR\}', line), line
+    assert '"${INSTALL_DIR}/bin/python/bin/python3" -c' not in _code()
+
+
+def test_secret_key_comes_from_openssl_not_from_a_python():
+    code = _code()
+    assert 'SECRET_KEY="$(openssl rand -hex 64)"' in code  # 128 Hex-Zeichen wie token_hex(64)
+    assert "secrets.token_hex" not in code
+
+
+def test_every_package_python_call_is_isolated():
+    """Paket-Python (SCRIPT_DIR) nur mit -I: kein PYTHON*-Env, kein User-Site,
+    kein Skript-/Arbeitsordner im sys.path."""
+    calls = [line for line in _shell_lines()
+             if '"$PYTHON"' in line and not line.lstrip().startswith(("if ", "[ "))]
+    assert len(calls) >= 3, calls  # 2x pip + compileall
+    assert all('"$PYTHON" -I ' in line for line in calls), calls
+    assert 'PYTHON="${SCRIPT_DIR}/bin/python/bin/python3"' in _code()
+
+
+def test_no_edb_installer_runs_as_root():
+    """Der alte DMG-Weg startete den EDB-Installer als root mit Ziel in
+    INSTALL_DIR; das Paket bringt PostgreSQL seit Jahren selbst mit."""
+    code = _code()
+    assert "hdiutil" not in code
+    assert "installbuilder" not in code
+    assert 'SCRIPT_DIR}/bin/postgresql/bin/pg_ctl' in code
+
+
+# --- 2. bin/ und app/ gehoeren root und werden gespiegelt ----------------------
+
+def test_install_dir_itself_is_root_owned_before_anything_is_copied():
+    code = _code()
+    root_owned = _pos(code, 'chown root:wheel "${INSTALL_DIR}"')
+    assert root_owned < _pos(code, 'chmod 755 "${INSTALL_DIR}"')
+    assert root_owned < _pos(code, 'rm -rf "${INSTALL_DIR:?}/bin" "${INSTALL_DIR:?}/app"')
+
+
+def test_bin_and_app_are_mirrored_not_merged():
+    """cp -R ueber einen bestehenden Baum laesst eingeschleuste Dateien liegen;
+    deshalb vorher entfernen (rm -rf folgt keinem Symlink) und dann frisch
+    kopieren. -p behaelt die Zeitstempel (pip-.pyc bleiben gueltig)."""
+    code = _code()
+    removed = _pos(code, 'rm -rf "${INSTALL_DIR:?}/bin" "${INSTALL_DIR:?}/app" "${INSTALL_DIR:?}/praxiszeit-server.py"')
+    assert removed < _pos(code, 'cp -Rp "${SCRIPT_DIR}/bin" "${INSTALL_DIR}/bin"')
+    assert removed < _pos(code, 'cp -Rp "${SCRIPT_DIR}/app" "${INSTALL_DIR}/app"')
+    assert removed < _pos(code, 'cp -p "${SCRIPT_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/"')
+    assert 'cp -R "${SCRIPT_DIR}/bin" "${INSTALL_DIR}/"' not in code
+
+
+def test_code_trees_are_root_wheel_and_not_group_writable():
+    code = _code()
+    owner = _pos(code, 'chown -R root:wheel "${INSTALL_DIR}/bin" "${INSTALL_DIR}/app" "${INSTALL_DIR}/praxiszeit-server.py"')
+    assert owner > _pos(code, 'cp -Rp "${SCRIPT_DIR}/app" "${INSTALL_DIR}/app"')
+    assert 'chmod -R go-w "${INSTALL_DIR}/bin" "${INSTALL_DIR}/app"' in code
+
+
+def test_service_account_never_gets_a_recursive_chown():
+    """chown -R als root in einem Baum des Dienstkontos folgt Hardlinks
+    (z. B. auf /etc/sudoers) — nie wieder rekursiv an _praxiszeit."""
+    for line in _shell_lines():
+        if "chown" in line and "_praxiszeit" in line:
+            assert "-R" not in line.split(), line
+            assert "chown -h " in line, line
+    assert 'chown -R _praxiszeit:_praxiszeit "${INSTALL_DIR}"' not in _code()
+
+
+def test_group_migration_only_touches_files_of_the_service_account():
+    """S3-12 (staff -> _praxiszeit) bleibt, aber nur fuer Eintraege, die dem
+    Dienstkonto schon gehoeren und keine Symlinks sind."""
+    code = _code()
+    assert re.search(r"find \"\$d\" -xdev ! -type l -user _praxiszeit ! -group _praxiszeit"
+                     r" -exec chgrp -h _praxiszeit \{\} \+", code)
+
+
+def test_bytecode_is_precompiled_and_the_service_does_not_write_it():
+    code = _code()
+    compiled = _pos(code, '"$PYTHON" -I -m compileall -q "${INSTALL_DIR}/app"')
+    assert compiled > _pos(code, 'chown -R root:wheel "${INSTALL_DIR}/bin"')
+    assert code.count("<key>PYTHONDONTWRITEBYTECODE</key>") == 2
+
+
+# --- 3. Kein root-Schreiben durch Symlinks des Dienstkontos ---------------------
+
+def test_service_is_stopped_and_its_processes_gone_before_touching_files():
+    code = _code()
+    first_write = _pos(code, 'chown root:wheel "${INSTALL_DIR}"')
+    assert _pos(code, "launchctl bootout system/de.praxiszeit.backup") < first_write
+    assert _pos(code, "pkill -TERM -u _praxiszeit") < first_write
+    assert _pos(code, "pkill -KILL -u _praxiszeit") < first_write
+
+
+def test_service_dirs_are_checked_for_symlinks_before_mkdir():
+    code = _code()
+    check = _pos(code, "for p in data data/db data/backups config config/ssl logs; do")
+    assert "refuse_symlink" in code[check:check + 200]
+    fn = code[_pos(code, "refuse_symlink() {"):]
+    fn = fn[:fn.index("\n}")]
+    assert '[ -L "$1" ]' in fn and "exit 1" in fn
+    assert check < _pos(code, 'mkdir "${INSTALL_DIR}/${p}"')
+    assert 'mkdir -p "${INSTALL_DIR}"/{' not in code
+
+
+def test_config_is_written_via_rename_not_through_a_service_path():
+    """cat > folgt einem vom Dienstkonto angelegten (auch toten) Symlink;
+    rename ersetzt den Link selbst. Die Temp-Datei liegt im root-Ordner."""
+    code = _code()
+    assert 'CONF_TMP="$(mktemp "${INSTALL_DIR}/.praxiszeit.conf.XXXXXX")"' in code
+    assert 'cat > "${CONF_TMP}"' in code
+    assert 'mv -f "${CONF_TMP}" "${INSTALL_DIR}/config/praxiszeit.conf"' in code
+    for line in _shell_lines():
+        assert not re.search(r'>>?\s*"\$\{INSTALL_DIR\}/(config|data|logs)', line), line
+
+
+def test_chmod_of_the_config_never_follows_links():
+    """chmod folgt Symlinks und trifft Hardlinks — nur eine regulaere Datei
+    mit genau einem Link wird eingeschraenkt."""
+    code = _code()
+    assert 'chmod 600 "${INSTALL_DIR}/config/praxiszeit.conf"' not in code
+    assert re.search(r'find "\$\{INSTALL_DIR\}/config/praxiszeit.conf" -prune -type f -links 1'
+                     r' -exec chmod 600 \{\} \+', code)
+
+
+def test_launchd_logs_live_in_a_root_owned_directory():
+    """launchd oeffnet StandardOutPath/StandardErrorPath bei jedem Neustart
+    (KeepAlive). In logs/ koennte das Dienstkonto dort einen Symlink anlegen."""
+    code = _code()
+    for line in code.splitlines():
+        if "<key>Standard" in line:
+            continue
+        if "<string>" in line and line.strip().endswith(".log</string>"):
+            assert "${LAUNCHD_LOG_DIR}/" in line, line
+    assert 'LAUNCHD_LOG_DIR="/Library/Logs/PraxisZeit"' in code
+    assert 'chown root:wheel "${LAUNCHD_LOG_DIR}"' in code
+
+
+def test_install_dir_must_be_an_absolute_praxiszeit_dir():
+    """bin/ und app/ werden geloescht -> nie in / oder einem fremden Ordner."""
+    code = _code()
+    assert _pos(code, 'case "${INSTALL_DIR}" in') < _pos(code, 'rm -rf "${INSTALL_DIR:?}/bin"')
+    assert 'enthaelt keine PraxisZeit-Installation' in code
+    assert 'Installationsordner darf nicht / sein.' in code
+    assert 'Der Installer laeuft aus dem Installationsordner selbst' in code
+
+
+# --- 4. Syntax ------------------------------------------------------------------
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_install_sh_is_valid_bash():
+    result = subprocess.run(["bash", "-n", str(_INSTALL_SH)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
