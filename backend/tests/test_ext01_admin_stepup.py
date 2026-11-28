@@ -265,3 +265,84 @@ class TestPromoteStepUp:
         assert r.status_code == 200, r.text
         assert not hasattr(test_user, "current_password") or \
             getattr(test_user, "current_password", None) != ADMIN_PW
+
+
+# ── Reaktivieren eines Verwaltungskontos (Review-Nachzug) ────────────
+
+
+def _deactivated(db, username, role):
+    u = _make_user(db, username, role=role)
+    u.is_active = False
+    db.commit()
+    db.refresh(u)
+    return u
+
+
+class TestReactivateAdminStepUp:
+    """Ein deaktiviertes Admin-Konto wieder zu aktivieren verschafft denselben
+    Verwaltungszugang wie eine Befoerderung (das alte Passwort gilt weiter) —
+    also dieselbe Rueckfrage. Mitarbeitende reaktivieren bleibt ohne."""
+
+    def test_reactivate_admin_without_current_password_is_422(self, db, test_admin):
+        gone = _deactivated(db, "ehemaligeverwaltung", UserRole.ADMIN)
+        r = _client_as(db, test_admin).post(f"/api/admin/users/{gone.id}/reactivate")
+        assert r.status_code == 422, r.text
+        db.refresh(gone)
+        assert gone.is_active is False
+        assert _events(db, se.EVENT_USER_REACTIVATED) == []
+
+    def test_reactivate_admin_wrong_current_password_is_400(self, db, test_admin):
+        gone = _deactivated(db, "ehemaligeverwaltung", UserRole.ADMIN)
+        r = _client_as(db, test_admin).post(
+            f"/api/admin/users/{gone.id}/reactivate", json={"current_password": WRONG_PW})
+        assert r.status_code == 400, r.text
+        db.refresh(gone)
+        assert gone.is_active is False
+        assert _events(db, se.EVENT_USER_REACTIVATED) == []
+
+    def test_reactivate_admin_with_current_password(self, db, test_admin):
+        gone = _deactivated(db, "ehemaligeverwaltung", UserRole.ADMIN)
+        r = _client_as(db, test_admin).post(
+            f"/api/admin/users/{gone.id}/reactivate", json={"current_password": ADMIN_PW})
+        assert r.status_code == 200, r.text
+        assert "current_password" not in r.text and ADMIN_PW not in r.text
+        db.refresh(gone)
+        assert gone.is_active is True
+        rows = _events(db, se.EVENT_USER_REACTIVATED)
+        assert len(rows) == 1 and ADMIN_PW not in (rows[0].detail or "")
+
+    def test_reactivate_admin_failures_count_into_stepup_budget(self, db, test_admin):
+        gone = _deactivated(db, "ehemaligeverwaltung", UserRole.ADMIN)
+        c = _client_as(db, test_admin)
+        codes = [
+            c.post(f"/api/admin/users/{gone.id}/reactivate",
+                   json={"current_password": WRONG_PW}).status_code
+            for _ in range(auth_router._LOCKOUT_ATTEMPTS)
+        ]
+        assert codes == [400] * (auth_router._LOCKOUT_ATTEMPTS - 1) + [429], codes
+        db.refresh(gone)
+        assert gone.is_active is False
+
+    def test_reactivate_employee_needs_no_current_password(self, db, test_admin):
+        gone = _deactivated(db, "ehemaligemitarbeiterin", UserRole.EMPLOYEE)
+        r = _client_as(db, test_admin).post(f"/api/admin/users/{gone.id}/reactivate")
+        assert r.status_code == 200, r.text
+        db.refresh(gone)
+        assert gone.is_active is True
+
+    def test_already_active_admin_needs_no_current_password(self, db, test_admin):
+        """Kein Zustandswechsel, kein neuer Zugang — wie bisher 200."""
+        other = _make_user(db, "zweitverwaltung", role=UserRole.ADMIN)
+        r = _client_as(db, test_admin).post(f"/api/admin/users/{other.id}/reactivate")
+        assert r.status_code == 200, r.text
+
+    def test_direct_call_without_body_rejects_admin_reactivation_cleanly(self, db, test_admin):
+        """Direktaufruf (wie test_concurrency) ohne Body: der Body(None)-
+        Platzhalter darf nicht als Body gelesen werden — saubere 422."""
+        from fastapi import HTTPException
+        from app.routers import admin_users as admin_users_router
+        gone = _deactivated(db, "ehemaligeverwaltung", UserRole.ADMIN)
+        with pytest.raises(HTTPException) as exc:
+            admin_users_router.reactivate_user(
+                user_id=str(gone.id), db=db, current_user=test_admin)
+        assert exc.value.status_code == 422

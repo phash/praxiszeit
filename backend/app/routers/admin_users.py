@@ -35,7 +35,7 @@ from app.routers.admin_helpers import (
 )
 from app.services.date_filters import date_in_year
 from app.middleware.auth import require_admin
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation
+from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
 from app.schemas.working_hours_change import (
     EFFECTIVE_FROM_RANGE_DETAIL, WorkingHoursChangeCreate, WorkingHoursChangeDelete, WorkingHoursChangePreview,
     WorkingHoursChangeResponse, effective_from_plausible,
@@ -1819,8 +1819,19 @@ def deactivate_user(user_id: str, db: Session = Depends(get_db), current_user: U
 
 
 @router.post("/users/{user_id}/reactivate", response_model=UserResponse)
-def reactivate_user(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
-    """Reactivate a previously deactivated user (admin only)."""
+def reactivate_user(
+    user_id: str,
+    body: Optional[AdminStepUp] = Body(None),
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Reactivate a previously deactivated user (admin only).
+
+    EXT-01 (Review-Nachzug): ein deaktiviertes ADMIN-Konto wieder zu
+    aktivieren verschafft denselben Verwaltungszugang wie eine Befoerderung
+    (das alte Passwort gilt weiter) → Passwort-Rueckfrage ``current_password``
+    im optionalen Body. Mitarbeitende reaktivieren bleibt ohne Rueckfrage."""
     # _get_user_in_tenant raises 404 itself (never returns None) — see get_user.
     user = _get_user_in_tenant(db, user_id, current_user)
 
@@ -1839,6 +1850,14 @@ def reactivate_user(user_id: str, db: Session = Depends(get_db), current_user: U
 
     _lock_and_reload(db, current_user, user)  # #491 API-2
     was_inactive = not user.is_active
+    # EXT-01: Rolle und Zustand erst nach der Sperre lesen, Rueckfrage vor
+    # jedem Schreiben (der Sperr-Commit im Lockout-Pfad findet nichts vor).
+    if was_inactive and user.role == UserRole.ADMIN:
+        _require_admin_stepup(db, request, current_user,
+                              # getattr: Direktaufrufe (Tests) bekommen den
+                              # Body(None)-Platzhalter statt None.
+                              getattr(body, "current_password", None),
+                              purpose="Verwaltungskonto reaktivieren")
     if was_inactive:
         # Release-Review 1.20.1: Reaktivieren belegt einen Lizenzplatz wie
         # create_user — sonst liesse sich max_employees per Deaktivieren +

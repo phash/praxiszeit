@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -579,5 +579,57 @@ describe('Review 2026-11-11 Users-Liste', () => {
     expect(screen.getAllByTitle('Passwort setzen')).toHaveLength(2);
     expect(screen.getAllByTitle('Deaktivieren')).toHaveLength(2);
     useAuthStore.setState({ user: null });
+  });
+});
+
+describe('EXT-01 (Review-Nachzug): Reaktivieren eines Admin-Kontos fragt das eigene Passwort ab', () => {
+  function mockInactive(role: 'admin' | 'employee') {
+    getMock.mockImplementation((url: string) => Promise.resolve({
+      data: String(url) === '/admin/users'
+        ? [makeUser({ id: 'u9', last_name: 'Schulz', first_name: 'Petra', role, is_active: false })]
+        : [],
+    }));
+  }
+
+  it('Admin-Konto: Passwort-Dialog, Passwort geht als current_password an /reactivate', async () => {
+    mockInactive('admin');
+    renderPage();
+    fireEvent.click(await screen.findByLabelText(/Inaktive anzeigen/));
+    await screen.findAllByText('Schulz, Petra');
+    fireEvent.click(screen.getAllByTitle('Reaktivieren')[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Verwaltungskonto reaktivieren' });
+    fireEvent.change(screen.getByLabelText('Ihr Passwort'), { target: { value: 'meinPasswort' } });
+    fireEvent.submit(dialog);
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith(
+      '/admin/users/u9/reactivate', { current_password: 'meinPasswort' },
+    ));
+  });
+
+  it('Admin-Konto: Fehler des Servers lässt den Dialog offen', async () => {
+    mockInactive('admin');
+    postMock.mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Passwort ist falsch' } } });
+    renderPage();
+    fireEvent.click(await screen.findByLabelText(/Inaktive anzeigen/));
+    await screen.findAllByText('Schulz, Petra');
+    fireEvent.click(screen.getAllByTitle('Reaktivieren')[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Verwaltungskonto reaktivieren' });
+    fireEvent.change(screen.getByLabelText('Ihr Passwort'), { target: { value: 'falsch' } });
+    fireEvent.submit(dialog);
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(await screen.findByText('Passwort ist falsch')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Verwaltungskonto reaktivieren' })).toBeInTheDocument();
+  });
+
+  it('Mitarbeitende: einfaches Bestätigen ohne Passwort', async () => {
+    mockInactive('employee');
+    renderPage();
+    fireEvent.click(await screen.findByLabelText(/Inaktive anzeigen/));
+    await screen.findAllByText('Schulz, Petra');
+    fireEvent.click(screen.getAllByTitle('Reaktivieren')[0]);
+    expect(screen.queryByRole('dialog', { name: 'Verwaltungskonto reaktivieren' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Ihr Passwort')).not.toBeInTheDocument();
+    const confirmDialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Reaktivieren' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/admin/users/u9/reactivate'));
   });
 });

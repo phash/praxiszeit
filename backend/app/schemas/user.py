@@ -425,6 +425,14 @@ class PasswordConfirmation(BaseModel):
     password: str = Field(..., min_length=1, max_length=200)
 
 
+class AdminStepUp(BaseModel):
+    """EXT-01 (Review-Nachzug): optionale Passwort-Rueckfrage der HANDELNDEN
+    Verwaltung fuer Wege, die nur in einem Fall einen Verwaltungszugang
+    verschaffen (Reaktivieren eines Admin-Kontos). Ob sie noetig ist,
+    entscheidet der Endpunkt; das Feld landet nie in Antwort oder Protokoll."""
+    current_password: Optional[str] = Field(None, max_length=200, repr=False)
+
+
 class AdminSetPassword(BaseModel):
     password: str = Field(..., min_length=10)
     # EXT-01: Passwort-Rueckfrage der HANDELNDEN Verwaltung (S1-06), getrennt
