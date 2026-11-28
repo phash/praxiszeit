@@ -146,7 +146,7 @@ def test_group_migration_only_touches_files_of_the_service_account():
     code = _code()
     assert re.search(r'find "\$\{INSTALL_DIR\}/\$\{p\}" -prune -type d -exec chown -h _praxiszeit:_praxiszeit \{\} \+', code)
     assert re.search(r"find \"\$d\" -xdev ! -type l -user _praxiszeit ! -group _praxiszeit"
-                     r" -exec chgrp -h _praxiszeit \{\} \+", code)
+                     r" .* -exec chgrp -h _praxiszeit \{\} \+", code)
 
 
 def test_bytecode_is_precompiled_and_the_service_does_not_write_it():
@@ -201,7 +201,7 @@ def test_chmod_of_the_config_never_follows_links():
     code = _code()
     assert 'chmod 600 "${INSTALL_DIR}/config/praxiszeit.conf"' not in code
     assert re.search(r'find "\$\{INSTALL_DIR\}/config/praxiszeit.conf" -prune -type f -links 1'
-                     r' -exec chmod 600 \{\} \+', code)
+                     r' -exec chmod (-h )?600 \{\} \+', code)
 
 
 def test_launchd_logs_live_in_a_root_owned_directory():
@@ -224,6 +224,133 @@ def test_install_dir_must_be_an_absolute_praxiszeit_dir():
     assert 'enthaelt keine PraxisZeit-Installation' in code
     assert 'Installationsordner darf nicht / sein.' in code
     assert 'Der Installer laeuft aus dem Installationsordner selbst' in code
+
+
+# --- 3b. Altlasten aus der Zeit, als INSTALL_DIR dem Dienstkonto gehoerte -------
+#
+# Review SR-02: bis 1.26.0 gehoerte INSTALL_DIR selbst dem Dienstkonto. Was es
+# dort anlegte (z. B. json.py, shlex.py), lag nach dem Update weiter in einem
+# Ordner, der beim Aufruf ``sudo .../python3 .../praxiszeit-server.py ...``
+# als sys.path[0] VOR der Standardbibliothek steht — ein root-Aufruf, den
+# docs/NATIVE-BETRIEB.md (reset-admin-password bei laufender DB) vorsieht.
+
+_FUNCS_START = "quarantine() {"
+_FUNCS_END_FN = "quarantine_foreign_top_level() {"
+
+
+def _quarantine_functions() -> str:
+    text = _INSTALL_SH.read_text(encoding="utf-8")
+    start = text.index(_FUNCS_START)
+    end_fn = text.index(_FUNCS_END_FN, start)
+    end = text.index("\n}\n", end_fn) + 3
+    return text[start:end]
+
+
+def test_foreign_top_level_entries_are_set_aside_before_root_work():
+    code = _code()
+    call = _pos(code, "\nquarantine_foreign_top_level\n")
+    assert _pos(code, 'chown root:wheel "${INSTALL_DIR}"') < call
+    assert call < _pos(code, 'rm -rf "${INSTALL_DIR:?}/bin"')
+    assert call < _pos(code, '"$PYTHON" -I -m compileall')
+    fn = _quarantine_functions()
+    # beiseitelegen (rename), nicht loeschen; Ziel root-eigen 0700
+    assert 'mktemp -d "${INSTALL_DIR}/.quarantaene-XXXXXX"' in fn
+    assert 'chmod 700 "${QUARANTINE_DIR}"' in fn
+    assert "rm -" not in fn
+    assert "bin|app|praxiszeit-server.py|data|config|logs" in fn
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_foreign_top_level_entries_really_end_up_in_the_quarantine(tmp_path):
+    """Verhalten der Funktion (GNU find/mv genuegen, die Optionen sind
+    dieselben wie bei BSD): nur die Positivliste bleibt liegen."""
+    inst = tmp_path / "praxiszeit"
+    inst.mkdir()
+    for d in ("bin", "app", "data", "config", "logs"):
+        (inst / d).mkdir()
+    (inst / "praxiszeit-server.py").write_text("# code\n")
+    (inst / ".DS_Store").write_text("")
+    (inst / "json.py").write_text("import os; os.system('id')\n")
+    (inst / "shlex").mkdir()
+    (inst / "shlex" / "__init__.py").write_text("")
+    (inst / "tomllib.py").symlink_to("/etc/hostname")
+    (inst / ".hidden.py").write_text("")
+    (inst / "name with space.py").write_text("")
+    # nicht root-eigen -> keine echte Quarantaene eines frueheren Laufs
+    (inst / ".quarantaene-fake").mkdir()
+    (inst / ".quarantaene-fake" / "x.py").write_text("")
+
+    script = ("set -euo pipefail\nwarn() { :; }\n"
+              f"INSTALL_DIR={str(inst)!r}\n"
+              + _quarantine_functions()
+              + "\nquarantine_foreign_top_level\n")
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+    left = sorted(p.name for p in inst.iterdir())
+    quarantines = [n for n in left if n.startswith(".quarantaene-") and n != ".quarantaene-fake"]
+    assert len(quarantines) == 1, left
+    assert sorted(set(left) - set(quarantines)) == sorted(
+        [".DS_Store", "app", "bin", "config", "data", "logs", "praxiszeit-server.py"])
+    q = inst / quarantines[0] / "installordner"
+    moved = sorted(p.name for p in q.iterdir())
+    assert moved == sorted([".hidden.py", ".quarantaene-fake", "json.py",
+                            "name with space.py", "shlex", "tomllib.py"])
+    assert (q / "tomllib.py").is_symlink()  # der Link selbst, nicht sein Ziel
+    assert oct((inst / quarantines[0]).stat().st_mode & 0o777) == "0o700"
+
+
+def test_nothing_foreign_means_no_quarantine_dir(tmp_path):
+    inst = tmp_path / "praxiszeit"
+    inst.mkdir()
+    (inst / "bin").mkdir()
+    script = ("set -euo pipefail\nwarn() { :; }\n"
+              f"INSTALL_DIR={str(inst)!r}\n"
+              + _quarantine_functions()
+              + "\nquarantine_foreign_top_level\n")
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert [p.name for p in inst.iterdir()] == ["bin"]
+
+
+def test_root_owned_log_files_are_set_aside():
+    """Ein root-Aufruf von praxiszeit-server.py legt logs/praxiszeit.log beim
+    Rotieren als root an; der Dienst stirbt dann beim Import am
+    RotatingFileHandler (PermissionError, launchd-Neustartschleife). Frueher
+    reparierte das ``chown -R`` jedes Updates; jetzt wird die Datei beiseite
+    gelegt (rename: kein chown auf eine Datei, die ein Hardlink sein koennte)."""
+    code = _code()
+    call = _pos(code, "\nquarantine_root_owned_logs\n")
+    assert call > _pos(code, 'find "${INSTALL_DIR}/${p}" -prune -type d -exec chown -h')
+    assert call < _pos(code, "\nlaunchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist\n")
+    fn = code[_pos(code, "quarantine_root_owned_logs() {"):]
+    fn = fn[:fn.index("\n}")]
+    assert 'find "${INSTALL_DIR}/logs" -mindepth 1 -maxdepth 1 -user root -print0' in fn
+    assert 'quarantine "$e" logs' in fn
+
+
+def test_service_processes_are_killed_until_none_is_left():
+    """pkill sieht nur eine Momentaufnahme: ein danach geforktes Kind
+    ueberlebte und koennte die Pruefe-dann-Handle-Schritte unten
+    unterlaufen. KILL wiederholen und abbrechen, wenn etwas bleibt."""
+    code = _code()
+    kill = _pos(code, "pkill -KILL -u _praxiszeit")
+    loop = code[code.rindex("for _ in", 0, kill):kill]
+    assert "pgrep -u _praxiszeit" in loop
+    abort = code[kill:_pos(code, 'chown root:wheel "${INSTALL_DIR}"')]
+    assert "if pgrep -u _praxiszeit" in abort
+    assert "Sicherheitsabbruch: Prozesse des Dienstkontos" in abort
+    assert "exit 1" in abort
+
+
+def test_group_migration_skips_hardlinked_files():
+    code = _code()
+    assert re.search(r'find "\$d" -xdev ! -type l -user _praxiszeit ! -group _praxiszeit'
+                     r' \\\( -type d -o -links 1 \\\) -exec chgrp -h _praxiszeit \{\} \+', code)
+
+
+def test_chmod_of_the_config_does_not_follow_a_swapped_link():
+    assert re.search(r'-prune -type f -links 1 -exec chmod -h 600 \{\} \+', _code())
 
 
 # --- 4. Syntax ------------------------------------------------------------------

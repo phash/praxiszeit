@@ -117,12 +117,14 @@ sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
 # Stoppen
 sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
 
-# Logs
-cat /usr/local/praxiszeit/logs/stdout.log
+# Logs (launchd-Ausgaben stdout.log/stderr.log/backup.log liegen root-eigen unter /Library/Logs/PraxisZeit)
+cat /Library/Logs/PraxisZeit/stdout.log
 tail -f /usr/local/praxiszeit/logs/praxiszeit.log
 ```
 
 **Standardpfad:** `/usr/local/praxiszeit/`
+
+Seit dem Sicherheitsaudit 2026-11-28 gehören das Installationsverzeichnis selbst, `bin/`, `app/` und `praxiszeit-server.py` `root:wheel`; nur `data/`, `logs/` und `config/` gehören dem Dienstkonto `_praxiszeit`. Der Installer spiegelt `bin/` und `app/` bei jedem Update frisch aus dem Paket. Fremde Einträge im Installationsverzeichnis (und root-eigene Dateien in `logs/`, z. B. von einem `sudo`-Aufruf rotiert) legt er in einen Ordner `.quarantaene-XXXXXX` daneben (nur root lesbar) — nichts wird gelöscht; nach Durchsicht kann der Ordner weg.
 
 Deinstallation (beide launchd-Jobs entladen — Server **und** Backup-Timer):
 ```bash
@@ -430,7 +432,7 @@ praxiszeit-X.Y.Z-SHA256SUMS.txt
 | PostgreSQL startet nicht | Logs pruefen: `logs/postgresql-startup.log` und das PostgreSQL-Log des Tages (`logs/postgresql-<Wochentag>.log`, z. B. `postgresql-Mon.log`). **Windows:** Bei einem gescheiterten Start schreibt PraxisZeit Rückgabe und Ausgabe von `net start`, den Dienstzustand (`sc queryex PraxisZeit-PostgreSQL`) und die PostgreSQL-Einträge der letzten 10 Minuten aus dem Windows-Ereignisprotokoll (Anwendung) nach `logs\service-stderr.log`. Selbst abfragen: `wevtutil qe Application /q:"*[System[Provider[@Name='PostgreSQL']]]" /c:20 /rd:true /f:text`. Ein `postgresql-startup.log.old` ist ein veraltetes Startlog, das PraxisZeit einmalig beiseitegelegt hat |
 | Windows: Dienst startet in einer Schleife neu, im Log HTTP 400 bei der Startprüfung | `[server] allowed_hosts` prüfen: Namen exakt so eintragen, wie die Praxis-PCs PraxisZeit aufrufen (klein, ohne Port). `localhost` und `127.0.0.1` ergänzt PraxisZeit selbst |
 | Windows: `backup.bat` meldet „Keine Leserechte … bitte als Administrator ausfuehren“ | Rechtsklick → „Als Administrator ausführen“ bzw. eine Eingabeaufforderung als Administrator öffnen |
-| Backend startet nicht | Linux: `journalctl -u praxiszeit -n 50` / Windows: `logs\service-stderr.log` / macOS: `logs/stderr.log` |
+| Backend startet nicht | Linux: `journalctl -u praxiszeit -n 50` / Windows: `logs\service-stderr.log` / macOS: `/Library/Logs/PraxisZeit/stderr.log` |
 | Port belegt | Anderen Port in `praxiszeit.conf` setzen |
 | Windows: „Port 5432 ist von einem anderen PostgreSQL belegt“ (Dienst bleibt gestoppt) | Ein fremder PostgreSQL belegt den Port. In `config\praxiszeit.conf` unter `[database]` einen freien Port eintragen (z. B. `port = 5433`) und den Dienst neu starten. Die Meldung steht in `logs\service-stderr.log` (Ausdruck: „Port {port} ist von einem anderen PostgreSQL belegt“) |
 | Keine Berechtigung | Linux: `sudo chown -R -P praxiszeit:praxiszeit /opt/praxiszeit/data /opt/praxiszeit/logs /opt/praxiszeit/config` — nur diese drei Ordner gehören dem Dienstkonto; das Installationsverzeichnis selbst, `bin/`, `app/` und `praxiszeit-server.py` gehören seit dem Sicherheitsaudit 2026-11-28 `root` (nicht zurückändern, der Installer setzt es bei jedem Update wieder). Meldet der Installer „Sicherheitsabbruch: … ist ein symbolischer Link, der nicht root gehoert“: den Link selbst angelegt → `sudo chown -h root:root <link>`, sonst entfernen und prüfen, wer ihn angelegt hat |

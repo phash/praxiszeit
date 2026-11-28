@@ -265,7 +265,20 @@ if id -u _praxiszeit >/dev/null 2>&1; then
         pgrep -u _praxiszeit >/dev/null 2>&1 || break
         sleep 1
     done
-    pkill -KILL -u _praxiszeit 2>/dev/null || true
+    # pkill sieht nur eine Momentaufnahme: ein Kind, das ein Prozess danach
+    # noch forkt, ueberlebte. Deshalb KILL wiederholen, bis nichts mehr laeuft,
+    # und abbrechen, solange noch etwas laeuft (Review SR-02).
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -u _praxiszeit >/dev/null 2>&1 || break
+        pkill -KILL -u _praxiszeit 2>/dev/null || true
+        sleep 1
+    done
+    if pgrep -u _praxiszeit >/dev/null 2>&1; then
+        error "Sicherheitsabbruch: Prozesse des Dienstkontos _praxiszeit laufen weiter:"
+        pgrep -l -u _praxiszeit >&2 || true
+        error "  Bitte beenden (sudo pkill -KILL -u _praxiszeit) und den Installer erneut starten."
+        exit 1
+    fi
 fi
 
 # --- Dateien kopieren ---
@@ -278,6 +291,47 @@ info "Kopiere Anwendungsdateien..."
 mkdir -p "${INSTALL_DIR}"
 chown root:wheel "${INSTALL_DIR}"
 chmod 755 "${INSTALL_DIR}"
+
+# Review SR-02: was das Dienstkonto bis 1.26.0 in seinem damaligen INSTALL_DIR
+# angelegt hat (z. B. json.py, shlex/), bliebe sonst liegen — und INSTALL_DIR
+# steht bei einem root-Aufruf `sudo .../python3 .../praxiszeit-server.py ...`
+# (reset-admin-password bei laufender DB, docs/NATIVE-BETRIEB.md) als
+# sys.path[0] VOR der Standardbibliothek. Daher nur die Positivliste behalten;
+# alles andere wird beiseitegelegt (rename, folgt keinem Link; nichts wird
+# geloescht) in einen root-eigenen Ordner .quarantaene-XXXXXX (0700, der Name
+# ist kein gueltiger Modulname). Laeuft, nachdem kein Prozess des Dienstkontos
+# mehr lebt und INSTALL_DIR root gehoert -> kein Wettlauf.
+QUARANTINE_DIR=""
+quarantine() {  # $1 = Pfad, $2 = Unterordner je Herkunft (keine Namenskollision)
+    if [ -z "${QUARANTINE_DIR:-}" ]; then
+        QUARANTINE_DIR="$(mktemp -d "${INSTALL_DIR}/.quarantaene-XXXXXX")"
+        chmod 700 "${QUARANTINE_DIR}"
+    fi
+    mkdir -p "${QUARANTINE_DIR}/$2"
+    warn "Sicherheitspruefung: beiseitegelegt $1 -> ${QUARANTINE_DIR}/$2/"
+    mv "$1" "${QUARANTINE_DIR}/$2/"
+}
+quarantine_foreign_top_level() {
+    # Erst vollstaendig auflisten, dann verschieben (die Quarantaene entsteht
+    # sonst mitten in der Auflistung). bash 3.2 (macOS): kein mapfile.
+    local entries=() e name
+    while IFS= read -r -d '' e; do entries+=("$e"); done \
+        < <(find "${INSTALL_DIR}" -mindepth 1 -maxdepth 1 -print0)
+    for e in ${entries[@]+"${entries[@]}"}; do
+        name="${e##*/}"
+        case "$name" in
+            # bin/app/praxiszeit-server.py werden unten ohnehin ersetzt;
+            # data/config/logs prueft die Ordner-Schleife unten (Link -> Abbruch)
+            bin|app|praxiszeit-server.py|data|config|logs|.DS_Store) continue ;;
+            .quarantaene-*)
+                # nur eine echte, root-eigene Quarantaene eines frueheren Laufs
+                if [ -n "$(find "$e" -prune -type d -user root)" ]; then continue; fi ;;
+        esac
+        quarantine "$e" installordner
+    done
+}
+
+quarantine_foreign_top_level
 
 # Code spiegeln statt darueberkopieren: cp -R laesst eingeschleuste Dateien
 # (z. B. eine .pth in site-packages) liegen. rm -rf folgt keinem Symlink, ein
@@ -330,8 +384,25 @@ done
 # Dienstkonto ohnehin gehoert (eine Gruppenaenderung an der eigenen Datei
 # verschafft ihm nichts), nie ein Symlink (-h), nie ueber Dateisystemgrenzen.
 for d in "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs" "${INSTALL_DIR}/config"; do
-    find "$d" -xdev ! -type l -user _praxiszeit ! -group _praxiszeit -exec chgrp -h _praxiszeit {} +
+    find "$d" -xdev ! -type l -user _praxiszeit ! -group _praxiszeit \( -type d -o -links 1 \) -exec chgrp -h _praxiszeit {} +
 done
+
+# Review SR-02: ein root-Aufruf von praxiszeit-server.py legt logs/praxiszeit.log
+# beim Rotieren (oder wenn sie fehlt) als root an; der Dienst stirbt dann schon
+# beim Import am RotatingFileHandler (PermissionError, launchd-Neustartschleife).
+# Frueher reparierte das `chown -R` jedes Updates das. Jetzt beiseitelegen
+# statt chown: eine root-eigene Datei im Ordner des Dienstkontos kann ein
+# Hardlink auf eine Systemdatei sein, rename veraendert deren Inode nicht.
+quarantine_root_owned_logs() {
+    local entries=() e
+    while IFS= read -r -d '' e; do entries+=("$e"); done \
+        < <(find "${INSTALL_DIR}/logs" -mindepth 1 -maxdepth 1 -user root -print0)
+    for e in ${entries[@]+"${entries[@]}"}; do
+        quarantine "$e" logs
+    done
+}
+
+quarantine_root_owned_logs
 
 # --- Konfiguration schreiben ---
 
@@ -351,7 +422,7 @@ if [ -f "${INSTALL_DIR}/config/praxiszeit.conf" ] && [ ! -L "${INSTALL_DIR}/conf
     info "Bestehende config/praxiszeit.conf erkannt -> wird beibehalten (Reinstall/Update)."
     # chmod folgt Symlinks und trifft Hardlinks: nur eine regulaere Datei mit
     # genau einem Link einschraenken (SR-02).
-    find "${INSTALL_DIR}/config/praxiszeit.conf" -prune -type f -links 1 -exec chmod 600 {} +
+    find "${INSTALL_DIR}/config/praxiszeit.conf" -prune -type f -links 1 -exec chmod -h 600 {} +
 else
     # Ein Link (auch tot oder auf einen Ordner) oder ein Ordner an dieser Stelle
     # stammt nicht vom Installer: mv wuerde in einen Ordner HINEIN verschieben.
