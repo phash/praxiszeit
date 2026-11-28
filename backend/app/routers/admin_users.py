@@ -1000,7 +1000,13 @@ def anonymize_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
-    """DSGVO Art. 17: Anonymize an inactive user in-place. Keeps time entries (ArbZG SS16 -- 2-year retention), deletes absences.
+    """DSGVO Art. 17: Anonymize an inactive user in-place.
+
+    Keeps every retention-bound row (ArbZG §16 -- 2-year retention): time
+    entries, absences (B-2, note/reason_id scrubbed), contract history,
+    change/vacation requests (free text scrubbed) and the audit log (notes
+    scrubbed). Nothing calculation-relevant is deleted; final deletion is
+    ``purge_user`` after 730 days.
 
     #443: shift_slots.note bleibt hier unveraendert stehen. Die Einteilung
     besteht fuer die uebrigen eingeteilten Mitarbeitenden fort — ein
@@ -1054,8 +1060,21 @@ def anonymize_user(
     # Invalidate all sessions so the deactivated account cannot be re-entered
     user.token_version = (user.token_version or 0) + 1
 
-    # Delete absences (no statutory retention requirement)
-    db.query(Absence).filter(Absence.user_id == user.id, Absence.tenant_id == current_user.tenant_id).delete()
+    # Sicherheitsaudit 2026-11-28, B-2: Abwesenheiten BLEIBEN stehen. Sie sind
+    # Teil der aufbewahrungspflichtigen Aufzeichnung (§16 ArbZG; ``purge_user``
+    # haelt sie 730 Tage fest, der Mandantenpfad ``anonymize_tenant`` behaelt
+    # sie ebenfalls) und speisen Soll/Ist/Saldo, Urlaubskonto und Journal der
+    # Aufbewahrungsjahre — Loeschen verfaelschte diese rueckwirkend. Es gehen
+    # nur der Freitext ``note`` und der eigene Grund ``reason_id``: der ist
+    # reines Label (``type`` treibt ALLE Berechnung, siehe models/absence.py)
+    # und kann einen Gesundheitsbezug tragen ("Reha", "Kur"; Art. 9). Ohne ihn
+    # faellt die Anzeige auf das Typ-Label zurueck (wie bei ``ON DELETE SET
+    # NULL`` des Grundes). ``type``/``hours``/``raw_hours`` bleiben unberuehrt
+    # (Bulk-UPDATE nur der beiden Spalten).
+    db.query(Absence).filter(
+        Absence.user_id == user.id,
+        Absence.tenant_id == current_user.tenant_id,  # F-026
+    ).update({Absence.note: None, Absence.reason_id: None}, synchronize_session=False)
 
     # Fund F (Abschluss-Review #431): die #415/#431-Vertragshistorie
     # (``working_hours_changes``) bleibt bewusst stehen — sie traegt das
@@ -1110,6 +1129,8 @@ def anonymize_user(
             ChangeRequest.break_waiver_reason: None,
             ChangeRequest.proposed_sunday_exception_reason: None,  # #485
             ChangeRequest.rejection_reason: None,
+            # B-2: dasselbe Grund-Label wie an der Abwesenheit (Art. 9).
+            ChangeRequest.proposed_reason_id: None,
         },
         synchronize_session=False,
     )

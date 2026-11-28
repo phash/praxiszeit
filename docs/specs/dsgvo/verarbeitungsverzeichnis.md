@@ -118,7 +118,8 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
    - Name → „Gelöschter Benutzer"
    - Benutzername → `deleted_<UUID-Präfix>`
    - E-Mail → leer
-   - Abwesenheitsdaten werden gelöscht
+   - Abwesenheitsdaten bleiben (Typ, Stunden — sie tragen Saldo und Urlaubskonto der Aufbewahrungsjahre); Notiz und eigener Abwesenheitsgrund werden geleert (Sicherheitsaudit 2026-11-28, B-2)
+   - Freitexte von Änderungs-/Urlaubsanträgen, Vertragshistorie und Änderungsprotokoll werden geleert, die Zeilen bleiben
    - Zeiterfassungsdaten bleiben (ArbZG-Pflicht), aber ohne Personenbezug
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht

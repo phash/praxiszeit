@@ -354,7 +354,7 @@ export default function Users() {
   const handleAnonymize = (userId: string, name: string) => {
     confirm({
       title: 'Benutzer anonymisieren (DSGVO Art. 17)',
-      message: `Soll ${name} gemäß DSGVO Art. 17 anonymisiert werden?\n\nDabei werden:\n• Name, Benutzername und E-Mail-Adresse unwiderruflich gelöscht\n• Abwesenheiten (Urlaub, Krankheit) gelöscht\n• Zeiteinträge bleiben für ArbZG §16 (2 Jahre) erhalten\n\nDieser Vorgang kann nicht rückgängig gemacht werden.`,
+      message: `Soll ${name} gemäß DSGVO Art. 17 anonymisiert werden?\n\nDabei werden:\n• Name, Benutzername und E-Mail-Adresse unwiderruflich gelöscht\n• Notizen zu Abwesenheiten und Anträgen geleert\n• Zeiteinträge und Abwesenheiten bleiben für ArbZG §16 (2 Jahre) erhalten\n\nDieser Vorgang kann nicht rückgängig gemacht werden.`,
       confirmLabel: 'Jetzt anonymisieren',
       variant: 'warning',
       onConfirm: async () => {

@@ -25,8 +25,9 @@ Die drei Wege, auf denen der Klarname dort landet (alle im Repo belegt):
    allein.
 
 Dazu die Art.-9-Spur: ``absences.delete_absence`` schreibt
-``old_note = "absence:sick:8.0h"``. Der Anonymisierungslauf loescht die
-Abwesenheiten selbst — die Gesundheitsangabe ueberlebte ihn im Protokoll.
+``old_note = "absence:sick:8.0h"``. Die Gesundheitsangabe ueberlebte den
+Anonymisierungslauf im Protokoll-Freitext (die Abwesenheiten selbst bleiben
+seit B-2 als Aufzeichnung stehen, ohne Notiz und eigenen Grund).
 
 #121: ``old_note``/``new_note`` gehen in den ``row_hash`` ein. Jede Aenderung
 muss ueber die Objektschicht laufen und den Hash neu berechnen, sonst meldet
@@ -107,8 +108,8 @@ class TestEigeneZeilen:
         assert _reload(db, row.id).old_note is None
 
     def test_gesundheitsspur_ist_weg(self, admin_client, db):
-        """Art. 9: der Lauf loescht die Abwesenheiten — ihre Typangabe darf
-        nicht im Protokoll ueberleben."""
+        """Art. 9: die Typangabe einer (geloeschten) Abwesenheit darf nicht
+        als Freitext im Protokoll ueberleben."""
         u = _deactivated_user(db)
         row = _log(db, user_id=u.id, changed_by=u.id, action="delete",
                    source="dsgvo", old_note="absence:sick:8.0h")

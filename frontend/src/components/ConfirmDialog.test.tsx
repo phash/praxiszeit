@@ -105,7 +105,7 @@ describe('ConfirmDialog', () => {
   // must be present so the browser actually renders the line breaks.
   it('preserves line breaks in a multi-line message (whitespace-pre-line)', () => {
     const message =
-      'Soll Max Mustermann gemäß DSGVO Art. 17 anonymisiert werden?\n\nDabei werden:\n• Name, Benutzername und E-Mail-Adresse unwiderruflich gelöscht\n• Abwesenheiten (Urlaub, Krankheit) gelöscht\n• Zeiteinträge bleiben für ArbZG §16 (2 Jahre) erhalten\n\nDieser Vorgang kann nicht rückgängig gemacht werden.';
+      'Soll Max Mustermann gemäß DSGVO Art. 17 anonymisiert werden?\n\nDabei werden:\n• Name, Benutzername und E-Mail-Adresse unwiderruflich gelöscht\n• Notizen zu Abwesenheiten und Anträgen geleert\n• Zeiteinträge und Abwesenheiten bleiben für ArbZG §16 (2 Jahre) erhalten\n\nDieser Vorgang kann nicht rückgängig gemacht werden.';
     renderDialog({ message });
     const desc = document.getElementById('confirm-dialog-desc');
     expect(desc).not.toBeNull();
