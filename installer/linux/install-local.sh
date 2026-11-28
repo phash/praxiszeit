@@ -7,6 +7,7 @@ set -euo pipefail
 VERSION="1.2.0"
 INSTALL_DIR="${1:-/opt/praxiszeit}"
 REPO_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+SERVICE_USER="praxiszeit"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -16,6 +17,34 @@ NC='\033[0m'
 info()  { echo -e "${GREEN}>>>${NC} $*"; }
 warn()  { echo -e "${YELLOW}>>>${NC} $*"; }
 error() { echo -e "${RED}>>>${NC} $*" >&2; }
+
+# SR-01 (Security-Audit 2026-11-28), wie installer/linux/install.sh: root
+# schreibt nie unterhalb von data/logs/config (gehoeren dem Dienstkonto) und
+# fuehrt nichts aus, was das Dienstkonto veraendern konnte. Frueher gehoerte
+# per `chown -R` alles dem Dienst — ein zweiter Lauf startete dann dessen
+# venv/bin/pip als root.
+as_service() {
+    if command -v runuser >/dev/null 2>&1; then
+        runuser -u "${SERVICE_USER}" -- "$@"
+    else
+        sudo -u "${SERVICE_USER}" -- "$@"
+    fi
+}
+
+# Abbruch bei Symlinks, die nicht root gehoeren (kann das Dienstkonto gelegt haben).
+refuse_service_symlinks() {
+    local p owner
+    for p in "$@"; do
+        if [ -L "$p" ]; then
+            owner=$(stat -c %u "$p")
+            if [ "$owner" != "0" ]; then
+                error "Sicherheitsabbruch: ${p} ist ein symbolischer Link, der nicht root gehoert (UID ${owner})."
+                error "Selbst angelegt? Dann: chown -h root:root ${p} — und erneut starten."
+                exit 1
+            fi
+        fi
+    done
+}
 
 echo ""
 echo "=============================================="
@@ -70,12 +99,36 @@ fi
 
 # --- Verzeichnisstruktur ---
 
+info "Erstelle System-Benutzer '${SERVICE_USER}'..."
+if ! id "${SERVICE_USER}" &>/dev/null; then
+    useradd --system --home-dir "${INSTALL_DIR}" --shell /usr/sbin/nologin "${SERVICE_USER}"
+fi
+
 info "Erstelle Verzeichnisse..."
-mkdir -p "${INSTALL_DIR}"/{data/db,data/backups,config/ssl,logs}
+refuse_service_symlinks "${INSTALL_DIR}"
+mkdir -p "${INSTALL_DIR}"
+chown -h root:root "${INSTALL_DIR}"
+chmod 755 "${INSTALL_DIR}"
+refuse_service_symlinks "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs" "${INSTALL_DIR}/config" \
+    "${INSTALL_DIR}/config/praxiszeit.conf"
+for d in data logs config; do
+    target="${INSTALL_DIR}/${d}"
+    if [ ! -e "${target}" ]; then
+        mkdir "${target}"
+    elif [ ! -d "${target}" ]; then
+        error "${target} ist kein Verzeichnis — Abbruch."; exit 1
+    fi
+    [ -L "${target}" ] && target=$(readlink -f "${target}")
+    chown -h "${SERVICE_USER}:${SERVICE_USER}" "${target}"
+done
+as_service mkdir -p "${INSTALL_DIR}/data/db" "${INSTALL_DIR}/data/backups" "${INSTALL_DIR}/config/ssl"
+chmod 750 "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs"
 
 # --- Python venv statt gebündeltem Python ---
 
 info "Erstelle Python Virtual Environment..."
+# Immer frisch (rm -rf folgt keinen Links): pip laeuft gleich als root.
+rm -rf "${INSTALL_DIR:?}/venv"
 python3 -m venv "${INSTALL_DIR}/venv"
 "${INSTALL_DIR}/venv/bin/pip" install -q --upgrade pip
 
@@ -85,6 +138,7 @@ info "Installiere Python-Abhaengigkeiten..."
 # --- Anwendungsdateien kopieren ---
 
 info "Kopiere Backend..."
+rm -rf "${INSTALL_DIR:?}/app"
 mkdir -p "${INSTALL_DIR}/app/backend"
 cp -r "${REPO_DIR}/backend/app" "${INSTALL_DIR}/app/backend/"
 cp -r "${REPO_DIR}/backend/alembic" "${INSTALL_DIR}/app/backend/"
@@ -104,7 +158,8 @@ fi
 # --- Process Manager (angepasst fuer System-Pakete) ---
 
 info "Installiere Process Manager..."
-cp "${REPO_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/"
+rm -f "${INSTALL_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/start.sh"
+cp "${REPO_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/praxiszeit-server.py"
 
 # Wrapper-Script das System-PostgreSQL-Binaries und venv nutzt
 cat > "${INSTALL_DIR}/start.sh" << 'STARTEOF'
@@ -122,6 +177,7 @@ chmod +x "${INSTALL_DIR}/start.sh"
 
 # Patch: Process Manager soll System-PG-Binaries finden
 # Symlink bin/postgresql/bin -> /usr/bin (wo pg_ctl etc. liegen)
+rm -rf "${INSTALL_DIR:?}/bin"
 mkdir -p "${INSTALL_DIR}/bin/postgresql"
 ln -sfn "/usr/bin" "${INSTALL_DIR}/bin/postgresql/bin"
 
@@ -132,7 +188,8 @@ SECRET_KEY=$("${INSTALL_DIR}/venv/bin/python3" -c "import secrets; print(secrets
 # --- Konfiguration schreiben ---
 
 info "Schreibe Konfiguration..."
-cat > "${INSTALL_DIR}/config/praxiszeit.conf" << CONFEOF
+# Als Dienstkonto (config/ gehoert ihm), von Anfang an 0600.
+as_service sh -c 'umask 077; cat > "$1"' sh "${INSTALL_DIR}/config/praxiszeit.conf" << CONFEOF
 [server]
 port = ${PORT}
 # Kein SSL fuer lokalen Test
@@ -170,15 +227,13 @@ schedule = "02:00"
 retention_days = 31
 CONFEOF
 
-chmod 600 "${INSTALL_DIR}/config/praxiszeit.conf"
+as_service chmod 600 "${INSTALL_DIR}/config/praxiszeit.conf"
 
-# --- Benutzer ---
-
-info "Erstelle System-Benutzer 'praxiszeit'..."
-if ! id praxiszeit &>/dev/null; then
-    useradd --system --home-dir "${INSTALL_DIR}" --shell /usr/sbin/nologin praxiszeit
-fi
-chown -R praxiszeit:praxiszeit "${INSTALL_DIR}"
+# --- Berechtigungen ---
+# Programmteile gehoeren root (der Dienst schreibt dort nicht), data/logs/config
+# dem Dienstkonto (oben angelegt). -P: keinem Link folgen.
+chown -R -P root:root "${INSTALL_DIR}/venv" "${INSTALL_DIR}/app" "${INSTALL_DIR}/bin" \
+    "${INSTALL_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/start.sh"
 
 # --- systemd Service ---
 

@@ -195,6 +195,7 @@ if docker run --rm --user "$(id -u):$(id -g)" \
          tests/test_backup_mac.py tests/test_handbuch_rechenbeispiele.py \
          tests/test_native_log_audit.py tests/test_native_backup.py \
          tests/test_windows_scripts.py tests/test_collection_routes_frontend.py \
+         tests/test_linux_installer_root_ops.py \
          tests/test_macos_installer_root_safety.py \
          -q --tb=short </dev/null 2>&1 | tail -5; then
     ok "Native PG lifecycle verified"

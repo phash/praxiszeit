@@ -18,6 +18,46 @@ info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 
+# SR-01 (Security-Audit 2026-11-28): Der Installer laeuft als root, data/,
+# logs/ und config/ gehoeren aber dem Dienstkonto. Ein als root ausgefuehrtes
+# mkdir/chown/cp/">" darunter folgte einem vom Dienstkonto gelegten Symlink
+# (z. B. data/backups -> /etc) -> chown/Schreiben auf beliebige Systempfade ->
+# root-Eskalation. Darum: alles UNTERHALB von data/logs/config legt der
+# Installer als Dienstkonto an (as_service — folgt der dann einem Link, hat er
+# nur die Rechte des Dienstkontos); root fasst nur die Wurzel, bin/, app/,
+# praxiszeit-server.py (gehoeren root) und die drei Verzeichnisse selbst an.
+# runuser -u startet das Programm direkt (keine Login-Shell, nologin stoert
+# nicht) und gehoert zu util-linux; sudo nur als Rueckfall.
+as_service() {
+    if command -v runuser >/dev/null 2>&1; then
+        runuser -u "${SERVICE_USER}" -- "$@"
+    else
+        sudo -u "${SERVICE_USER}" -- "$@"
+    fi
+}
+
+# Bricht ab, wenn einer der Pfade ein Symlink ist, der nicht root gehoert —
+# einen solchen kann das Dienstkonto gelegt haben. Links von root (vom
+# Betreiber angelegt, z. B. data -> /srv/praxiszeit-daten) bleiben erlaubt.
+# Fruehere Installer haben solche Links per `chown -R` dem Dienstkonto
+# uebertragen; dann nennt die Meldung den Weg zurueck.
+refuse_service_symlinks() {
+    local p owner
+    for p in "$@"; do
+        if [ -L "$p" ]; then
+            owner=$(stat -c %u "$p")
+            if [ "$owner" != "0" ]; then
+                error "Sicherheitsabbruch: ${p} ist ein symbolischer Link, der nicht root gehoert (UID ${owner})."
+                error "Der Installer laeuft als root und folgt keinen Links, die das Dienstkonto angelegt haben kann."
+                error "Haben Sie den Link selbst angelegt, uebernehmen Sie ihn mit"
+                error "    chown -h root:root ${p}"
+                error "und starten Sie den Installer erneut. Sonst den Link entfernen und pruefen, wer ihn angelegt hat."
+                exit 1
+            fi
+        fi
+    done
+}
+
 # #423 (Review 1.17.0): Bricht das Skript zwischen "Dienst fuer Update gestoppt"
 # und dem einzigen abschliessenden "systemctl start" (s.u.) ab — z. B. einer der
 # vier PG-Major-Upgrade-Exits, ein fehlschlagendes cp/chown/systemctl enable —
@@ -380,7 +420,31 @@ if ! id "${SERVICE_USER}" &>/dev/null; then
 fi
 
 info "Erstelle Verzeichnisse..."
-mkdir -p "${INSTALL_DIR}"/{bin,app,data/db,data/backups,config/ssl,logs}
+# SR-01: Erst die Wurzel root uebereignen — danach kann das Dienstkonto in ihr
+# keine Eintraege mehr umbenennen oder durch Links ersetzen (bis 1.26.0 gehoerte
+# sie ihm per `chown -R`). Erst DANN die verwalteten Pfade pruefen.
+refuse_service_symlinks "${INSTALL_DIR}"
+mkdir -p "${INSTALL_DIR}"
+chown -h root:root "${INSTALL_DIR}"
+chmod 755 "${INSTALL_DIR}"
+refuse_service_symlinks "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs" "${INSTALL_DIR}/config" \
+    "${INSTALL_DIR}/data/db" "${INSTALL_DIR}/data/backups" "${INSTALL_DIR}/data/run" \
+    "${INSTALL_DIR}/data/.pg-upgrade-restore" "${INSTALL_DIR}/config/ssl" \
+    "${INSTALL_DIR}/config/praxiszeit.conf" "${INSTALL_DIR}/config/.db-credentials" \
+    "${INSTALL_DIR}/config/license.key" "${INSTALL_DIR}/config/ssl/key.pem" \
+    "${INSTALL_DIR}/config/ssl/cert.pem"
+for d in data logs config; do
+    target="${INSTALL_DIR}/${d}"
+    if [ ! -e "${target}" ]; then
+        mkdir "${target}"
+    elif [ ! -d "${target}" ]; then
+        error "${target} ist kein Verzeichnis — Abbruch."; exit 1
+    fi
+    # Ein (geprueft) von root gelegter Link: das Ziel uebereignen, nie den Link.
+    [ -L "${target}" ] && target=$(readlink -f "${target}")
+    chown -h "${SERVICE_USER}:${SERVICE_USER}" "${target}"
+done
+as_service mkdir -p "${INSTALL_DIR}/data/db" "${INSTALL_DIR}/data/backups" "${INSTALL_DIR}/config/ssl"
 
 # Issue #217: Bei einer Re-Installation/Update ueber eine noch LAUFENDE Instanz
 # sind die gebuendelten Binaries (postgres, python3.13) gemappt -> "Text file
@@ -406,7 +470,7 @@ fi
 OLD_PGDATA="${INSTALL_DIR}/data/db"
 NEW_POSTGRES="${SCRIPT_DIR}/bin/postgresql/bin/postgres"
 if [ -f "${OLD_PGDATA}/PG_VERSION" ] && [ -x "${NEW_POSTGRES}" ] && [ -f "${INSTALL_DIR}/config/.db-credentials" ]; then
-    OLD_MAJOR=$(cut -d. -f1 "${OLD_PGDATA}/PG_VERSION" 2>/dev/null)
+    OLD_MAJOR=$(as_service cut -d. -f1 "${OLD_PGDATA}/PG_VERSION" 2>/dev/null)
     # awk 'NR==1' statt 'head -1': head schliesst die Pipe frueh -> SIGPIPE +
     # pipefail (CLAUDE.md 1.8.8). Hier zwar kleine Ausgabe, aber konsistent robust.
     NEW_MAJOR=$(LD_LIBRARY_PATH="${SCRIPT_DIR}/bin/postgresql/lib" "${NEW_POSTGRES}" --version 2>/dev/null | grep -oE '[0-9]+' | awk 'NR==1')
@@ -418,14 +482,15 @@ if [ -f "${OLD_PGDATA}/PG_VERSION" ] && [ -x "${NEW_POSTGRES}" ] && [ -f "${INST
         SU_PW=$(grep -E '^SUPERUSER_PASSWORD=' "${INSTALL_DIR}/config/.db-credentials" | cut -d= -f2-)
         TS=$(date +%Y%m%d_%H%M%S)
         DUMP_FILE="${INSTALL_DIR}/data/backups/pre-upgrade-pg${OLD_MAJOR}-${TS}.sql.gz"
-        mkdir -p "${INSTALL_DIR}/data/backups" "${RUN_DIR}"
-        chown "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}/data/backups" "${RUN_DIR}" 2>/dev/null || true
+        # SR-01: als Dienstkonto anlegen (frueher root-mkdir + chown ohne -h ->
+        # folgte einem Link data/backups -> /etc).
+        as_service mkdir -p "${INSTALL_DIR}/data/backups" "${RUN_DIR}"
         if [ -z "${SU_PW}" ]; then
             error "PG-Upgrade: .db-credentials ohne SUPERUSER_PASSWORD — Migration nicht möglich. Abbruch (Daten unangetastet)."; exit 1
         fi
         # Alten Cluster starten (alte postgresql.conf hat listen_addresses='' +
         # unix_socket_directories bereits gesetzt), dumpen, stoppen — als Dienst-User.
-        if ! sudo -u "${SERVICE_USER}" env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w -t 60 start; then
+        if ! as_service env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w -t 60 start; then
             error "PG-Upgrade: alter Cluster ließ sich nicht starten — Abbruch (Daten unangetastet)."; exit 1
         fi
         # Audit 2026-11-07 S3-11: das Superuser-Passwort NIE in eine argv
@@ -435,50 +500,78 @@ if [ -f "${OLD_PGDATA}/PG_VERSION" ] && [ -x "${NEW_POSTGRES}" ] && [ -f "${INST
         # ihr Pfad. Sie wird nach dem Dump in jedem Fall entfernt.
         PGPASS_FILE="${RUN_DIR}/.pgpass-upgrade"
         _pw_escaped=$(printf '%s' "${SU_PW}" | sed -e 's/\\/\\\\/g' -e 's/:/\\:/g')
-        ( umask 077; printf '*:*:*:praxiszeit:%s\n' "${_pw_escaped}" > "${PGPASS_FILE}" )
-        chown "${SERVICE_USER}:${SERVICE_USER}" "${PGPASS_FILE}"
-        # set -o pipefail im sh -c: sonst maskiert ein erfolgreiches gzip einen
+        # SR-01: die Datei schreibt das Dienstkonto (printf ist ein Builtin, das
+        # Passwort laeuft ueber die Pipe, nicht ueber eine argv).
+        as_service rm -f "${PGPASS_FILE}"
+        ( umask 077; printf '*:*:*:praxiszeit:%s\n' "${_pw_escaped}" ) \
+            | as_service sh -c 'umask 077; cat > "$1"' sh "${PGPASS_FILE}"
+        # bash -c statt sh -c: /bin/sh ist auf Debian/Ubuntu dash, und dash
+        # (bookworm) kennt `set -o pipefail` nicht -> "Illegal option", der
+        # Upgrade-Zweig brach dort IMMER ab (gefunden im SR-01-Containerlauf).
+        # set -o pipefail im bash -c: sonst maskiert ein erfolgreiches gzip einen
         # mittendrin abgebrochenen pg_dump (partieller, aber valider .gz = Daten-
         # verlust). Bricht jetzt hart ab, wenn pg_dump scheitert. umask 077: der
         # Dump ist ab dem ersten Byte nur fuer das Dienstkonto lesbar.
-        if ! sudo -u "${SERVICE_USER}" env LD_LIBRARY_PATH="${OLD_PGLIB}" PGPASSFILE="${PGPASS_FILE}" \
-                sh -c "set -o pipefail; umask 077; '${OLD_PGBIN}/pg_dump' -w --clean --if-exists -h '${RUN_DIR}' -U praxiszeit -d praxiszeit | gzip > '${DUMP_FILE}'"; then
-            rm -f "${PGPASS_FILE}"
-            sudo -u "${SERVICE_USER}" env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w stop 2>/dev/null || true
-            rm -f "${DUMP_FILE}"
+        if ! as_service env LD_LIBRARY_PATH="${OLD_PGLIB}" PGPASSFILE="${PGPASS_FILE}" \
+                bash -c "set -o pipefail; umask 077; '${OLD_PGBIN}/pg_dump' -w --clean --if-exists -h '${RUN_DIR}' -U praxiszeit -d praxiszeit | gzip > '${DUMP_FILE}'"; then
+            as_service rm -f "${PGPASS_FILE}"
+            as_service env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w stop 2>/dev/null || true
+            as_service rm -f "${DUMP_FILE}"
             error "PG-Upgrade: pg_dump fehlgeschlagen — Abbruch (Daten unangetastet)."; exit 1
         fi
-        rm -f "${PGPASS_FILE}"
+        as_service rm -f "${PGPASS_FILE}"
         # Plausibilitaet: ein echter Dump ist nie winzig (selbst leere DB > 1 KB).
         DUMP_SIZE=$(stat -c%s "${DUMP_FILE}" 2>/dev/null || echo 0)
         if [ "${DUMP_SIZE}" -lt 1024 ]; then
-            sudo -u "${SERVICE_USER}" env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w stop 2>/dev/null || true
-            rm -f "${DUMP_FILE}"
+            as_service env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w stop 2>/dev/null || true
+            as_service rm -f "${DUMP_FILE}"
             error "PG-Upgrade: Dump verdaechtig klein (${DUMP_SIZE} Bytes) — Abbruch (Daten unangetastet)."; exit 1
         fi
-        sudo -u "${SERVICE_USER}" env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w stop 2>/dev/null || true
+        as_service env LD_LIBRARY_PATH="${OLD_PGLIB}" "${OLD_PGBIN}/pg_ctl" -D "${OLD_PGDATA}" -w stop 2>/dev/null || true
         # DSGVO Art. 32: der Dump enthält personenbezogene Daten -> nur Owner lesbar
         # (gzip-Redirect legt sonst per umask 0o644/world-readable an).
-        chmod 600 "${DUMP_FILE}" 2>/dev/null || true
+        as_service chmod 600 "${DUMP_FILE}" 2>/dev/null || true
         # Alte Daten zur Seite legen (NIE löschen) + Marker für praxiszeit-server.py.
-        mv "${OLD_PGDATA}" "${INSTALL_DIR}/data/db.pg${OLD_MAJOR}-${TS}"
-        echo "${DUMP_FILE}" > "${INSTALL_DIR}/data/.pg-upgrade-restore"
-        chown "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}/data/.pg-upgrade-restore" 2>/dev/null || true
+        # SR-01: beides als Dienstkonto (data/ gehoert ihm).
+        as_service mv "${OLD_PGDATA}" "${INSTALL_DIR}/data/db.pg${OLD_MAJOR}-${TS}"
+        printf '%s\n' "${DUMP_FILE}" \
+            | as_service sh -c 'umask 077; cat > "$1"' sh "${INSTALL_DIR}/data/.pg-upgrade-restore"
         info "Daten gesichert: ${DUMP_FILE}"
         info "Frischer PG${NEW_MAJOR}-Cluster wird beim Start angelegt + Dump eingespielt; alter Cluster bleibt als data/db.pg${OLD_MAJOR}-${TS} erhalten."
     fi
 fi
 
 info "Kopiere Anwendungsdateien..."
-# The installer package should contain these directories at the same level
-if [ -d "${SCRIPT_DIR}/bin" ]; then
-    cp -r "${SCRIPT_DIR}/bin/"* "${INSTALL_DIR}/bin/"
+# SR-01: bin/ und app/ gehoerten bis 1.26.0 dem Dienstkonto; `cp -r paket/bin/*
+# …/bin/` schrieb als root durch dessen Links hindurch (bin/python -> /usr) und
+# mischte Altbestand mit dem neuen Stand. Jetzt wird jeder Baum aus dem Paket in
+# einem frischen Verzeichnis der (root-eigenen) Wurzel aufgebaut, root
+# uebereignet und gegen den alten getauscht. rm -rf folgt keinen Links. Der
+# Dienst braucht dort keine Schreibrechte (ProtectSystem=strict, ReadWritePaths
+# nur data/logs/config; Python legt ohne Schreibrecht still kein __pycache__ an).
+if [ "$(readlink -f "${SCRIPT_DIR}")" = "$(readlink -f "${INSTALL_DIR}")" ]; then
+    error "Der Installer laeuft aus dem Installationsverzeichnis selbst — bitte das entpackte Paket verwenden."; exit 1
 fi
-if [ -d "${SCRIPT_DIR}/app" ]; then
-    cp -r "${SCRIPT_DIR}/app/"* "${INSTALL_DIR}/app/"
-fi
+replace_program_dir() {
+    local name="$1" stage
+    if [ ! -d "${SCRIPT_DIR}/${name}" ]; then
+        error "Paket unvollstaendig: ${SCRIPT_DIR}/${name} fehlt — Abbruch."; exit 1
+    fi
+    stage=$(mktemp -d "${INSTALL_DIR}/.${name}.new.XXXXXX")
+    cp -a "${SCRIPT_DIR}/${name}/." "${stage}/"
+    chown -R -P root:root "${stage}"
+    chmod -R go-w "${stage}"
+    chmod 755 "${stage}"
+    rm -rf "${INSTALL_DIR:?}/${name}"
+    mv "${stage}" "${INSTALL_DIR}/${name}"
+}
+replace_program_dir bin
+replace_program_dir app
 if [ -f "${SCRIPT_DIR}/praxiszeit-server.py" ]; then
-    cp "${SCRIPT_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/"
+    rm -f "${INSTALL_DIR}/praxiszeit-server.py"
+    cp "${SCRIPT_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/praxiszeit-server.py"
+    chown -h root:root "${INSTALL_DIR}/praxiszeit-server.py"
+    chmod 644 "${INSTALL_DIR}/praxiszeit-server.py"
 fi
 
 # --- Generate SECRET_KEY ---
@@ -517,9 +610,9 @@ ADMIN_PASSWORD_ESC=$(toml_escape "$ADMIN_PASSWORD")
 # war der Klartext in diesem Fenster fuer jeden lokalen User lesbar. umask 077
 # in der Subshell erzwingt 600 schon beim Anlegen; das spaetere chmod 600
 # bleibt als zweite Absicherung (z.B. Reinstall-Timing) bestehen.
-(
-umask 077
-cat > "${INSTALL_DIR}/config/praxiszeit.conf" << TOMLEOF
+# SR-01: als Dienstkonto schreiben (config/ gehoert ihm; root folgte sonst
+# einem dort gelegten Link).
+as_service sh -c 'umask 077; cat > "$1"' sh "${INSTALL_DIR}/config/praxiszeit.conf" << TOMLEOF
 [server]
 port = ${PORT}
 $([ "${GEN_SSL,,}" = "j" ] && echo 'ssl_cert = "config/ssl/cert.pem"' || echo '# ssl_cert = ""')
@@ -557,7 +650,6 @@ enabled = true
 schedule = "02:00"
 retention_days = 31
 TOMLEOF
-)
 fi
 
 # Passwort nicht laenger als noetig im Shell-Environment des Installers halten
@@ -570,7 +662,8 @@ unset ADMIN_PASSWORD ADMIN_PASSWORD2 ADMIN_PASSWORD_ESC
 if [ -n "${LICENSE_FILE}" ] && [ -f "${LICENSE_FILE}" ]; then
     # Nicht auf sich selbst kopieren (falls die Quelle bereits config/license.key ist)
     if [ "$(readlink -f "${LICENSE_FILE}")" != "$(readlink -f "${INSTALL_DIR}/config/license.key" 2>/dev/null)" ]; then
-        cp "${LICENSE_FILE}" "${INSTALL_DIR}/config/license.key"
+        # SR-01: root liest die Quelle, das Dienstkonto schreibt das Ziel.
+        as_service sh -c 'umask 077; cat > "$1"' sh "${INSTALL_DIR}/config/license.key" < "${LICENSE_FILE}"
     fi
     info "Lizenzschlüssel übernommen"
 elif [ "${EXISTING_LICENSE}" = "1" ]; then
@@ -609,19 +702,18 @@ if [ "${GEN_SSL,,}" = "j" ]; then
     # Login mit cookie_secure=true bricht. '/' und '\' -> '_', ',' -> ' '.
     _O_NAME=$(printf '%s' "${PRACTICE_NAME}" | tr '/\\' '__' | tr ',' ' ')
     # S1 (Audit 2026-07-31): private key — same "created loose, chmod'd later"
-    # window as praxiszeit.conf above. umask 077 in the subshell makes openssl
-    # create key.pem (and cert.pem, harmless) as 600 right away; the later
+    # window as praxiszeit.conf above. umask 077 makes openssl create key.pem
+    # (and cert.pem, harmless) as 600 right away; the later
     # `chmod 600 config/ssl/*.pem` stays as a second safeguard.
-    if (
-        umask 077
-        openssl req -x509 -newkey rsa:2048 -keyout "${INSTALL_DIR}/config/ssl/key.pem" \
+    # SR-01: openssl runs as the service account (config/ssl belongs to it).
+    if as_service sh -c 'umask 077; exec openssl "$@"' sh \
+        req -x509 -newkey rsa:2048 -keyout "${INSTALL_DIR}/config/ssl/key.pem" \
         -out "${INSTALL_DIR}/config/ssl/cert.pem" -days 3650 -nodes \
         -subj "/CN=PraxisZeit/O=${_O_NAME}" \
         -addext "subjectAltName=${SAN}" \
         -addext "basicConstraints=critical,CA:FALSE" \
         -addext "keyUsage=critical,digitalSignature,keyEncipherment" \
-        -addext "extendedKeyUsage=serverAuth"
-    ); then
+        -addext "extendedKeyUsage=serverAuth"; then
         info "SSL-Zertifikat generiert (10 Jahre gueltig, SAN: ${SAN})"
     else
         warn "SSL-Zertifikat konnte nicht erzeugt werden — PraxisZeit erzeugt beim ersten Start automatisch eines."
@@ -631,12 +723,15 @@ fi
 # --- Set permissions ---
 
 info "Setze Berechtigungen..."
-chown -R "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}"
+# SR-01: KEIN `chown -R praxiszeit /opt/praxiszeit` mehr — Wurzel, bin/, app/
+# und praxiszeit-server.py gehoeren root (oben gesetzt), data/logs/config dem
+# Dienstkonto, und alles darin hat es selbst angelegt.
 # Datenbank, Sicherungen und Protokolle nur fuer den Dienstbenutzer (und root):
 # die Sicherungen enthalten die Arbeitszeiten aller Beschaeftigten.
 chmod 750 "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs"
-chmod 600 "${INSTALL_DIR}/config/praxiszeit.conf"
-chmod 600 "${INSTALL_DIR}/config/ssl/"*.pem 2>/dev/null || true
+as_service chmod 600 "${INSTALL_DIR}/config/praxiszeit.conf" \
+    || warn "${INSTALL_DIR}/config/praxiszeit.conf: Rechte nicht auf 600 gesetzt (gehoert die Datei dem Dienstkonto?)."
+as_service sh -c 'chmod 600 "$1"/*.pem' sh "${INSTALL_DIR}/config/ssl" 2>/dev/null || true
 
 # --- Install systemd service ---
 
