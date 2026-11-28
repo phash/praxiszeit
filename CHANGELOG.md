@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### 🔒 Sicherheit (Audit 2026-11-28)
+
+- **Endlöschung von Verwaltungspersonen bewahrt Nachweise über Dritte (B-1).** `DELETE /api/admin/users/{id}/purge` antwortet mit 409 „… Bitte das Konto stattdessen anonymisieren.“, wenn die Person Vermerke früherer Endlöschungen, Aufbewahrungs-Purges oder Ketten-Neuverankerungen verfasst hat (dauerhaft) oder Verwaltungsvorgänge bzw. Art.-9-Nachweise (Einstellungen, Feiertage, verkürzte Tage, Betriebsferien, Gesundheitsdaten-Exporte, Lizenzvermerke) innerhalb der letzten 730 Tage bzw. seit der Deaktivierung. Vermerke kann kein Löschpfad mehr entfernen (`audit_chain_service.delete_rows`), und das Anonymisieren leert ihre Notizen nicht mehr — die Prüfung des Änderungsprotokolls bleibt intakt. Die Liste der Löschkandidaten nennt den Grund (`purge_blocked_reason`).
+- **Anonymisieren behält Abwesenheiten (B-2).** Abwesenheiten gehören zu Saldo und Urlaubskonto der Aufbewahrungsjahre und bleiben stehen; bereinigt werden nur Notiz und eigener Abwesenheitsgrund. Bisher gelöschte Abwesenheiten früherer Anonymisierungen lassen sich nicht wiederherstellen.
+- **Passwort-Rückfrage für Verwaltungszugänge (EXT-01).** Passwort setzen (jedes Konto), ein Admin-Konto anlegen, eine Person zur Verwaltung befördern und ein deaktiviertes Admin-Konto reaktivieren verlangen das Passwort der handelnden Verwaltung (Feld `current_password`; fehlt → 422, falsch → 400, nach fünf Fehlversuchen 429 und Abmeldung). **API-Änderung** für Skripte, die diese Routen nutzen.
+- **Linux-Installer: keine root-Operationen auf Pfaden des Dienstkontos (SR-01).** Installationsordner, `bin/`, `app/` und `praxiszeit-server.py` gehören root; `bin/` und `app/` werden beim Update aus dem Paket neu aufgebaut statt überkopiert. Alles unter `data/`, `logs/`, `config/` legt der Installer als Dienstkonto an (eigene Sitzung ohne Terminal); Links an verwalteten Pfaden brechen das Update mit Meldung ab (Hinweis in docs/UPDATE.md). Fremde Einträge in der Installationswurzel werden in einen root-eigenen Ordner `.quarantaene-*` verschoben (nichts gelöscht).
+- **macOS-Installer führt keinen Code des Dienstkontos mehr als root aus (SR-02).** `SECRET_KEY` per `openssl`, `bin/`/`app/` root:wheel und beim Update gespiegelt, Prozesse des Dienstkontos vor dem Update beendet, fremde Einträge und root-eigene Protokolldateien in `.quarantaene-*` verschoben; launchd-Protokolle liegen jetzt unter `/Library/Logs/PraxisZeit/`.
+- **`praxiszeit-server.py` verweigert root auf dienstkonto-eigenen Installationen** und nennt die passende Zeile `sudo -u praxiszeit …` (bzw. `_praxiszeit`). `reset-admin-password` und `restore` laufen dort nur noch als Dienstkonto.
+
 ## [1.26.0] - 2026-11-27
 
 ### ✨ Urlaub planen auf der Seite „Abwesenheiten“ (#585, Kundenwunsch)
