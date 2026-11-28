@@ -879,7 +879,7 @@
         <tr>
           <td>DSGVO-Anonymisierung mit ArbZG-Retention</td>
           <td><span class="badge badge-ok">Implementiert</span></td>
-          <td><code>anonymize_user()</code>: Benutzerdaten anonymisiert, <strong>Zeiteinträge bleiben erhalten</strong> (ArbZG §16-Konformitat). Abwesenheiten werden geloscht (kein gesetzlicher Aufbewahrungsbedarf).</td>
+          <td><code>anonymize_user()</code>: Benutzerdaten anonymisiert, <strong>Zeiteinträge bleiben erhalten</strong> (ArbZG §16-Konformitat). Abwesenheiten bleiben ebenfalls erhalten (Teil der Saldo-/Urlaubsnachweise der Aufbewahrungsjahre, erst <code>purge_user()</code> nach 730 Tagen l&ouml;scht sie); geleert werden nur ihre Notiz und der eigene Abwesenheitsgrund (<code>reason_id</code>, Art. 9).</td>
         </tr>
         <tr>
           <td>Audit-Trail fur Admin-Anderungen</td>

@@ -1065,7 +1065,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">FEHLT (kein Handbuch-/Cheatsheet-/In-App-Eintrag fuer Ausblenden)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Sichtbarkeit getrennt von Aktiv-Status</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-07 dsgvo-anonymisierung (art.17) post /api/admin/users/{id}/anonymize; pruefen: inaktiv + nicht bereits anonymisiert + 14-tage-grace abgelaufen; name/username/email/profilbild/totp/department geleert, token_version++; absences geloescht; zeiteintraege bleiben (§16); audit-log. post /api/admin/users/{user_id}/anonymize">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-07 dsgvo-anonymisierung (art.17) post /api/admin/users/{id}/anonymize; pruefen: inaktiv + nicht bereits anonymisiert + 14-tage-grace abgelaufen; name/username/email/profilbild/totp/department geleert, token_version++; absences bleiben (note + reason_id geleert, saldo unveraendert); zeiteintraege bleiben (§16); audit-log. post /api/admin/users/{user_id}/anonymize">
           <div class="uc-head">
             <code class="uc-id">ABV-07</code>
             <span class="uc-title">DSGVO-Anonymisierung (Art.17)</span>
@@ -1074,7 +1074,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin klickt Anonymisieren-Icon (nur inaktiv, nach Sperrfrist)</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/admin/users/{id}/anonymize; pruefen: inaktiv + nicht bereits anonymisiert + 14-Tage-Grace abgelaufen; Name/Username/Email/Profilbild/TOTP/Department geleert, token_version++; Absences geloescht; Zeiteintraege bleiben (§16); Audit-Log.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/admin/users/{id}/anonymize; pruefen: inaktiv + nicht bereits anonymisiert + 14-Tage-Grace abgelaufen; Name/Username/Email/Profilbild/TOTP/Department geleert, token_version++; Absences bleiben (Notiz + eigener Grund geleert, Saldo unveraendert); Zeiteintraege bleiben (§16); Audit-Log.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/admin/users/{user_id}/anonymize</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Users.tsx handleAnonymize</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">in HANDBUCH-ADMIN/CHEATSHEET/DocViewer (nur in docs/specs/dsgvo) (ergänzt im UC-Review)</span></div>

@@ -1670,7 +1670,7 @@
             <td><span class="badge ok">Implementiert</span></td>
             <td>Anonymisierung (<code>POST /api/admin/users/{id}/anonymize</code>) nach 14-Tage-Grace-Period (F-021).
             Physische Löschung nach ArbZG-Frist (<code>DELETE /api/admin/users/{id}/purge</code>).
-            Abwesenheitsdaten (inkl. Krankheitsdaten) werden bei Anonymisierung sofort gelöscht. (F-004 &#10003;, F-021 &#10003;)</td>
+            Abwesenheiten bleiben bei der Anonymisierung als Teil der aufbewahrungspflichtigen Saldo-/Urlaubsnachweise erhalten (Typ und Stunden, ohne Personenbezug); Notiz und eigener Abwesenheitsgrund (möglicher Gesundheitsbezug) werden sofort geleert, gelöscht werden die Zeilen erst mit dem Purge nach Ablauf der Frist. (F-004 &#10003;, F-021 &#10003;, B-2 2026-11-28)</td>
           </tr>
           <tr>
             <td><strong>Einschränkung</strong></td>
