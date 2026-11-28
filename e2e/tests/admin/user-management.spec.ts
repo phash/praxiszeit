@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/base.fixture';
 import { purgeUser } from '../../fixtures/test-data.fixture';
+import { ADMIN_PASS } from '../../fixtures/auth.fixture';
 import { daysFromNow, weekdayFromNow } from '../../helpers/date.helper';
 
 test.describe('Admin User Management', () => {
@@ -348,6 +349,8 @@ test.describe('Admin User Management', () => {
     // Fill the password modal
     await expect(adminPage.getByText('Passwort setzen').first()).toBeVisible({ timeout: 5000 });
     await adminPage.getByLabel('Neues Passwort').fill('NewTestPass123!');
+    // EXT-01: Passwort-Rückfrage der handelnden Verwaltung
+    await adminPage.getByRole('dialog').getByLabel('Ihr Passwort').fill(ADMIN_PASS);
 
     // Click save (scope to dialog to avoid strict mode violation with list buttons)
     await adminPage.getByRole('dialog').getByRole('button', { name: 'Passwort setzen' }).click();

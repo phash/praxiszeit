@@ -15,17 +15,28 @@ interface SetPasswordModalProps {
 export default function SetPasswordModal({ userId, userName, onClose }: SetPasswordModalProps) {
   const toast = useToast();
   const [newPassword, setNewPassword] = useState('');
+  // EXT-01 (Audit 2026-11-28): ein fremdes Passwort setzen heißt, das Konto zu
+  // übernehmen — nur mit dem EIGENEN Passwort der handelnden Verwaltung
+  // (Server: Passwort-Rückfrage mit derselben Sperre wie die Anmeldung).
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const canSubmit = newPassword.length >= 10 && currentPassword.length > 0 && !busy;
 
   const handleSubmit = async () => {
-    if (newPassword.length < 10) return;
+    if (!canSubmit) return;
+    setBusy(true);
     try {
       await apiClient.post(`/admin/users/${userId}/set-password`, {
         password: newPassword,
+        current_password: currentPassword,
       });
       toast.success('Passwort erfolgreich gesetzt');
       onClose();
     } catch (error: any) {
+      // 400 „Passwort ist falsch" / 429 Sperre: Meldung des Servers, Dialog bleibt offen.
       toast.error(getErrorMessage(error, 'Fehler beim Setzen des Passworts'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -70,6 +81,7 @@ export default function SetPasswordModal({ userId, userName, onClose }: SetPassw
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Neues Passwort (mind. 10 Zeichen)"
+              autoComplete="new-password"
               minLength={10}
               aria-label="Neues Passwort"
               aria-describedby={newPassword.length > 0 && newPassword.length < 10 ? 'pw-error' : 'pw-hint'}
@@ -77,7 +89,7 @@ export default function SetPasswordModal({ userId, userName, onClose }: SetPassw
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
               autoFocus
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && newPassword.length >= 10) {
+                if (e.key === 'Enter' && canSubmit) {
                   handleSubmit();
                 }
               }}
@@ -90,9 +102,31 @@ export default function SetPasswordModal({ userId, userName, onClose }: SetPassw
             )}
           </div>
 
+          <div className="mb-4">
+            <label htmlFor="set-pw-current" className="block text-sm font-medium text-gray-700 mb-1">
+              Ihr Passwort
+            </label>
+            <PasswordInput
+              id="set-pw-current"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              aria-describedby="set-pw-current-hint"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && canSubmit) {
+                  handleSubmit();
+                }
+              }}
+            />
+            <p id="set-pw-current-hint" className="text-xs text-gray-500 mt-1">
+              Zur Bestätigung Ihr eigenes Anmeldepasswort.
+            </p>
+          </div>
+
           <button
             onClick={handleSubmit}
-            disabled={newPassword.length < 10}
+            disabled={!canSubmit}
             className="w-full bg-primary hover:bg-primary-dark text-white px-4 py-3 rounded-lg flex items-center justify-center space-x-2 transition mb-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Key size={18} />

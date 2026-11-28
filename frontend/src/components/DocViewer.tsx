@@ -203,7 +203,7 @@ export function CheatsheetAdmin() {
               <li>Benutzerverwaltung → „Neue:r Mitarbeiter:in"</li>
               <li>Benutzername, Vor-/Nachname, Passwort</li>
               <li>Wochenstunden + Arbeitstage/Woche (oder Modus „Nach Tagen" / „Nach Arbeitsblöcken"), Urlaubstage</li>
-              <li>Rolle: Mitarbeiter oder Admin</li>
+              <li>Rolle: Mitarbeiter oder Admin (Admin bestätigen Sie mit Ihrem eigenen Passwort)</li>
             </ol>
           </div>
           <div>

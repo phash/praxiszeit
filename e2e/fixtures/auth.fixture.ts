@@ -2,7 +2,9 @@ import { test as base, Page } from '@playwright/test';
 import { ApiHelper } from '../helpers/api.helper';
 
 const ADMIN_USER = 'admin';
-const ADMIN_PASS = 'Admin2025!';
+// EXT-01: exportiert — Passwort setzen, Admin anlegen und Befördern verlangen
+// die Passwort-Rückfrage der handelnden Verwaltung (`current_password`).
+export const ADMIN_PASS = 'Admin2025!';
 
 export type AuthFixtures = {
   adminPage: Page;

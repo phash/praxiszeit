@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures/base.fixture';
+import { ADMIN_PASS } from '../../fixtures/auth.fixture';
 import { Page } from '@playwright/test';
 
 /**
@@ -41,6 +42,7 @@ test.describe('Password Change', () => {
     // Reset password via admin for cleanup
     await adminApi.post(`/admin/users/${testEmployee.id}/set-password`, {
       password: testEmployee.password,
+      current_password: ADMIN_PASS,
     });
   });
 
