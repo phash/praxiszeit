@@ -144,6 +144,7 @@ def test_group_migration_only_touches_files_of_the_service_account():
     """S3-12 (staff -> _praxiszeit) bleibt, aber nur fuer Eintraege, die dem
     Dienstkonto schon gehoeren und keine Symlinks sind."""
     code = _code()
+    assert re.search(r'find "\$\{INSTALL_DIR\}/\$\{p\}" -prune -type d -exec chown -h _praxiszeit:_praxiszeit \{\} \+', code)
     assert re.search(r"find \"\$d\" -xdev ! -type l -user _praxiszeit ! -group _praxiszeit"
                      r" -exec chgrp -h _praxiszeit \{\} \+", code)
 
@@ -161,6 +162,7 @@ def test_service_is_stopped_and_its_processes_gone_before_touching_files():
     code = _code()
     first_write = _pos(code, 'chown root:wheel "${INSTALL_DIR}"')
     assert _pos(code, "launchctl bootout system/de.praxiszeit.backup") < first_write
+    assert _pos(code, "crontab -u _praxiszeit -r") < first_write
     assert _pos(code, "pkill -TERM -u _praxiszeit") < first_write
     assert _pos(code, "pkill -KILL -u _praxiszeit") < first_write
 
@@ -182,7 +184,13 @@ def test_config_is_written_via_rename_not_through_a_service_path():
     code = _code()
     assert 'CONF_TMP="$(mktemp "${INSTALL_DIR}/.praxiszeit.conf.XXXXXX")"' in code
     assert 'cat > "${CONF_TMP}"' in code
-    assert 'mv -f "${CONF_TMP}" "${INSTALL_DIR}/config/praxiszeit.conf"' in code
+    mv = _pos(code, 'mv -f "${CONF_TMP}" "${INSTALL_DIR}/config/praxiszeit.conf"')
+    # mv in einen Ordner (oder Link auf einen) verschoebe HINEIN -> vorher pruefen,
+    # unabhaengig vom Update-Modus
+    branch = code[_pos(code, 'info "Schreibe Konfiguration..."') - 600:mv]
+    assert 'refuse_symlink "${INSTALL_DIR}/config/praxiszeit.conf"' in branch
+    assert 'ist keine regulaere Datei' in branch
+    assert 'if [ "$UPDATE_MODE" = "1" ]; then\n        refuse_symlink' not in code
     for line in _shell_lines():
         assert not re.search(r'>>?\s*"\$\{INSTALL_DIR\}/(config|data|logs)', line), line
 

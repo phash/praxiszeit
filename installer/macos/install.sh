@@ -256,7 +256,10 @@ fi
 # setsid aus der Prozessgruppe; ein verbliebener Prozess koennte zwischen
 # Pruefung und Schreiben unten Links umbiegen). Zuerst hoeflich (postgres:
 # SIGTERM = geordnetes Herunterfahren), nach 10 s hart.
+# PraxisZeit nutzt kein cron; eine crontab des Dienstkontos (vom Dienst selbst
+# angelegt) koennte sonst waehrenddessen neue Prozesse starten.
 if id -u _praxiszeit >/dev/null 2>&1; then
+    crontab -u _praxiszeit -r 2>/dev/null || true
     pkill -TERM -u _praxiszeit 2>/dev/null || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         pgrep -u _praxiszeit >/dev/null 2>&1 || break
@@ -313,10 +316,11 @@ for p in data data/db data/backups config config/ssl logs; do
         esac
     fi
 done
-# Bestehende Ordner (die Ebene selbst) gehoeren dem Dienstkonto — chown -h auf
-# einen echten Ordner (oben geprueft), nicht rekursiv.
+# Bestehende Ordner (die Ebene selbst) gehoeren dem Dienstkonto — nicht
+# rekursiv, chown -h, und die Typpruefung (echter Ordner, kein Link/keine
+# Datei) unmittelbar im selben find-Schritt.
 for p in data data/db data/backups config config/ssl logs; do
-    chown -h _praxiszeit:_praxiszeit "${INSTALL_DIR}/${p}"
+    find "${INSTALL_DIR}/${p}" -prune -type d -exec chown -h _praxiszeit:_praxiszeit {} +
 done
 
 # S3-12-Nachzug fuer Bestandsinstallationen (Gruppe staff -> _praxiszeit), ohne
@@ -349,10 +353,12 @@ if [ -f "${INSTALL_DIR}/config/praxiszeit.conf" ] && [ ! -L "${INSTALL_DIR}/conf
     # genau einem Link einschraenken (SR-02).
     find "${INSTALL_DIR}/config/praxiszeit.conf" -prune -type f -links 1 -exec chmod 600 {} +
 else
-    if [ "$UPDATE_MODE" = "1" ]; then
-        # config/praxiszeit.conf war beim Start eine Datei, ist jetzt aber ein
-        # Link — nicht ueberschreiben, sondern abbrechen.
-        refuse_symlink "${INSTALL_DIR}/config/praxiszeit.conf"
+    # Ein Link (auch tot oder auf einen Ordner) oder ein Ordner an dieser Stelle
+    # stammt nicht vom Installer: mv wuerde in einen Ordner HINEIN verschieben.
+    refuse_symlink "${INSTALL_DIR}/config/praxiszeit.conf"
+    if [ -e "${INSTALL_DIR}/config/praxiszeit.conf" ]; then
+        error "Sicherheitsabbruch: ${INSTALL_DIR}/config/praxiszeit.conf ist keine regulaere Datei."
+        exit 1
     fi
     info "Schreibe Konfiguration..."
     # SR-02: 128 Hex-Zeichen wie frueher secrets.token_hex(64), aber ohne einen
