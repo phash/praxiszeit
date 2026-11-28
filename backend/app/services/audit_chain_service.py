@@ -74,11 +74,24 @@ ADMIN_PROCESS_ACTIONS = (
     "health_export", "health_data_read", "arbzg_superadmin_export",
     "setting_change", "holiday_change", "reduced_day_change",
 )
-ADMIN_PROCESS_SOURCES = ("settings", "holidays", "company_closure", REANCHOR_SOURCE)
+# ``license_startup`` = ``main.LICENSE_AUDIT_SOURCE`` (mandantenweiter
+# Lizenz-Vermerk mit user_id = aelteste aktive Verwaltung; hier als Literal,
+# ``app.main`` laesst sich aus einem Service nicht importieren).
+ADMIN_PROCESS_SOURCES = ("settings", "holidays", "company_closure", REANCHOR_SOURCE,
+                         "license_startup")
 
 
 class ProtectedAuditRows(Exception):
     """``delete_rows`` sollte einen Vermerk entfernen (B-1)."""
+
+
+def keeps_notes_on_scrub(row) -> bool:
+    """B-1 (Review): Vermerke (auch der Aufbewahrungs-Vermerk) behalten beim
+    Anonymisieren ihre Notizen — nur Fundstellen werden ersetzt, nie geleert.
+    ``verify_tenant`` liest die erklaerten Glieder aus ``new_note`` der
+    ``audit_rows_purged``-Zeile; geleert waere die Kette dauerhaft unerklaert,
+    und ein spaeteres ``delete_rows`` faende nichts zum Weiterreichen."""
+    return row.action in MARKER_ACTIONS
 
 
 def is_protected_marker(row) -> bool:
@@ -383,9 +396,12 @@ def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
     vernichten wuerde (Text fuer HTTP 409), sonst ``None``.
 
     * Vermerke (``is_protected_marker``) mit ``user_id`` = Person: nie.
-    * Verwaltungsvorgaenge (``ADMIN_PROCESS_ACTIONS``/``_SOURCES``) mit
-      ``user_id`` = Person: erst 730 Tage nach dem juengsten Vorgang UND nach der
-      Deaktivierung (``deactivated_at``)."""
+    * Verwaltungsvorgaenge (``ADMIN_PROCESS_ACTIONS``/``_SOURCES``), die die
+      Person SELBST ausgeloest hat (``user_id`` = ``changed_by`` = Person): erst
+      730 Tage nach dem juengsten Vorgang UND nach der Deaktivierung
+      (``deactivated_at``). Zeilen UEBER die Person (``health_data_read`` aus
+      Journal/Abwesenheiten, ``company_closure``-Loeschung ihres Eintrags:
+      user_id = Person, changed_by = Verwaltung) zaehlen nicht."""
     q = db.query(TimeEntryAuditLog).filter(
         TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
         TimeEntryAuditLog.user_id == user.id,
@@ -398,7 +414,8 @@ def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
                 f"werden. {ANONYMIZE_INSTEAD_HINT}")
     latest = q.filter(
         (TimeEntryAuditLog.action.in_(ADMIN_PROCESS_ACTIONS))
-        | (TimeEntryAuditLog.source.in_(ADMIN_PROCESS_SOURCES))
+        | (TimeEntryAuditLog.source.in_(ADMIN_PROCESS_SOURCES)),
+        (TimeEntryAuditLog.changed_by == user.id) | (TimeEntryAuditLog.changed_by_ref == user.id),
     ).order_by(TimeEntryAuditLog.created_at.desc()).with_entities(
         TimeEntryAuditLog.created_at).limit(1).scalar()
     if latest is None:

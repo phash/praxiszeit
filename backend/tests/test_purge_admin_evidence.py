@@ -228,3 +228,132 @@ class TestAufbewahrungsVermerk:
         marker = db.query(TimeEntryAuditLog).filter(
             TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION).one()
         assert 907 not in audit_chain_service.parse_marker_seqs(marker.new_note)
+
+
+# ── Review-Runde B-1: der empfohlene Weg (Anonymisieren) darf die Vermerke ──
+# ── nicht leeren, sonst ist die Kette danach dauerhaft unerklaert         ──
+
+def _purge_by(db, admin, target):
+    audit_chain_service.seal_chain(db, DEFAULT_TENANT_ID)
+    db.commit()
+    admin_users.purge_user(str(target.id), db=db, current_user=admin)
+    db.commit()
+    audit_chain_service.seal_chain(db, DEFAULT_TENANT_ID)
+    db.commit()
+
+
+def _markers(db, action=audit_chain_service.PURGE_ACTION):
+    return db.query(TimeEntryAuditLog).filter(TimeEntryAuditLog.action == action).all()
+
+
+class TestAnonymisierungBehaeltVermerke:
+    def test_anonymisierte_verwaltung_behaelt_vermerke_und_kette_intakt(
+            self, admin_client, db, test_admin):
+        b = _person(db, "verwaltung_anon", role=UserRole.ADMIN, active=True)
+        c = _person(db, "ehemals_anon")
+        _row(db, c, changed_by=b.id)
+        _purge_by(db, b, c)
+        explained = audit_chain_service.parse_marker_seqs(_markers(db)[0].new_note)
+        assert explained and _intact(db)[0]
+
+        b.is_active = False
+        b.deactivated_at = datetime.now(timezone.utc) - timedelta(days=3000)
+        db.commit()
+        assert admin_client.delete(f"/api/admin/users/{b.id}/purge").status_code == 409
+        r = admin_client.post(f"/api/admin/users/{b.id}/anonymize")
+        assert r.status_code == 200, r.text
+        db.expire_all()
+
+        marker = _markers(db)[0]
+        assert audit_chain_service.parse_marker_seqs(marker.new_note) == explained
+        purge_note = _markers(db, audit_chain_service.DSGVO_PURGE_ACTION)[0]
+        # Beleg bleibt, der Benutzername ist pseudonymisiert
+        assert purge_note.old_note and "verwaltung_anon" not in purge_note.old_note
+        assert "Endgültige Löschung von User-ID" in purge_note.old_note
+        ok, result = _intact(db)
+        assert ok, result
+
+    def test_anonymisierte_mitarbeiterin_behaelt_retention_vermerk(
+            self, admin_client, db, test_admin):
+        from app.services.lifecycle_service import purge_expired_vacation_audit_logs
+        e = _person(db, "mitarbeiterin_anon", deactivated_days_ago=3000)
+        _row(db, e, changed_by=test_admin.id, source="absence_creation", action="delete",
+             days_ago=800)
+        _row(db, e, changed_by=test_admin.id)
+        assert purge_expired_vacation_audit_logs(db) == 1
+        db.commit()
+        explained = audit_chain_service.parse_marker_seqs(_markers(db)[0].new_note)
+        audit_chain_service.seal_chain(db, DEFAULT_TENANT_ID)
+        db.commit()
+
+        r = admin_client.post(f"/api/admin/users/{e.id}/anonymize")
+        assert r.status_code == 200, r.text
+        db.expire_all()
+        assert audit_chain_service.parse_marker_seqs(_markers(db)[0].new_note) == explained
+        ok, result = _intact(db)
+        assert ok, result
+
+        # spaetere Endloeschung reicht die Glieder weiter
+        r = admin_client.delete(f"/api/admin/users/{e.id}/purge")
+        assert r.status_code == 200, r.text
+        db.expire_all()
+        markers = _markers(db)
+        assert len(markers) == 1 and explained <= audit_chain_service.parse_marker_seqs(
+            markers[0].new_note)
+        ok, result = _intact(db)
+        assert ok, result
+
+    def test_mandanten_anonymisierung_behaelt_kettenvermerke(self, db, test_admin):
+        from app.models import Tenant
+        from app.services.lifecycle_service import anonymize_tenant
+        b = _person(db, "verwaltung_mandant", role=UserRole.ADMIN, active=True)
+        c = _person(db, "ehemals_mandant")
+        _row(db, c, changed_by=b.id)
+        _purge_by(db, b, c)
+        explained = audit_chain_service.parse_marker_seqs(_markers(db)[0].new_note)
+        anonymize_tenant(db, db.get(Tenant, DEFAULT_TENANT_ID))
+        db.expire_all()
+        assert audit_chain_service.parse_marker_seqs(_markers(db)[0].new_note) == explained
+        ok, result = _intact(db)
+        assert ok, result
+
+
+class TestFristNurEigeneVorgaenge:
+    @pytest.mark.parametrize("action,source", [
+        ("health_data_read", "dsgvo"),     # journal/absences/admin_time_entries
+        ("delete", "company_closure"),     # Eintrag der Person beim Anlegen geloescht
+    ])
+    def test_vorgang_ueber_die_person_sperrt_nicht(self, admin_client, db, test_admin,
+                                                    action, source):
+        """Zeilen UEBER die Person (user_id = Person, changed_by = lesende/
+        handelnde Verwaltung) sind keine Verwaltungsvorgaenge der Person."""
+        e = _person(db, "mitarbeiterin_gelesen", deactivated_days_ago=20)
+        _row(db, e, changed_by=test_admin.id, action=action, source=source)
+        r = admin_client.delete(f"/api/admin/users/{e.id}/purge")
+        assert r.status_code == 200, r.text
+
+    def test_lizenz_vermerk_beim_start_sperrt(self, admin_client, db, test_admin):
+        """main.py schreibt den mandantenweiten Lizenz-Vermerk mit user_id =
+        aeltester aktiver Verwaltung."""
+        from app.main import LICENSE_AUDIT_SOURCE
+        b = _person(db, "verwaltung_lizenz", role=UserRole.ADMIN, deactivated_days_ago=3000)
+        _row(db, b, action="license_readonly_mode_entered", source=LICENSE_AUDIT_SOURCE,
+             days_ago=100)
+        r = admin_client.delete(f"/api/admin/users/{b.id}/purge")
+        assert r.status_code == 409, r.text
+        assert "730" in r.json()["detail"]
+
+
+class TestLoeschkandidaten:
+    def test_kandidatenliste_kennt_die_sperre(self, admin_client, db, test_admin):
+        b = _person(db, "verwaltung_kandidat", role=UserRole.ADMIN, deactivated_days_ago=3000)
+        _row(db, b, action=audit_chain_service.REANCHOR_ACTION,
+             source=audit_chain_service.REANCHOR_SOURCE, days_ago=3000)
+        e = _person(db, "mitarbeiterin_kandidat", deactivated_days_ago=3000)
+        r = admin_client.get("/api/admin/users/deletion-candidates")
+        assert r.status_code == 200, r.text
+        rows = {row["username"]: row for row in r.json()}
+        assert rows["verwaltung_kandidat"]["can_purge"] is False
+        assert "anonymisieren" in rows["verwaltung_kandidat"]["purge_blocked_reason"]
+        assert rows["mitarbeiterin_kandidat"]["can_purge"] is True
+        assert rows["mitarbeiterin_kandidat"]["purge_blocked_reason"] is None

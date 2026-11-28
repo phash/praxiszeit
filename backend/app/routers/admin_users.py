@@ -864,6 +864,8 @@ def get_deletion_candidates(
     ).group_by(Absence.user_id).all()
     last_absence_by_user = {row.user_id: row.last_date for row in last_absence_rows}
 
+    from app.services import audit_chain_service
+
     today = today_local()
     result = []
 
@@ -872,6 +874,7 @@ def get_deletion_candidates(
         last_entry_date = max((d for d in (_e, _a) if d is not None), default=None)
         days_since = (today - last_entry_date).days if last_entry_date else None
         is_anonymized = user.username.startswith(ANONYMIZED_USERNAME_PREFIX)
+        purge_blocked_reason = audit_chain_service.purge_blocker(db, current_user.tenant_id, user)
 
         # Grace-Period-Berechnung (14 Tage nach Deaktivierung)
         grace_period_remaining = None
@@ -897,7 +900,12 @@ def get_deletion_candidates(
             "last_entry_date": last_entry_date.isoformat() if last_entry_date else None,
             "days_since_last_entry": days_since,
             "can_anonymize": not is_anonymized and not in_grace_period,
-            "can_purge": last_entry_date is None or (days_since is not None and days_since >= 730),
+            # B-1 (Review): dieselbe Sperre wie ``purge_user`` (Vermerke,
+            # Verwaltungsvorgaenge) — sonst bietet die Liste eine Endloeschung an,
+            # die immer mit 409 endet.
+            "can_purge": (last_entry_date is None or (days_since is not None and days_since >= 730))
+            and purge_blocked_reason is None,
+            "purge_blocked_reason": purge_blocked_reason,
         })
 
     return result
@@ -980,9 +988,12 @@ def _scrub_audit_log_notes(
         TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
         or_(*conditions),
     ).all():
-        if row.user_id == user_id:
+        if row.user_id == user_id and not audit_chain_service.keeps_notes_on_scrub(row):
             new_old, new_new = None, None
         else:
+            # Fremde Zeilen UND eigene Vermerke (B-1-Review): nur Fundstellen
+            # ersetzen. Ein geleerter ``audit_rows_purged``-Vermerk liesse die
+            # von ihm erklaerten Kettenglieder dauerhaft unerklaert.
             new_old, new_new = _mask(row.old_note), _mask(row.new_note)
         if new_old == row.old_note and new_new == row.new_note:
             continue  # nichts zu tun → Hash bleibt unangetastet

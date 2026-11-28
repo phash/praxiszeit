@@ -252,7 +252,8 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
     - ``time_entry_audit_logs``: ``old_note``/``new_note`` → NULL, ``row_hash``
       neu berechnet (#121). Die Zeilen bleiben — Datum/Uhrzeit/Pause und "wer
       hat wann was geaendert" sind der §16-relevante Teil, der Freitext nicht,
-      und er traegt E-Mail-Adressen + Benutzernamen im Klartext.
+      und er traegt E-Mail-Adressen + Benutzernamen im Klartext. Ausnahme:
+      ``audit_rows_purged``-Vermerke behalten ihre Notiz (Kettenglieder, B-1).
     - ``tenants``: name → "[gelöscht]", slug → ``anon-<tenant_id>`` (#435;
       der Slug wird aus dem Praxisnamen abgeleitet und ist unique — der
       On-Prem-Default-Mandant ``slug == "default"`` bleibt ausgenommen, siehe
@@ -442,6 +443,12 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
         (TimeEntryAuditLog.old_note.isnot(None))
         | (TimeEntryAuditLog.new_note.isnot(None)),
     ).all():
+        # B-1 (Review): ``audit_rows_purged``-Vermerke behalten ihre Notiz — sie
+        # traegt nur Kettenglieder, Zeilenzahl und (pseudonyme) User-IDs, und
+        # ``verify_tenant`` erklaert die Luecken allein aus ihr. Geleert meldete
+        # die taegliche Pruefung den Mandanten dauerhaft als manipuliert.
+        if row.action == audit_chain_service.PURGE_ACTION:
+            continue
         audit_chain_service.set_notes(db, row, None, None)
 
     tenant.name = "[gelöscht]"
