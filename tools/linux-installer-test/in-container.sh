@@ -131,10 +131,18 @@ make_legacy
 rm -rf /usr/local/pz-canary; mkdir -m 755 /usr/local/pz-canary; echo original > /usr/local/pz-canary/datei
 rm -rf "$I/bin/python"
 runuser -u praxiszeit -- ln -s /usr/local/pz-canary "$I/bin/python"
+# Altlast in der (bis 1.26.0 dienstkonto-eigenen) Wurzel: waere bei einem
+# root-Aufruf sys.path[0] -> muss beiseitegelegt werden
+runuser -u praxiszeit -- sh -c "echo 'raise SystemExit(99)' > '$I/json.py'"
 # SSL aktiv, Zertifikat fehlt -> der Update-Lauf erzeugt es (als Dienstkonto)
 sed -i 's|^# ssl_cert = ""|ssl_cert = "config/ssl/cert.pem"|' "$I/config/praxiszeit.conf"
 run_installer_tty /tmp/answers-update.txt; rc=$?
 check "Update endet mit 0 (rc=$rc)" [ "$rc" = 0 ]
+check "Altlast json.py nicht mehr in der Wurzel" [ ! -e "$I/json.py" ]
+check "Altlast in root-eigener Quarantaene 700" \
+    [ "$(stat -c '%U %a' "$I"/.quarantaene-*)" = "root 700" ]
+check "Altlast liegt unveraendert in der Quarantaene" \
+    [ -f "$(echo "$I"/.quarantaene-*/installordner/json.py)" ]
 check "Installer lief an einem Terminal" grep -q "^pg_ctl-tty" /tmp/pgcalls.txt
 check "alte PG-Binaries ohne steuerndes Terminal und ohne Terminal-FDs" \
     sh -c '! grep "^pg_ctl-tty" /tmp/pgcalls.txt | grep -qv "tty_nr=0 fd0=- fd1=- fd2=-"'

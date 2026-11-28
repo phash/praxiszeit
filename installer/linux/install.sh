@@ -439,6 +439,46 @@ refuse_service_symlinks "${INSTALL_DIR}"
 mkdir -p "${INSTALL_DIR}"
 chown -h root:root "${INSTALL_DIR}"
 chmod 755 "${INSTALL_DIR}"
+
+# SR-01/SR-02-Review: was das Dienstkonto bis 1.26.0 in seiner damaligen Wurzel
+# angelegt hat (z. B. json.py, shlex/), bliebe sonst liegen — und INSTALL_DIR
+# steht bei einem root-Aufruf `sudo .../python3 .../praxiszeit-server.py ...`
+# als sys.path[0] VOR der Standardbibliothek (die Importe laufen, bevor das
+# Programm den root-Aufruf ablehnt). Daher nur die Positivliste behalten; alles
+# andere wird beiseitegelegt (rename, folgt keinem Link; nichts wird geloescht)
+# in einen root-eigenen Ordner .quarantaene-XXXXXX (0700, kein gueltiger
+# Modulname). Die Wurzel gehoert ab hier root -> das Dienstkonto kann dort
+# nichts mehr anlegen oder umbenennen, kein Wettlauf.
+QUARANTINE_DIR=""
+quarantine() {  # $1 = Pfad, $2 = Unterordner je Herkunft
+    if [ -z "${QUARANTINE_DIR:-}" ]; then
+        QUARANTINE_DIR="$(mktemp -d "${INSTALL_DIR}/.quarantaene-XXXXXX")"
+        chmod 700 "${QUARANTINE_DIR}"
+    fi
+    mkdir -p "${QUARANTINE_DIR}/$2"
+    warn "Sicherheitspruefung: beiseitegelegt $1 -> ${QUARANTINE_DIR}/$2/"
+    mv "$1" "${QUARANTINE_DIR}/$2/"
+}
+quarantine_foreign_top_level() {
+    # Erst vollstaendig auflisten, dann verschieben.
+    local entries=() e name
+    while IFS= read -r -d '' e; do entries+=("$e"); done \
+        < <(find "${INSTALL_DIR}" -mindepth 1 -maxdepth 1 -print0)
+    for e in ${entries[@]+"${entries[@]}"}; do
+        name="${e##*/}"
+        case "$name" in
+            # bin/app/praxiszeit-server.py werden unten ersetzt; data/config/logs
+            # prueft refuse_service_symlinks (Link -> Abbruch)
+            bin|app|praxiszeit-server.py|data|config|logs) continue ;;
+            .quarantaene-*)
+                # nur eine echte, root-eigene Quarantaene eines frueheren Laufs
+                if [ -n "$(find "$e" -prune -type d -user root)" ]; then continue; fi ;;
+        esac
+        quarantine "$e" installordner
+    done
+}
+quarantine_foreign_top_level
+
 refuse_service_symlinks "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs" "${INSTALL_DIR}/config" \
     "${INSTALL_DIR}/data/db" "${INSTALL_DIR}/data/backups" "${INSTALL_DIR}/data/run" \
     "${INSTALL_DIR}/data/.pg-upgrade-restore" "${INSTALL_DIR}/config/ssl" \

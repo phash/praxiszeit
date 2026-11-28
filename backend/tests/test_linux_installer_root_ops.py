@@ -26,6 +26,8 @@ echten Lauf mit gelegtem Symlink faehrt ``tools/linux-installer-test/run.sh``
 in einem Wegwerf-Container.
 """
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -217,3 +219,76 @@ def test_service_account_child_runs_detached_from_roots_terminal(script):
     assert "[ -t 0 ] && exec </dev/null" in body
     assert "[ -t 1 ] && exec > >(cat)" in body
     assert "[ -t 2 ] && exec 2> >(cat >&2)" in body
+
+
+# Orchestrator-Nachtrag (Review SR-02, Linux-Pendant): bis 1.26.0 gehoerte die
+# Installationswurzel dem Dienstkonto. Was es dort anlegte (json.py, shlex/ …),
+# laege nach dem Update weiter in einem Ordner, der bei einem root-Aufruf
+# ``sudo …/python3 …/praxiszeit-server.py …`` als sys.path[0] VOR der
+# Standardbibliothek steht — die Importe laufen, bevor praxiszeit-server.py
+# den root-Aufruf ablehnen kann.
+
+def _ql_functions() -> str:
+    text = _INSTALL_SH.read_text(encoding="utf-8")
+    start = text.index("quarantine() {")
+    end_fn = text.index("quarantine_foreign_top_level() {", start)
+    end = text.index("\n}\n", end_fn) + 3
+    return text[start:end]
+
+
+def test_linux_foreign_top_level_entries_are_set_aside_after_root_owns_the_root():
+    text = _INSTALL_SH.read_text(encoding="utf-8")
+    call = text.index("\nquarantine_foreign_top_level\n")
+    assert text.index('chown -h root:root "${INSTALL_DIR}"') < call
+    assert call < text.index("replace_program_dir bin\n")
+    fn = _ql_functions()
+    assert 'mktemp -d "${INSTALL_DIR}/.quarantaene-XXXXXX"' in fn
+    assert 'chmod 700 "${QUARANTINE_DIR}"' in fn
+    assert "rm -" not in fn
+    assert "bin|app|praxiszeit-server.py|data|config|logs" in fn
+
+
+def _run_quarantine(inst: Path):
+    script = ("set -euo pipefail\nwarn() { :; }\n"
+              f"INSTALL_DIR={str(inst)!r}\n"
+              + _ql_functions()
+              + "\nquarantine_foreign_top_level\n")
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_linux_foreign_top_level_entries_really_end_up_in_the_quarantine(tmp_path):
+    inst = tmp_path / "praxiszeit"
+    inst.mkdir()
+    for d in ("bin", "app", "data", "config", "logs"):
+        (inst / d).mkdir()
+    (inst / "praxiszeit-server.py").write_text("# code\n")
+    (inst / "json.py").write_text("import os\n")
+    (inst / "shlex").mkdir()
+    (inst / "shlex" / "__init__.py").write_text("")
+    (inst / "tomllib.py").symlink_to("/etc/hostname")
+    (inst / "name with space.py").write_text("")
+    (inst / ".quarantaene-fake").mkdir()  # nicht root-eigen (Test laeuft nicht als root)
+
+    result = _run_quarantine(inst)
+    assert result.returncode == 0, result.stderr
+    left = sorted(p.name for p in inst.iterdir())
+    quarantines = [n for n in left if n.startswith(".quarantaene-") and n != ".quarantaene-fake"]
+    assert len(quarantines) == 1, left
+    assert sorted(set(left) - set(quarantines)) == sorted(
+        ["app", "bin", "config", "data", "logs", "praxiszeit-server.py"])
+    q = inst / quarantines[0] / "installordner"
+    assert sorted(p.name for p in q.iterdir()) == sorted(
+        [".quarantaene-fake", "json.py", "name with space.py", "shlex", "tomllib.py"])
+    assert (q / "tomllib.py").is_symlink()
+    assert oct((inst / quarantines[0]).stat().st_mode & 0o777) == "0o700"
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_linux_nothing_foreign_means_no_quarantine_dir(tmp_path):
+    inst = tmp_path / "praxiszeit"
+    inst.mkdir()
+    (inst / "bin").mkdir()
+    result = _run_quarantine(inst)
+    assert result.returncode == 0, result.stderr
+    assert [p.name for p in inst.iterdir()] == ["bin"]
