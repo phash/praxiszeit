@@ -659,6 +659,7 @@ class TestReceivesCompanyClosuresWiring:
             "work_days_per_week": 5,
             "password": "VerwaltungPass2025!",
             "role": "admin",
+            "current_password": "AdminPass2025!",  # EXT-01: Rueckfrage der Verwaltung
             "receives_company_closures": False,
         })
         assert resp.status_code == 201, resp.text

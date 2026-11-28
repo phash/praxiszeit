@@ -415,7 +415,7 @@ class TestAccountEvents:
         r = c.post("/api/admin/users", json={
             "username": "neueradmin", "password": "SicheresPasswort2026", "first_name": "N",
             "last_name": "A", "role": "admin", "weekly_hours": 40, "vacation_days": 30,
-            "work_days_per_week": 5})
+            "work_days_per_week": 5, "current_password": ADMIN_PW})
         assert r.status_code in (200, 201), r.text
         rows = _events(db, se.EVENT_USER_CREATED)
         assert len(rows) == 1

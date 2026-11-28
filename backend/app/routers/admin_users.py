@@ -1375,9 +1375,32 @@ def _parse_user_create_body(raw) -> UserCreate:
         raise HTTPException(status_code=422, detail=detail) from None
 
 
+ADMIN_STEPUP_REQUIRED_DETAIL = (
+    "Bitte zur Bestätigung Ihr eigenes Passwort eingeben (Feld „Ihr Passwort“)."
+)
+
+
+def _require_admin_stepup(db: Session, request: Optional[Request], current_user: User,
+                          current_password: Optional[str], purpose: str) -> None:
+    """EXT-01 (Audit 2026-11-28): Passwort-Rueckfrage der HANDELNDEN Verwaltung,
+    bevor ein Weg zu einem fremden oder neuen Verwaltungszugang freigegeben wird
+    (Passwort setzen, Admin anlegen, zur Verwaltung befoerdern) — dieselbe
+    Pruefung wie 2FA-Ruecksetzen und Sicherungs-Download (S1-06,
+    ``auth.confirm_current_password``: eigenes Budget je Konto, 429 + Sitzungs-
+    ende nach dem Limit). Fehlt das Feld → 422 (Schema-Fehler, nicht als
+    Fehlversuch gezaehlt); falsch → 400 (nie 401 — der Client hielte es fuer
+    eine abgelaufene Sitzung). Das Feld landet nie in Antwort, Log oder
+    Protokoll: ``confirm_current_password`` protokolliert nur ``purpose``."""
+    from app.routers.auth import confirm_current_password
+    if not current_password:
+        raise HTTPException(status_code=422, detail=ADMIN_STEPUP_REQUIRED_DETAIL)
+    confirm_current_password(db, request, current_user, current_password, purpose=purpose)
+
+
 @router.post("/users", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED)
 def create_user(
     user_data: Annotated[Any, Body()],
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
@@ -1389,6 +1412,11 @@ def create_user(
     user_data = _parse_user_create_body(user_data)
     if user_data.legacy_window_fields_sent:
         raise HTTPException(status_code=400, detail=LEGACY_WINDOW_FIELDS_DETAIL)
+    # EXT-01: ein zweites Admin-Konto ist der bequemste dauerhafte Zugang —
+    # nur mit Passwort-Rueckfrage, vor jedem Lesen/Schreiben.
+    if user_data.role == UserRole.ADMIN:
+        _require_admin_stepup(db, request, current_user, user_data.current_password,
+                              purpose="Admin-Konto anlegen")
     # F-026: usernames are unique per (tenant_id, username) — scope the
     # uniqueness probe to the caller's tenant so the same username can exist in
     # different tenants, and so the check does not silently depend on RLS.
@@ -1485,6 +1513,7 @@ def create_user(
 def update_user(
     user_id: str,
     user_data: UserUpdate,
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin)
 ):
@@ -1605,6 +1634,13 @@ def update_user(
         if (role_changed and old_role == UserRole.ADMIN and user.is_active
                 and not any(aid != user.id for aid in admin_ids)):
             raise HTTPException(status_code=400, detail=LAST_ADMIN_DETAIL)
+        # EXT-01: Befoerderung zur Verwaltung nur mit Passwort-Rueckfrage —
+        # entschieden am Stand NACH der Sperre (#491 API-2: eine parallele
+        # Herabstufung darf die Rueckfrage nicht aushebeln). Noch ist nichts
+        # geschrieben; scheitert die Rueckfrage, bleibt das Konto unveraendert.
+        if role_changed and update_data['role'] == UserRole.ADMIN:
+            _require_admin_stepup(db, request, current_user, user_data.current_password,
+                                  purpose="Zur Verwaltung befördern")
     # #290: did this update turn closure participation ON? Then enrol below.
     closures_enabled = (
         update_data.get('receives_company_closures') is True
@@ -1665,6 +1701,7 @@ def update_user(
 def set_password(
     user_id: str,
     body: AdminSetPassword,
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
@@ -1682,6 +1719,10 @@ def set_password(
             detail="Das eigene Passwort bitte unter „Profil → Passwort ändern“ "
                    "ändern (mit dem bisherigen Passwort).",
         )
+    # EXT-01: ein fremdes Passwort setzen heisst das Konto uebernehmen (auch
+    # das einer zweiten Verwaltungsperson) — nur mit Passwort-Rueckfrage.
+    _require_admin_stepup(db, request, current_user, body.current_password,
+                          purpose="Passwort setzen")
 
     user.password_hash = auth_service.hash_password(body.password)
     user.token_version += 1  # Invalidate all existing tokens

@@ -257,7 +257,8 @@ class TestAdminSetOwnPassword:
         old_hash = test_admin.password_hash
         c = _client_as(db, test_admin, admin=True)
         r = c.post(f"/api/admin/users/{test_admin.id}/set-password",
-                   json={"password": "Neues" + "Kennwort1"})
+                   json={"password": "Neues" + "Kennwort1",
+                         "current_password": "adminpassword123"})
         assert r.status_code == 400
         assert "Passwort ändern" in r.json()["detail"]
         db.refresh(test_admin)
@@ -266,7 +267,8 @@ class TestAdminSetOwnPassword:
     def test_admin_can_still_set_foreign_password(self, db, test_admin, test_user):
         c = _client_as(db, test_admin, admin=True)
         r = c.post(f"/api/admin/users/{test_user.id}/set-password",
-                   json={"password": "Neues" + "Kennwort1"})
+                   json={"password": "Neues" + "Kennwort1",
+                         "current_password": "adminpassword123"})
         assert r.status_code == 200, r.text
 
 

@@ -36,6 +36,7 @@ from tests.test_endpoints import test_app
 
 # Aus Teilen gebaut, damit die Sicherheits-Scanner kein Zugangspaar sehen.
 NEW_PW = "Neues" + "Kennwort1"
+ADMIN_PW = "adminpassword123"  # noqa: S105 — conftest-Fixture test_admin (EXT-01)
 
 
 def _make_user(db, username, role=UserRole.EMPLOYEE, is_active=True, tenant_id=DEFAULT_TENANT_ID):
@@ -201,7 +202,8 @@ class TestProtokoll:
         assert rows[0].actor == f"user:{test_admin.id}"
 
     def test_rollenwechsel_wird_protokolliert(self, db, test_admin, test_user, client_as):
-        client_as(test_admin).put(f"/api/admin/users/{test_user.id}", json={"role": "admin"})
+        client_as(test_admin).put(f"/api/admin/users/{test_user.id}",
+                                  json={"role": "admin", "current_password": ADMIN_PW})
         rows = _events(db, EVENT_USER_ROLE_CHANGED)
         assert len(rows) == 1
         assert rows[0].subject_user_id == test_user.id
@@ -213,7 +215,8 @@ class TestProtokoll:
 
     def test_fremdes_passwort_setzen_wird_protokolliert(self, db, test_admin, test_user, client_as):
         r = client_as(test_admin).post(
-            f"/api/admin/users/{test_user.id}/set-password", json={"password": NEW_PW},
+            f"/api/admin/users/{test_user.id}/set-password",
+            json={"password": NEW_PW, "current_password": ADMIN_PW},
         )
         assert r.status_code == 200, r.text
         rows = _events(db, EVENT_ADMIN_SET_PASSWORD)

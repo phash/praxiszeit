@@ -1406,6 +1406,17 @@ def test_no_router_locks_user_rows_directly():
 # ---------------------------------------------------------------------------
 
 ACCOUNT_ACTOR_ID = uuid.UUID("ccccccc1-0000-4000-8000-000000000491")
+# EXT-01: die Befoerderung zur Verwaltung verlangt die Passwort-Rueckfrage der
+# handelnden Person — die Testverwaltung braucht dafuer ein echtes Passwort.
+_ACTOR_PW = "Verwaltung" + "Kennwort1"
+
+
+def _actor_pw_hash() -> str:
+    from app.services import auth_service
+    return auth_service.hash_password(_ACTOR_PW)
+
+
+_ACTOR_PW_HASH = _actor_pw_hash()
 
 
 @pytest.fixture
@@ -1429,8 +1440,9 @@ def account_event_state(admin_engine):
                            first_name, last_name, role, weekly_hours,
                            vacation_days, work_days_per_week, is_active)
         VALUES (:id, :tid, 'concurrency_test_actor491', 'actor491@test.local',
-                'not-real', 'A', 'Test', 'ADMIN', 40, 30, 5, true)
-    """), {"id": str(ACCOUNT_ACTOR_ID), "tid": str(TENANT_ID)})
+                :pw, 'A', 'Test', 'ADMIN', 40, 30, 5, true)
+    """), {"id": str(ACCOUNT_ACTOR_ID), "tid": str(TENANT_ID),
+           "pw": _ACTOR_PW_HASH})
     conn.close()
     yield
     _wipe()
@@ -1552,9 +1564,13 @@ def _run_role_call(results: list, role: str):
     try:
         set_tenant_context(session, TENANT_ID)
         actor = session.query(User).filter(User.id == ACCOUNT_ACTOR_ID).first()
+        from starlette.requests import Request
+        fake_request = Request({"type": "http", "method": "PUT", "path": "/",
+                                "headers": [], "client": ("127.0.0.1", 0)})
         admin_users_router.update_user(
-            user_id=str(USER_ID), user_data=UserUpdate(role=role),
-            db=session, current_user=actor,
+            user_id=str(USER_ID),
+            user_data=UserUpdate(role=role, current_password=_ACTOR_PW),
+            request=fake_request, db=session, current_user=actor,
         )
         results.append(("ok",))
     except HTTPException as e:
