@@ -359,3 +359,123 @@ def test_chmod_of_the_config_does_not_follow_a_swapped_link():
 def test_install_sh_is_valid_bash():
     result = subprocess.run(["bash", "-n", str(_INSTALL_SH)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+# --- 5. Review PR #590 F05: launchd-Benutzerdomaene + Nachpruefung ---------------
+# Ein vom Dienstkonto selbst angelegter launchd-Job (launchctl submit/bootstrap
+# user/<uid>, KeepAlive) gehoert launchd (PID 1), nicht dem Dienstkonto: pkill
+# beendet nur seine Prozesse, launchd startet ihn ~10 s spaeter neu — mitten in
+# den pfadbasierten root-Schritten (Gruppen-Migration, chmod der conf,
+# Quarantaene). Daher die Domaenen user/<uid> und gui/<uid> abbauen und nach den
+# Dateischritten erneut pruefen.
+
+def _function(name: str) -> str:
+    text = _INSTALL_SH.read_text(encoding="utf-8")
+    start = text.index(f"\n{name}() {{\n") + 1
+    end = text.index("\n}\n", start) + 3
+    return text[start:end]
+
+
+def _stop_script(pgrep_hits: int, log: Path) -> str:
+    """Stoppt das Dienstkonto mit Attrappen fuer launchctl/pkill/pgrep/crontab/id
+    (Shell-Funktionen gehen vor PATH). ``pgrep_hits`` = wie oft pgrep noch einen
+    Prozess meldet; < 0 = immer."""
+    return ("set -euo pipefail\n"
+            f"LOG={str(log)!r}\n"
+            "error() { echo \"ERR $*\" >> \"$LOG\"; }\n"
+            "sleep() { :; }\n"
+            "id() { echo 287; }\n"
+            "launchctl() { echo \"launchctl $*\" >> \"$LOG\"; return 3; }\n"
+            "crontab() { echo \"crontab $*\" >> \"$LOG\"; return 1; }\n"
+            "pkill() { echo \"pkill $*\" >> \"$LOG\"; }\n"
+            f"HITS={pgrep_hits}\n"
+            "pgrep() { echo \"pgrep $*\" >> \"$LOG\";\n"
+            "  if [ \"$HITS\" -eq 0 ]; then return 1; fi\n"
+            "  if [ \"$HITS\" -gt 0 ]; then HITS=$((HITS-1)); fi; return 0; }\n"
+            + _function("bootout_service_account_domains")
+            + _function("assert_no_service_account_processes")
+            + _function("stop_service_account_processes")
+            + "stop_service_account_processes\necho DONE >> \"$LOG\"\n")
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_launchd_user_domains_are_booted_out_before_and_after_the_kill(tmp_path):
+    log = tmp_path / "log"
+    result = subprocess.run(["bash", "-c", _stop_script(2, log)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr  # launchctl-Fehler (keine Domaene) toleriert
+    lines = log.read_text().splitlines()
+    assert lines[-1] == "DONE"
+    boot = [i for i, l in enumerate(lines) if l.startswith("launchctl bootout")]
+    assert {lines[i] for i in boot} == {"launchctl bootout user/287",
+                                        "launchctl bootout gui/287"}
+    first_kill = next(i for i, l in enumerate(lines) if l.startswith("pkill"))
+    last_kill = max(i for i, l in enumerate(lines) if l.startswith("pkill"))
+    # vor dem ersten pkill beide Domaenen ab, nach dem letzten noch einmal
+    # (ein Prozess kann zwischen bootout und pkill einen Job neu anlegen)
+    assert sum(1 for i in boot if i < first_kill) == 2
+    assert sum(1 for i in boot if i > last_kill) == 2
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_stop_aborts_when_service_processes_keep_running(tmp_path):
+    log = tmp_path / "log"
+    result = subprocess.run(["bash", "-c", _stop_script(-1, log)],
+                            capture_output=True, text=True)
+    assert result.returncode == 1
+    text = log.read_text()
+    assert "DONE" not in text
+    assert "ERR Sicherheitsabbruch: Prozesse des Dienstkontos _praxiszeit" in text
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_process_check_aborts_on_a_restarted_process(tmp_path):
+    log = tmp_path / "log"
+    script = ("set -euo pipefail\n"
+              f"LOG={str(log)!r}\n"
+              "error() { echo \"ERR $*\" >> \"$LOG\"; }\n"
+              "pgrep() { return 0; }\n"
+              + _function("assert_no_service_account_processes")
+              + "assert_no_service_account_processes 'nach den Dateischritten'\n"
+              "echo DONE >> \"$LOG\"\n")
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    assert result.returncode == 1
+    text = log.read_text()
+    assert "DONE" not in text
+    assert "nach den Dateischritten" in text
+
+
+def test_service_processes_are_checked_again_after_the_path_steps():
+    code = _code()
+    call = "\nassert_no_service_account_processes 'nach den Dateischritten'\n"
+    recheck = _pos(code, call)
+    # nach allen pfadbasierten root-Schritten in Ordnern des Dienstkontos ...
+    assert recheck > _pos(code, "-exec chgrp -h _praxiszeit {} +")
+    assert recheck > _pos(code, "\nquarantine_root_owned_logs\n")
+    assert recheck > _pos(code, "-exec chmod -h 600 {} +")
+    assert recheck > _pos(code, 'mv -f "${CONF_TMP}" "${INSTALL_DIR}/config/praxiszeit.conf"')
+    assert recheck > _pos(code, 'chown -h _praxiszeit:_praxiszeit "${LAUNCHD_LOG_DIR}/${f}"')
+    # ... und bevor der Dienst (als _praxiszeit) wieder startet
+    assert recheck < _pos(code, "\nlaunchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist\n")
+    # der Stopp selbst laeuft vor dem ersten Schreiben
+    assert _pos(code, "\n    stop_service_account_processes\n") < _pos(code, 'chown root:wheel "${INSTALL_DIR}"')
+
+
+# --- 6. Review PR #590 F02: Quarantaene am Ende nennen ---------------------------
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_quarantine_dir_of_this_run_is_reported_at_the_end(tmp_path):
+    fn = _function("report_quarantine")
+    for qdir, expect in (("/usr/local/praxiszeit/.quarantaene-AbC123", True), ("", False)):
+        script = ("set -euo pipefail\nwarn() { echo \"WARN $*\"; }\n"
+                  f"QUARANTINE_DIR={qdir!r}\n" + fn + "report_quarantine\n")
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        if expect:
+            assert "WARN" in result.stdout
+            assert qdir in result.stdout
+        else:
+            assert result.stdout == ""
+    code = _code() + "\n"
+    call = _pos(code, "\nreport_quarantine\n")
+    assert call > _pos(code, 'echo "  Logs:     ${INSTALL_DIR}/logs/"')

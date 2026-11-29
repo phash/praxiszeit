@@ -258,7 +258,22 @@ fi
 # SIGTERM = geordnetes Herunterfahren), nach 10 s hart.
 # PraxisZeit nutzt kein cron; eine crontab des Dienstkontos (vom Dienst selbst
 # angelegt) koennte sonst waehrenddessen neue Prozesse starten.
-if id -u _praxiszeit >/dev/null 2>&1; then
+# Review PR #590 (F05): ein Job, den das Dienstkonto selbst in seiner launchd-
+# Domaene angelegt hat (launchctl submit / bootstrap user/<uid>, KeepAlive),
+# gehoert launchd (PID 1), nicht dem Dienstkonto — pkill beendet nur seine
+# Prozesse, launchd startet ihn ~10 s spaeter neu, mitten in den pfadbasierten
+# Schritten unten. Daher beide Domaenen abbauen: vor dem Beenden und noch
+# einmal, wenn kein Prozess mehr lebt (dazwischen koennte einer einen Job neu
+# angelegt haben). Fehlt die Domaene (Normalfall: Konto ohne Anmeldung),
+# meldet launchctl einen Fehler — das ist kein Abbruchgrund.
+bootout_service_account_domains() {
+    local uid
+    uid="$(id -u _praxiszeit)" || return 0
+    launchctl bootout "user/${uid}" >/dev/null 2>&1 || true
+    launchctl bootout "gui/${uid}" >/dev/null 2>&1 || true
+}
+stop_service_account_processes() {
+    bootout_service_account_domains
     crontab -u _praxiszeit -r 2>/dev/null || true
     pkill -TERM -u _praxiszeit 2>/dev/null || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -273,12 +288,23 @@ if id -u _praxiszeit >/dev/null 2>&1; then
         pkill -KILL -u _praxiszeit 2>/dev/null || true
         sleep 1
     done
+    bootout_service_account_domains
+    assert_no_service_account_processes "vor den Dateischritten"
+}
+# $1 = Zeitpunkt (fuer die Meldung). Bricht ab, solange ein Prozess des
+# Dienstkontos laeuft.
+assert_no_service_account_processes() {
     if pgrep -u _praxiszeit >/dev/null 2>&1; then
-        error "Sicherheitsabbruch: Prozesse des Dienstkontos _praxiszeit laufen weiter:"
+        error "Sicherheitsabbruch: Prozesse des Dienstkontos _praxiszeit laufen weiter ($1):"
         pgrep -l -u _praxiszeit >&2 || true
-        error "  Bitte beenden (sudo pkill -KILL -u _praxiszeit) und den Installer erneut starten."
+        error "  Bitte beenden (sudo pkill -KILL -u _praxiszeit), eigene launchd-Jobs des"
+        error "  Kontos pruefen (sudo launchctl print user/\$(id -u _praxiszeit)) und den"
+        error "  Installer erneut starten."
         exit 1
     fi
+}
+if id -u _praxiszeit >/dev/null 2>&1; then
+    stop_service_account_processes
 fi
 
 # --- Dateien kopieren ---
@@ -310,6 +336,17 @@ quarantine() {  # $1 = Pfad, $2 = Unterordner je Herkunft (keine Namenskollision
     mkdir -p "${QUARANTINE_DIR}/$2"
     warn "Sicherheitspruefung: beiseitegelegt $1 -> ${QUARANTINE_DIR}/$2/"
     mv "$1" "${QUARANTINE_DIR}/$2/"
+}
+# Review PR #590 (F02): am Ende noch einmal nennen, damit ein beiseitegelegter
+# Eintrag (z. B. eine eigene Sicherung config.bak-* in INSTALL_DIR) auffindbar
+# bleibt. Nur ein in DIESEM Lauf angelegter Ordner (QUARANTINE_DIR startet leer).
+report_quarantine() {
+    if [ -n "${QUARANTINE_DIR:-}" ]; then
+        echo ""
+        warn "Beiseitegelegt (Sicherheitspruefung, nichts geloescht): ${QUARANTINE_DIR}"
+        echo "            Nur root lesbar. Inhalt pruefen (sudo ls -la \"${QUARANTINE_DIR}\"),"
+        echo "            Benoetigtes zurueckholen; danach kann der Ordner weg."
+    fi
 }
 quarantine_foreign_top_level() {
     # Erst vollstaendig auflisten, dann verschieben (die Quarantaene entsteht
@@ -518,6 +555,13 @@ for f in stdout.log stderr.log backup.log; do
     chmod 600 "${LAUNCHD_LOG_DIR}/${f}"
 done
 
+# Review PR #590 (F05): die pfadbasierten root-Schritte (Gruppen-Migration,
+# chmod der conf, Quarantaene, launchd-Protokolle) sind nur sicher, solange
+# kein Prozess des Dienstkontos Eintraege austauschen kann. Lief zwischendurch
+# doch wieder einer (z. B. ein neu gestarteter launchd-Job), hier abbrechen —
+# bevor der Dienst neu startet und Nachweise verwischt.
+assert_no_service_account_processes 'nach den Dateischritten'
+
 # --- launchd Service ---
 
 info "Installiere launchd Service..."
@@ -640,3 +684,4 @@ echo "  Stoppen:  sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.ser
 echo "  Logs:     ${INSTALL_DIR}/logs/"
 echo "            launchd-Ausgaben: ${LAUNCHD_LOG_DIR}/"
 echo ""
+report_quarantine
