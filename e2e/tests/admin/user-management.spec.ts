@@ -439,8 +439,10 @@ test.describe('Admin User Management', () => {
     // Employee versucht eine Abwesenheit HEUTE (vor first_work_day) einzutragen
     await employeePage.goto('/absences');
     await employeePage.getByRole('button', { name: 'Abwesenheit eintragen' }).click();
-    const today = new Date().toISOString().split('T')[0];
-    await employeePage.locator('input[type="date"]').first().fill(today);
+    // Werktag (heute oder der nächste): an Wochenenden/Feiertagen schickt das
+    // Formular nichts ab und der erwartete Fehler bliebe aus.
+    const day = weekdayFromNow(0);
+    await employeePage.locator('input[type="date"]').first().fill(day);
     await employeePage.getByRole('button', { name: 'Speichern' }).click();
 
     // Fehler-Feedback prüfen – toast.error() rendert als [role="alert"]
@@ -468,8 +470,10 @@ test.describe('Admin User Management', () => {
     // Employee versucht eine Abwesenheit HEUTE (nach last_work_day) einzutragen
     await employeePage.goto('/absences');
     await employeePage.getByRole('button', { name: 'Abwesenheit eintragen' }).click();
-    const today = new Date().toISOString().split('T')[0];
-    await employeePage.locator('input[type="date"]').first().fill(today);
+    // Werktag (heute oder der nächste): an Wochenenden/Feiertagen schickt das
+    // Formular nichts ab und der erwartete Fehler bliebe aus.
+    const day = weekdayFromNow(0);
+    await employeePage.locator('input[type="date"]').first().fill(day);
     await employeePage.getByRole('button', { name: 'Speichern' }).click();
 
     // Fehler-Feedback prüfen – toast.error() rendert als [role="alert"]
