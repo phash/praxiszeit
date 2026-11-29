@@ -22,6 +22,10 @@ import DecimalInput from '../../../components/DecimalInput';
 import type { User } from '../../../types/user';
 import type { WeekBlocks } from '../../../types/workBlocks';
 
+// Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
+// `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
+const ADMIN_STEPUP_REQUIRED_DETAIL = 'Bitte zur Bestätigung Ihr eigenes Passwort eingeben (Feld „Ihr Passwort“).';
+
 interface UserFormProps {
   editUser: User | null;
   onSaved: () => void;
@@ -423,6 +427,16 @@ export default function UserForm({
       onSaved();
       return true;
     } catch (error: any) {
+      // PR-590-Review F18: Der Server entscheidet nach der Sperre, ob die Rolle
+      // wirklich ZU „Administrator“ wechselt (z. B. hat eine zweite Verwaltung
+      // die Person inzwischen herabgestuft). Verlangt er die Rückfrage, die das
+      // Formular nicht erwartet hat, den Dialog öffnen statt eines Toasts, der
+      // auf ein unsichtbares Feld verweist.
+      if (!currentPassword && error?.response?.status === 422
+          && error?.response?.data?.detail === ADMIN_STEPUP_REQUIRED_DETAIL) {
+        setAdminStepUpOpen(true);
+        return false;
+      }
       toast.error(getErrorMessage(error, 'Fehler beim Speichern'));
       return false;
     } finally {
