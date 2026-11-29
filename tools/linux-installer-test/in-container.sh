@@ -41,6 +41,8 @@ sed 's/@@VERSION@@/0.0.0-test/' /test/install.sh > "$PKG/install.sh"
 printf '#!/bin/sh\necho "postgres (PostgreSQL) 18.6"\n' > "$PKG/bin/postgresql/bin/postgres"
 printf '#!/bin/sh\necho "neues Paket-Python"\n' > "$PKG/bin/python/bin/python3"
 : > "$PKG/bin/postgresql/lib/libxml2.so.2"
+# Symlinks im Paket (wie die echten PG-/Python-Libs) muessen Links bleiben (F04)
+ln -s libxml2.so.2 "$PKG/bin/postgresql/lib/libxml2.so"
 echo "# neu" > "$PKG/app/backend/app/main.py"
 echo "# neu" > "$PKG/praxiszeit-server.py"
 chmod 755 "$PKG/install.sh" "$PKG/bin/postgresql/bin/postgres" "$PKG/bin/python/bin/python3"
@@ -110,6 +112,8 @@ done
 check "praxiszeit.conf 600" [ "$(stat -c %a $I/config/praxiszeit.conf)" = 600 ]
 check "data/logs 750" [ "$(stat -c %a $I/data) $(stat -c %a $I/logs)" = "750 750" ]
 check "keine Staging-Reste" [ -z "$(ls -A $I | grep '^\.')" ]
+check "Paket-Symlink bleibt Link" [ "$(readlink "$I/bin/postgresql/lib/libxml2.so")" = libxml2.so.2 ]
+check "keine Quarantaene-Meldung ohne Quarantaene" sh -c '! grep -q "Beiseitegelegte Dateien" /tmp/out.txt'
 
 # --- Szenario 2: Update, Dienstkonto hat data/backups -> /etc/... gelegt -------
 echo "=== Szenario 2: Update mit Symlink data/backups -> /etc/pz-canary-dir"
@@ -166,6 +170,54 @@ check "alter Cluster beiseitegelegt" sh -c "ls -d $I/data/db.pg16-* >/dev/null"
 check "SSL-Schluessel als Dienstkonto erzeugt, 600" \
     [ "$(owner $I/config/ssl/key.pem) $(stat -c %a $I/config/ssl/key.pem)" = "praxiszeit:praxiszeit 600" ]
 check "Dienst wieder gestartet" [ "$(cat /tmp/svc-state)" = active ]
+
+# --- Szenario 4: Update, root-eigene logs/praxiszeit.log + Stage-Rest ----------
+echo "=== Szenario 4: Update mit root-eigener logs/praxiszeit.log, Stage-Rest, SELinux-Stubs"
+make_legacy
+echo "von root rotiert" > "$I/logs/praxiszeit.log"     # root:root 0644
+runuser -u praxiszeit -- sh -c "echo dienst > '$I/logs/praxiszeit.log.1'"
+mkdir -p "$I/.bin.new.AbC123/python"; echo rest > "$I/.bin.new.AbC123/python/x"   # root-eigen
+# SELinux "aktiv": restorecon muss nach dem Tausch auf bin/app/praxiszeit-server.py laufen
+printf '#!/bin/sh
+exit 0
+' > /usr/local/bin/selinuxenabled
+printf '#!/bin/sh
+echo "restorecon $*" >> /tmp/restorecon.txt
+' > /usr/local/bin/restorecon
+chmod 755 /usr/local/bin/selinuxenabled /usr/local/bin/restorecon; rm -f /tmp/restorecon.txt
+run_installer /tmp/answers-update.txt; rc=$?
+rm -f /usr/local/bin/selinuxenabled /usr/local/bin/restorecon
+check "Update endet mit 0 (rc=$rc)" [ "$rc" = 0 ]
+check "root-eigene praxiszeit.log nicht mehr in logs/" [ ! -e "$I/logs/praxiszeit.log" ]
+check "Dienstkonto-Log bleibt in logs/" [ "$(owner "$I/logs/praxiszeit.log.1")" = "praxiszeit:praxiszeit" ]
+check "logs/ selbst bleibt, gehoert praxiszeit" [ "$(owner "$I/logs")" = "praxiszeit:praxiszeit" ]
+check "root-eigene praxiszeit.log liegt unveraendert in der Quarantaene" \
+    grep -q "von root rotiert" "$(echo "$I"/.quarantaene-*/logs/praxiszeit.log)"
+check "Stage-Rest geloescht, nicht in der Quarantaene" \
+    sh -c "[ ! -e '$I/.bin.new.AbC123' ] && ! ls -d '$I'/.quarantaene-*/installordner/.bin.new.* >/dev/null 2>&1"
+check "keine weiteren Punkt-Eintraege ausser der Quarantaene" \
+    [ -z "$(ls -A $I | grep '^\.' | grep -v '^\.quarantaene-')" ]
+check "Abschluss nennt den Quarantaene-Ordner" \
+    sh -c "grep -A6 'Beiseitegelegte Dateien' /tmp/out.txt | grep -qF \"\$(echo $I/.quarantaene-*)\""
+check "restorecon auf bin, app, praxiszeit-server.py" \
+    grep -qx "restorecon -RF $I/bin $I/app $I/praxiszeit-server.py" /tmp/restorecon.txt
+check "Paket-Symlink bleibt Link" [ -L "$I/bin/postgresql/lib/libxml2.so" ]
+check "Dienst wieder gestartet" [ "$(cat /tmp/svc-state)" = active ]
+
+# --- Szenario 5: Paket im Installationsverzeichnis entpackt ---------------------
+echo "=== Szenario 5: Paket unter $I -> Abbruch vor Quarantaene und Dienststopp"
+make_legacy
+runuser -u praxiszeit -- sh -c "echo x > '$I/json.py'"
+cp -a "$PKG" "$I/praxiszeit-neu"
+timeout 180 bash "$I/praxiszeit-neu/install.sh" < /tmp/answers-update.txt > /tmp/out.txt 2>&1; rc=$?
+sed 's/^/    | /' /tmp/out.txt | tail -8
+check "Installer bricht ab (rc=$rc)" [ "$rc" != 0 ]
+check "Meldung: ausserhalb entpacken" grep -q "ausserhalb des Installationsverzeichnisses" /tmp/out.txt
+check "Dienst wurde nicht gestoppt" [ "$(cat /tmp/svc-state)" = active ]
+check "Paket nicht in die Quarantaene verschoben" [ -f "$I/praxiszeit-neu/install.sh" ]
+check "keine Quarantaene angelegt" sh -c "! ls -d $I/.quarantaene-* >/dev/null 2>&1"
+check "Wurzel unveraendert (gehoert weiter praxiszeit)" [ "$(owner $I)" = "praxiszeit:praxiszeit" ]
+check "kein Dump/Upgrade begonnen" [ ! -e /tmp/pgcalls.txt ]
 
 echo ""
 if [ "$FAILS" = 0 ]; then echo "ALLE PRUEFUNGEN BESTANDEN"; else echo "${FAILS} PRUEFUNG(EN) FEHLGESCHLAGEN"; fi

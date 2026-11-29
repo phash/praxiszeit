@@ -80,8 +80,24 @@ refuse_service_symlinks() {
 # was systemctl im Trap zurueckliefert (sonst wuerde ein erfolgreicher Neustart
 # den echten Fehler-Exitcode ueberschreiben und den Abbruch verschleiern).
 SERVICE_WAS_RUNNING=0
+# PR #590 Review (F02): eine in diesem Lauf angelegte Quarantaene nicht nur als
+# WARN-Zeile mitten im Lauf nennen, sondern am Ende deutlich (auch bei Abbruch).
+QUARANTINE_DIR=""
+report_quarantine() {
+    [ -n "${QUARANTINE_DIR:-}" ] || return 0
+    echo ""
+    echo "=============================================="
+    echo -e "  ${YELLOW}Beiseitegelegte Dateien${NC}"
+    echo "=============================================="
+    echo "  Der Installer hat Eintraege, die nicht zu PraxisZeit gehoeren oder"
+    echo "  root gehoerten, beiseitegelegt (diese Eintraege wurden nicht geloescht):"
+    echo "    ${QUARANTINE_DIR}"
+    echo "  Bitte pruefen; nicht mehr benoetigte Dateien dort von Hand entfernen."
+    echo ""
+}
 _restart_on_abort() {
     local rc=$?
+    report_quarantine
     if [ "$rc" -ne 0 ] && [ "${SERVICE_WAS_RUNNING:-0}" = "1" ]; then
         error "Installation abgebrochen — Dienst wurde fuer das Update gestoppt und wird jetzt automatisch wieder gestartet..."
         if systemctl start "${SERVICE_NAME}" 2>/dev/null; then
@@ -426,6 +442,23 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+# PR #590 Review (F06): ein im Installationsverzeichnis entpacktes Paket wuerde
+# gleich in die Quarantaene verschoben (oder liegt unter data/, das dem
+# Dienstkonto gehoert -> root fuehrte von ihm veraenderbare Dateien aus). Darum
+# VOR jeder Aenderung (Benutzer, Quarantaene, Dienststopp) abbrechen.
+refuse_package_inside_install_dir() {
+    local pkg inst
+    pkg="$(readlink -f "${SCRIPT_DIR}")"
+    inst="$(readlink -m "${INSTALL_DIR}")"
+    case "${pkg}/" in
+        "${inst}/"*)
+            error "Das Paket liegt im Installationsverzeichnis (${pkg})."
+            error "Bitte das Paket ausserhalb des Installationsverzeichnisses entpacken (z. B. /root oder /tmp) und dort starten."
+            exit 1 ;;
+    esac
+}
+refuse_package_inside_install_dir
+
 info "Erstelle System-Benutzer '${SERVICE_USER}'..."
 if ! id "${SERVICE_USER}" &>/dev/null; then
     useradd --system --home-dir "${INSTALL_DIR}" --shell /usr/sbin/nologin "${SERVICE_USER}"
@@ -449,7 +482,6 @@ chmod 755 "${INSTALL_DIR}"
 # in einen root-eigenen Ordner .quarantaene-XXXXXX (0700, kein gueltiger
 # Modulname). Die Wurzel gehoert ab hier root -> das Dienstkonto kann dort
 # nichts mehr anlegen oder umbenennen, kein Wettlauf.
-QUARANTINE_DIR=""
 quarantine() {  # $1 = Pfad, $2 = Unterordner je Herkunft
     if [ -z "${QUARANTINE_DIR:-}" ]; then
         QUARANTINE_DIR="$(mktemp -d "${INSTALL_DIR}/.quarantaene-XXXXXX")"
@@ -470,6 +502,12 @@ quarantine_foreign_top_level() {
             # bin/app/praxiszeit-server.py werden unten ersetzt; data/config/logs
             # prueft refuse_service_symlinks (Link -> Abbruch)
             bin|app|praxiszeit-server.py|data|config|logs) continue ;;
+            .bin.new.*|.app.new.*|.bin.old.*|.app.old.*)
+                # F15: root-eigener Rest eines abgebrochenen frueheren Laufs
+                # (replace_program_dir) -> loeschen statt hunderte MB in die
+                # Quarantaene; rm -rf folgt keinen Links. Nicht root-eigen ->
+                # unten in die Quarantaene.
+                if [ -n "$(find "$e" -prune -type d -user root)" ]; then rm -rf "$e"; continue; fi ;;
             .quarantaene-*)
                 # nur eine echte, root-eigene Quarantaene eines frueheren Laufs
                 if [ -n "$(find "$e" -prune -type d -user root)" ]; then continue; fi ;;
@@ -497,6 +535,25 @@ for d in data logs config; do
     chown -h "${SERVICE_USER}:${SERVICE_USER}" "${target}"
 done
 as_service mkdir -p "${INSTALL_DIR}/data/db" "${INSTALL_DIR}/data/backups" "${INSTALL_DIR}/config/ssl"
+
+# PR #590 Review (F03): bis 1.26.0 reparierte `chown -R` bei jedem Update eine
+# von einem root-Aufruf (reset-admin-password, restore) angelegte oder rotierte
+# logs/praxiszeit.log. Ohne das scheitert der Dienst beim Import am
+# RotatingFileHandler (PermissionError) -> Neustartschleife -> failed. Wie macOS:
+# root-eigene Eintraege direkt in logs/ beiseitelegen (rename, folgt keinem
+# Link), nie chown (folgt Links, trifft Hardlinks). logs/ selbst bleibt; der
+# Dienst legt die Datei beim Start neu an. logs ist oben geprueft (kein Link
+# des Dienstkontos); ein Link von root wird aufgeloest.
+quarantine_root_owned_logs() {
+    local entries=() e logs_dir
+    logs_dir="$(readlink -f "${INSTALL_DIR}/logs")"
+    while IFS= read -r -d '' e; do entries+=("$e"); done \
+        < <(find "${logs_dir}" -mindepth 1 -maxdepth 1 -user root -print0)
+    for e in ${entries[@]+"${entries[@]}"}; do
+        quarantine "$e" logs
+    done
+}
+quarantine_root_owned_logs
 
 # Issue #217: Bei einer Re-Installation/Update ueber eine noch LAUFENDE Instanz
 # sind die gebuendelten Binaries (postgres, python3.13) gemappt -> "Text file
@@ -601,21 +658,32 @@ info "Kopiere Anwendungsdateien..."
 # uebereignet und gegen den alten getauscht. rm -rf folgt keinen Links. Der
 # Dienst braucht dort keine Schreibrechte (ProtectSystem=strict, ReadWritePaths
 # nur data/logs/config; Python legt ohne Schreibrecht still kein __pycache__ an).
-if [ "$(readlink -f "${SCRIPT_DIR}")" = "$(readlink -f "${INSTALL_DIR}")" ]; then
-    error "Der Installer laeuft aus dem Installationsverzeichnis selbst — bitte das entpackte Paket verwenden."; exit 1
-fi
 replace_program_dir() {
     local name="$1" stage
     if [ ! -d "${SCRIPT_DIR}/${name}" ]; then
         error "Paket unvollstaendig: ${SCRIPT_DIR}/${name} fehlt — Abbruch."; exit 1
     fi
     stage=$(mktemp -d "${INSTALL_DIR}/.${name}.new.XXXXXX")
-    cp -a "${SCRIPT_DIR}/${name}/." "${stage}/"
+    # F04: NICHT `cp -a` — das uebernaehme den SELinux-Kontext des entpackten
+    # Pakets (admin_home_t/user_home_t aus /root bzw. /home); unter enforcing
+    # darf systemd (init_t) bin/python/bin/python3 dann nicht ausfuehren
+    # (203/EXEC). Symlinks des Pakets (bin/python, PG-lib) bleiben Links (-P),
+    # Rechte und Zeitstempel bleiben; Eigentuemer setzt chown unten.
+    cp -R -P --preserve=mode,timestamps,links --no-preserve=context "${SCRIPT_DIR}/${name}/." "${stage}/"
     chown -R -P root:root "${stage}"
     chmod -R go-w "${stage}"
     chmod 755 "${stage}"
-    rm -rf "${INSTALL_DIR:?}/${name}"
+    # F15: tauschen ohne Fenster, in dem bin/ fehlt (erst loeschen, dann mv liess
+    # bei einem Abbruch dazwischen ein System ohne bin/ zurueck): alt per rename
+    # beiseite, neu per rename hinein, erst dann alt loeschen. Bleibt ein Rest
+    # (.bin.old.*/.bin.new.*) liegen, raeumt ihn der naechste Lauf weg.
+    local old=""
+    if [ -e "${INSTALL_DIR}/${name}" ] || [ -L "${INSTALL_DIR}/${name}" ]; then
+        old=$(mktemp -d "${INSTALL_DIR}/.${name}.old.XXXXXX")
+        mv "${INSTALL_DIR}/${name}" "${old}/"
+    fi
     mv "${stage}" "${INSTALL_DIR}/${name}"
+    if [ -n "${old}" ]; then rm -rf "${old:?}"; fi
 }
 replace_program_dir bin
 replace_program_dir app
@@ -624,6 +692,14 @@ if [ -f "${SCRIPT_DIR}/praxiszeit-server.py" ]; then
     cp "${SCRIPT_DIR}/praxiszeit-server.py" "${INSTALL_DIR}/praxiszeit-server.py"
     chown -h root:root "${INSTALL_DIR}/praxiszeit-server.py"
     chmod 644 "${INSTALL_DIR}/praxiszeit-server.py"
+fi
+# F04: Programmteile mit dem Standardkontext des Zielorts versehen (SELinux).
+if command -v restorecon >/dev/null 2>&1 && command -v selinuxenabled >/dev/null 2>&1 \
+        && selinuxenabled; then
+    _rc_paths=("${INSTALL_DIR}/bin" "${INSTALL_DIR}/app")
+    [ -e "${INSTALL_DIR}/praxiszeit-server.py" ] && _rc_paths+=("${INSTALL_DIR}/praxiszeit-server.py")
+    restorecon -RF "${_rc_paths[@]}" \
+        || warn "restorecon fehlgeschlagen — startet der Dienst nicht (203/EXEC), bitte 'restorecon -RF ${INSTALL_DIR}' ausfuehren."
 fi
 
 # --- Generate SECRET_KEY ---

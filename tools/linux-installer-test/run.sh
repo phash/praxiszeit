@@ -15,6 +15,13 @@
 #     das Linkziel bleibt unangetastet.
 #     Der Lauf haengt an einem Terminal (script); die alten PG-Binaries laufen
 #     ohne steuerndes Terminal und ohne Terminal-FDs (TIOCSTI, SR-01-Review).
+#   4 Update mit root-eigener logs/praxiszeit.log (frueherer root-Aufruf) und
+#     root-eigenem Stage-Rest .bin.new.*: das Log landet in der Quarantaene (nie
+#     chown), der Stage-Rest wird geloescht, der Abschluss nennt den
+#     Quarantaene-Ordner; mit SELinux-Stubs laeuft restorecon auf bin/app/
+#     praxiszeit-server.py (PR #590 Review F02/F03/F04/F15).
+#   5 Paket unter /opt/praxiszeit entpackt: Abbruch vor Quarantaene und
+#     Dienststopp (F06).
 # Ohne Argument wird das Skript aus dem Repo geprueft; mit dem Pfad einer
 # aelteren Fassung (z. B. `git show v1.26.0:installer/linux/install.sh > /tmp/old.sh`)
 # zeigt Szenario 2 den alten Fehler (Exit != 0 des Testlaufs).

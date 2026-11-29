@@ -58,6 +58,48 @@ refuse_service_symlinks() {
     done
 }
 
+# PR #590 Review (F02): eine in diesem Lauf angelegte Quarantaene am Ende
+# deutlich nennen (EXIT-Trap: auch bei Abbruch).
+QUARANTINE_DIR=""
+report_quarantine() {
+    [ -n "${QUARANTINE_DIR:-}" ] || return 0
+    echo ""
+    echo "=============================================="
+    echo -e "  ${YELLOW}Beiseitegelegte Dateien${NC}"
+    echo "=============================================="
+    echo "  Der Installer hat Eintraege, die nicht zu PraxisZeit gehoeren oder"
+    echo "  root gehoerten, beiseitegelegt (diese Eintraege wurden nicht geloescht):"
+    echo "    ${QUARANTINE_DIR}"
+    echo "  Bitte pruefen; nicht mehr benoetigte Dateien dort von Hand entfernen."
+    echo ""
+}
+trap report_quarantine EXIT
+
+# PR #590 Review (F06): liegt der Repo-Checkout im Installationsverzeichnis,
+# wuerde er gleich in die Quarantaene verschoben (oder root kopierte aus einem
+# Baum, den das Dienstkonto veraendern kann) -> vor jeder Aenderung abbrechen.
+refuse_package_inside_install_dir() {
+    local pkg inst
+    pkg="$(readlink -f "${REPO_DIR}")"
+    inst="$(readlink -m "${INSTALL_DIR}")"
+    case "${pkg}/" in
+        "${inst}/"*)
+            error "Der Repo-Checkout liegt im Installationsverzeichnis (${pkg})."
+            error "Bitte das Repo ausserhalb des Installationsverzeichnisses ablegen oder ein anderes Installationsverzeichnis angeben."
+            exit 1 ;;
+    esac
+    # Die Quarantaene unten verschiebt alles, was nicht zu PraxisZeit gehoert —
+    # ein versehentlich genanntes fremdes Verzeichnis (z. B. /opt) waere sonst
+    # ausgeraeumt. Nicht leer und ohne jedes Kennzeichen einer Installation ->
+    # Abbruch.
+    if [ -d "${INSTALL_DIR}" ] && [ -n "$(ls -A "${INSTALL_DIR}")" ] \
+            && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config" ] \
+            && [ ! -e "${INSTALL_DIR}/venv" ]; then
+        error "${INSTALL_DIR} ist nicht leer und keine PraxisZeit-Installation — Abbruch."
+        exit 1
+    fi
+}
+
 echo ""
 echo "=============================================="
 echo "  PraxisZeit Local Installer v${VERSION}"
@@ -111,6 +153,8 @@ fi
 
 # --- Verzeichnisstruktur ---
 
+refuse_package_inside_install_dir
+
 info "Erstelle System-Benutzer '${SERVICE_USER}'..."
 if ! id "${SERVICE_USER}" &>/dev/null; then
     useradd --system --home-dir "${INSTALL_DIR}" --shell /usr/sbin/nologin "${SERVICE_USER}"
@@ -121,6 +165,38 @@ refuse_service_symlinks "${INSTALL_DIR}"
 mkdir -p "${INSTALL_DIR}"
 chown -h root:root "${INSTALL_DIR}"
 chmod 755 "${INSTALL_DIR}"
+
+# PR #590 Review (F14), wie install.sh: bis 1.26.0 gehoerte die Wurzel dem
+# Dienstkonto; was es dort anlegte (json.py, shlex/ …), stuende bei einem
+# root-Aufruf von start.sh/praxiszeit-server.py als sys.path[0] vor der
+# Standardbibliothek. Nur die Positivliste bleibt, der Rest wird beiseitegelegt
+# (rename, folgt keinem Link, nichts wird geloescht) in einen root-eigenen
+# Ordner .quarantaene-XXXXXX (0700). Die Wurzel gehoert ab hier root.
+quarantine() {  # $1 = Pfad, $2 = Unterordner je Herkunft
+    if [ -z "${QUARANTINE_DIR:-}" ]; then
+        QUARANTINE_DIR="$(mktemp -d "${INSTALL_DIR}/.quarantaene-XXXXXX")"
+        chmod 700 "${QUARANTINE_DIR}"
+    fi
+    mkdir -p "${QUARANTINE_DIR}/$2"
+    warn "Sicherheitspruefung: beiseitegelegt $1 -> ${QUARANTINE_DIR}/$2/"
+    mv "$1" "${QUARANTINE_DIR}/$2/"
+}
+quarantine_foreign_top_level() {
+    local entries=() e name
+    while IFS= read -r -d '' e; do entries+=("$e"); done \
+        < <(find "${INSTALL_DIR}" -mindepth 1 -maxdepth 1 -print0)
+    for e in ${entries[@]+"${entries[@]}"}; do
+        name="${e##*/}"
+        case "$name" in
+            bin|app|venv|praxiszeit-server.py|start.sh|data|config|logs) continue ;;
+            .quarantaene-*)
+                if [ -n "$(find "$e" -prune -type d -user root)" ]; then continue; fi ;;
+        esac
+        quarantine "$e" installordner
+    done
+}
+quarantine_foreign_top_level
+
 refuse_service_symlinks "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs" "${INSTALL_DIR}/config" \
     "${INSTALL_DIR}/config/praxiszeit.conf"
 for d in data logs config; do
@@ -134,6 +210,20 @@ for d in data logs config; do
     chown -h "${SERVICE_USER}:${SERVICE_USER}" "${target}"
 done
 as_service mkdir -p "${INSTALL_DIR}/data/db" "${INSTALL_DIR}/data/backups" "${INSTALL_DIR}/config/ssl"
+
+# PR #590 Review (F03), wie install.sh: root-eigene Eintraege direkt in logs/
+# (z. B. eine von einem root-Aufruf angelegte praxiszeit.log) liessen den Dienst
+# beim Import scheitern. Beiseitelegen, nie chown.
+quarantine_root_owned_logs() {
+    local entries=() e logs_dir
+    logs_dir="$(readlink -f "${INSTALL_DIR}/logs")"
+    while IFS= read -r -d '' e; do entries+=("$e"); done \
+        < <(find "${logs_dir}" -mindepth 1 -maxdepth 1 -user root -print0)
+    for e in ${entries[@]+"${entries[@]}"}; do
+        quarantine "$e" logs
+    done
+}
+quarantine_root_owned_logs
 chmod 750 "${INSTALL_DIR}/data" "${INSTALL_DIR}/logs"
 
 # --- Python venv statt gebündeltem Python ---
