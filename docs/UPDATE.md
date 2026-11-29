@@ -259,7 +259,8 @@ sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 \
     /opt/praxiszeit/praxiszeit-server.py backup
 sudo ls /opt/praxiszeit/data/backups/                  # der neue Dump liegt hier (data/ ist chmod 750)
 sudo systemctl stop praxiszeit
-sudo cp -a /opt/praxiszeit/config /opt/praxiszeit/config.bak-$(date +%F)   # config/ ist nur fürs Dienstkonto lesbar
+sudo cp -a /opt/praxiszeit/config /root/praxiszeit-config.bak-$(date +%F)   # außerhalb der Installationswurzel (siehe unten);
+                                                        # config/ ist nur fürs Dienstkonto lesbar
 
 # 2. Neues Tarball flach in einen Ordner entpacken + Installer erneut ausführen
 mkdir -p praxiszeit-<neu>
@@ -271,6 +272,18 @@ sudo ./install.sh                                       # erkennt die bestehende
 # 3. Dienst läuft danach wieder; Status prüfen
 sudo systemctl status praxiszeit
 ```
+
+**Ab dem Sicherheitsaudit 2026-11-28 (SR-01):** Der Installer bricht mit
+„Sicherheitsabbruch: … ist ein symbolischer Link, der nicht root gehoert“ ab,
+wenn unter `data/` oder `config/` ein Link liegt, der nicht `root` gehört.
+Frühere Installer haben auch selbst angelegte Links (z. B. `data/backups` oder
+`data/db` auf eine andere Platte) per `chown -R` dem Dienstkonto übertragen.
+Wer so etwas eingerichtet hat, gibt den Link vor dem Update an root zurück:
+`sudo chown -h root:root /opt/praxiszeit/data/backups` (Pfad anpassen). Ein
+Link, den Sie nicht kennen, gehört entfernt und geprüft, wer ihn angelegt hat.
+Kommandos von `praxiszeit-server.py` (`backup`, `restore`,
+`reset-admin-password`) laufen nur noch als Dienstkonto (`sudo -u praxiszeit …`);
+als root brechen sie mit der kopierfertigen Zeile ab.
 
 ### macOS
 
@@ -285,7 +298,7 @@ sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 \
     /usr/local/praxiszeit/praxiszeit-server.py backup
 ls /usr/local/praxiszeit/data/backups/
 sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo cp -a /usr/local/praxiszeit/config /usr/local/praxiszeit/config.bak-$(date +%F)
+sudo cp -a /usr/local/praxiszeit/config /var/root/praxiszeit-config.bak-$(date +%F)   # außerhalb der Installationswurzel
 
 # 2. Neues Paket flach in einen Ordner entpacken + Installer erneut ausführen
 mkdir -p praxiszeit-<neu>
@@ -298,11 +311,42 @@ sudo ./install.sh                                       # erkennt die bestehende
 sudo launchctl list | grep de.praxiszeit
 ```
 
-> Der Installer legt Verzeichnisse mit `mkdir -p` an (löscht nichts), übernimmt
-> eine vorhandene `license.key` und lässt ein bereits initialisiertes
+> Der Installer legt `data/`, `config/` und `logs/` mit `mkdir -p` an (dort
+> löscht er nichts), übernimmt eine vorhandene `license.key` und lässt ein bereits initialisiertes
 > PostgreSQL-Datenverzeichnis unangetastet. **`config/` niemals vorher löschen**
 > — dort liegen `.secret-key` und `.db-credentials` (sonst Session-/DB-Verlust,
 > siehe „Disaster Recovery" in [INSTALL-NATIVE.md](INSTALL-NATIVE.md)).
+>
+> **Ab dem Sicherheitsaudit 2026-11-28 (SR-01/SR-02):** `bin/`, `app/` und
+> `praxiszeit-server.py` werden **vollständig ersetzt** — eigene Dateien darin
+> gehen verloren. Alle anderen Einträge direkt in der Installationswurzel
+> (außer `data/`, `config/`, `logs/`) legt der Installer in einen Ordner
+> `.quarantaene-XXXXXX` in der Wurzel beiseite (nur für root lesbar, Unterordner
+> `installordner/`). Die Installer (Linux und macOS) legen zusätzlich root-eigene
+> Einträge direkt in `logs/`, etwa ein von einem root-Aufruf (`reset-admin-password`,
+> `restore`) angelegtes oder rotiertes `praxiszeit.log`, im Unterordner `logs/`
+> beiseite; der Dienst legt die Protokolldatei beim Start neu an. Gelöscht wird
+> dabei nichts — außer root-eigenen Resten eines abgebrochenen früheren
+> Installerlaufs (`.bin.new.*`, `.app.new.*`, `.bin.old.*`, `.app.old.*`), die der
+> Linux-Installer entfernt; jeder beiseitegelegte Eintrag
+> (Datei oder ganzer Ordner) meldet eine Zeile
+> „Sicherheitspruefung: beiseitegelegt … -> …“. Gemeint sind Reste, die das
+> Dienstkonto früher in seiner Wurzel anlegen konnte (z. B. eine `json.py`, die
+> ein root-Aufruf von `praxiszeit-server.py` statt der Standardbibliothek
+> geladen hätte) — aber auch eigene Sicherungen wie ein früheres
+> `config.bak-<datum>` oder ein `app.neu-<datum>` aus einem Rollback landen dort.
+> Deshalb Sicherungen nie in der Installationswurzel ablegen. Prüfen und
+> aufräumen:
+>
+> ```bash
+> sudo ls -laR /opt/praxiszeit/.quarantaene-*          # macOS: /usr/local/praxiszeit/…
+> # Unbekannte Dateien (v. a. *.py oder Ordner mit Modulnamen) ansehen, bevor Sie sie löschen —
+> # das Dienstkonto hätte sie nicht anlegen sollen. Eigene Sicherungen herausholen, dann:
+> sudo rm -rf /opt/praxiszeit/.quarantaene-XXXXXX      # den konkreten Ordnernamen einsetzen
+> ```
+>
+> Spätere Läufe lassen eine root-eigene `.quarantaene-*` stehen; der Installer
+> räumt sie nie selbst weg.
 
 ### Windows
 
@@ -449,8 +493,8 @@ sudo mv /usr/local/praxiszeit/app /usr/local/praxiszeit/app.neu-$(date +%F)
 # danach das alte Paket wie unter „Native → macOS“ installieren (lädt den Dienst am Ende)
 ```
 
-**Warum `app/` beiseite:** Der Installer ersetzt `app/` nicht, er kopiert das neue
-Paket nur darüber (er „löscht nichts“, siehe oben). Ohne diesen Schritt blieben die
+**Warum `app/` beiseite:** Die Installer bis 1.26.0 ersetzen `app/` nicht, sie
+kopieren das Paket nur darüber. Ohne diesen Schritt blieben die
 Migrationsdateien der neueren Version in `app/backend/alembic/versions` liegen; schon
 der erste Start der alten Version fände sie und höbe die Datenbank gleich wieder auf
 den neuen Stand – mit Programmcode, der dieses Schema nicht kennt. Beim Rückweg von
@@ -458,7 +502,10 @@ den neuen Stand – mit Programmcode, der dieses Schema nicht kennt. Beim Rückw
 weg, und **die alte Version startet nicht mehr** (sie fragt diese Spalten ab:
 „column users.scheduled_start_monday does not exist“). `restore` erinnert daran, wenn
 das Backup älter ist als die installierte Version. Den beiseitegelegten Ordner nach
-erfolgreichem Rollback löschen.
+erfolgreichem Rollback löschen. Ist das Ziel eine Version mit dem Installer ab dem
+Sicherheitsaudit 2026-11-28, ersetzt er `bin/` und `app/` vollständig; der
+`mv`-Schritt schadet dann nicht, und den übrigen Ordner `app.neu-<datum>` legt er
+selbst nach `.quarantaene-*/installordner/` beiseite (siehe oben) — dort löschen.
 
 Den Dienst zwischen `restore` und dem alten Paket **nicht** starten: die noch
 installierte neue Version höbe das Backup beim Start wieder auf ihren Stand.

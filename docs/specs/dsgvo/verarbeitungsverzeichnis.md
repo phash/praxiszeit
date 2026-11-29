@@ -118,11 +118,13 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
    - Name → „Gelöschter Benutzer"
    - Benutzername → `deleted_<UUID-Präfix>`
    - E-Mail → leer
-   - Abwesenheitsdaten werden gelöscht
+   - Abwesenheitsdaten bleiben (Typ, Stunden — sie tragen Saldo und Urlaubskonto der Aufbewahrungsjahre); Notiz und eigener Abwesenheitsgrund werden geleert (Sicherheitsaudit 2026-11-28, B-2)
+   - Freitexte von Änderungs-/Urlaubsanträgen, Vertragshistorie und Änderungsprotokoll werden geleert, die Zeilen bleiben
    - Zeiterfassungsdaten bleiben (ArbZG-Pflicht), aber ohne Personenbezug
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht
    - Audit-Log-Eintrag bleibt als Nachweis erhalten
+   - Verwaltungspersonen (Sicherheitsaudit 2026-11-28, B-1): Protokollzeilen über mandantenweite Vorgänge und Zugriffe auf Gesundheitsdaten (Art.-9-Nachweis) tragen die handelnde Verwaltung; die Endlöschung ist erst 730 Tage nach dem jüngsten solchen Vorgang und nach der Deaktivierung möglich. Vermerke über frühere Endlöschungen, entfernte Protokollzeilen oder das Neusetzen des Kettenendes werden nie gelöscht — ausgenommen der Vermerk des nächtlichen Aufbewahrungs-Purges über die eigenen Zeilen der Person: er geht bei ihrer Endlöschung mit, seine Kettenglieder übernimmt der Vermerk dieser Endlöschung. Eine Person mit solchen Vermerken wird nur anonymisiert (HTTP 409 mit Hinweis). Die Anonymisierung leert die Notizen dieser Vermerke nicht (sie ersetzt nur Benutzername/E-Mail), weil die Integritätsprüfung die erklärten Kettenglieder aus ihnen liest; Zeilen, die nur den Zugriff einer Verwaltung auf die Daten der Person belegen, verzögern deren Endlöschung nicht.
 
 ---
 

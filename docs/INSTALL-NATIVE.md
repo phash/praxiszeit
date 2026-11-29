@@ -117,12 +117,14 @@ sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
 # Stoppen
 sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
 
-# Logs
-cat /usr/local/praxiszeit/logs/stdout.log
+# Logs (launchd-Ausgaben stdout.log/stderr.log/backup.log liegen root-eigen unter /Library/Logs/PraxisZeit)
+cat /Library/Logs/PraxisZeit/stdout.log
 tail -f /usr/local/praxiszeit/logs/praxiszeit.log
 ```
 
 **Standardpfad:** `/usr/local/praxiszeit/`
+
+Seit dem Sicherheitsaudit 2026-11-28 gehören das Installationsverzeichnis selbst, `bin/`, `app/` und `praxiszeit-server.py` `root:wheel`; nur `data/`, `logs/` und `config/` gehören dem Dienstkonto `_praxiszeit`. Der Installer spiegelt `bin/` und `app/` bei jedem Update frisch aus dem Paket. Fremde Einträge im Installationsverzeichnis (und root-eigene Dateien in `logs/`, z. B. von einem `sudo`-Aufruf rotiert) legt er in einen Ordner `.quarantaene-XXXXXX` daneben (nur root lesbar) — nichts wird gelöscht; nach Durchsicht kann der Ordner weg.
 
 Deinstallation (beide launchd-Jobs entladen — Server **und** Backup-Timer):
 ```bash
@@ -430,10 +432,10 @@ praxiszeit-X.Y.Z-SHA256SUMS.txt
 | PostgreSQL startet nicht | Logs pruefen: `logs/postgresql-startup.log` und das PostgreSQL-Log des Tages (`logs/postgresql-<Wochentag>.log`, z. B. `postgresql-Mon.log`). **Windows:** Bei einem gescheiterten Start schreibt PraxisZeit Rückgabe und Ausgabe von `net start`, den Dienstzustand (`sc queryex PraxisZeit-PostgreSQL`) und die PostgreSQL-Einträge der letzten 10 Minuten aus dem Windows-Ereignisprotokoll (Anwendung) nach `logs\service-stderr.log`. Selbst abfragen: `wevtutil qe Application /q:"*[System[Provider[@Name='PostgreSQL']]]" /c:20 /rd:true /f:text`. Ein `postgresql-startup.log.old` ist ein veraltetes Startlog, das PraxisZeit einmalig beiseitegelegt hat |
 | Windows: Dienst startet in einer Schleife neu, im Log HTTP 400 bei der Startprüfung | `[server] allowed_hosts` prüfen: Namen exakt so eintragen, wie die Praxis-PCs PraxisZeit aufrufen (klein, ohne Port). `localhost` und `127.0.0.1` ergänzt PraxisZeit selbst |
 | Windows: `backup.bat` meldet „Keine Leserechte … bitte als Administrator ausfuehren“ | Rechtsklick → „Als Administrator ausführen“ bzw. eine Eingabeaufforderung als Administrator öffnen |
-| Backend startet nicht | Linux: `journalctl -u praxiszeit -n 50` / Windows: `logs\service-stderr.log` / macOS: `logs/stderr.log` |
+| Backend startet nicht | Linux: `journalctl -u praxiszeit -n 50` / Windows: `logs\service-stderr.log` / macOS: `/Library/Logs/PraxisZeit/stderr.log` |
 | Port belegt | Anderen Port in `praxiszeit.conf` setzen |
 | Windows: „Port 5432 ist von einem anderen PostgreSQL belegt“ (Dienst bleibt gestoppt) | Ein fremder PostgreSQL belegt den Port. In `config\praxiszeit.conf` unter `[database]` einen freien Port eintragen (z. B. `port = 5433`) und den Dienst neu starten. Die Meldung steht in `logs\service-stderr.log` (Ausdruck: „Port {port} ist von einem anderen PostgreSQL belegt“) |
-| Keine Berechtigung | Linux: `sudo chown -R praxiszeit:praxiszeit /opt/praxiszeit` |
+| Keine Berechtigung | Linux: zuerst den Installer des installierten Pakets erneut ausführen (`sudo ./install.sh`, Update-Modus) — er setzt die Eigentümer der Ordner `data/`, `logs/` und `config/` selbst richtig (nicht die der Dateien darin) und legt root-eigene Dateien direkt in `logs/` (z. B. `praxiszeit.log` nach einem root-Aufruf von `reset-admin-password` oder `restore`) in `.quarantaene-*/logs/` beiseite; der Dienst legt die Datei neu an (siehe [UPDATE.md](UPDATE.md)). Fehlen danach noch Rechte an Dateien darin: `sudo find /opt/praxiszeit/data /opt/praxiszeit/logs /opt/praxiszeit/config ! -type l \( -type d -o -links 1 \) -exec chown -h praxiszeit:praxiszeit {} +`. Kein `chown -R`: es übereignet auch symbolische Links (das nächste Update bricht dann ab, s. u.) und Dateien mit mehreren harten Links (womöglich eine Systemdatei); der `find`-Befehl lässt beides aus. Ist einer der drei Ordner selbst ein Link, denselben Befehl auf `"$(readlink -f /opt/praxiszeit/data)"` anwenden; der Link bleibt root. Dateien mit mehreren harten Links (`sudo find … -type f -links +1`) erst prüfen. Nur diese drei Ordner gehören dem Dienstkonto; das Installationsverzeichnis selbst, `bin/`, `app/` und `praxiszeit-server.py` gehören seit dem Sicherheitsaudit 2026-11-28 `root` (nicht zurückändern, der Installer setzt es bei jedem Update wieder). Meldet der Installer „Sicherheitsabbruch: … ist ein symbolischer Link, der nicht root gehoert“: den Link selbst angelegt → `sudo chown -h root:root <link>`, sonst entfernen und prüfen, wer ihn angelegt hat |
 | Migration fehlgeschlagen | Process Manager manuell starten, Fehlerausgabe lesen |
 | Windows: setup.bat schlaegt fehl | Als Administrator ausfuehren. Meldet es „Python-Abhaengigkeiten fehlen im Paket“, ist das Paket unvollstaendig – neu herunterladen und entpacken (eine Internetverbindung braucht das Setup nicht) |
 | Windows: „Setup gesperrt – im Installationsordner liegen Dateien, die nicht zu PraxisZeit gehoeren“ | Die darueber aufgelisteten Eintraege entfernen und `setup.bat` erneut ausfuehren, oder PraxisZeit in einen neuen, leeren Ordner entpacken. Gesperrt wird bei Dateien unter `bin\` oder `app\`, die nicht zum Paket gehoeren, bei Verknuepfungen (Junction, symbolischer Link), Dateien mit mehreren harten Links, Namen, die mit Leerzeichen oder Punkt enden, und bei Dateien in `data\db` oder `config`, die weder einem Administrator, SYSTEM noch dem Datenbankdienst gehoeren |
@@ -483,18 +485,18 @@ Wenn ein Backup von `config/.db-credentials` existiert (z.B. aus dem
 naechtlichen `data/backups/`-Verzeichnis oder einem externen Backup):
 
 ```bash
-# Linux
-sudo cp /pfad/zum/backup/.db-credentials /opt/praxiszeit/config/.db-credentials
-sudo chmod 600 /opt/praxiszeit/config/.db-credentials
-sudo chown praxiszeit:praxiszeit /opt/praxiszeit/config/.db-credentials
+# Linux — die Datei als Dienstkonto schreiben, nie per `sudo cp`/`chown` als
+# root: config/ gehoert dem Dienstkonto, und root wuerde einem dort gelegten
+# Link folgen (Sicherheitsaudit 2026-11-28, SR-01)
+sudo cat /pfad/zum/backup/.db-credentials \
+  | sudo -u praxiszeit sh -c 'umask 077; cat > /opt/praxiszeit/config/.db-credentials'
 sudo systemctl start praxiszeit
 ```
 
 ```bash
 # macOS (Dienstkonto _praxiszeit, Ordner /usr/local/praxiszeit, launchd statt systemd)
-sudo cp /pfad/zum/backup/.db-credentials /usr/local/praxiszeit/config/.db-credentials
-sudo chmod 600 /usr/local/praxiszeit/config/.db-credentials
-sudo chown _praxiszeit:_praxiszeit /usr/local/praxiszeit/config/.db-credentials
+sudo cat /pfad/zum/backup/.db-credentials \
+  | sudo -u _praxiszeit sh -c 'umask 077; cat > /usr/local/praxiszeit/config/.db-credentials'
 sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist 2>/dev/null
 sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
 ```

@@ -563,7 +563,7 @@ systemctl list-timers | grep praxiszeit
 # Manuell sofort: sudo systemctl start praxiszeit-backup.service
 ```
 macOS: statt des systemd-Timers ein LaunchDaemon (`de.praxiszeit.backup`, täglich
-03:00, Protokoll in `/usr/local/praxiszeit/logs/backup.log`):
+03:00, Protokoll in `/Library/Logs/PraxisZeit/backup.log`):
 `sudo launchctl list | grep de.praxiszeit.backup`.
 
 Retention erhöhen für ArbZG-Konformität:

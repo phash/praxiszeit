@@ -53,6 +53,53 @@ _MARKER_RE = re.compile(r"Kettenglieder ([0-9,\-]+)")
 # Aktionen, deren Zeilen an einem Zeiteintrag hingen (Altbestand, A2-1).
 _ENTRY_ACTIONS = ("create", "update", "delete")
 
+# Sicherheitsaudit 2026-11-28, B-1: Vermerke. Sie erklaeren Kettenluecken
+# (``audit_rows_purged``) bzw. belegen eine Endloeschung (``dsgvo_purge``,
+# Rechenschaft nach Art. 5 Abs. 2 DSGVO) oder das Neusetzen des Kettenendes.
+# Ihre ``user_id`` ist die HANDELNDE Verwaltung. ``delete_rows`` entfernt sie
+# nie — verschwaende einer, waeren die von ihm erklaerten Glieder unerklaert und
+# die Pruefung meldete dauerhaft ``audit_integrity_failed``.
+DSGVO_PURGE_ACTION = "dsgvo_purge"
+MARKER_ACTIONS = (PURGE_ACTION, DSGVO_PURGE_ACTION, REANCHOR_ACTION)
+# Ausnahme: der Vermerk des naechtlichen Aufbewahrungs-Purges
+# (``lifecycle_service.purge_expired_vacation_audit_logs``) traegt die
+# BETROFFENE Person als ``user_id`` und erklaert nur deren eigene Zeilen. Er
+# darf mit ihr gehen; seine Glieder wandern in den neuen Vermerk.
+RETENTION_SOURCE = "retention"
+
+# B-1: Vorgaenge, die eine Verwaltung mit ihrer EIGENEN ``user_id`` protokolliert
+# (mandantenweite Aenderungen, Art.-9-Nachweise) — Nachweise ueber Dritte, die
+# die Endloeschung der Verwaltung frühestens nach der Frist mitnehmen darf.
+ADMIN_PROCESS_ACTIONS = (
+    "health_export", "health_data_read", "arbzg_superadmin_export",
+    "setting_change", "holiday_change", "reduced_day_change",
+)
+# ``license_startup`` = ``main.LICENSE_AUDIT_SOURCE`` (mandantenweiter
+# Lizenz-Vermerk mit user_id = aelteste aktive Verwaltung; hier als Literal,
+# ``app.main`` laesst sich aus einem Service nicht importieren).
+ADMIN_PROCESS_SOURCES = ("settings", "holidays", "company_closure", REANCHOR_SOURCE,
+                         "license_startup")
+
+
+class ProtectedAuditRows(Exception):
+    """``delete_rows`` sollte einen Vermerk entfernen (B-1)."""
+
+
+def keeps_notes_on_scrub(row) -> bool:
+    """B-1 (Review): Vermerke (auch der Aufbewahrungs-Vermerk) behalten beim
+    Anonymisieren ihre Notizen — nur Fundstellen werden ersetzt, nie geleert.
+    ``verify_tenant`` liest die erklaerten Glieder aus ``new_note`` der
+    ``audit_rows_purged``-Zeile; geleert waere die Kette dauerhaft unerklaert,
+    und ein spaeteres ``delete_rows`` faende nichts zum Weiterreichen."""
+    return row.action in MARKER_ACTIONS
+
+
+def is_protected_marker(row) -> bool:
+    """Vermerk, der nie geloescht werden darf (B-1)."""
+    if row.action not in MARKER_ACTIONS:
+        return False
+    return not (row.action == PURGE_ACTION and row.source == RETENTION_SOURCE)
+
 
 def _is_pg(db: Session) -> bool:
     return db.get_bind().dialect.name == "postgresql"
@@ -254,6 +301,21 @@ def _ranges(seqs) -> str:
     return ",".join(out)
 
 
+def mask_outside_marker(note, mask):
+    """PR-590-Review F01: ``mask`` (Fundstellen-Ersetzung beim Anonymisieren)
+    nur AUSSERHALB von ``Kettenglieder <bereiche>`` anwenden. Ein Benutzername
+    wie ``17``, ``e`` oder ``-`` machte sonst aus ``Kettenglieder 117-130``
+    etwas, das ``parse_marker_seqs`` nicht mehr liest — die erklaerten Glieder
+    stuenden dauerhaft als ``missing_links`` da. Der Teil enthaelt nur Ziffern,
+    nie personenbezogene Angaben."""
+    if not note:
+        return note
+    m = _MARKER_RE.search(note)
+    if not m:
+        return mask(note)
+    return (mask(note[:m.start()]) or "") + m.group(0) + (mask(note[m.end():]) or "")
+
+
 def parse_marker_seqs(note) -> set:
     found = set()
     m = _MARKER_RE.search(note or "")
@@ -269,16 +331,61 @@ def parse_marker_seqs(note) -> set:
     return found
 
 
-def delete_rows(db: Session, rows, *, tenant_id, user_id, changed_by, source: str,
-                reason: str) -> int:
+INVALID_PURGE_MARKER_DETAIL = (
+    "Ein Vermerk über entfernte Protokollzeilen hat eine ungültige Prüfsumme "
+    "(möglicherweise verändert) und wird nicht gelöscht. Bitte zuerst die "
+    "Integritätsprüfung des Änderungsprotokolls ansehen.")
+
+
+def _valid_purge_marker(row) -> bool:
+    return row.hash_version == audit_integrity.CURRENT_HASH_VERSION \
+        and audit_integrity.verify_row(row)
+
+
+def delete_rows(db: Session, rows=None, *, tenant_id, user_id, changed_by, source: str,
+                reason: str, owner_id=None) -> int:
     """Loescht Protokollzeilen legitim: erst versiegeln, dann ueber
     ``pz_audit_delete`` entfernen, dann eine gehashte Vermerk-Zeile anlegen, die
     die entfernten Kettenglieder nennt. ``user_id`` traegt die Vermerk-Zeile
     (betroffene Person bzw. der handelnde Verwalter); ``changed_by`` darf
-    ``None`` sein (Systemlauf). Gibt die Zahl geloeschter Zeilen zurueck."""
-    rows = [r for r in rows if r.tenant_id == tenant_id]  # F-026
-    if not rows:
-        return 0
+    ``None`` sein (Systemlauf). Gibt die Zahl geloeschter Zeilen zurueck.
+
+    ``owner_id`` statt ``rows`` (Endloeschung, PR-590-Review F08): ALLE Zeilen
+    mit ``user_id`` = ``owner_id`` werden erst UNTER der Kettensperre geladen.
+    Ein vorab geladene Liste uebersaehe einen Aufbewahrungs-Vermerk, den der
+    naechtliche Lauf zwischen Laden und Sperre committet — er bliebe stehen und
+    das Loeschen der User-Zeile scheiterte auf PG am Fremdschluessel (500)."""
+    if (rows is None) == (owner_id is None):
+        raise ValueError("delete_rows: genau eines von rows/owner_id angeben")
+    if owner_id is None:
+        rows = [r for r in rows if r.tenant_id == tenant_id]  # F-026
+        if not rows:
+            return 0
+    _lock_chain(db, tenant_id)  # vor jeder Pruefung; seal_chain sperrt erneut (gleiche Transaktion)
+    if owner_id is not None:
+        db.flush()
+        rows = db.query(TimeEntryAuditLog).populate_existing().filter(
+            TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+            TimeEntryAuditLog.user_id == owner_id,
+        ).all()
+        if not rows:
+            return 0
+    if any(is_protected_marker(r) for r in rows):
+        raise ProtectedAuditRows(
+            "Vermerke im Änderungsprotokoll (Endlöschung, entfernte Protokollzeilen, "
+            "Neusetzen des Kettenendes) dürfen nicht gelöscht werden.")
+    # PR-590-Review F09: ein Aufbewahrungs-Vermerk mit ungueltiger Pruefsumme
+    # ist ein Manipulationsbefund. Still mitgeloescht (Grabstein) waere das
+    # Beweisstueck weg und die Pruefung saehe nur noch eine Luecke.
+    if any(r.action == PURGE_ACTION and not _valid_purge_marker(r) for r in rows):
+        raise ProtectedAuditRows(INVALID_PURGE_MARKER_DETAIL)
+    # Ein mitgeloeschter Aufbewahrungs-Vermerk reicht die von ihm erklaerten
+    # Glieder an den neuen Vermerk weiter (Pruefsumme oben geprueft, wie
+    # ``verify_tenant``; ein gefaelschter Vermerk wird nicht reingewaschen).
+    carried: set = set()
+    for r in rows:
+        if r.action == PURGE_ACTION:
+            carried |= parse_marker_seqs(r.new_note)
     seal_chain(db, tenant_id)
     # Kettenglieder aus der DATENBANK lesen, nicht von den Objekten: hat eine
     # andere Sitzung (parallele Endloeschung, naechtliche Pruefung) die Zeilen
@@ -316,11 +423,67 @@ def delete_rows(db: Session, rows, *, tenant_id, user_id, changed_by, source: st
         changed_by=changed_by,
         action=PURGE_ACTION,
         source=source,
-        new_note=f"Kettenglieder {_ranges(seqs)} entfernt ({deleted} Zeilen): {reason}",
+        new_note=(f"Kettenglieder {_ranges(set(seqs) | carried)} entfernt ({deleted} Zeilen"
+                  f"{', inkl. früher vermerkter Glieder' if carried else ''}): {reason}"),
         tenant_id=tenant_id,
     ))
     db.flush()
     return int(deleted or 0)
+
+
+ADMIN_PROCESS_RETENTION_DAYS = 730
+ANONYMIZE_INSTEAD_HINT = "Bitte das Konto stattdessen anonymisieren."
+
+
+def _aware(ts):
+    return ts.replace(tzinfo=timezone.utc) if ts is not None and ts.tzinfo is None else ts
+
+
+def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
+    """B-1: Grund, warum die Endloeschung von ``user`` Nachweise ueber Dritte
+    vernichten wuerde (Text fuer HTTP 409), sonst ``None``.
+
+    * Vermerke (``is_protected_marker``) mit ``user_id`` = Person: nie.
+    * Verwaltungsvorgaenge (``ADMIN_PROCESS_ACTIONS``/``_SOURCES``), die die
+      Person SELBST ausgeloest hat (``user_id`` = ``changed_by`` = Person): erst
+      730 Tage nach dem juengsten Vorgang UND nach der Deaktivierung
+      (``deactivated_at``). Zeilen UEBER die Person (``health_data_read`` aus
+      Journal/Abwesenheiten, ``company_closure``-Loeschung ihres Eintrags:
+      user_id = Person, changed_by = Verwaltung) zaehlen nicht."""
+    q = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.user_id == user.id,
+    )
+    markers = q.filter(TimeEntryAuditLog.action.in_(MARKER_ACTIONS)).all()
+    if any(is_protected_marker(r) for r in markers):
+        return ("Endgültiges Löschen nicht möglich: Diese Person hat als Verwaltung "
+                "Endlöschungen oder ein Neusetzen des Kettenendes vorgenommen. Die Vermerke "
+                "dazu belegen das Änderungsprotokoll dauerhaft und dürfen nicht entfernt "
+                f"werden. {ANONYMIZE_INSTEAD_HINT}")
+    # Paritaet mit delete_rows (F09): ein eigener Aufbewahrungs-Vermerk mit
+    # ungueltiger Pruefsumme sperrt, sonst bietet die Kandidatenliste eine
+    # Endloeschung an, die immer mit 409 endet.
+    if any(r.action == PURGE_ACTION and not _valid_purge_marker(r) for r in markers):
+        return f"Endgültiges Löschen nicht möglich: {INVALID_PURGE_MARKER_DETAIL} {ANONYMIZE_INSTEAD_HINT}"
+    latest = q.filter(
+        (TimeEntryAuditLog.action.in_(ADMIN_PROCESS_ACTIONS))
+        | (TimeEntryAuditLog.source.in_(ADMIN_PROCESS_SOURCES)),
+        (TimeEntryAuditLog.changed_by == user.id) | (TimeEntryAuditLog.changed_by_ref == user.id),
+    ).order_by(TimeEntryAuditLog.created_at.desc()).with_entities(
+        TimeEntryAuditLog.created_at).limit(1).scalar()
+    if latest is None:
+        return None
+    since = max(t for t in (_aware(latest), _aware(user.deactivated_at)) if t is not None)
+    now = now or datetime.now(timezone.utc)
+    days = (now - since).days
+    if days < ADMIN_PROCESS_RETENTION_DAYS:
+        return ("Aufbewahrungsfrist für Verwaltungsvorgänge noch nicht abgelaufen: Diese "
+                "Person hat als Verwaltung Vorgänge ausgelöst (z. B. Einstellungen, Feiertage, "
+                "Betriebsferien, Zugriffe auf Gesundheitsdaten), deren Nachweis "
+                f"{ADMIN_PROCESS_RETENTION_DAYS} Tage erhalten bleibt. Jüngster Vorgang bzw. "
+                f"Deaktivierung: {since.strftime('%d.%m.%Y')} ({days} Tage). "
+                f"{ANONYMIZE_INSTEAD_HINT}")
+    return None
 
 
 # ── Pruefung ────────────────────────────────────────────────────────────────

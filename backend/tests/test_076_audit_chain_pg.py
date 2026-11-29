@@ -109,9 +109,11 @@ def _app_session(app_url, tenant=TENANT):
 
 def _insert_hashed(session, **kw):
     from app.models import TimeEntryAuditLog
-    row = TimeEntryAuditLog(tenant_id=uuid.UUID(TENANT), user_id=uuid.UUID(EMP),
-                            changed_by=uuid.UUID(ADM), action="update", source="manual",
-                            new_date=date(2026, 3, 2), new_start_time=time(8, 0), **kw)
+    fields = dict(tenant_id=uuid.UUID(TENANT), user_id=uuid.UUID(EMP),
+                  changed_by=uuid.UUID(ADM), action="update", source="manual",
+                  new_date=date(2026, 3, 2), new_start_time=time(8, 0))
+    fields.update(kw)
+    row = TimeEntryAuditLog(**fields)
     session.add(row)
     session.commit()
     return row
@@ -1098,3 +1100,222 @@ def test_restore_table_check_refuses_inheritance_partitions_and_unknown_tables(e
             "(legt keine Migration an)") in got
     assert "Tabelle public.audit_shadow (legt keine Migration an)" in got
     assert any(p.startswith("Tabelle public.parted (partitionierte") for p in got)
+
+
+# ── Sicherheitsaudit 2026-11-28, B-1: Endloeschung einer Verwaltungsperson ──
+
+def _b1_user(engine, username, role="EMPLOYEE", deactivated_days_ago=None):
+    uid = str(uuid.uuid4())
+    with engine.begin() as conn:
+        conn.execute(text("SET LOCAL app.is_superadmin = 'true'"))
+        conn.execute(text(
+            "INSERT INTO users (id, tenant_id, username, email, password_hash, first_name, "
+            "last_name, role, weekly_hours, is_active, vacation_days, track_hours, "
+            "milog_working_time_account, use_fixed_monthly_target, deactivated_at) VALUES "
+            "(:id, :t, :u, :e, 'h', 'Petra', 'Schulz', :r, 40, :a, 30, true, false, false, "
+            "CASE WHEN CAST(:d AS int) IS NULL THEN NULL "
+            "ELSE now() - make_interval(days => CAST(:d AS int)) END)"),
+            {"id": uid, "t": TENANT, "u": username, "e": f"{username}@example.invalid",
+             "r": role, "a": deactivated_days_ago is None and role == "ADMIN",
+             "d": deactivated_days_ago})
+    return uuid.UUID(uid)
+
+
+def test_b1_purging_admin_who_purged_before_is_refused_and_chain_stays_intact(env):
+    """Verwaltung B hat Person C endgeloescht (Vermerke mit user_id = B). Die
+    Endloeschung von B wird mit 409 abgelehnt, ``delete_rows`` verweigert die
+    Vermerke direkt, und die Pruefung bleibt intakt — als App-Rolle, mit
+    Triggern und Kette."""
+    from fastapi import HTTPException
+    from app.models import TimeEntryAuditLog, User
+    from app.routers import admin_users
+    from app.services import audit_chain_service
+    url, engine, app_url, role = env
+    b_id = _b1_user(engine, "b1_verwaltung", role="ADMIN")
+    d_id = _b1_user(engine, "b1_verwaltung2", role="ADMIN")
+    c_id = _b1_user(engine, "b1_ehemals", deactivated_days_ago=1)
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        _insert_hashed(s, user_id=c_id, changed_by=b_id, new_note="eigene Zeile von C")
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        admin_users.purge_user(str(c_id), db=s, current_user=s.get(User, b_id))
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        assert audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)["intact"]
+
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL app.is_superadmin = 'true'"))
+            conn.execute(text("UPDATE users SET is_active = false, "
+                              "deactivated_at = now() - interval '3000 days' WHERE id = :i"),
+                         {"i": str(b_id)})
+        s.expire_all()
+        with pytest.raises(HTTPException) as exc:
+            admin_users.purge_user(str(b_id), db=s, current_user=s.get(User, d_id))
+        assert exc.value.status_code == 409 and "anonymisieren" in exc.value.detail
+        s.rollback()
+
+        markers = s.query(TimeEntryAuditLog).filter(TimeEntryAuditLog.user_id == b_id).all()
+        assert {m.action for m in markers} == {audit_chain_service.PURGE_ACTION,
+                                               audit_chain_service.DSGVO_PURGE_ACTION}
+        with pytest.raises(audit_chain_service.ProtectedAuditRows):
+            audit_chain_service.delete_rows(s, markers, tenant_id=tid, user_id=d_id,
+                                            changed_by=d_id, source="dsgvo", reason="Test")
+        s.rollback()
+        assert s.get(User, b_id) is not None
+        result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert result["intact"], result
+    finally:
+        s.close()
+        eng.dispose()
+
+
+def test_b1_retention_marker_is_folded_into_purge_marker(env):
+    """Der Aufbewahrungs-Vermerk (user_id = betroffene Person) geht mit der
+    Person; seine Glieder stehen danach im neuen Vermerk — die Kette bleibt auf
+    PostgreSQL (pz_audit_delete, Grabsteine) intakt."""
+    from app.models import TimeEntryAuditLog, User
+    from app.routers import admin_users
+    from app.services import audit_chain_service
+    url, engine, app_url, role = env
+    c_id = _b1_user(engine, "b1_mitarbeiterin", deactivated_days_ago=1)
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        old = _insert_hashed(s, user_id=c_id, source="absence_creation", action="delete")
+        _insert_hashed(s, user_id=c_id, new_note="bleibt bis zur Endloeschung")
+        audit_chain_service.delete_rows(s, [old], tenant_id=tid, user_id=c_id, changed_by=None,
+                                        source="retention", reason="Aufbewahrungsfrist")
+        s.commit()
+        retention = s.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION,
+            TimeEntryAuditLog.user_id == c_id).one()
+        explained = audit_chain_service.parse_marker_seqs(retention.new_note)
+        assert explained
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+
+        admin_users.purge_user(str(c_id), db=s, current_user=s.get(User, uuid.UUID(ADM)))
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        markers = s.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION).all()
+        assert len(markers) == 1 and markers[0].user_id == uuid.UUID(ADM)
+        assert explained <= audit_chain_service.parse_marker_seqs(markers[0].new_note)
+        result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert result["intact"], result
+    finally:
+        s.close()
+        eng.dispose()
+
+
+def test_b1_anonymizing_keeps_marker_notes_and_chain_intact(env):
+    """Review-Runde B-1: das empfohlene Anonymisieren (Person und Mandant) laeuft
+    ueber ``pz_audit_set_notes`` — es darf die Vermerk-Notizen nicht leeren,
+    sonst sind die erklaerten Kettenglieder auf PostgreSQL dauerhaft unerklaert."""
+    from app.models import Tenant, TimeEntryAuditLog, User
+    from app.routers import admin_users
+    from app.services import audit_chain_service, lifecycle_service
+    url, engine, app_url, role = env
+    b_id = _b1_user(engine, "b1_anon_verwaltung", role="ADMIN")
+    c_id = _b1_user(engine, "b1_anon_ehemals", deactivated_days_ago=1)
+    e_id = _b1_user(engine, "b1_anon_mitarbeiterin", deactivated_days_ago=3000)
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        adm = uuid.UUID(ADM)
+        _insert_hashed(s, user_id=c_id, changed_by=b_id, new_note="eigene Zeile von C")
+        old = _insert_hashed(s, user_id=e_id, source="absence_creation", action="delete")
+        _insert_hashed(s, user_id=e_id, new_note="bleibt")
+        audit_chain_service.delete_rows(s, [old], tenant_id=tid, user_id=e_id, changed_by=None,
+                                        source="retention", reason="Aufbewahrungsfrist")
+        s.commit()
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        admin_users.purge_user(str(c_id), db=s, current_user=s.get(User, b_id))
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+
+        def _explained():
+            s.expire_all()
+            return {m.id: audit_chain_service.parse_marker_seqs(m.new_note)
+                    for m in s.query(TimeEntryAuditLog).filter(
+                        TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION)}
+
+        before = _explained()
+        assert len(before) == 2 and all(before.values())
+
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL app.is_superadmin = 'true'"))
+            conn.execute(text("UPDATE users SET is_active = false, "
+                              "deactivated_at = now() - interval '3000 days' WHERE id = :i"),
+                         {"i": str(b_id)})
+        s.expire_all()
+        for target in (b_id, e_id):
+            admin_users.anonymize_user(str(target), db=s, current_user=s.get(User, adm))
+            s.commit()
+        assert _explained() == before
+        dsgvo = s.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.DSGVO_PURGE_ACTION).one()
+        assert dsgvo.old_note and "b1_anon_verwaltung" not in dsgvo.old_note
+        result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert result["intact"], result
+
+        lifecycle_service.anonymize_tenant(s, s.get(Tenant, tid))
+        assert _explained() == before
+        result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert result["intact"], result
+    finally:
+        s.close()
+        eng.dispose()
+
+
+@pytest.mark.parametrize("username", ["1", "e"])
+def test_pr590_anonymizing_short_username_keeps_marker_links(env, username):
+    """PR-590-Review F01: Ein kurzer/numerischer Benutzername ("1", "e") steckt
+    in "Kettenglieder 1-3". Anonymisieren ersetzt ihn nur ausserhalb dieses
+    Teils und nur als ganzes Wort — ``pz_audit_set_notes``/``pz_audit_scrub_ok``
+    nehmen die Ersetzung an, die erklaerten Glieder bleiben, die Kette intakt."""
+    from app.models import TimeEntryAuditLog, User
+    from app.routers import admin_users
+    from app.services import audit_chain_service
+    url, engine, app_url, role = env
+    b_id = _b1_user(engine, username, role="ADMIN")
+    c_id = _b1_user(engine, f"pr590_ehemals_{username}", deactivated_days_ago=1)
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        for _ in range(3):
+            _insert_hashed(s, user_id=c_id, changed_by=b_id, new_note="eigene Zeile von C")
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        admin_users.purge_user(str(c_id), db=s, current_user=s.get(User, b_id))
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+
+        def _explained():
+            s.expire_all()
+            return {m.id: audit_chain_service.parse_marker_seqs(m.new_note)
+                    for m in s.query(TimeEntryAuditLog).filter(
+                        TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION)}
+
+        before = _explained()
+        assert len(before) == 1 and all(before.values())
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL app.is_superadmin = 'true'"))
+            conn.execute(text("UPDATE users SET is_active = false, "
+                              "deactivated_at = now() - interval '3000 days' WHERE id = :i"),
+                         {"i": str(b_id)})
+        s.expire_all()
+        admin_users.anonymize_user(str(b_id), db=s, current_user=s.get(User, uuid.UUID(ADM)))
+        s.commit()
+        assert _explained() == before
+        dsgvo = s.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.DSGVO_PURGE_ACTION).one()
+        assert dsgvo.old_note.endswith(f"durch Admin deleted_{str(b_id)[:8]}")
+        result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert result["intact"], result
+    finally:
+        s.close()
+        eng.dispose()

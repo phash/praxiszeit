@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/base.fixture';
 import { purgeUser } from '../../fixtures/test-data.fixture';
+import { ADMIN_PASS } from '../../fixtures/auth.fixture';
 import { daysFromNow, weekdayFromNow } from '../../helpers/date.helper';
 
 test.describe('Admin User Management', () => {
@@ -348,6 +349,8 @@ test.describe('Admin User Management', () => {
     // Fill the password modal
     await expect(adminPage.getByText('Passwort setzen').first()).toBeVisible({ timeout: 5000 });
     await adminPage.getByLabel('Neues Passwort').fill('NewTestPass123!');
+    // EXT-01: Passwort-Rückfrage der handelnden Verwaltung
+    await adminPage.getByRole('dialog').getByLabel('Ihr Passwort').fill(ADMIN_PASS);
 
     // Click save (scope to dialog to avoid strict mode violation with list buttons)
     await adminPage.getByRole('dialog').getByRole('button', { name: 'Passwort setzen' }).click();
@@ -436,8 +439,10 @@ test.describe('Admin User Management', () => {
     // Employee versucht eine Abwesenheit HEUTE (vor first_work_day) einzutragen
     await employeePage.goto('/absences');
     await employeePage.getByRole('button', { name: 'Abwesenheit eintragen' }).click();
-    const today = new Date().toISOString().split('T')[0];
-    await employeePage.locator('input[type="date"]').first().fill(today);
+    // Werktag (heute oder der nächste): an Wochenenden/Feiertagen schickt das
+    // Formular nichts ab und der erwartete Fehler bliebe aus.
+    const day = weekdayFromNow(0);
+    await employeePage.locator('input[type="date"]').first().fill(day);
     await employeePage.getByRole('button', { name: 'Speichern' }).click();
 
     // Fehler-Feedback prüfen – toast.error() rendert als [role="alert"]
@@ -465,8 +470,10 @@ test.describe('Admin User Management', () => {
     // Employee versucht eine Abwesenheit HEUTE (nach last_work_day) einzutragen
     await employeePage.goto('/absences');
     await employeePage.getByRole('button', { name: 'Abwesenheit eintragen' }).click();
-    const today = new Date().toISOString().split('T')[0];
-    await employeePage.locator('input[type="date"]').first().fill(today);
+    // Werktag (heute oder der nächste): an Wochenenden/Feiertagen schickt das
+    // Formular nichts ab und der erwartete Fehler bliebe aus.
+    const day = weekdayFromNow(0);
+    await employeePage.locator('input[type="date"]').first().fill(day);
     await employeePage.getByRole('button', { name: 'Speichern' }).click();
 
     // Fehler-Feedback prüfen – toast.error() rendert als [role="alert"]

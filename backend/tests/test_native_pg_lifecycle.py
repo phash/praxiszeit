@@ -14,6 +14,7 @@ The cluster marker lets cmd_start tell our own trust-bootstrapped cluster apart
 from a foreign one and reinitialize cleanly.
 """
 import importlib.util
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1255,3 +1256,84 @@ class TestMigrationenLaufenInUtf8:
         with caplog.at_level(logging.INFO):
             self._run(srv, stdout="halboffen: Fr ab 07:30 → Ende 23:59\n")
         assert "alembic: halboffen: Fr ab 07:30 → Ende 23:59" in caplog.text
+
+
+class TestRootUeberDienstkontoInstallation:
+    """SR-01-Review (2026-11-28): seit SR-01/SR-02 gehoert der
+    Installationsordner root, nur data/, logs/ und config/ dem Dienstkonto.
+
+    * ``_install_owner()`` las den Eigentuemer von BASE_DIR — der kopierfertige
+      Hinweis lautete dann ``sudo -u root …`` und scheiterte erneut an pg_ctl.
+    * Als root folgte das Werkzeug Links, die das Dienstkonto in data/logs/
+      config legen kann (``logs/praxiszeit.log`` beim Import,
+      ``config/praxiszeit.conf`` in reset-admin-password, Restore-Dateien).
+      Deshalb lehnt es als root jedes Kommando ab, sobald data/ einem anderen
+      Konto gehoert, und nennt die ``sudo -u <Dienstkonto>``-Zeile."""
+
+    @staticmethod
+    def _fake_pwd(monkeypatch):
+        import pwd
+        from types import SimpleNamespace
+        monkeypatch.setattr(pwd, "getpwuid", lambda uid: SimpleNamespace(pw_name=f"konto{uid}"))
+
+    def test_install_owner_kommt_aus_data_nicht_aus_der_wurzel(self, srv, monkeypatch, tmp_path):
+        self._fake_pwd(monkeypatch)
+        data = tmp_path / "data"
+        data.mkdir()
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            os.chown(data, 4242, 4242)  # CI (act) laeuft als root
+        monkeypatch.setattr(srv, "BASE_DIR", Path("/"))          # gehoert root
+        monkeypatch.setattr(srv, "DATA_DIR", data)
+        assert srv._install_owner() == f"konto{data.stat().st_uid}"
+
+    @pytest.mark.parametrize("macos,erwartet", [(False, "praxiszeit"), (True, "_praxiszeit")])
+    def test_install_owner_nennt_nie_root(self, srv, monkeypatch, macos, erwartet):
+        self._fake_pwd(monkeypatch)
+        monkeypatch.setattr(srv, "IS_MACOS", macos)
+        monkeypatch.setattr(srv, "BASE_DIR", Path("/"))
+        monkeypatch.setattr(srv, "DATA_DIR", Path("/"))          # uid 0
+        monkeypatch.setattr(srv, "CONFIG_DIR", Path("/"))
+        assert srv._install_owner() == erwartet
+
+    def test_erkennt_root_ueber_dienstkonto_installation(self, srv, monkeypatch, tmp_path):
+        self._fake_pwd(monkeypatch)
+        data = tmp_path / "data"
+        data.mkdir()
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            os.chown(data, 4242, 4242)  # CI (act) laeuft als root
+        monkeypatch.setattr(srv, "DATA_DIR", data)
+        monkeypatch.setattr(srv.os, "geteuid", lambda: 0, raising=False)
+        assert srv._service_owned_install_as_root() == f"konto{data.stat().st_uid}"
+
+    def test_kein_abbruch_ohne_root(self, srv, monkeypatch, tmp_path):
+        monkeypatch.setattr(srv, "DATA_DIR", tmp_path)
+        monkeypatch.setattr(srv.os, "geteuid", lambda: 1000, raising=False)
+        assert srv._service_owned_install_as_root() is None
+
+    def test_kein_abbruch_wenn_data_root_gehoert(self, srv, monkeypatch):
+        monkeypatch.setattr(srv, "DATA_DIR", Path("/"))
+        monkeypatch.setattr(srv.os, "geteuid", lambda: 0, raising=False)
+        assert srv._service_owned_install_as_root() is None
+
+    def test_main_lehnt_root_ab_und_nennt_die_dienstkonto_zeile(self, srv, monkeypatch, caplog):
+        import logging
+        monkeypatch.setattr(srv, "_service_owned_install_as_root", lambda: "praxiszeit")
+        monkeypatch.setattr(srv.sys, "argv",
+                            ["praxiszeit-server.py", "reset-admin-password", "--disable-2fa"])
+        with patch.object(srv, "cmd_reset_admin_password") as handler, \
+             caplog.at_level(logging.ERROR, logger="praxiszeit"):
+            with pytest.raises(SystemExit) as exc:
+                srv.main()
+        assert exc.value.code == 1
+        assert not handler.called
+        assert "sudo -u praxiszeit " in caplog.text
+        assert "praxiszeit-server.py reset-admin-password --disable-2fa" in caplog.text
+
+    def test_protokolldatei_nur_ohne_root_ueber_dienstkonto(self, srv):
+        # Beim Import oeffnet RotatingFileHandler logs/praxiszeit.log — als root
+        # durch einen Link des Dienstkontos. Der Handler haengt deshalb an der
+        # Pruefung (die Funktion steht vor dem Logging-Block).
+        text = _SERVER_PATH.read_text(encoding="utf-8")
+        guard = text.index("if _service_owned_install_as_root() is None:")
+        assert text.index("def _service_owned_install_as_root(") < guard
+        assert guard < text.index("RotatingFileHandler(") < text.index("logger.addHandler(_file_handler)")

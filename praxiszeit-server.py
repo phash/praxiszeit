@@ -99,21 +99,50 @@ VC_REDIST_URL = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
 # --- Logging ---
 
-LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+def _service_owned_install_as_root():
+    """Name des Dienstkontos, wenn dieser Prozess als root auf einer
+    Installation laeuft, deren ``data/`` einem anderen Konto gehoert — sonst
+    ``None`` (Windows, kein root, Installation ganz in root-Hand).
+
+    SR-01-Review (2026-11-28): seit SR-01/SR-02 gehoeren Wurzel, ``bin/`` und
+    ``app/`` root, ``data/``, ``logs/`` und ``config/`` dem Dienstkonto. Darin
+    kann es Links legen; als root folgte das Werkzeug ihnen (``logs/
+    praxiszeit.log`` beim Import, ``config/praxiszeit.conf`` in
+    reset-admin-password, Restore-Dateien) — Schreiben auf beliebige
+    Systempfade. ``main()`` lehnt deshalb als root ab und nennt die
+    ``sudo -u <Dienstkonto>``-Zeile; der Logging-Block oeffnet die
+    Protokolldatei dann gar nicht erst."""
+    if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+        return None
+    try:
+        uid = DATA_DIR.stat().st_uid
+    except OSError:
+        return None
+    if uid == 0:
+        return None
+    try:
+        import pwd
+        return pwd.getpwuid(uid).pw_name
+    except (ImportError, KeyError):
+        return str(uid)
+
 
 logger = logging.getLogger("praxiszeit")
 logger.setLevel(logging.INFO)
 
-_file_handler = RotatingFileHandler(
-    LOG_DIR / "praxiszeit.log",
-    maxBytes=10 * 1024 * 1024,  # 10 MB
-    backupCount=5,
-    encoding="utf-8",
-)
-_file_handler.setFormatter(logging.Formatter(
-    "%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
-))
-logger.addHandler(_file_handler)
+if _service_owned_install_as_root() is None:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    _file_handler = RotatingFileHandler(
+        LOG_DIR / "praxiszeit.log",
+        maxBytes=10 * 1024 * 1024,  # 10 MB
+        backupCount=5,
+        encoding="utf-8",
+    )
+    _file_handler.setFormatter(logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    ))
+    logger.addHandler(_file_handler)
 
 _console_handler = logging.StreamHandler()
 _console_handler.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
@@ -3991,14 +4020,21 @@ def _install_owner() -> str:
     """Das Konto, dem die Installation gehoert — der richtige Aufrufer, wenn die
     Datenbank noch hochgefahren werden muss (Release-Review 1.19.0).
 
-    Rueckfall ist das Dienstkonto, das der Installer der Plattform anlegt: auf
-    macOS ``_praxiszeit`` (mit Unterstrich, ``dscl`` in
+    Massgeblich ist der Eigentuemer von ``data/`` (sonst ``config/``), nicht
+    der Installationsordner: der gehoert seit SR-01/SR-02 root, und der Hinweis
+    lautete sonst ``sudo -u root …`` (pg_ctl lehnt root ab). Ein root-Eigentuemer
+    zaehlt nie. Rueckfall ist das Dienstkonto, das der Installer der Plattform
+    anlegt: auf macOS ``_praxiszeit`` (mit Unterstrich, ``dscl`` in
     installer/macos/install.sh), sonst ``praxiszeit``."""
-    try:
-        import pwd
-        return pwd.getpwuid(BASE_DIR.stat().st_uid).pw_name
-    except Exception:  # noqa: BLE001 — Windows/unbekannte UID: der Hinweis bleibt brauchbar
-        return "_praxiszeit" if IS_MACOS else "praxiszeit"
+    for directory in (DATA_DIR, CONFIG_DIR):
+        try:
+            import pwd
+            uid = directory.stat().st_uid
+            if uid != 0:
+                return pwd.getpwuid(uid).pw_name
+        except Exception:  # noqa: BLE001 — Windows/unbekannte UID: der Hinweis bleibt brauchbar
+            continue
+    return "_praxiszeit" if IS_MACOS else "praxiszeit"
 
 
 def _service_start_command() -> str:
@@ -4072,9 +4108,10 @@ def cmd_reset_admin_password(args):
     if not pg_is_running():
         # Release-Review 1.19.0: ``pg_ctl`` verweigert den Start als root
         # ("cannot be run as root") — mit ``check=True`` schlaegt das als roher
-        # Traceback durch, und das Passwort bleibt unveraendert. Laeuft die
-        # Datenbank dagegen bereits (der Regelfall), ist root voellig in
-        # Ordnung; deshalb steht der Guard genau hier und nicht am Anfang.
+        # Traceback durch, und das Passwort bleibt unveraendert. Gehoert
+        # data/ dem Dienstkonto (Regelfall), hat main() root schon vorher
+        # abgewiesen (SR-01-Review); hierher kommt root nur bei einer
+        # Installation ganz in root-Hand.
         if _running_as_root():
             logger.error(
                 "PostgreSQL laeuft nicht, und als root darf es nicht gestartet werden "
@@ -6142,6 +6179,19 @@ def main():
     p_reset.set_defaults(func=cmd_reset_admin_password)
 
     args = parser.parse_args()
+    service_owner = _service_owned_install_as_root()
+    if service_owner is not None:
+        logger.error(
+            "Nicht als root ausfuehren: data/, logs/ und config/ gehoeren dem "
+            "Dienstkonto %s, und root wuerde dort Verknuepfungen folgen, die dieses "
+            "Konto anlegen kann. Das Kommando als Dienstkonto aufrufen:\n  %s",
+            service_owner,
+            shlex.join([
+                "sudo", "-u", service_owner, bundled_python(),
+                str(Path(__file__).resolve()), *sys.argv[1:],
+            ]),
+        )
+        sys.exit(1)
     try:
         args.func(args)
     except PgRuntimeMissingError:

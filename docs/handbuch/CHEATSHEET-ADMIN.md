@@ -21,7 +21,7 @@
 - Vorname / Nachname, E-Mail (optional)
 - Wochenstunden, Arbeitstage/Woche, Urlaubstage
 - **Arbeitszeit** (nur bei Stundenzählung): **„Gleichmäßig"** (Wochenstunden + Arbeitstage), **„Nach Tagen"** (Stunden je Wochentag) oder **„Nach Arbeitsblöcken"** (Blöcke je Wochentag, Wochenstunden + Arbeitstage werden abgeleitet – s. u.)
-- Rolle: Mitarbeiter:in oder Admin
+- Rolle: Mitarbeiter:in oder Admin (Admin anlegen oder zum Admin machen: mit **Ihrem** Passwort bestätigen)
 - Optional: **Stundenzählung aktiv** (s. u.), **ArbZG-Prüfungen aussetzen (§18)** (separate Checkbox – s. u.), Nachtarbeitnehmer (§6), **Nimmt an Betriebsferien teil** (Standard an), Erster/Letzter Arbeitstag (Soll nur in diesem Zeitraum), Abteilung/Bereich, **Kalenderfarbe**, Anfangssaldo Überstunden
 
 > **Urlaub (Tagesprinzip):** 1 freier Arbeitstag = 1 Urlaubstag (unabhängig von Tagesstunden/Wochentag). Halbtag = 0,5. Anspruch anteilig: `30 × Arbeitstage/5`. Verbrauch tagebasiert, Stunden nur intern.
@@ -79,8 +79,9 @@ Benutzerliste → Aktionsspalte → **„Deaktivieren"** (Person mit X); das **l
 
 ### DSGVO: Anonymisierung & endgültige Löschung (Art. 17)
 **Reihenfolge:** Deaktivieren → **14-Tage-Sperrfrist** → Anonymisieren → endgültig löschen
-- **Anonymisieren** (nach 14-Tage-Sperrfrist): entfernt persönliche Daten (Name/E-Mail/Lichtbild/2FA), **Zeiteinträge bleiben** (§16 ArbZG), Abwesenheiten weg
+- **Anonymisieren** (nach 14-Tage-Sperrfrist): entfernt persönliche Daten (Name/E-Mail/Lichtbild/2FA), **Zeiteinträge und Abwesenheiten bleiben** (§16 ArbZG), nur ihre Notizen werden geleert
 - **Endgültig löschen (Purge):** vollständige Löschung – erst möglich, wenn die jüngste Aufzeichnung **≥ 730 Tage** alt ist (sonst blockiert)
+- **Verwaltungspersonen:** ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) sperren die Löschung 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung; wer selbst endgültig gelöscht oder das Kettenende neu gesetzt hat, ist **nie** endgültig löschbar → Anonymisieren genügt
 - Anonymisierte Nutzer können erst **nach 730 Tagen** endgültig gelöscht werden; alles wird im Änderungsprotokoll vermerkt
 - **Inaktive anzeigen** einblenden → System zeigt Sperrfrist + ob Anonymisierung/Löschung möglich
 

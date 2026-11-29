@@ -252,7 +252,8 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
     - ``time_entry_audit_logs``: ``old_note``/``new_note`` → NULL, ``row_hash``
       neu berechnet (#121). Die Zeilen bleiben — Datum/Uhrzeit/Pause und "wer
       hat wann was geaendert" sind der §16-relevante Teil, der Freitext nicht,
-      und er traegt E-Mail-Adressen + Benutzernamen im Klartext.
+      und er traegt E-Mail-Adressen + Benutzernamen im Klartext. Ausnahme:
+      ``audit_rows_purged``-Vermerke behalten ihre Notiz (Kettenglieder, B-1).
     - ``tenants``: name → "[gelöscht]", slug → ``anon-<tenant_id>`` (#435;
       der Slug wird aus dem Praxisnamen abgeleitet und ist unique — der
       On-Prem-Default-Mandant ``slug == "default"`` bleibt ausgenommen, siehe
@@ -271,8 +272,10 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
       ``proposed_sunday_exception_reason`` (#485)/``rejection_reason`` -> NULL
       (#440 A).
     - ``vacation_requests``: ``note``/``rejection_reason`` -> NULL (#440 B).
-    - ``absences``: ``note`` -> NULL (#440 D). Nur hier — der Einzel-Nutzer-Pfad
-      loescht die Abwesenheiten vollstaendig.
+    - ``absences``: ``note`` -> NULL (#440 D). Der Einzel-Nutzer-Pfad
+      ``admin_users.anonymize_user`` behaelt die Zeilen seit B-2 ebenfalls
+      (leert dort zusaetzlich ``reason_id``; hier bleibt das Label, weil der
+      ganze Mandant pseudonymisiert ist).
     - ``security_events``: ``detail`` -> NULL (Release-Review 1.19.0; der
       Freitext nennt das Konto im Klartext, die Zeile selbst bleibt als
       Art.-5(2)-Nachweis stehen).
@@ -288,8 +291,8 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
     eine Loeschfrist, keine Anonymisierung (offen in #440).
 
     Abwesenheiten und Zeiteintraege bleiben bewusst stehen (Modul-Docstring:
-    Aufbewahrung an anonymisierten FKs) — anders als beim Einzel-Nutzer-Pfad
-    ``admin_users.anonymize_user``, der ohne Mandantenaufloesung arbeitet.
+    Aufbewahrung an anonymisierten FKs) — wie beim Einzel-Nutzer-Pfad
+    ``admin_users.anonymize_user`` (Sicherheitsaudit 2026-11-28, B-2).
     """
     users = db.query(User).filter(User.tenant_id == tenant.id).all()
     for u in users:
@@ -440,6 +443,12 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
         (TimeEntryAuditLog.old_note.isnot(None))
         | (TimeEntryAuditLog.new_note.isnot(None)),
     ).all():
+        # B-1 (Review): ``audit_rows_purged``-Vermerke behalten ihre Notiz — sie
+        # traegt nur Kettenglieder, Zeilenzahl und (pseudonyme) User-IDs, und
+        # ``verify_tenant`` erklaert die Luecken allein aus ihr. Geleert meldete
+        # die taegliche Pruefung den Mandanten dauerhaft als manipuliert.
+        if row.action == audit_chain_service.PURGE_ACTION:
+            continue
         audit_chain_service.set_notes(db, row, None, None)
 
     tenant.name = "[gelöscht]"

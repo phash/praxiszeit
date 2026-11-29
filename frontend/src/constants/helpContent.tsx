@@ -218,7 +218,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>Auf <span className="font-medium">„Neue:r Mitarbeiter:in"</span> klicken</li>
             <li>Benutzername, Name, Passwort eingeben</li>
             <li>Wochenstunden/Arbeitstage, Tagesplan oder Arbeitszeit-Blöcke sowie Urlaubstage festlegen</li>
-            <li>Rolle: Mitarbeiter:in oder Administrator</li>
+            <li>Rolle: Mitarbeiter:in oder Administrator (Administrator: mit Ihrem eigenen Passwort bestätigen)</li>
             <li>Speichern</li>
           </ol>
         </section>

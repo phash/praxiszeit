@@ -150,7 +150,7 @@ def test_admin_a_cannot_reset_tenant_b_user_password(_db_session, client_as_admi
     original_hash = employee_b.password_hash
     resp = client_as_admin_a.post(
         f"/api/admin/users/{employee_b.id}/set-password",
-        json={"password": "AttackerKnows2025!"},
+        json={"password": "AttackerKnows2025!", "current_password": "Test2025!Password"},
     )
     assert resp.status_code == 404, resp.text
 

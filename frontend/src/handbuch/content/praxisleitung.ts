@@ -1314,6 +1314,13 @@ export const praxisleitung: Handbook = {
         },
         {
           kind: 'tip',
+          tone: 'info',
+          text:
+            '**Mit Ihrem Passwort bestätigen:** Wer ein fremdes Passwort setzt oder Admin-Rechte vergibt, kann das Konto übernehmen. Deshalb fragt PraxisZeit dabei nach **Ihrem eigenen** Passwort (Feld [[Ihr Passwort]]): bei **Passwort setzen**, beim Anlegen eines Kontos mit der Rolle **Administrator**, wenn Sie eine Person zum Administrator machen und wenn Sie ein deaktiviertes Administrator-Konto **reaktivieren**. ' +
+            'Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; melden Sie sich danach neu an.',
+        },
+        {
+          kind: 'tip',
           tone: 'warn',
           text:
             '**Nicht löschen, deaktivieren:** Arbeitszeitaufzeichnungen sind mindestens 2 Jahre aufzubewahren (§ 16 ArbZG). ' +
@@ -1329,8 +1336,8 @@ export const praxisleitung: Handbook = {
             'Beide setzen voraus, dass das Konto zuerst deaktiviert wurde.',
           steps: [
             { n: 1, text: '**Deaktivieren** Sie die Person in der Aktionsspalte. Damit beginnt eine **Sperrfrist von 14 Tagen**; in der Liste zeigt ein Schloss mit der Zahl der Resttage, wie lange die Anonymisierung noch gesperrt ist.' },
-            { n: 2, text: 'Blenden Sie über [[Inaktive anzeigen]] die deaktivierten Konten ein. Nach der Sperrfrist erscheint das Symbol **Anonymisieren**. Es entfernt Name, Benutzername, E-Mail und weitere persönliche Angaben und löscht die Abwesenheiten; die **Zeiteinträge bleiben** für die Aufbewahrungspflicht erhalten.' },
-            { n: 3, text: '**Endgültig löschen** (Papierkorb-Symbol) gibt es erst für das anonymisierte Konto, und nur wenn die jüngste aufbewahrungspflichtige Aufzeichnung **mindestens 730 Tage** alt ist. Es entfernt die Person samt Zeiteinträgen, Abwesenheiten und Anträgen unwiderruflich; vorher blockiert PraxisZeit mit einem Hinweis auf die Frist.' },
+            { n: 2, text: 'Blenden Sie über [[Inaktive anzeigen]] die deaktivierten Konten ein. Nach der Sperrfrist erscheint das Symbol **Anonymisieren**. Es entfernt Name, Benutzername, E-Mail und weitere persönliche Angaben und leert die Notizen zu Abwesenheiten und Anträgen; **Zeiteinträge und Abwesenheiten bleiben** für die Aufbewahrungspflicht erhalten, Saldo und Urlaubskonto der vergangenen Jahre ändern sich nicht.' },
+            { n: 3, text: '**Endgültig löschen** (Papierkorb-Symbol) gibt es erst für das anonymisierte Konto, und nur wenn die jüngste aufbewahrungspflichtige Aufzeichnung **mindestens 730 Tage** alt ist. Es entfernt die Person samt Zeiteinträgen, Abwesenheiten und Anträgen unwiderruflich; vorher blockiert PraxisZeit mit einem Hinweis auf die Frist. Für Personen, die selbst die **Verwaltung** geführt haben, gilt mehr: Ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) bleiben 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung belegt, und wer selbst Personen endgültig gelöscht oder das Kettenende neu gesetzt hat, kann **nie** endgültig gelöscht werden – die Vermerke dazu müssen im Änderungsprotokoll bleiben. Das anonymisierte Konto genügt dann dem Recht auf Löschung.' },
           ],
         },
         {

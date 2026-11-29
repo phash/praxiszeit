@@ -90,6 +90,10 @@ def _strip_username_input(v):
 class UserCreate(UserBase):
     password: str = Field(..., min_length=10)
     role: UserRole = UserRole.EMPLOYEE
+    # EXT-01: Passwort-Rueckfrage der HANDELNDEN Person — Pflicht nur beim
+    # Anlegen mit ``role=admin`` (geprueft in ``create_user``). Nie serialisiert
+    # (``exclude``), nie gespeichert; getrennt vom ``password`` des neuen Kontos.
+    current_password: Optional[str] = Field(None, max_length=200, exclude=True, repr=False)
     # Spec 2026-10-08 (E28, 4.2): Startvertrag mit Arbeitszeit-Blöcken. STRENG
     # geprüft — nur in diesem Schreibschema, nie in den Leseschemas (E29).
     work_blocks: Optional[List[DayBlocksIn]] = None
@@ -202,6 +206,10 @@ class UserUpdate(BaseModel):
         return _strip_username_input(v)
 
     role: Optional[UserRole] = None
+    # EXT-01: Passwort-Rueckfrage der handelnden Person — Pflicht nur bei einem
+    # Rollenwechsel ZU ``admin`` (geprueft in ``update_user`` nach der Sperre).
+    # ``exclude``: faellt aus ``model_dump`` und damit aus dem setattr-Schreiben.
+    current_password: Optional[str] = Field(None, max_length=200, exclude=True, repr=False)
     email: Optional[str] = None
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -417,8 +425,19 @@ class PasswordConfirmation(BaseModel):
     password: str = Field(..., min_length=1, max_length=200)
 
 
+class AdminStepUp(BaseModel):
+    """EXT-01 (Review-Nachzug): optionale Passwort-Rueckfrage der HANDELNDEN
+    Verwaltung fuer Wege, die nur in einem Fall einen Verwaltungszugang
+    verschaffen (Reaktivieren eines Admin-Kontos). Ob sie noetig ist,
+    entscheidet der Endpunkt; das Feld landet nie in Antwort oder Protokoll."""
+    current_password: Optional[str] = Field(None, max_length=200, repr=False)
+
+
 class AdminSetPassword(BaseModel):
     password: str = Field(..., min_length=10)
+    # EXT-01: Passwort-Rueckfrage der HANDELNDEN Verwaltung (S1-06), getrennt
+    # vom neuen Passwort des Ziels (``password``).
+    current_password: str = Field(..., min_length=1, max_length=200, repr=False)
 
     @field_validator("password")
     @classmethod

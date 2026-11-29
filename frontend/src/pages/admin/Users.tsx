@@ -61,6 +61,10 @@ export default function Users() {
   // Audit 2026-11-07 (S1-09): Zwei-Faktor einer anderen Person zurücksetzen
   // (verlorenes Handy) — nur nach Passwort-Rückfrage.
   const [totpResetUser, setTotpResetUser] = useState<User | null>(null);
+  // EXT-01 (Review-Nachzug): ein deaktiviertes Admin-Konto wieder zu
+  // aktivieren verschafft Verwaltungszugang → Passwort-Rückfrage wie beim
+  // Befördern; Mitarbeitende reaktivieren bleibt ein einfaches Bestätigen.
+  const [reactivateAdminUser, setReactivateAdminUser] = useState<User | null>(null);
   const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [vacationInfo, setVacationInfo] = useState<Record<string, VacationInfo>>({});
@@ -313,7 +317,28 @@ export default function Users() {
     });
   };
 
-  const handleReactivate = (userId: string, name: string) => {
+  const handleReactivateAdmin = async (password: string): Promise<boolean> => {
+    if (!reactivateAdminUser) return false;
+    const name = `${reactivateAdminUser.first_name} ${reactivateAdminUser.last_name}`;
+    try {
+      await apiClient.post(`/admin/users/${reactivateAdminUser.id}/reactivate`, { current_password: password });
+      toast.success(`${name} reaktiviert`);
+      setReactivateAdminUser(null);
+      fetchUsers();
+      return true;
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Fehler beim Reaktivieren'));
+      return false;
+    }
+  };
+
+  const handleReactivate = (user: User) => {
+    if (user.role === 'admin') {
+      setReactivateAdminUser(user);
+      return;
+    }
+    const userId = user.id;
+    const name = `${user.first_name} ${user.last_name}`;
     confirm({
       title: 'Benutzer reaktivieren',
       message: `${name} wieder aktivieren? Der Benutzer kann sich danach erneut anmelden.`,
@@ -354,7 +379,7 @@ export default function Users() {
   const handleAnonymize = (userId: string, name: string) => {
     confirm({
       title: 'Benutzer anonymisieren (DSGVO Art. 17)',
-      message: `Soll ${name} gemäß DSGVO Art. 17 anonymisiert werden?\n\nDabei werden:\n• Name, Benutzername und E-Mail-Adresse unwiderruflich gelöscht\n• Abwesenheiten (Urlaub, Krankheit) gelöscht\n• Zeiteinträge bleiben für ArbZG §16 (2 Jahre) erhalten\n\nDieser Vorgang kann nicht rückgängig gemacht werden.`,
+      message: `Soll ${name} gemäß DSGVO Art. 17 anonymisiert werden?\n\nDabei werden:\n• Name, Benutzername und E-Mail-Adresse unwiderruflich gelöscht\n• Notizen zu Abwesenheiten und Anträgen geleert\n• Zeiteinträge und Abwesenheiten bleiben für ArbZG §16 (2 Jahre) erhalten\n\nDieser Vorgang kann nicht rückgängig gemacht werden.`,
       confirmLabel: 'Jetzt anonymisieren',
       variant: 'warning',
       onConfirm: async () => {
@@ -819,7 +844,7 @@ user.id !== currentUserId ? (
 ) : null
                       ) : (
                         <button
-                          onClick={() => handleReactivate(user.id, `${user.first_name} ${user.last_name}`)}
+                          onClick={() => handleReactivate(user)}
                           className="text-green-600 hover:text-green-800"
                           title="Reaktivieren"
                         >
@@ -1018,7 +1043,7 @@ user.id !== currentUserId ? (
 ) : null
                     ) : (
                       <button
-                        onClick={() => handleReactivate(user.id, `${user.first_name} ${user.last_name}`)}
+                        onClick={() => handleReactivate(user)}
                         className="p-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition"
                         aria-label="Benutzer reaktivieren"
                         title="Reaktivieren"
@@ -1112,6 +1137,15 @@ user.id !== currentUserId ? (
         confirmLabel="Zurücksetzen"
         onSubmit={handleTotpReset}
         onCancel={() => setTotpResetUser(null)}
+      />
+
+      <PasswordConfirmDialog
+        isOpen={reactivateAdminUser !== null}
+        title="Verwaltungskonto reaktivieren"
+        message={reactivateAdminUser ? `${reactivateAdminUser.first_name} ${reactivateAdminUser.last_name} ist ein Administrator-Konto und erhält damit wieder Zugriff auf alle Daten der Praxis. Zur Bestätigung bitte Ihr eigenes Passwort eingeben (nicht das Passwort des Kontos). Der Vorgang wird unter „Konto-Vorgänge“ protokolliert.` : ''}
+        confirmLabel="Reaktivieren"
+        onSubmit={handleReactivateAdmin}
+        onCancel={() => setReactivateAdminUser(null)}
       />
 
       {/* Set Password Modal */}

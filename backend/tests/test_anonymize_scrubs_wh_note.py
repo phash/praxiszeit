@@ -1,7 +1,7 @@
 """Fund F (Abschluss-Review #431): Art.17-Anonymisierung (POST
 .../users/{id}/anonymize) scrubbt gezielt personenbezogene Felder (Name,
 E-Mail, sogar `department` mit der Begruendung "Org-Zuordnung ist PII") und
-loescht alle Abwesenheiten — liess bisher aber die Vertragshistorie
+(seit B-2 nur noch deren Notizen leert) — liess bisher aber die Vertragshistorie
 (`working_hours_changes`) VOLLSTAENDIG unangetastet, samt ihres frei
 tippbaren `note`-Textes (bis 500 Zeichen, vom Wochenstunden-Dialog angeboten
 und im Verlauf wieder angezeigt, seit #431 zusaetzlich in drei

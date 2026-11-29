@@ -4,6 +4,7 @@ import { Save, X } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext';
 import { useAuthStore } from '../../../stores/authStore';
 import PasswordInput from '../../../components/PasswordInput';
+import PasswordConfirmDialog from '../../../components/PasswordConfirmDialog';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { parseHours, deHoursExact, formatDayPlan, formatDayNumber, formatDecimalDe, formatFixedDe } from '../../../utils/formatters';
 import { PASTEL_COLORS, DEFAULT_CALENDAR_COLOR } from '../../../utils/calendarColors';
@@ -20,6 +21,10 @@ import { format } from 'date-fns';
 import DecimalInput from '../../../components/DecimalInput';
 import type { User } from '../../../types/user';
 import type { WeekBlocks } from '../../../types/workBlocks';
+
+// Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
+// `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
+const ADMIN_STEPUP_REQUIRED_DETAIL = 'Bitte zur Bestätigung Ihr eigenes Passwort eingeben (Feld „Ihr Passwort“).';
 
 interface UserFormProps {
   editUser: User | null;
@@ -79,6 +84,10 @@ export default function UserForm({
   const { user: currentUser, setUser: setCurrentUser } = useAuthStore();
   // Guards against double-submit (fast double-click would create duplicate users).
   const [submitting, setSubmitting] = useState(false);
+  // EXT-01 (Audit 2026-11-28): Verwaltungsrechte vergeben (Admin anlegen oder
+  // zur Verwaltung befördern) nur mit dem eigenen Passwort — der Server prüft
+  // `current_password` mit derselben Sperre wie die Anmeldung.
+  const [adminStepUpOpen, setAdminStepUpOpen] = useState(false);
   // Spec 2026-10-08 (12.2/E28): Startvertrag mit Arbeitszeit-Blöcken — nur
   // beim Anlegen; danach ändern sich Blöcke ausschließlich über den Dialog.
   const [blocksMode, setBlocksMode] = useState(false);
@@ -278,10 +287,33 @@ export default function UserForm({
   const effFixedTarget = editUser ? shownFixedTarget : formData.use_fixed_monthly_target;
   const suggestedVacation = effectiveWorkDays > 0 ? Math.round(30 * effectiveWorkDays / 5) : null;
 
+  // EXT-01: gilt für ein neues Admin-Konto und den Wechsel ZU „Administrator".
+  // Eine bestehende Verwaltung bearbeiten (Rolle unverändert) fragt nicht; ob
+  // die Rolle wirklich wechselt, entscheidet zusätzlich der Server.
+  const needsAdminStepUp = formData.role === 'admin' && (!editUser || editUser.role !== 'admin');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     if (createBlocksError) return;
+    if (needsAdminStepUp) {
+      setAdminStepUpOpen(true);
+      return;
+    }
+    await save();
+  };
+
+  const handleAdminStepUp = async (currentPassword: string): Promise<boolean> => {
+    const ok = await save(currentPassword);
+    if (ok) setAdminStepUpOpen(false);
+    return ok;
+  };
+
+  // Liefert true, wenn gespeichert wurde. `currentPassword` (Rückfrage) geht
+  // nur als eigenes Feld mit, nie in `formData` (dort steht das NEUE Passwort).
+  const save = async (currentPassword?: string): Promise<boolean> => {
+    if (submitting) return false;
+    const stepUp = currentPassword ? { current_password: currentPassword } : {};
     setSubmitting(true);
     try {
       // #158/#383: overtime_carryover + vacation_carryover are NOT user fields —
@@ -339,7 +371,7 @@ export default function UserForm({
           ...rest
         } = payload;
         // P4.4: nur beim Bearbeiten (UserCreate kennt das Feld nicht); leer → null = Standard.
-        const updateData = { ...rest, vacation_carryover_deadline: vacation_carryover_deadline || null };
+        const updateData = { ...rest, vacation_carryover_deadline: vacation_carryover_deadline || null, ...stepUp };
         await apiClient.put(`/admin/users/${editUser.id}`, updateData);
         // #158/#383: nur schreiben, wenn (a) die Felder erfolgreich für EIN Jahr
         // geladen sind (loadedCarryoverYear !== null) — sonst würde ein Ladefehler
@@ -384,7 +416,7 @@ export default function UserForm({
             work_blocks: createBlocks,
           }
           : payload;
-        const res = await apiClient.post('/admin/users', createPayload);
+        const res = await apiClient.post('/admin/users', { ...createPayload, ...stepUp });
         const newId: string | undefined = res.data?.user?.id;
         // Create: kein bestehender Row zu clobbern → live carryoverYear ist korrekt.
         if (newId && (overtime_carryover !== 0 || vacation_carryover !== 0)) {
@@ -393,8 +425,20 @@ export default function UserForm({
         toast.success('Benutzer erfolgreich erstellt');
       }
       onSaved();
+      return true;
     } catch (error: any) {
+      // PR-590-Review F18: Der Server entscheidet nach der Sperre, ob die Rolle
+      // wirklich ZU „Administrator“ wechselt (z. B. hat eine zweite Verwaltung
+      // die Person inzwischen herabgestuft). Verlangt er die Rückfrage, die das
+      // Formular nicht erwartet hat, den Dialog öffnen statt eines Toasts, der
+      // auf ein unsichtbares Feld verweist.
+      if (!currentPassword && error?.response?.status === 422
+          && error?.response?.data?.detail === ADMIN_STEPUP_REQUIRED_DETAIL) {
+        setAdminStepUpOpen(true);
+        return false;
+      }
       toast.error(getErrorMessage(error, 'Fehler beim Speichern'));
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -1118,6 +1162,14 @@ export default function UserForm({
             </button>
           </div>
         </form>
+        <PasswordConfirmDialog
+          isOpen={adminStepUpOpen}
+          title="Verwaltungsrechte vergeben"
+          message={`${editUser ? `${editUser.first_name} ${editUser.last_name} erhält` : 'Das neue Konto erhält'} Administrator-Rechte und damit Zugriff auf alle Daten der Praxis. Zur Bestätigung bitte Ihr eigenes Passwort eingeben (nicht das Passwort des Kontos). Der Vorgang wird unter „Konto-Vorgänge“ protokolliert.`}
+          confirmLabel="Bestätigen und speichern"
+          onSubmit={handleAdminStepUp}
+          onCancel={() => setAdminStepUpOpen(false)}
+        />
     </div>
   );
 }

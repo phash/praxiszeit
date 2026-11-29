@@ -1,6 +1,7 @@
 """Admin sub-router: User Management + Working Hours Changes."""
 
 import copy
+import re
 import secrets
 import logging
 import uuid
@@ -35,7 +36,7 @@ from app.routers.admin_helpers import (
 )
 from app.services.date_filters import date_in_year
 from app.middleware.auth import require_admin
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation
+from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
 from app.schemas.working_hours_change import (
     EFFECTIVE_FROM_RANGE_DETAIL, WorkingHoursChangeCreate, WorkingHoursChangeDelete, WorkingHoursChangePreview,
     WorkingHoursChangeResponse, effective_from_plausible,
@@ -851,6 +852,7 @@ def get_deletion_candidates(
     ).filter(
         TimeEntry.tenant_id == current_user.tenant_id,
         TimeEntry.user_id.in_(user_ids),
+        TimeEntry.date <= today_local(),  # F13: wie purge_user, nur bis heute
     ).group_by(TimeEntry.user_id).all()
     last_entry_by_user = {row.user_id: row.last_date for row in last_entry_rows}
     # user-10: ``purge_user`` rechnet die Aufbewahrungsfrist ab der juengsten
@@ -861,8 +863,11 @@ def get_deletion_candidates(
     ).filter(
         Absence.tenant_id == current_user.tenant_id,
         Absence.user_id.in_(user_ids),
+        Absence.date <= today_local(),  # F13: wie purge_user, nur bis heute
     ).group_by(Absence.user_id).all()
     last_absence_by_user = {row.user_id: row.last_date for row in last_absence_rows}
+
+    from app.services import audit_chain_service
 
     today = today_local()
     result = []
@@ -872,6 +877,11 @@ def get_deletion_candidates(
         last_entry_date = max((d for d in (_e, _a) if d is not None), default=None)
         days_since = (today - last_entry_date).days if last_entry_date else None
         is_anonymized = user.username.startswith(ANONYMIZED_USERNAME_PREFIX)
+        # PR-590-Review F11: purge_blocker (1-2 Abfragen je Person) nur, wenn die
+        # Person nach der §16-Frist sonst loeschbar waere.
+        retention_ok = last_entry_date is None or days_since >= 730
+        purge_blocked_reason = (audit_chain_service.purge_blocker(db, current_user.tenant_id, user)
+                                if retention_ok else None)
 
         # Grace-Period-Berechnung (14 Tage nach Deaktivierung)
         grace_period_remaining = None
@@ -897,7 +907,11 @@ def get_deletion_candidates(
             "last_entry_date": last_entry_date.isoformat() if last_entry_date else None,
             "days_since_last_entry": days_since,
             "can_anonymize": not is_anonymized and not in_grace_period,
-            "can_purge": last_entry_date is None or (days_since is not None and days_since >= 730),
+            # B-1 (Review): dieselbe Sperre wie ``purge_user`` (Vermerke,
+            # Verwaltungsvorgaenge) — sonst bietet die Liste eine Endloeschung an,
+            # die immer mit 409 endet.
+            "can_purge": retention_ok and purge_blocked_reason is None,
+            "purge_blocked_reason": purge_blocked_reason,
         })
 
     return result
@@ -962,6 +976,14 @@ def _scrub_audit_log_notes(
         conditions.append(TimeEntryAuditLog.old_note.contains(needle, autoescape=True))
         conditions.append(TimeEntryAuditLog.new_note.contains(needle, autoescape=True))
 
+    # Grenze nur an Ziffern-Raendern: "17" nicht in "117"/"17-30" ersetzen,
+    # ein Name aus Buchstaben aber weiter auch in Wortformen ("annas").
+    username_re = (re.compile(
+        ("(?<![\\d-])" if old_username[0].isdigit() else "")
+        + re.escape(old_username)
+        + ("(?![\\d-])" if old_username[-1].isdigit() else ""))
+        if old_username else None)
+
     def _mask(text: Optional[str]) -> Optional[str]:
         if not text:
             return text
@@ -971,8 +993,10 @@ def _scrub_audit_log_notes(
         # als Rest stehen.
         if old_email:
             out = out.replace(old_email, "[anonymisiert]")
-        if old_username:
-            out = out.replace(old_username, pseudonym)
+        if username_re is not None:
+            # PR-590-Review F01: nur als ganzes Wort — ein Name "17" steckt
+            # sonst in "117", ein Name "e" in jedem Wort.
+            out = username_re.sub(pseudonym, out)
         return out
 
     touched = 0
@@ -980,10 +1004,19 @@ def _scrub_audit_log_notes(
         TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
         or_(*conditions),
     ).all():
-        if row.user_id == user_id:
+        if row.user_id == user_id and not audit_chain_service.keeps_notes_on_scrub(row):
             new_old, new_new = None, None
         else:
-            new_old, new_new = _mask(row.old_note), _mask(row.new_note)
+            # Fremde Zeilen UND eigene Vermerke (B-1-Review): nur Fundstellen
+            # ersetzen. Ein geleerter ``audit_rows_purged``-Vermerk liesse die
+            # von ihm erklaerten Kettenglieder dauerhaft unerklaert.
+            # F01: der Teil "Kettenglieder <bereiche>" eines Vermerks bleibt
+            # immer woertlich (eigene UND fremde Vermerke).
+            if row.action in audit_chain_service.MARKER_ACTIONS:
+                new_old = audit_chain_service.mask_outside_marker(row.old_note, _mask)
+                new_new = audit_chain_service.mask_outside_marker(row.new_note, _mask)
+            else:
+                new_old, new_new = _mask(row.old_note), _mask(row.new_note)
         if new_old == row.old_note and new_new == row.new_note:
             continue  # nichts zu tun → Hash bleibt unangetastet
         # #537: das App-Konto darf Protokollzeilen nicht mehr aendern —
@@ -1000,7 +1033,13 @@ def anonymize_user(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
-    """DSGVO Art. 17: Anonymize an inactive user in-place. Keeps time entries (ArbZG SS16 -- 2-year retention), deletes absences.
+    """DSGVO Art. 17: Anonymize an inactive user in-place.
+
+    Keeps every retention-bound row (ArbZG §16 -- 2-year retention): time
+    entries, absences (B-2, note/reason_id scrubbed), contract history,
+    change/vacation requests (free text scrubbed) and the audit log (notes
+    scrubbed). Nothing calculation-relevant is deleted; final deletion is
+    ``purge_user`` after 730 days.
 
     #443: shift_slots.note bleibt hier unveraendert stehen. Die Einteilung
     besteht fuer die uebrigen eingeteilten Mitarbeitenden fort — ein
@@ -1054,8 +1093,21 @@ def anonymize_user(
     # Invalidate all sessions so the deactivated account cannot be re-entered
     user.token_version = (user.token_version or 0) + 1
 
-    # Delete absences (no statutory retention requirement)
-    db.query(Absence).filter(Absence.user_id == user.id, Absence.tenant_id == current_user.tenant_id).delete()
+    # Sicherheitsaudit 2026-11-28, B-2: Abwesenheiten BLEIBEN stehen. Sie sind
+    # Teil der aufbewahrungspflichtigen Aufzeichnung (§16 ArbZG; ``purge_user``
+    # haelt sie 730 Tage fest, der Mandantenpfad ``anonymize_tenant`` behaelt
+    # sie ebenfalls) und speisen Soll/Ist/Saldo, Urlaubskonto und Journal der
+    # Aufbewahrungsjahre — Loeschen verfaelschte diese rueckwirkend. Es gehen
+    # nur der Freitext ``note`` und der eigene Grund ``reason_id``: der ist
+    # reines Label (``type`` treibt ALLE Berechnung, siehe models/absence.py)
+    # und kann einen Gesundheitsbezug tragen ("Reha", "Kur"; Art. 9). Ohne ihn
+    # faellt die Anzeige auf das Typ-Label zurueck (wie bei ``ON DELETE SET
+    # NULL`` des Grundes). ``type``/``hours``/``raw_hours`` bleiben unberuehrt
+    # (Bulk-UPDATE nur der beiden Spalten).
+    db.query(Absence).filter(
+        Absence.user_id == user.id,
+        Absence.tenant_id == current_user.tenant_id,  # F-026
+    ).update({Absence.note: None, Absence.reason_id: None}, synchronize_session=False)
 
     # Fund F (Abschluss-Review #431): die #415/#431-Vertragshistorie
     # (``working_hours_changes``) bleibt bewusst stehen — sie traegt das
@@ -1110,6 +1162,8 @@ def anonymize_user(
             ChangeRequest.break_waiver_reason: None,
             ChangeRequest.proposed_sunday_exception_reason: None,  # #485
             ChangeRequest.rejection_reason: None,
+            # B-2: dasselbe Grund-Label wie an der Abwesenheit (Art. 9).
+            ChangeRequest.proposed_reason_id: None,
         },
         synchronize_session=False,
     )
@@ -1156,6 +1210,10 @@ def purge_user(
     """DSGVO Art. 17: Permanently delete a user and all data. Only allowed after ArbZG SS16 retention period (730 days)."""
     # _get_user_in_tenant raises 404 itself (never returns None) — see get_user.
     user = _get_user_in_tenant(db, user_id, current_user)
+    # PR-590-Review F07 (#491 API-2): Zustand (is_active, deactivated_at) und
+    # Fristen erst NACH der Sperre lesen — eine parallele Reaktivierung wartet
+    # sonst nicht, und ein gerade wieder aktives Konto ginge endgueltig.
+    _lock_and_reload(db, current_user, user)
     if user.is_active:
         raise HTTPException(status_code=400, detail="Benutzer muss zuerst deaktiviert werden")
 
@@ -1163,21 +1221,36 @@ def purge_user(
     # Aufzeichnung kann ein Zeiteintrag ODER eine Abwesenheit sein (z. B. Urlaub/
     # Krank nach dem letzten Stempel). Beide müssen die Frist überdauern, sonst
     # löscht der Purge noch pflichtige Daten vorzeitig (DSGVO-Audit M).
+    # PR-590-Review F13: Stichtag nur aus Aufzeichnungen bis heute — eine noch
+    # gebuchte kuenftige Abwesenheit (Urlaub nach dem Austritt) ist keine
+    # Aufzeichnung und verschoebe die Frist (deletion-candidates rechnet gleich).
+    today = today_local()
     last_te = db.query(TimeEntry).filter(
-        TimeEntry.user_id == user.id, TimeEntry.tenant_id == current_user.tenant_id
+        TimeEntry.user_id == user.id, TimeEntry.tenant_id == current_user.tenant_id,
+        TimeEntry.date <= today,
     ).order_by(TimeEntry.date.desc()).first()
     last_abs = db.query(Absence).filter(
-        Absence.user_id == user.id, Absence.tenant_id == current_user.tenant_id
+        Absence.user_id == user.id, Absence.tenant_id == current_user.tenant_id,
+        Absence.date <= today,
     ).order_by(Absence.date.desc()).first()
     candidate_dates = [r.date for r in (last_te, last_abs) if r]
     if candidate_dates:
         latest = max(candidate_dates)
-        days_since = (today_local() - latest).days
+        days_since = (today - latest).days
         if days_since < 730:
             raise HTTPException(
                 status_code=409,
                 detail=f"Aufbewahrungsfrist noch nicht abgelaufen. Jüngste Aufzeichnung: {latest.strftime('%d.%m.%Y')} ({days_since} Tage, Pflicht: 730 Tage gem. ArbZG §16)."
             )
+
+    # Sicherheitsaudit 2026-11-28, B-1: Zeilen mit user_id = Person, die
+    # Nachweise ueber DRITTE sind (Vermerke frueherer Endloeschungen/des
+    # Neusetzens, Verwaltungsvorgaenge, Art.-9-Zugriffe), gingen sonst mit —
+    # user_id ist NOT NULL und steht in der Pruefsumme, stehen lassen geht nicht.
+    from app.services import audit_chain_service
+    blocker = audit_chain_service.purge_blocker(db, current_user.tenant_id, user)
+    if blocker is not None:
+        raise HTTPException(status_code=409, detail=blocker)
 
     # Remove FK dependencies before deleting user.
     # #537 (Migration 076): das App-Konto darf Protokollzeilen nicht mehr
@@ -1189,14 +1262,12 @@ def purge_user(
     # der Prüfsumme (die hält die feste Kopie changed_by_ref). Vorher wurden sie
     # auf den handelnden Verwalter umgehängt und die Urheberschaft damit
     # umgeschrieben (A2-8). F-026: tenant-gefiltert.
-    from app.services import audit_chain_service
-    own_rows = db.query(TimeEntryAuditLog).filter(
-        TimeEntryAuditLog.user_id == user.id,
-        TimeEntryAuditLog.tenant_id == current_user.tenant_id,
-    ).all()
+    # PR-590-Review F08: die eigenen Zeilen laedt delete_rows erst UNTER der
+    # Kettensperre (owner_id) — sonst bliebe ein parallel committeter
+    # Aufbewahrungs-Vermerk der Person stehen (FK-Fehler beim User-Delete).
     try:
         audit_chain_service.delete_rows(
-            db, own_rows, tenant_id=current_user.tenant_id, user_id=current_user.id,
+            db, owner_id=user.id, tenant_id=current_user.tenant_id, user_id=current_user.id,
             changed_by=current_user.id, source="dsgvo",
             reason=f"Endlöschung von User-ID {user_id} (Art. 17 DSGVO)",
         )
@@ -1206,6 +1277,11 @@ def purge_user(
         # ersten Schreibschritt der Protokollzeilen.
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc))
+    except audit_chain_service.ProtectedAuditRows as exc:
+        # Zweite Linie hinter purge_blocker; auch ein Aufbewahrungs-Vermerk mit
+        # ungueltiger Pruefsumme (F09). Wirft vor jedem Schreibschritt.
+        db.rollback()
+        raise HTTPException(status_code=409, detail=f"{exc} {audit_chain_service.ANONYMIZE_INSTEAD_HINT}")
     db.flush()
 
     # Audit after cleaning up the user's logs (use admin's own ID since target will be deleted)
@@ -1213,7 +1289,7 @@ def purge_user(
         time_entry_id=None,
         user_id=current_user.id,
         changed_by=current_user.id,
-        action="dsgvo_purge",
+        action=audit_chain_service.DSGVO_PURGE_ACTION,
         source="dsgvo",
         # DSGVO: KEIN Klarname im Audit-Log — der Zweck der Purge ist gerade die
         # Namenslöschung; ein Klarname hier konservierte ihn über die Aufbewahrungs-
@@ -1342,9 +1418,32 @@ def _parse_user_create_body(raw) -> UserCreate:
         raise HTTPException(status_code=422, detail=detail) from None
 
 
+ADMIN_STEPUP_REQUIRED_DETAIL = (
+    "Bitte zur Bestätigung Ihr eigenes Passwort eingeben (Feld „Ihr Passwort“)."
+)
+
+
+def _require_admin_stepup(db: Session, request: Optional[Request], current_user: User,
+                          current_password: Optional[str], purpose: str) -> None:
+    """EXT-01 (Audit 2026-11-28): Passwort-Rueckfrage der HANDELNDEN Verwaltung,
+    bevor ein Weg zu einem fremden oder neuen Verwaltungszugang freigegeben wird
+    (Passwort setzen, Admin anlegen, zur Verwaltung befoerdern) — dieselbe
+    Pruefung wie 2FA-Ruecksetzen und Sicherungs-Download (S1-06,
+    ``auth.confirm_current_password``: eigenes Budget je Konto, 429 + Sitzungs-
+    ende nach dem Limit). Fehlt das Feld → 422 (Schema-Fehler, nicht als
+    Fehlversuch gezaehlt); falsch → 400 (nie 401 — der Client hielte es fuer
+    eine abgelaufene Sitzung). Das Feld landet nie in Antwort, Log oder
+    Protokoll: ``confirm_current_password`` protokolliert nur ``purpose``."""
+    from app.routers.auth import confirm_current_password
+    if not current_password:
+        raise HTTPException(status_code=422, detail=ADMIN_STEPUP_REQUIRED_DETAIL)
+    confirm_current_password(db, request, current_user, current_password, purpose=purpose)
+
+
 @router.post("/users", response_model=UserCreateResponse, status_code=status.HTTP_201_CREATED)
 def create_user(
     user_data: Annotated[Any, Body()],
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
@@ -1356,6 +1455,11 @@ def create_user(
     user_data = _parse_user_create_body(user_data)
     if user_data.legacy_window_fields_sent:
         raise HTTPException(status_code=400, detail=LEGACY_WINDOW_FIELDS_DETAIL)
+    # EXT-01: ein zweites Admin-Konto ist der bequemste dauerhafte Zugang —
+    # nur mit Passwort-Rueckfrage, vor jedem Lesen/Schreiben.
+    if user_data.role == UserRole.ADMIN:
+        _require_admin_stepup(db, request, current_user, user_data.current_password,
+                              purpose="Admin-Konto anlegen")
     # F-026: usernames are unique per (tenant_id, username) — scope the
     # uniqueness probe to the caller's tenant so the same username can exist in
     # different tenants, and so the check does not silently depend on RLS.
@@ -1452,6 +1556,7 @@ def create_user(
 def update_user(
     user_id: str,
     user_data: UserUpdate,
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin)
 ):
@@ -1572,6 +1677,13 @@ def update_user(
         if (role_changed and old_role == UserRole.ADMIN and user.is_active
                 and not any(aid != user.id for aid in admin_ids)):
             raise HTTPException(status_code=400, detail=LAST_ADMIN_DETAIL)
+        # EXT-01: Befoerderung zur Verwaltung nur mit Passwort-Rueckfrage —
+        # entschieden am Stand NACH der Sperre (#491 API-2: eine parallele
+        # Herabstufung darf die Rueckfrage nicht aushebeln). Noch ist nichts
+        # geschrieben; scheitert die Rueckfrage, bleibt das Konto unveraendert.
+        if role_changed and update_data['role'] == UserRole.ADMIN:
+            _require_admin_stepup(db, request, current_user, user_data.current_password,
+                                  purpose="Zur Verwaltung befördern")
     # #290: did this update turn closure participation ON? Then enrol below.
     closures_enabled = (
         update_data.get('receives_company_closures') is True
@@ -1632,6 +1744,7 @@ def update_user(
 def set_password(
     user_id: str,
     body: AdminSetPassword,
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
@@ -1649,6 +1762,10 @@ def set_password(
             detail="Das eigene Passwort bitte unter „Profil → Passwort ändern“ "
                    "ändern (mit dem bisherigen Passwort).",
         )
+    # EXT-01: ein fremdes Passwort setzen heisst das Konto uebernehmen (auch
+    # das einer zweiten Verwaltungsperson) — nur mit Passwort-Rueckfrage.
+    _require_admin_stepup(db, request, current_user, body.current_password,
+                          purpose="Passwort setzen")
 
     user.password_hash = auth_service.hash_password(body.password)
     user.token_version += 1  # Invalidate all existing tokens
@@ -1734,8 +1851,19 @@ def deactivate_user(user_id: str, db: Session = Depends(get_db), current_user: U
 
 
 @router.post("/users/{user_id}/reactivate", response_model=UserResponse)
-def reactivate_user(user_id: str, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
-    """Reactivate a previously deactivated user (admin only)."""
+def reactivate_user(
+    user_id: str,
+    body: Optional[AdminStepUp] = Body(None),
+    request: Request = None,  # type: ignore[assignment] — Direktaufrufe in Tests
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Reactivate a previously deactivated user (admin only).
+
+    EXT-01 (Review-Nachzug): ein deaktiviertes ADMIN-Konto wieder zu
+    aktivieren verschafft denselben Verwaltungszugang wie eine Befoerderung
+    (das alte Passwort gilt weiter) → Passwort-Rueckfrage ``current_password``
+    im optionalen Body. Mitarbeitende reaktivieren bleibt ohne Rueckfrage."""
     # _get_user_in_tenant raises 404 itself (never returns None) — see get_user.
     user = _get_user_in_tenant(db, user_id, current_user)
 
@@ -1754,6 +1882,14 @@ def reactivate_user(user_id: str, db: Session = Depends(get_db), current_user: U
 
     _lock_and_reload(db, current_user, user)  # #491 API-2
     was_inactive = not user.is_active
+    # EXT-01: Rolle und Zustand erst nach der Sperre lesen, Rueckfrage vor
+    # jedem Schreiben (der Sperr-Commit im Lockout-Pfad findet nichts vor).
+    if was_inactive and user.role == UserRole.ADMIN:
+        _require_admin_stepup(db, request, current_user,
+                              # getattr: Direktaufrufe (Tests) bekommen den
+                              # Body(None)-Platzhalter statt None.
+                              getattr(body, "current_password", None),
+                              purpose="Verwaltungskonto reaktivieren")
     if was_inactive:
         # Release-Review 1.20.1: Reaktivieren belegt einen Lizenzplatz wie
         # create_user — sonst liesse sich max_employees per Deaktivieren +

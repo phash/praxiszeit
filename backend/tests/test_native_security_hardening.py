@@ -1000,7 +1000,10 @@ def test_macos_service_has_its_own_group_and_umask():
     text = _code_lines(_read("installer/macos/install.sh").decode("utf-8"), "#")
     assert ":staff" not in text
     assert "PrimaryGroupID 20" not in text
-    assert 'chown -R _praxiszeit:_praxiszeit "${INSTALL_DIR}"' in text
+    # SR-02: kein chown -R mehr an das Dienstkonto (bin/ und app/ gehoeren
+    # root); Dienst-Ordner einzeln, Gruppen-Nachzug nur fuer eigene Dateien.
+    assert 'chown -h _praxiszeit:_praxiszeit "${INSTALL_DIR}/${p}"' in text
+    assert "-exec chgrp -h _praxiszeit {} +" in text
     assert 'dscl . -create /Users/_praxiszeit PrimaryGroupID "$PZ_GID"' in text
     # beide launchd-Plists: eigene Gruppe + umask 077 (dezimal 63)
     assert text.count("<key>Umask</key>\n    <integer>63</integer>") == 2
