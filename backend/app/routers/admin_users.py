@@ -1,6 +1,7 @@
 """Admin sub-router: User Management + Working Hours Changes."""
 
 import copy
+import re
 import secrets
 import logging
 import uuid
@@ -851,6 +852,7 @@ def get_deletion_candidates(
     ).filter(
         TimeEntry.tenant_id == current_user.tenant_id,
         TimeEntry.user_id.in_(user_ids),
+        TimeEntry.date <= today_local(),  # F13: wie purge_user, nur bis heute
     ).group_by(TimeEntry.user_id).all()
     last_entry_by_user = {row.user_id: row.last_date for row in last_entry_rows}
     # user-10: ``purge_user`` rechnet die Aufbewahrungsfrist ab der juengsten
@@ -861,6 +863,7 @@ def get_deletion_candidates(
     ).filter(
         Absence.tenant_id == current_user.tenant_id,
         Absence.user_id.in_(user_ids),
+        Absence.date <= today_local(),  # F13: wie purge_user, nur bis heute
     ).group_by(Absence.user_id).all()
     last_absence_by_user = {row.user_id: row.last_date for row in last_absence_rows}
 
@@ -874,7 +877,11 @@ def get_deletion_candidates(
         last_entry_date = max((d for d in (_e, _a) if d is not None), default=None)
         days_since = (today - last_entry_date).days if last_entry_date else None
         is_anonymized = user.username.startswith(ANONYMIZED_USERNAME_PREFIX)
-        purge_blocked_reason = audit_chain_service.purge_blocker(db, current_user.tenant_id, user)
+        # PR-590-Review F11: purge_blocker (1-2 Abfragen je Person) nur, wenn die
+        # Person nach der §16-Frist sonst loeschbar waere.
+        retention_ok = last_entry_date is None or days_since >= 730
+        purge_blocked_reason = (audit_chain_service.purge_blocker(db, current_user.tenant_id, user)
+                                if retention_ok else None)
 
         # Grace-Period-Berechnung (14 Tage nach Deaktivierung)
         grace_period_remaining = None
@@ -903,8 +910,7 @@ def get_deletion_candidates(
             # B-1 (Review): dieselbe Sperre wie ``purge_user`` (Vermerke,
             # Verwaltungsvorgaenge) — sonst bietet die Liste eine Endloeschung an,
             # die immer mit 409 endet.
-            "can_purge": (last_entry_date is None or (days_since is not None and days_since >= 730))
-            and purge_blocked_reason is None,
+            "can_purge": retention_ok and purge_blocked_reason is None,
             "purge_blocked_reason": purge_blocked_reason,
         })
 
@@ -970,6 +976,14 @@ def _scrub_audit_log_notes(
         conditions.append(TimeEntryAuditLog.old_note.contains(needle, autoescape=True))
         conditions.append(TimeEntryAuditLog.new_note.contains(needle, autoescape=True))
 
+    # Grenze nur an Ziffern-Raendern: "17" nicht in "117"/"17-30" ersetzen,
+    # ein Name aus Buchstaben aber weiter auch in Wortformen ("annas").
+    username_re = (re.compile(
+        ("(?<![\\d-])" if old_username[0].isdigit() else "")
+        + re.escape(old_username)
+        + ("(?![\\d-])" if old_username[-1].isdigit() else ""))
+        if old_username else None)
+
     def _mask(text: Optional[str]) -> Optional[str]:
         if not text:
             return text
@@ -979,8 +993,10 @@ def _scrub_audit_log_notes(
         # als Rest stehen.
         if old_email:
             out = out.replace(old_email, "[anonymisiert]")
-        if old_username:
-            out = out.replace(old_username, pseudonym)
+        if username_re is not None:
+            # PR-590-Review F01: nur als ganzes Wort — ein Name "17" steckt
+            # sonst in "117", ein Name "e" in jedem Wort.
+            out = username_re.sub(pseudonym, out)
         return out
 
     touched = 0
@@ -994,7 +1010,13 @@ def _scrub_audit_log_notes(
             # Fremde Zeilen UND eigene Vermerke (B-1-Review): nur Fundstellen
             # ersetzen. Ein geleerter ``audit_rows_purged``-Vermerk liesse die
             # von ihm erklaerten Kettenglieder dauerhaft unerklaert.
-            new_old, new_new = _mask(row.old_note), _mask(row.new_note)
+            # F01: der Teil "Kettenglieder <bereiche>" eines Vermerks bleibt
+            # immer woertlich (eigene UND fremde Vermerke).
+            if row.action in audit_chain_service.MARKER_ACTIONS:
+                new_old = audit_chain_service.mask_outside_marker(row.old_note, _mask)
+                new_new = audit_chain_service.mask_outside_marker(row.new_note, _mask)
+            else:
+                new_old, new_new = _mask(row.old_note), _mask(row.new_note)
         if new_old == row.old_note and new_new == row.new_note:
             continue  # nichts zu tun → Hash bleibt unangetastet
         # #537: das App-Konto darf Protokollzeilen nicht mehr aendern —
@@ -1188,6 +1210,10 @@ def purge_user(
     """DSGVO Art. 17: Permanently delete a user and all data. Only allowed after ArbZG SS16 retention period (730 days)."""
     # _get_user_in_tenant raises 404 itself (never returns None) — see get_user.
     user = _get_user_in_tenant(db, user_id, current_user)
+    # PR-590-Review F07 (#491 API-2): Zustand (is_active, deactivated_at) und
+    # Fristen erst NACH der Sperre lesen — eine parallele Reaktivierung wartet
+    # sonst nicht, und ein gerade wieder aktives Konto ginge endgueltig.
+    _lock_and_reload(db, current_user, user)
     if user.is_active:
         raise HTTPException(status_code=400, detail="Benutzer muss zuerst deaktiviert werden")
 
@@ -1195,16 +1221,22 @@ def purge_user(
     # Aufzeichnung kann ein Zeiteintrag ODER eine Abwesenheit sein (z. B. Urlaub/
     # Krank nach dem letzten Stempel). Beide müssen die Frist überdauern, sonst
     # löscht der Purge noch pflichtige Daten vorzeitig (DSGVO-Audit M).
+    # PR-590-Review F13: Stichtag nur aus Aufzeichnungen bis heute — eine noch
+    # gebuchte kuenftige Abwesenheit (Urlaub nach dem Austritt) ist keine
+    # Aufzeichnung und verschoebe die Frist (deletion-candidates rechnet gleich).
+    today = today_local()
     last_te = db.query(TimeEntry).filter(
-        TimeEntry.user_id == user.id, TimeEntry.tenant_id == current_user.tenant_id
+        TimeEntry.user_id == user.id, TimeEntry.tenant_id == current_user.tenant_id,
+        TimeEntry.date <= today,
     ).order_by(TimeEntry.date.desc()).first()
     last_abs = db.query(Absence).filter(
-        Absence.user_id == user.id, Absence.tenant_id == current_user.tenant_id
+        Absence.user_id == user.id, Absence.tenant_id == current_user.tenant_id,
+        Absence.date <= today,
     ).order_by(Absence.date.desc()).first()
     candidate_dates = [r.date for r in (last_te, last_abs) if r]
     if candidate_dates:
         latest = max(candidate_dates)
-        days_since = (today_local() - latest).days
+        days_since = (today - latest).days
         if days_since < 730:
             raise HTTPException(
                 status_code=409,
@@ -1230,13 +1262,12 @@ def purge_user(
     # der Prüfsumme (die hält die feste Kopie changed_by_ref). Vorher wurden sie
     # auf den handelnden Verwalter umgehängt und die Urheberschaft damit
     # umgeschrieben (A2-8). F-026: tenant-gefiltert.
-    own_rows = db.query(TimeEntryAuditLog).filter(
-        TimeEntryAuditLog.user_id == user.id,
-        TimeEntryAuditLog.tenant_id == current_user.tenant_id,
-    ).all()
+    # PR-590-Review F08: die eigenen Zeilen laedt delete_rows erst UNTER der
+    # Kettensperre (owner_id) — sonst bliebe ein parallel committeter
+    # Aufbewahrungs-Vermerk der Person stehen (FK-Fehler beim User-Delete).
     try:
         audit_chain_service.delete_rows(
-            db, own_rows, tenant_id=current_user.tenant_id, user_id=current_user.id,
+            db, owner_id=user.id, tenant_id=current_user.tenant_id, user_id=current_user.id,
             changed_by=current_user.id, source="dsgvo",
             reason=f"Endlöschung von User-ID {user_id} (Art. 17 DSGVO)",
         )
@@ -1247,7 +1278,8 @@ def purge_user(
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc))
     except audit_chain_service.ProtectedAuditRows as exc:
-        # Zweite Linie hinter purge_blocker (wirft vor jedem Schreibschritt).
+        # Zweite Linie hinter purge_blocker; auch ein Aufbewahrungs-Vermerk mit
+        # ungueltiger Pruefsumme (F09). Wirft vor jedem Schreibschritt.
         db.rollback()
         raise HTTPException(status_code=409, detail=f"{exc} {audit_chain_service.ANONYMIZE_INSTEAD_HINT}")
     db.flush()

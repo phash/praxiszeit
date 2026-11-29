@@ -215,19 +215,23 @@ class TestAufbewahrungsVermerk:
         assert ok, result
 
     def test_gefaelschter_retention_vermerk_wird_nicht_reingewaschen(self, db, test_admin):
-        """Nur ein Vermerk mit gueltiger Pruefsumme reicht seine Glieder weiter."""
+        """Ein Vermerk mit ungueltiger Pruefsumme reicht keine Glieder weiter und
+        wird auch nicht still mitgeloescht (PR-590-Review F09: das
+        Beweisstueck bliebe sonst nur als Luecke erkennbar)."""
         e = _person(db, "mitarbeiterin_g")
         fake = _row(db, e, changed_by=None, action=audit_chain_service.PURGE_ACTION,
                     source="retention", new_note="Kettenglieder 900-905 entfernt (6 Zeilen): x")
         fake.new_note = "Kettenglieder 900-910 entfernt (11 Zeilen): x"  # ohne neuen Hash
         db.commit()
-        audit_chain_service.delete_rows(
-            db, [fake], tenant_id=DEFAULT_TENANT_ID, user_id=test_admin.id,
-            changed_by=test_admin.id, source="dsgvo", reason="Test")
-        db.commit()
-        marker = db.query(TimeEntryAuditLog).filter(
-            TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION).one()
-        assert 907 not in audit_chain_service.parse_marker_seqs(marker.new_note)
+        with pytest.raises(audit_chain_service.ProtectedAuditRows):
+            audit_chain_service.delete_rows(
+                db, [fake], tenant_id=DEFAULT_TENANT_ID, user_id=test_admin.id,
+                changed_by=test_admin.id, source="dsgvo", reason="Test")
+        db.rollback()
+        assert db.get(TimeEntryAuditLog, fake.id) is not None
+        markers = db.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION).all()
+        assert [m.id for m in markers] == [fake.id]
 
 
 # ── Review-Runde B-1: der empfohlene Weg (Anonymisieren) darf die Vermerke ──

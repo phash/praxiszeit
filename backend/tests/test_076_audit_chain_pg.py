@@ -1269,3 +1269,53 @@ def test_b1_anonymizing_keeps_marker_notes_and_chain_intact(env):
     finally:
         s.close()
         eng.dispose()
+
+
+@pytest.mark.parametrize("username", ["1", "e"])
+def test_pr590_anonymizing_short_username_keeps_marker_links(env, username):
+    """PR-590-Review F01: Ein kurzer/numerischer Benutzername ("1", "e") steckt
+    in "Kettenglieder 1-3". Anonymisieren ersetzt ihn nur ausserhalb dieses
+    Teils und nur als ganzes Wort — ``pz_audit_set_notes``/``pz_audit_scrub_ok``
+    nehmen die Ersetzung an, die erklaerten Glieder bleiben, die Kette intakt."""
+    from app.models import TimeEntryAuditLog, User
+    from app.routers import admin_users
+    from app.services import audit_chain_service
+    url, engine, app_url, role = env
+    b_id = _b1_user(engine, username, role="ADMIN")
+    c_id = _b1_user(engine, f"pr590_ehemals_{username}", deactivated_days_ago=1)
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        for _ in range(3):
+            _insert_hashed(s, user_id=c_id, changed_by=b_id, new_note="eigene Zeile von C")
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        admin_users.purge_user(str(c_id), db=s, current_user=s.get(User, b_id))
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+
+        def _explained():
+            s.expire_all()
+            return {m.id: audit_chain_service.parse_marker_seqs(m.new_note)
+                    for m in s.query(TimeEntryAuditLog).filter(
+                        TimeEntryAuditLog.action == audit_chain_service.PURGE_ACTION)}
+
+        before = _explained()
+        assert len(before) == 1 and all(before.values())
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL app.is_superadmin = 'true'"))
+            conn.execute(text("UPDATE users SET is_active = false, "
+                              "deactivated_at = now() - interval '3000 days' WHERE id = :i"),
+                         {"i": str(b_id)})
+        s.expire_all()
+        admin_users.anonymize_user(str(b_id), db=s, current_user=s.get(User, uuid.UUID(ADM)))
+        s.commit()
+        assert _explained() == before
+        dsgvo = s.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.DSGVO_PURGE_ACTION).one()
+        assert dsgvo.old_note.endswith(f"durch Admin deleted_{str(b_id)[:8]}")
+        result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert result["intact"], result
+    finally:
+        s.close()
+        eng.dispose()

@@ -301,6 +301,21 @@ def _ranges(seqs) -> str:
     return ",".join(out)
 
 
+def mask_outside_marker(note, mask):
+    """PR-590-Review F01: ``mask`` (Fundstellen-Ersetzung beim Anonymisieren)
+    nur AUSSERHALB von ``Kettenglieder <bereiche>`` anwenden. Ein Benutzername
+    wie ``17``, ``e`` oder ``-`` machte sonst aus ``Kettenglieder 117-130``
+    etwas, das ``parse_marker_seqs`` nicht mehr liest — die erklaerten Glieder
+    stuenden dauerhaft als ``missing_links`` da. Der Teil enthaelt nur Ziffern,
+    nie personenbezogene Angaben."""
+    if not note:
+        return note
+    m = _MARKER_RE.search(note)
+    if not m:
+        return mask(note)
+    return (mask(note[:m.start()]) or "") + m.group(0) + (mask(note[m.end():]) or "")
+
+
 def parse_marker_seqs(note) -> set:
     found = set()
     m = _MARKER_RE.search(note or "")
@@ -316,27 +331,60 @@ def parse_marker_seqs(note) -> set:
     return found
 
 
-def delete_rows(db: Session, rows, *, tenant_id, user_id, changed_by, source: str,
-                reason: str) -> int:
+INVALID_PURGE_MARKER_DETAIL = (
+    "Ein Vermerk über entfernte Protokollzeilen hat eine ungültige Prüfsumme "
+    "(möglicherweise verändert) und wird nicht gelöscht. Bitte zuerst die "
+    "Integritätsprüfung des Änderungsprotokolls ansehen.")
+
+
+def _valid_purge_marker(row) -> bool:
+    return row.hash_version == audit_integrity.CURRENT_HASH_VERSION \
+        and audit_integrity.verify_row(row)
+
+
+def delete_rows(db: Session, rows=None, *, tenant_id, user_id, changed_by, source: str,
+                reason: str, owner_id=None) -> int:
     """Loescht Protokollzeilen legitim: erst versiegeln, dann ueber
     ``pz_audit_delete`` entfernen, dann eine gehashte Vermerk-Zeile anlegen, die
     die entfernten Kettenglieder nennt. ``user_id`` traegt die Vermerk-Zeile
     (betroffene Person bzw. der handelnde Verwalter); ``changed_by`` darf
-    ``None`` sein (Systemlauf). Gibt die Zahl geloeschter Zeilen zurueck."""
-    rows = [r for r in rows if r.tenant_id == tenant_id]  # F-026
-    if not rows:
-        return 0
+    ``None`` sein (Systemlauf). Gibt die Zahl geloeschter Zeilen zurueck.
+
+    ``owner_id`` statt ``rows`` (Endloeschung, PR-590-Review F08): ALLE Zeilen
+    mit ``user_id`` = ``owner_id`` werden erst UNTER der Kettensperre geladen.
+    Ein vorab geladene Liste uebersaehe einen Aufbewahrungs-Vermerk, den der
+    naechtliche Lauf zwischen Laden und Sperre committet — er bliebe stehen und
+    das Loeschen der User-Zeile scheiterte auf PG am Fremdschluessel (500)."""
+    if (rows is None) == (owner_id is None):
+        raise ValueError("delete_rows: genau eines von rows/owner_id angeben")
+    if owner_id is None:
+        rows = [r for r in rows if r.tenant_id == tenant_id]  # F-026
+        if not rows:
+            return 0
+    _lock_chain(db, tenant_id)  # vor jeder Pruefung; seal_chain sperrt erneut (gleiche Transaktion)
+    if owner_id is not None:
+        db.flush()
+        rows = db.query(TimeEntryAuditLog).populate_existing().filter(
+            TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+            TimeEntryAuditLog.user_id == owner_id,
+        ).all()
+        if not rows:
+            return 0
     if any(is_protected_marker(r) for r in rows):
         raise ProtectedAuditRows(
             "Vermerke im Änderungsprotokoll (Endlöschung, entfernte Protokollzeilen, "
             "Neusetzen des Kettenendes) dürfen nicht gelöscht werden.")
+    # PR-590-Review F09: ein Aufbewahrungs-Vermerk mit ungueltiger Pruefsumme
+    # ist ein Manipulationsbefund. Still mitgeloescht (Grabstein) waere das
+    # Beweisstueck weg und die Pruefung saehe nur noch eine Luecke.
+    if any(r.action == PURGE_ACTION and not _valid_purge_marker(r) for r in rows):
+        raise ProtectedAuditRows(INVALID_PURGE_MARKER_DETAIL)
     # Ein mitgeloeschter Aufbewahrungs-Vermerk reicht die von ihm erklaerten
-    # Glieder an den neuen Vermerk weiter — nur mit gueltiger Pruefsumme (wie
-    # ``verify_tenant``), sonst wuerde ein gefaelschter Vermerk reingewaschen.
+    # Glieder an den neuen Vermerk weiter (Pruefsumme oben geprueft, wie
+    # ``verify_tenant``; ein gefaelschter Vermerk wird nicht reingewaschen).
     carried: set = set()
     for r in rows:
-        if r.action == PURGE_ACTION and r.hash_version == audit_integrity.CURRENT_HASH_VERSION \
-                and audit_integrity.verify_row(r):
+        if r.action == PURGE_ACTION:
             carried |= parse_marker_seqs(r.new_note)
     seal_chain(db, tenant_id)
     # Kettenglieder aus der DATENBANK lesen, nicht von den Objekten: hat eine
@@ -412,6 +460,11 @@ def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
                 "Endlöschungen oder ein Neusetzen des Kettenendes vorgenommen. Die Vermerke "
                 "dazu belegen das Änderungsprotokoll dauerhaft und dürfen nicht entfernt "
                 f"werden. {ANONYMIZE_INSTEAD_HINT}")
+    # Paritaet mit delete_rows (F09): ein eigener Aufbewahrungs-Vermerk mit
+    # ungueltiger Pruefsumme sperrt, sonst bietet die Kandidatenliste eine
+    # Endloeschung an, die immer mit 409 endet.
+    if any(r.action == PURGE_ACTION and not _valid_purge_marker(r) for r in markers):
+        return f"Endgültiges Löschen nicht möglich: {INVALID_PURGE_MARKER_DETAIL} {ANONYMIZE_INSTEAD_HINT}"
     latest = q.filter(
         (TimeEntryAuditLog.action.in_(ADMIN_PROCESS_ACTIONS))
         | (TimeEntryAuditLog.source.in_(ADMIN_PROCESS_SOURCES)),
