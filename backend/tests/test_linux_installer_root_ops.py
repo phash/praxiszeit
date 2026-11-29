@@ -32,6 +32,15 @@ from pathlib import Path
 
 import pytest
 
+
+def _not_root_owned(path):
+    """CI (act) laeuft als root: dann gehoert alles in tmp_path root. Die
+    Tests brauchen aber einen Eintrag, der NICHT root gehoert."""
+    import os
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        os.chown(path, 4242, 4242)
+    return path
+
 _REPO = Path(__file__).resolve().parents[2]
 _INSTALL_SH = _REPO / "installer" / "linux" / "install.sh"
 _INSTALL_LOCAL_SH = _REPO / "installer" / "linux" / "install-local.sh"
@@ -270,7 +279,8 @@ def test_linux_foreign_top_level_entries_really_end_up_in_the_quarantine(tmp_pat
     (inst / "shlex" / "__init__.py").write_text("")
     (inst / "tomllib.py").symlink_to("/etc/hostname")
     (inst / "name with space.py").write_text("")
-    (inst / ".quarantaene-fake").mkdir()  # nicht root-eigen (Test laeuft nicht als root)
+    (inst / ".quarantaene-fake").mkdir()
+    _not_root_owned(inst / ".quarantaene-fake")  # nicht root-eigen, auch wenn der Test als root laeuft
 
     result = _run_quarantine(inst)
     assert result.returncode == 0, result.stderr

@@ -26,6 +26,15 @@ from pathlib import Path
 
 import pytest
 
+
+def _not_root_owned(path):
+    """CI (act) laeuft als root: dann gehoert alles in tmp_path root. Die
+    Tests brauchen aber einen Eintrag, der NICHT root gehoert."""
+    import os
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        os.chown(path, 4242, 4242)
+    return path
+
 _REPO = Path(__file__).resolve().parents[2]
 _INSTALL_SH = _REPO / "installer" / "macos" / "install.sh"
 
@@ -278,6 +287,7 @@ def test_foreign_top_level_entries_really_end_up_in_the_quarantine(tmp_path):
     (inst / "name with space.py").write_text("")
     # nicht root-eigen -> keine echte Quarantaene eines frueheren Laufs
     (inst / ".quarantaene-fake").mkdir()
+    _not_root_owned(inst / ".quarantaene-fake")
     (inst / ".quarantaene-fake" / "x.py").write_text("")
 
     script = ("set -euo pipefail\nwarn() { :; }\n"

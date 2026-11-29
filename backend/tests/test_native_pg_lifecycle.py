@@ -14,6 +14,7 @@ The cluster marker lets cmd_start tell our own trust-bootstrapped cluster apart
 from a foreign one and reinitialize cleanly.
 """
 import importlib.util
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1279,6 +1280,8 @@ class TestRootUeberDienstkontoInstallation:
         self._fake_pwd(monkeypatch)
         data = tmp_path / "data"
         data.mkdir()
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            os.chown(data, 4242, 4242)  # CI (act) laeuft als root
         monkeypatch.setattr(srv, "BASE_DIR", Path("/"))          # gehoert root
         monkeypatch.setattr(srv, "DATA_DIR", data)
         assert srv._install_owner() == f"konto{data.stat().st_uid}"
@@ -1296,6 +1299,8 @@ class TestRootUeberDienstkontoInstallation:
         self._fake_pwd(monkeypatch)
         data = tmp_path / "data"
         data.mkdir()
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            os.chown(data, 4242, 4242)  # CI (act) laeuft als root
         monkeypatch.setattr(srv, "DATA_DIR", data)
         monkeypatch.setattr(srv.os, "geteuid", lambda: 0, raising=False)
         assert srv._service_owned_install_as_root() == f"konto{data.stat().st_uid}"
