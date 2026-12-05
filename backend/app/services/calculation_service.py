@@ -1053,15 +1053,22 @@ def retarget_absence_hours(
                         credit_delta += kept_net - old_kept
                     credit_reduction = (round(credit_delta, 2)
                                         < round((full_target - old_full) * w, 2))
-        # #592: verglichen (und protokolliert) wird auf 0,01 h, geschrieben der
-        # minutengenaue Wert. Eine Abweichung von höchstens 0,01 h ist Rundung
-        # des Bestands von vor 1.27 (Krank 4,08 gegen 4,083333; am Misch-Tag
-        # 4,08 − 2,17 = 1,91 gegen 4,083333 − 2,166667 = 1,92), keine Änderung:
-        # echte Änderungen bewegen mindestens eine Minute (≥ 0,0167 h).
+        # #592: geschrieben wird der minutengenaue Wert, protokolliert auf
+        # 0,01 h. Unverändert ist eine Zeile, wenn sie dem neuen Wert entspricht:
+        # minutengenau gebuchte Zeilen exakt (Toleranz 2·10⁻⁶ für die
+        # Float-Rundung der Buchungspfade), Bestand mit höchstens 2 Stellen
+        # (gebucht vor Migration 078, Krank 4,08 gegen 4,083333) auf 0,01 h
+        # gerundet wie bis 1.26 — so zieht ein unveränderter Vertrag keine
+        # Zeile nach, eine echte Änderung um eine Minute aber schon.
         new_exact = Decimal(str(new_hours_f)).quantize(SOLL_SCALE)
         new_hours = new_exact.quantize(Decimal('0.01'))
-        old_hours = Decimal(str(a.hours)).quantize(Decimal('0.01'))
-        if abs(old_hours - new_hours) <= Decimal('0.01'):
+        stored = Decimal(str(a.hours))
+        old_hours = stored.quantize(Decimal('0.01'))
+        if stored == old_hours:
+            unchanged = old_hours == new_hours
+        else:
+            unchanged = abs(stored - new_exact) <= Decimal('0.000002')
+        if unchanged:
             continue
 
         # KEINE stille Obergrenze (CLAUDE.md „no silent caps"): beruehrt ein

@@ -139,8 +139,7 @@ _WEEK_0805 = block_week(**{k: [("08:00", "12:05")] for k in ("mon", "tue", "wed"
     (4.083333, None),      # neu gebucht: minutengenau
     (2.08, _t(10)),        # Misch-Tag vor 078: 4,08 − 2:00 gearbeitet
     (2.083333, _t(10)),    # Misch-Tag minutengenau
-    (1.91, _t(10, 10)),    # Misch-Tag vor 078: 4,08 − 2,17 (2:10) = 1,91
-    (1.916667, _t(10, 10)),  # minutengenau: 4,083333 − 2,166667
+    (1.916667, _t(10, 10)),  # minutengenau: 4,083333 − 2:10 (2,166667)
 ])
 def test_unchanged_contract_triggers_no_retarget(db, test_user, hours, kept_end):
     """Vorher und nachher dasselbe Tagessoll (08:00–12:05): die Rückrechnung
@@ -170,3 +169,38 @@ def test_changed_contract_writes_minute_exact_hours(db, test_user):
     # Krank-Tag saldo-neutral: Gutschrift = Tagessoll
     assert calculation_service.get_range_actual(db, test_user, _MON, _MON) == \
         calculation_service.get_range_target(db, test_user, _MON, _MON)
+
+
+def test_legacy_mixed_day_cent_is_corrected_upward_without_reduction(db, test_user):
+    """Misch-Tag von vor 078: 4,08 − 2,17 = 1,91 h. Minutengenau ist der Rest
+    4,083333 − 2,166667 = 1,916666 — die Rückrechnung zieht die Zeile (auf
+    0,01 h 1,92) nach oben, das ist keine Verkürzung."""
+    _add_row(db, test_user, date(2026, 1, 1), week=_WEEK_0805)
+    a = _absence(db, test_user, _MON, AbsenceType.SICK, 1.91)
+    _wh_entry(db, test_user, _MON, _t(8), _t(10, 10), grace=None)
+    target = Decimal("4.083333")
+    [rec] = calculation_service.retarget_absence_hours(
+        db, test_user, date(2026, 9, 1), date(2026, 9, 30), old_full_target_by_date={_MON: target})
+    assert (rec.old_hours, rec.new_hours, rec.credit_reduction) == (Decimal("1.91"), Decimal("1.92"), False)
+    db.refresh(a)
+    assert Decimal(str(a.hours)) == Decimal("1.916666")
+
+
+@pytest.mark.parametrize("half", [False, True])
+def test_one_minute_contract_change_is_retargeted(db, test_user, half):
+    """Review #592: eine echte Änderung um eine Minute (08:00–12:07 → 12:08)
+    zieht die Abwesenheit nach — auch am Halbtag (½ Minute = 0,008333 h)."""
+    old_week = block_week(**{k: [("08:00", "12:07")] for k in ("mon", "tue", "wed", "thu", "fri")})
+    new_week = block_week(**{k: [("08:00", "12:08")] for k in ("mon", "tue", "wed", "thu", "fri")})
+    _add_row(db, test_user, date(2026, 1, 1), week=old_week)
+    old_target = Decimal("4.116667")
+    a = _absence(db, test_user, _MON, AbsenceType.SICK,
+                 float((old_target / 2).quantize(Decimal("0.000001"))) if half else float(old_target),
+                 half_day=half)
+    _add_row(db, test_user, date(2026, 9, 1), week=new_week)
+    [rec] = calculation_service.retarget_absence_hours(
+        db, test_user, date(2026, 9, 1), date(2026, 9, 30), old_full_target_by_date={_MON: old_target})
+    db.refresh(a)
+    expected = Decimal("4.133333") / (2 if half else 1)
+    assert abs(Decimal(str(a.hours)) - expected) <= Decimal("0.000001")
+    assert rec.credit_reduction is False

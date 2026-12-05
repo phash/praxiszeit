@@ -56,6 +56,8 @@ ABSENCES = [
     ("altfenster", LEGACY, "2026-06-01", "SICK", "8.00", None, False, Decimal("8.00")),
     ("handwert", MANUAL, "2026-06-01", "SICK", "4.08", None, False, Decimal("4.08")),
     ("gleichmaessig", EVEN3, "2026-06-01", "SICK", "6.67", "6.67", False, Decimal("6.666667")),
+    # Review: Buchungspfade rundeten round(6.67 / 2, 2) = 3,33 (binär abwärts)
+    ("gleichmaessig_halb", EVEN3, "2026-06-02", "VACATION", "3.33", None, True, Decimal("3.333334")),
 ]
 ABS = {key: _uid(100 + i) for i, (key, *_r) in enumerate(ABSENCES)}
 
@@ -140,7 +142,7 @@ def test_round_trip_078_and_recompute(scratch):
         _seed(conn)
 
     out = _alembic(url, "upgrade", HEAD_REV)
-    assert "078: Soll aus Blöcken minutengenau: 1 Verlaufszeilen, 1 Personen, 3 Abwesenheiten" in out
+    assert "078: Soll aus Blöcken minutengenau: 1 Verlaufszeilen, 1 Personen, 4 Abwesenheiten" in out
 
     exact = Decimal("4.083333")
     with engine.connect() as conn:

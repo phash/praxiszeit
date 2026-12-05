@@ -688,7 +688,7 @@ def create_absence(
                     old_date=vacation_entry.date,
                     old_start_time=vacation_entry.start_time,
                     old_end_time=vacation_entry.end_time,
-                    old_note=f"absence:{vacation_entry.type.value}:{float(vacation_entry.hours)}h",
+                    old_note=f"absence:{vacation_entry.type.value}:{round(float(vacation_entry.hours), 2)}h",
                     source="vacation_refund",
                     tenant_id=current_user.tenant_id,
                 )
@@ -826,7 +826,7 @@ def create_absence(
             new_date=date,
             new_start_time=absence_data.start_time,
             new_end_time=absence_data.end_time,
-            new_note=f"absence:{absence_data.type.value}:{float(hours_for_day)}h",
+            new_note=f"absence:{absence_data.type.value}:{round(float(hours_for_day), 2)}h",
             source="manual",
             tenant_id=current_user.tenant_id,
         ))
@@ -1058,7 +1058,7 @@ def delete_absence(
         changed_by=current_user.id,
         action="delete",
         old_date=absence.date,
-        old_note=f"absence:{absence.type.value}:{float(absence.hours)}h",
+        old_note=f"absence:{absence.type.value}:{round(float(absence.hours), 2)}h",
         source="manual",
         tenant_id=current_user.tenant_id,
     ))

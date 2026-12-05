@@ -1065,7 +1065,7 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
                     absence, absence_type_map, reason_names, include_health_data)
                 if show_note and absence.note:
                     note_parts.append(absence.note)
-                abw_parts.append(f"{type_name} ({float(absence.hours)}h)")
+                abw_parts.append(f"{type_name} ({round(float(absence.hours), 2)}h)")
             sheet.cell(row=row, column=9).value = neutralize_spreadsheet_formula(" | ".join(abw_parts))  # custom-reason label = user text → neutralisieren
             if note_parts:
                 sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(" | ".join(note_parts))
@@ -1700,7 +1700,7 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
                     absence, absence_type_map, reason_names, include_health_data)
                 if show_note and absence.note:
                     note_parts.append(absence.note)
-                abw_parts.append(f"{type_name} ({float(absence.hours)}h)")
+                abw_parts.append(f"{type_name} ({round(float(absence.hours), 2)}h)")
             sheet.cell(row=row, column=9).value = neutralize_spreadsheet_formula(" | ".join(abw_parts))  # custom-reason label = user text → neutralisieren
             if note_parts:
                 sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(" | ".join(note_parts))

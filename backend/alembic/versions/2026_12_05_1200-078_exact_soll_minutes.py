@@ -218,7 +218,10 @@ def upgrade() -> None:
             continue
         hours = _dec(a["hours"])
         if a["half_day"] is True:
-            halves = {(old / 2).quantize(CENT, ROUND_HALF_EVEN), (old / 2).quantize(CENT, ROUND_HALF_UP)}
+            # Buchungspfade rundeten ``round(float / 2, 2)`` (binär, an …5 oft
+            # abwärts: round(6,67 / 2, 2) = 3,33) — alle drei Lesarten zulassen.
+            halves = {(old / 2).quantize(CENT, ROUND_HALF_EVEN), (old / 2).quantize(CENT, ROUND_HALF_UP),
+                      Decimal(str(round(float(old) / 2, 2)))}
             if hours in halves:
                 absence_updates.append({"id": a["id"], "h": (new / 2).quantize(SCALE, ROUND_HALF_EVEN)})
         elif hours == old:
