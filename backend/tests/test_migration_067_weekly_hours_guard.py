@@ -60,15 +60,19 @@ def test_backfill_sum_is_bounded_in_sql():
         "Die Guard-Abfrage nennt betroffene Datensaetze nicht mehr beim Namen")
 
 
-def test_read_schema_rejects_oversized_weekly_hours():
-    """Beleg fuer die Folge eines ungeklammerten Backfills: eine Zeile mit 75 h
-    laesst sich nicht mehr ausliefern (HTTP 500 statt Stundenverlauf)."""
+def test_input_schema_rejects_oversized_weekly_hours_read_schema_does_not_500():
+    """Die Klemmgrenze bleibt die der Eingabe (``WorkingHoursChangeBase``,
+    ``le=60``). Seit Release-Review 1.26.1 hat das LESE-Schema keine Obergrenze
+    mehr (Blockwoche mit genau 60:00 h speichert 60,000001) — ein ungeklammerter
+    Altwert lieferte sonst HTTP 500 statt Stundenverlauf."""
     with pytest.raises(ValidationError):
-        WorkingHoursChangeResponse.model_validate({
-            "id": "00000000-0000-0000-0000-000000000001",
-            "user_id": "00000000-0000-0000-0000-000000000002",
-            "effective_from": "2026-03-15",
-            "weekly_hours": 75.0,
-            "use_daily_schedule": True,
-            "created_at": "2026-03-15T00:00:00Z",
-        })
+        WorkingHoursChangeBase.model_validate({"effective_from": "2026-03-15", "weekly_hours": 75.0})
+    resp = WorkingHoursChangeResponse.model_validate({
+        "id": "00000000-0000-0000-0000-000000000001",
+        "user_id": "00000000-0000-0000-0000-000000000002",
+        "effective_from": "2026-03-15",
+        "weekly_hours": 75.0,
+        "use_daily_schedule": True,
+        "created_at": "2026-03-15T00:00:00Z",
+    })
+    assert resp.weekly_hours == 75.0
