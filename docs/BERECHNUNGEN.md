@@ -124,7 +124,7 @@ Im Modus „Nach Arbeitsblöcken" pflegt die Verwaltung je Wochentag bis zu drei
 Tagesplan ab und schreibt ihn in die Verlaufszeile (materialisiert):
 
 ```
-hours_<tag>        = (Σ Blockdauer − pause_minutes) / 60   → quantize(0,01, ROUND_HALF_EVEN)
+hours_<tag>        = (Σ Blockdauer − pause_minutes) / 60   → quantize(0,000001, ROUND_HALF_EVEN)
 weekly_hours       = Σ hours_<tag>
 work_days_per_week = Anzahl Tage mit Blöcken
 use_daily_schedule = true
@@ -135,14 +135,18 @@ Danach rechnet alles wie §3.2 — `calculation_service` liest für das Soll **n
 | Blöcke | Pause | Σ | Tagessoll |
 |---|---|---|---|
 | 08:00–12:00 + 15:00–18:00 | 30 | 7:00 h | **6,50 h** |
-| 08:00–12:05 | 0 | 4:05 h | **4,08 h** (4,0833…) |
-| 07:30–12:00 + 13:00–16:25 | 0 | 7:55 h | **7,92 h** (7,9166…) |
+| 08:00–12:05 | 0 | 4:05 h | **4:05 h** (4,083333; Anzeige 4,08) |
+| 07:30–12:00 + 13:00–16:25 | 0 | 7:55 h | **7:55 h** (7,916667; Anzeige 7,92) |
 | — | 0 | 0 | **0,00 h** |
 
-Rundung: höchstens 0,005 h (18 s) je Tag zwischen Blocksumme und gespeichertem Tagessoll; dazu
-rundet `net_hours` je Eintrag auf 2 Stellen. Ein exakt nach Blöcken gestempelter Tag ergibt Saldo 0
-bis auf höchstens 0,005 h × (Anzahl Einträge + 1) — drei Blöcke zu 55 Min mit je einem Eintrag:
-3 × 0,92 h = 2,76 h gegen 2,75 h Soll.
+Minutengenau (seit #592, Migration 078; bis 1.26 auf 0,01 h gerundet): Tagessoll und `net_hours`
+(§4) tragen dieselbe Skala von 6 Nachkommastellen, ein exakt nach Blöcken gestempelter Tag ergibt
+Saldo **0** — auch über einen ganzen Monat (22 × 4:05 h Soll gegen 22 × 4:05 h Ist). Drei Blöcke zu
+55 Min mit je einem Eintrag: 3 × 0:55 h = 2:45 h gegen 2:45 h Soll (bis 1.26: 3 × 0,92 = 2,76 h gegen
+2,75 h). Gerundet wird erst für die Anzeige (H:MM bzw. 2 Stellen). Migration 078 hat das Soll jeder
+Verlaufszeile mit Blöcken neu aus ihren Blöcken gerechnet (und die Stunden gebuchter Abwesenheiten,
+die genau dem alten Tagessoll bzw. dessen Hälfte entsprachen, nachgezogen); von Hand eingetragene
+Tagesstunden und Altfenster bleiben unverändert.
 
 Ein mitgeschickter `weekly_hours`/`hours_*`-Wert neben `blocks` wird beim Stundenverlauf mit 422
 abgelehnt („Tagesstunden werden aus den Arbeitszeit-Blöcken abgeleitet."); `use_daily_schedule`
@@ -170,13 +174,19 @@ Pro Zeiteintrag (`TimeEntry`):
 net_hours = max( 0 , (end_time − start_time) − break_minutes − uncredited_minutes )
 ```
 
-- Auf **2 Nachkommastellen** gerundet.
+- **Minutengenau** (seit #592): aus ganzen Sekunden als Dezimalzahl mit 6 Nachkommastellen
+  (4 h 10 → 4,166667), ganze Minuten zusätzlich als `net_minutes`. Summen (Ist Monat/Jahr, Saldo,
+  Überstundenkonto, Wochenübersicht, Journal-Summen, Datei-Exporte) entsprechen damit der Summe der
+  angezeigten Tageswerte in Minuten; **gerundet wird erst für die Anzeige**. Bis 1.26 wurde je
+  Eintrag auf 0,01 h gerundet und dann summiert (5 × 4 h 10 + 4 h 20 ergab 25,18 h = 25:11 statt 25:10).
+  Abgeschlossene Jahre (Jahresabschluss) werden nie neu berechnet: ihr Übertrag kann um Minuten von
+  einer heutigen Rechnung abweichen.
 - **Floor bei 0**: kann nie negativ werden (offene Einträge ohne `end_time` → 0).
 - **Pause** wird in Minuten geführt und abgezogen.
 - **`uncredited_minutes`** = gestempelte Minuten in der Lücke zwischen zwei Arbeitszeit-Blöcken
   (§4.1); immer serverseitig berechnet, nie Eingabe. Ohne Blöcke 0.
-- Der SQL-Ausdruck (Summen in der Datenbank) rechnet dasselbe, rundet aber nicht je Zeile;
-  Python- und SQL-Summe liegen höchstens n × 0,005 h auseinander.
+- Der SQL-Ausdruck (Summen in der Datenbank) rechnet dasselbe ungerundet; Python- und SQL-Summe
+  stimmen bis auf die sechste Nachkommastelle je Zeile überein.
 
 ### 4.1 Arbeitszeit-Blöcke und Kappung
 
@@ -235,7 +245,7 @@ Lücke 12:15–14:45):
 | Fall | gestempelt | gespeichert | Rohstempel | `uncredited` | `net_hours` | nicht angerechnet |
 |---|---|---|---|---|---|---|
 | durchgestempelt | 08:00–18:00 | 08:00–18:00 | – | 150 | **7,50 h** | 150 |
-| Ausstempeln 12:05 | 08:00–12:05 | 08:00–12:05 | – | 0 | 4,08 h | 0 |
+| Ausstempeln 12:05 | 08:00–12:05 | 08:00–12:05 | – | 0 | 4:05 h (4,083333) | 0 |
 | ganz in der Lücke | 12:30–14:30 | 12:30–14:30 | – | 120 | 0,00 h | 120 |
 | Hülle und Lücke | 07:00–19:00 | 07:45–18:15 | 07:00 / 19:00 | 150 | 8,00 h | 240 |
 | ganz vor der Hülle | 05:00–07:00 | 05:00–05:00 | 05:00 / 07:00 | 0 | 0,00 h | 120 |
