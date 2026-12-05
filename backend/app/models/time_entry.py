@@ -6,6 +6,9 @@ from decimal import Decimal
 import uuid
 from app.database import Base
 
+# #592: feste Skala von ``net_hours`` (minutengenau, deterministisch je Minutenzahl).
+NET_HOURS_SCALE = Decimal('0.000001')
+
 
 class TimeEntry(Base):
     """Time entry model for tracking work hours."""
@@ -43,33 +46,44 @@ class TimeEntry(Base):
         UniqueConstraint('tenant_id', 'user_id', 'date', 'start_time', name='uq_tenant_user_date_start'),
     )
 
+    def _net_seconds(self) -> int:
+        """#592: Netto-Sekunden als GANZE Zahl (Ende − Beginn − Pause −
+        ``uncredited_minutes``), nie negativ, 0 bei offenem Eintrag. Einzige
+        Grundlage von ``net_hours`` und ``net_minutes`` — kein float, damit
+        dieselbe Minutenzahl immer denselben Wert ergibt (Verkürzungsprüfung
+        ``new_net < old_net`` in ``wh_change_service``)."""
+        if not self.start_time or not self.end_time:
+            return 0
+        start_seconds = self.start_time.hour * 3600 + self.start_time.minute * 60 + self.start_time.second
+        end_seconds = self.end_time.hour * 3600 + self.end_time.minute * 60 + self.end_time.second
+        net = (end_seconds - start_seconds
+               - (self.break_minutes or 0) * 60
+               - (self.uncredited_minutes or 0) * 60)
+        return max(net, 0)
+
+    @property
+    def net_minutes(self) -> int:
+        """#592: angerechnete Minuten des Eintrags, exakt (Schreibwege speichern
+        ganze Minuten; Altbestand mit Sekunden wird auf die Minute gerundet).
+        Gleiche Formel wie ``routers/time_entries._net_minutes`` (harte
+        §3-Prüfungen)."""
+        return (self._net_seconds() + 30) // 60
+
     @hybrid_property
     def net_hours(self) -> Decimal:
         """
-        Calculate net hours worked (end - start - break - uncredited).
-        Returns hours as Decimal with 2 decimal places.
+        Angerechnete Stunden (Ende − Beginn − Pause − ``uncredited_minutes``).
+
+        #592: MINUTENGENAU, nicht mehr je Eintrag auf 0,01 h gerundet — aus
+        ganzen Sekunden als ``Decimal`` mit fester Skala 0,000001 (4 h 10 →
+        4.166667). Summen über Einträge sind damit exakt bis auf 5·10⁻⁷ h je
+        Eintrag; gerundet wird erst für die Anzeige (H:MM bzw. 2 Stellen).
 
         Spec 2026-10-08 (E13): ``uncredited_minutes`` = Zeit zwischen zwei
         Arbeitsblöcken, die nicht angerechnet wird. ``or 0`` deckt transiente
         Einträge vor dem flush ab (der Spalten-Default greift erst dort).
         """
-        if not self.start_time or not self.end_time:
-            return Decimal('0.00')
-
-        # Convert times to total seconds
-        start_seconds = self.start_time.hour * 3600 + self.start_time.minute * 60 + self.start_time.second
-        end_seconds = self.end_time.hour * 3600 + self.end_time.minute * 60 + self.end_time.second
-
-        # Calculate duration in hours
-        duration_hours = (end_seconds - start_seconds) / 3600.0
-
-        # Subtract break time and the uncredited gap minutes
-        break_hours = self.break_minutes / 60.0
-        uncredited_hours = (self.uncredited_minutes or 0) / 60.0
-
-        net = duration_hours - break_hours - uncredited_hours
-
-        return Decimal(str(max(round(net, 2), 0)))
+        return (Decimal(self._net_seconds()) / Decimal(3600)).quantize(NET_HOURS_SCALE)
 
     @net_hours.expression
     def net_hours(cls):
@@ -77,17 +91,16 @@ class TimeEntry(Base):
         F-032: SQL-level expression for net_hours so callers can push
         aggregation into Postgres via ``func.sum(TimeEntry.net_hours)`` and
         avoid loading every row into Python. The Python path above stays
-        authoritative for single-row access (preserves Decimal rounding);
-        this expression mirrors it closely enough for aggregate queries.
+        authoritative for single-row access (exact Decimal);
+        this expression mirrors it for aggregate queries.
 
         NULL-safe: returns 0 when end_time is NULL (open entries).
         Dialect-portable: uses CASE for the max(..., 0) floor instead of
         Postgres-only GREATEST(), so the test suite on SQLite still works.
 
         Spec 2026-10-08 (E13/6.1): zieht ``uncredited_minutes`` ab wie der
-        Python-Pfad, rundet aber bewusst NICHT je Zeile — sonst änderten sich
-        bestehende SQL-Summen (Byte-Identität E22). Parität zum Python-Pfad
-        bis auf n × 0,005 h (``test_net_hours_parity_pg.py``).
+        Python-Pfad. #592: beide rechnen ungerundet; Parität bis auf die
+        sechste Nachkommastelle je Zeile (``test_net_hours_parity_pg.py``).
         """
         duration = (
             func.extract("epoch", cls.end_time - cls.start_time) / 3600.0

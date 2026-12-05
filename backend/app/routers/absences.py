@@ -773,7 +773,7 @@ def create_absence(
             # #167: halber Tag = 0,5 × Tagessoll → zählt diskriminierungsfrei als 0,5
             # Urlaubstag (8h-Tag: 4h; 3h-Tag: 1,5h — je 0,5 Tag). Nicht für OVERTIME.
             if absence_data.half_day:
-                hours_for_day = round(hours_for_day / 2, 2)
+                hours_for_day = round(hours_for_day / 2, 6)  # #592: Skala des Solls
             # F1 (1.18.0): auf den nicht gearbeiteten Rest des Tages klemmen, wenn
             # ein Zeiteintrag stehen bleibt. Der gewollte Halbtagsfall (½ Urlaub
             # vormittags, nachmittags gearbeitet) bleibt unberuehrt — dort ist

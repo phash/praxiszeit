@@ -40,7 +40,8 @@ def test_weekly_hours_keeps_two_decimals(db, test_user):
     dieser Suite blind. Der echte Round-Trip-Beleg steht im Task-5-Report
     (Postgres 18, up->down->up).
     """
-    assert WorkingHoursChange.__table__.c.weekly_hours.type.scale == 2
+    # #592 (Migration 078): 6 Nachkommastellen, das Blocksoll ist minutengenau.
+    assert WorkingHoursChange.__table__.c.weekly_hours.type.scale == 6
 
     row = WorkingHoursChange(
         user_id=test_user.id,
@@ -99,4 +100,4 @@ def test_user_weekly_hours_matches_history_precision():
     hist_col = WorkingHoursChange.__table__.c.weekly_hours.type
 
     assert (user_col.precision, user_col.scale) == (hist_col.precision, hist_col.scale)
-    assert (user_col.precision, user_col.scale) == (4, 2)
+    assert (user_col.precision, user_col.scale) == (8, 6)  # #592, Migration 078

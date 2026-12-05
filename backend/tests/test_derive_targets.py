@@ -12,8 +12,8 @@ from tests.work_blocks_fixtures import block_week
 
 @pytest.mark.parametrize("day, pause, expected", [
     ([("08:00", "12:00"), ("15:00", "18:00")], 30, Decimal("6.50")),
-    ([("08:00", "12:05")], 0, Decimal("4.08")),                       # 4,0833…
-    ([("07:30", "12:00"), ("13:00", "16:25")], 0, Decimal("7.92")),   # 7,9166…
+    ([("08:00", "12:05")], 0, Decimal("4.083333")),                   # #592: minutengenau (bis 1.26 4,08)
+    ([("07:30", "12:00"), ("13:00", "16:25")], 0, Decimal("7.916667")),  # bis 1.26 7,92
 ])
 def test_table_4_1(day, pause, expected):
     derived = wbs.derive_targets(block_week(pause=pause, mon=day))
@@ -33,15 +33,17 @@ def test_week_sum_and_work_days():
 
 
 def test_three_55_minute_blocks_stay_within_the_rounding_bound():
-    """Spec 4.1: Abweichung ≤ 0,005 h × (Einträge + 1) — hier 2,76 gegen 2,75."""
+    """Spec 4.1 / #592: drei Einträge zu 55 Min gegen 2:45 h Soll — exakt in
+    Minuten, in Stunden bis auf 10⁻⁶ je Eintrag (bis 1.26: 2,76 gegen 2,75)."""
     week = block_week(mon=[("08:00", "08:55"), ("09:00", "09:55"), ("10:00", "10:55")])
     assert wbs.derive_targets(week)["hours_monday"] == Decimal("2.75")
     nets = [
         TimeEntry(start_time=time(h, 0), end_time=time(h, 55), break_minutes=0, uncredited_minutes=0).net_hours
         for h in (8, 9, 10)
     ]
-    assert sum(nets) == Decimal("2.76")
-    assert sum(nets) - Decimal("2.75") <= Decimal("0.005") * (len(nets) + 1)
+    assert sum(nets) == Decimal("2.750001")
+    assert abs(sum(nets) - Decimal("2.75")) <= Decimal("0.000001") * len(nets)
+    assert sum(nets).quantize(Decimal("0.01")) == Decimal("2.75")
 
 
 def test_coupled_to_get_daily_target_for_date(db, test_user):

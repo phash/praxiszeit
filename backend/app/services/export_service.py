@@ -848,7 +848,7 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
     )
     sheet.cell(row=1, column=4).value = "Wochenstunden:"
     sheet.cell(row=1, column=4).font = Font(bold=True)
-    sheet.cell(row=1, column=5).value = float(_wh_segments[0].weekly_hours) if _wh_segments else float(user.weekly_hours)
+    sheet.cell(row=1, column=5).value = round(float(_wh_segments[0].weekly_hours if _wh_segments else user.weekly_hours), 2)  # #592
     _wh_history = format_weekly_hours_history(_wh_segments)
     if _wh_history:
         sheet.cell(row=1, column=6).value = _wh_history
@@ -982,7 +982,7 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
             sheet.cell(row=row, column=3).value = first_start.strftime('%H:%M')
             sheet.cell(row=row, column=4).value = last_end.strftime('%H:%M') if last_end else 'offen'
             sheet.cell(row=row, column=5).value = total_break
-            sheet.cell(row=row, column=6).value = float(total_day_net)
+            sheet.cell(row=row, column=6).value = round(float(total_day_net), 2)  # #592: Zelle 2 Stellen wie ODS
             sheet.cell(row=row, column=6).number_format = '0.00'
             # #498: geteilter Dienst — Von/Bis bleiben der Rahmen des Tages
             # (kompatibel), die Bloecke und die Unterbrechung dazwischen stehen
@@ -1075,7 +1075,7 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
             if is_night_wrk:
                 sheet.cell(row=row, column=9).value = "Nachtarbeit (§6 ArbZG)"
 
-        sheet.cell(row=row, column=7).value = float(target)
+        sheet.cell(row=row, column=7).value = round(float(target), 2)  # #592: Soll minutengenau, Zelle 2 Stellen
         sheet.cell(row=row, column=7).number_format = '0.00'
         total_target += target
 
@@ -1095,12 +1095,15 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
 
         # Difference (F901: 0 an einem Tag, dessen Ist nicht zählt)
         diff = net + credit - target if ist_counted(current_date) else Decimal('0.00')
-        sheet.cell(row=row, column=8).value = float(diff)
+        # #592: Zellwert auf 2 Stellen (wie ODS ``_float_cell``), Farbe nach dem
+        # angezeigten Wert — ein exaktes −0,000001 ist „0,00" und bleibt schwarz.
+        diff_shown = round(float(diff), 2) + 0.0
+        sheet.cell(row=row, column=8).value = diff_shown
         sheet.cell(row=row, column=8).number_format = '0.00'
 
-        if diff > 0:
+        if diff_shown > 0:
             sheet.cell(row=row, column=8).font = Font(color="006400")
-        elif diff < 0:
+        elif diff_shown < 0:
             sheet.cell(row=row, column=8).font = Font(color="8B0000")
 
         row += 1
@@ -1331,7 +1334,7 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
 
         # Write data
         sheet.cell(row=row, column=1).value = neutralize_spreadsheet_formula(f"{user.last_name}, {user.first_name}")
-        sheet.cell(row=row, column=2).value = float(wh_segments[0].weekly_hours) if wh_segments else float(user.weekly_hours)
+        sheet.cell(row=row, column=2).value = round(float(wh_segments[0].weekly_hours if wh_segments else user.weekly_hours), 2)  # #592
         sheet.cell(row=row, column=11).value = format_weekly_hours_history(wh_segments) or None
         sheet.cell(row=row, column=3).value = float(yearly_target)
         sheet.cell(row=row, column=3).number_format = '0.00'
@@ -1493,7 +1496,7 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
     )
     sheet.cell(row=2, column=7).value = "Wochenstunden:"
     sheet.cell(row=2, column=7).font = Font(bold=True)
-    sheet.cell(row=2, column=8).value = float(_wh_segments[0].weekly_hours) if _wh_segments else float(user.weekly_hours)
+    sheet.cell(row=2, column=8).value = round(float(_wh_segments[0].weekly_hours if _wh_segments else user.weekly_hours), 2)  # #592
     _wh_history = format_weekly_hours_history(_wh_segments)
     if _wh_history:
         sheet.cell(row=2, column=9).value = _wh_history
@@ -1619,7 +1622,7 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
             sheet.cell(row=row, column=3).value = first_start.strftime('%H:%M')
             sheet.cell(row=row, column=4).value = last_end.strftime('%H:%M') if last_end else 'offen'
             sheet.cell(row=row, column=5).value = total_break
-            sheet.cell(row=row, column=6).value = float(total_day_net)
+            sheet.cell(row=row, column=6).value = round(float(total_day_net), 2)  # #592: Zelle 2 Stellen wie ODS
             sheet.cell(row=row, column=6).number_format = '0.00'
             # #498: geteilter Dienst — Von/Bis bleiben der Rahmen des Tages
             # (kompatibel), die Bloecke und die Unterbrechung dazwischen stehen
@@ -1706,7 +1709,7 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
             if is_night_wrk:
                 sheet.cell(row=row, column=9).value = "Nachtarbeit (§6 ArbZG)"
 
-        sheet.cell(row=row, column=7).value = float(target)
+        sheet.cell(row=row, column=7).value = round(float(target), 2)  # #592: Soll minutengenau, Zelle 2 Stellen
         sheet.cell(row=row, column=7).number_format = '0.00'
         total_target += target
 
@@ -1725,12 +1728,15 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
             if in_window else Decimal('0.00'))
 
         diff = net + credit - target if ist_counted(current_date) else Decimal('0.00')  # F901
-        sheet.cell(row=row, column=8).value = float(diff)
+        # #592: Zellwert auf 2 Stellen (wie ODS ``_float_cell``), Farbe nach dem
+        # angezeigten Wert — ein exaktes −0,000001 ist „0,00" und bleibt schwarz.
+        diff_shown = round(float(diff), 2) + 0.0
+        sheet.cell(row=row, column=8).value = diff_shown
         sheet.cell(row=row, column=8).number_format = '0.00'
 
-        if diff > 0:
+        if diff_shown > 0:
             sheet.cell(row=row, column=8).font = Font(color="006400")
-        elif diff < 0:
+        elif diff_shown < 0:
             sheet.cell(row=row, column=8).font = Font(color="8B0000")
 
         row += 1
@@ -2507,10 +2513,11 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
             daily_target=raw_daily_target)
                 if in_window else Decimal('0.00'))
             diff = net + credit - target if ist_counted(cur) else Decimal('0.00')  # F901
-            diff_str = f"{float(diff):+.2f}"
-            if diff > 0:
+            diff_shown = round(float(diff), 2) + 0.0  # #592: Farbe nach angezeigtem Wert
+            diff_str = f"{diff_shown:+.2f}"
+            if diff_shown > 0:
                 diff_cell = colored(diff_str, '#006400', bold=True)
-            elif diff < 0:
+            elif diff_shown < 0:
                 diff_cell = colored(diff_str, '#8B0000', bold=True)
             else:
                 diff_cell = Paragraph(diff_str, s_center)

@@ -1184,7 +1184,7 @@ def review_change_request(
                 # Stunden auf das VOLLE Tagessoll auf — bei SICK/TRAINING wird das
                 # als Ist gutgeschrieben, sodass ein halber Krank-Tag plus halber
                 # Arbeitstag plötzlich 12 statt 8 Ist-Stunden ergibt.
-                absence.hours = round(_upd_target / 2, 2) if absence.half_day else _upd_target
+                absence.hours = round(_upd_target / 2, 6) if absence.half_day else _upd_target  # #592
                 # Gesamtreview 1.20 (Fund 1): bleiben die Einträge des Tages
                 # stehen (gleicher Tag, gleicher Typ — z. B. nur Uhrzeit oder
                 # Notiz geändert an einer mit ``keep_time_entries`` gebuchten

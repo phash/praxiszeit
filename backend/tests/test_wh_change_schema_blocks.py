@@ -29,10 +29,11 @@ def test_blocks_derive_the_snapshot():
 
 
 def test_blocks_round_the_day_target_like_derive_targets():
-    """Review Focus 5: 07:30–12:00 + 13:00–16:25 = 7:55 h → gespeichert 7,92."""
+    """Review Focus 5: 07:30–12:00 + 13:00–16:25 = 7:55 h → gespeichert 7,916667
+    (#592: minutengenau, bis 1.26 7,92)."""
     week = block_week(tue=[("07:30", "12:00"), ("13:00", "16:25")])
     c = WorkingHoursChangeCreate.model_validate({"effective_from": EFF, "blocks": week})
-    assert (c.hours_monday, c.hours_tuesday, c.weekly_hours) == (0.0, 7.92, 7.92)
+    assert (c.hours_monday, c.hours_tuesday, c.weekly_hours) == (0.0, 7.916667, 7.916667)
 
 
 def test_blocks_override_a_client_mode_and_work_days():

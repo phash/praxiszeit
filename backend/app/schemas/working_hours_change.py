@@ -6,7 +6,9 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 
-from app.schemas.validators import quantize_agreed_hours, quantize_one_decimal, validate_week_blocks
+from app.schemas.validators import (
+    WEEK_SUM_TOLERANCE, quantize_agreed_hours, quantize_one_decimal, validate_week_blocks,
+)
 from app.services import work_blocks_service
 # Plan 2026-11-21 Task 4: Obergrenze/Text des Anerkennens in einem Schritt (einzige Quelle).
 from app.services.credit_override_service import RECOGNIZE_LIMIT, RECOGNIZE_LIMIT_DETAIL
@@ -210,9 +212,9 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
             if not any(d for d in days if d):
                 raise ValueError("Im Tagesplan-Modus muss mindestens ein Wochentag Stunden haben.")
             total = sum(d or 0 for d in days)
-            if total > 60:
+            if total > 60 + WEEK_SUM_TOLERANCE:  # #592: 6-stellige Tageswerte
                 raise ValueError("Die Summe der Tagesstunden darf 60 nicht überschreiten.")
-            self.weekly_hours = round(total, 2)
+            self.weekly_hours = round(total, 6)  # #592: Blocksoll trägt 6 Stellen
         else:
             if self.weekly_hours is None:
                 raise ValueError("Wochenstunden sind im gleichmäßigen Modus Pflicht.")

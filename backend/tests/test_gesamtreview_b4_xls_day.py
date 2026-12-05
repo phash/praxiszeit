@@ -98,7 +98,7 @@ def test_preview_auto_pause_covers_the_day_not_each_row(db, test_user):
     Pause da; jetzt 30 Min an der längeren Zeile."""
     rows = parse_xls(_xls((_mon(8), _mon(11)), (_mon(11, 5), _mon(15, 30))), test_user.id, db)
     assert [r.break_minutes for r in rows] == [0, 30]
-    assert [r.net_hours for r in rows] == [3.0, 3.92]
+    assert [r.net_hours for r in rows] == [3.0, 3.916667]  # #592: 235 Min, bis 1.26 3,92
     assert not any(_hard(r) for r in rows), [r.arbzg_warnings for r in rows]
 
 
