@@ -25,7 +25,7 @@ const MAX_BLOCKS_PER_DAY = 3;
  * Dialog „Arbeitszeit & Wochenstunden" und das Anlegeformular.
  *
  * Angezeigt wird MINUTENGENAU (7:55 h) — gespeichert rundet der Server auf
- * 0,01 h (7,92 h, Spec 4.1). Validierungstexte wortgleich zum Backend (3.4).
+ * 0,000001 h (7,916667 h, Spec 4.1 / #592; angezeigt 7,92 h). Validierungstexte wortgleich zum Backend (3.4).
  * Altwerte (07:37, Platzhalter 23:59, Pause NULL) zeigt der Editor unverändert
  * an und meldet sie, statt sie still zu korrigieren (Review Focus 4).
  *

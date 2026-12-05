@@ -235,8 +235,8 @@ const W = (mon: ReturnType<typeof day>, tue: ReturnType<typeof day> | typeof E =
 describe('deriveTargets (Spec 4.1, wortgleiche Fälle zu test_derive_targets.py)', () => {
   it.each([
     [[['08:00', '12:00'], ['15:00', '18:00']], 30, 6.5],
-    [[['08:00', '12:05']], 0, 4.08],
-    [[['07:30', '12:00'], ['13:00', '16:25']], 0, 7.92],
+    [[['08:00', '12:05']], 0, 4.083333],
+    [[['07:30', '12:00'], ['13:00', '16:25']], 0, 7.916667],
   ] as [[string, string][], number, number][])('%j, Pause %i → %f h', (blocks, pause, expected) => {
     const d = deriveTargets(W(day(blocks, pause)));
     expect(d.hours).toEqual([expected, 0, 0, 0, 0]);
@@ -278,13 +278,17 @@ describe('validateWeekBlocks (Spec 3.4, wortgleiche Texte zu test_work_blocks_va
     [[day([['08:00', '12:00']]), E, { blocks: [], pause_minutes: 15 }, E, E], 'Mi: Pause nur an Tagen mit Blöcken.'],
     [[E, E, E, E, E], 'Mindestens ein Wochentag braucht einen Block.'],
     [Array(5).fill(day([['00:00', '12:05']])), 'Die Wochensumme darf 60 Stunden nicht überschreiten.'],
-    // Wortgleich zu ROUNDED_OVER_60 (test_work_blocks_validation.py): 60:00 h
-    // Blockzeit, gerundete Σ Tagessoll 11,42 + 11,42 + 12,17 + 12,50 + 12,50 = 60,01 h.
+    // Wortgleich zu test_work_blocks_validation.py: 60:05 h Blockzeit (#592: Grenze in Netto-Minuten).
     [[day([['00:00', '11:25']]), day([['00:00', '11:25']]), day([['00:00', '12:10']]),
-      day([['00:00', '12:30']]), day([['00:00', '12:30']])], 'Die Wochensumme darf 60 Stunden nicht überschreiten.'],
+      day([['00:00', '12:30']]), day([['00:00', '12:35']])], 'Die Wochensumme darf 60 Stunden nicht überschreiten.'],
     [[E, E, E, E], SHAPE],
   ] as [WeekBlocks, string][])('%#: %s', (week, message) => {
     expect(validateWeekBlocks(week)).toBe(message);
+  });
+
+  it('genau 60:00 h mit krummen Tagen ist gültig (EXACT_60_UNEVEN, #592)', () => {
+    expect(validateWeekBlocks([day([['00:00', '11:25']]), day([['00:00', '11:25']]), day([['00:00', '12:10']]),
+      day([['00:00', '12:30']]), day([['00:00', '12:30']])])).toBeNull();
   });
 
   it('kaputte Formen enden in einer Meldung wie im Backend, nie in einem TypeError', () => {
