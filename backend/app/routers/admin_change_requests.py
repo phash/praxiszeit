@@ -894,7 +894,7 @@ def review_change_request(
                 new_end_time=existing_absence.end_time,
                 new_note=(
                     f"absence:{existing_absence.type.value}:"
-                    f"{float(existing_absence.hours)}h (link-existing)"
+                    f"{round(float(existing_absence.hours), 2)}h (link-existing)"
                 ),
                 source="change_request",
                 change_request_id=cr.id,
@@ -1027,7 +1027,7 @@ def review_change_request(
                 new_date=cr.proposed_date,
                 new_start_time=cr.proposed_start_time,
                 new_end_time=cr.proposed_end_time,
-                new_note=f"absence:{cr.proposed_absence_type}:{hours}h",
+                new_note=f"absence:{cr.proposed_absence_type}:{round(float(hours), 2)}h",
                 source="change_request",
                 change_request_id=cr.id,
                 tenant_id=cr_tenant_id,
@@ -1139,7 +1139,7 @@ def review_change_request(
                 old_date=absence.date,
                 old_start_time=absence.start_time,
                 old_end_time=absence.end_time,
-                old_note=f"absence:{absence.type.value}:{float(absence.hours)}h",
+                old_note=f"absence:{absence.type.value}:{round(float(absence.hours), 2)}h",
                 source="change_request",
                 change_request_id=cr.id,
                 tenant_id=cr_tenant_id,
@@ -1184,7 +1184,7 @@ def review_change_request(
                 # Stunden auf das VOLLE Tagessoll auf — bei SICK/TRAINING wird das
                 # als Ist gutgeschrieben, sodass ein halber Krank-Tag plus halber
                 # Arbeitstag plötzlich 12 statt 8 Ist-Stunden ergibt.
-                absence.hours = round(_upd_target / 2, 2) if absence.half_day else _upd_target
+                absence.hours = round(_upd_target / 2, 6) if absence.half_day else _upd_target  # #592
                 # Gesamtreview 1.20 (Fund 1): bleiben die Einträge des Tages
                 # stehen (gleicher Tag, gleicher Typ — z. B. nur Uhrzeit oder
                 # Notiz geändert an einer mit ``keep_time_entries`` gebuchten
@@ -1212,7 +1212,7 @@ def review_change_request(
             audit.new_date = absence.date
             audit.new_start_time = absence.start_time
             audit.new_end_time = absence.end_time
-            audit.new_note = f"absence:{absence.type.value}:{float(absence.hours)}h"
+            audit.new_note = f"absence:{absence.type.value}:{round(float(absence.hours), 2)}h"
             db.add(audit)
 
             # Fix #3: when the absence moved to a new day or changed type, clear
@@ -1246,7 +1246,7 @@ def review_change_request(
                 old_date=absence.date,
                 old_start_time=absence.start_time,
                 old_end_time=absence.end_time,
-                old_note=f"absence:{absence.type.value}:{float(absence.hours)}h",
+                old_note=f"absence:{absence.type.value}:{round(float(absence.hours), 2)}h",
                 source="change_request",
                 change_request_id=cr.id,
                 tenant_id=cr_tenant_id,

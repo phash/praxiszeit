@@ -232,7 +232,7 @@ def test_install_dir_must_be_an_absolute_praxiszeit_dir():
     assert _pos(code, 'case "${INSTALL_DIR}" in') < _pos(code, 'rm -rf "${INSTALL_DIR:?}/bin"')
     assert 'enthaelt keine PraxisZeit-Installation' in code
     assert 'Installationsordner darf nicht / sein.' in code
-    assert 'Der Installer laeuft aus dem Installationsordner selbst' in code
+    assert 'Das Paket liegt im Installationsordner' in code
 
 
 # --- 3b. Altlasten aus der Zeit, als INSTALL_DIR dem Dienstkonto gehoerte -------
@@ -489,3 +489,62 @@ def test_quarantine_dir_of_this_run_is_reported_at_the_end(tmp_path):
     code = _code() + "\n"
     call = _pos(code, "\nreport_quarantine\n")
     assert call > _pos(code, 'echo "  Logs:     ${INSTALL_DIR}/logs/"')
+
+
+# --- Release-Review 1.26.1 (S-1): Paket im Installationsordner -------------------
+
+def _refuse_fn() -> str:
+    text = _INSTALL_SH.read_text(encoding="utf-8")
+    start = _pos(text, "refuse_package_inside_install_dir() {")
+    end = text.index("\n}\n", start) + 3
+    return text[start:end]
+
+
+def test_package_inside_install_dir_is_checked_before_any_change():
+    """Wie Linux (F06): Liegt das Paket UNTER dem Installationsordner, verschiebt
+    die Quarantaene (SR-02) den Paketordner, nachdem bin/ und app/ geloescht
+    sind — der Abbruch muss vor jeder Aenderung kommen."""
+    lines = _shell_lines()
+    call = next(i for i, l in enumerate(lines) if l.strip() == "refuse_package_inside_install_dir")
+    first_bootout = next(i for i, l in enumerate(lines) if "launchctl bootout" in l)
+    quarantine = next(i for i, l in enumerate(lines) if l.strip() == "quarantine_foreign_top_level")
+    assert call < first_bootout and call < quarantine
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+@pytest.mark.parametrize("rel,refused", [
+    ("praxiszeit", True),                       # = INSTALL_DIR
+    ("praxiszeit/praxiszeit-1.26.1-macos", True),
+    ("praxiszeit/data/x", True),
+    ("praxiszeit-1.26.1", False),               # gleiches Praefix, Nachbarordner
+    ("pkg", False),
+])
+def test_package_inside_install_dir_is_refused(tmp_path, rel, refused):
+    inst = tmp_path / "praxiszeit"
+    inst.mkdir()
+    pkg = tmp_path / rel
+    pkg.mkdir(parents=True, exist_ok=True)
+    script = ("set -euo pipefail\nerror() { echo \"$*\" >&2; }\n"
+              f"SCRIPT_DIR={str(pkg)!r}\nINSTALL_DIR={str(inst)!r}\n"
+              + _refuse_fn() + "refuse_package_inside_install_dir\necho weiter\n")
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    if refused:
+        assert r.returncode != 0 and "weiter" not in r.stdout
+        assert "ausserhalb des Installationsordners" in r.stderr
+    else:
+        assert r.returncode == 0 and "weiter" in r.stdout, r.stderr
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+def test_package_check_handles_missing_and_symlinked_install_dir(tmp_path):
+    real = tmp_path / "real"
+    (real / "pkg").mkdir(parents=True)
+    (tmp_path / "praxiszeit").symlink_to(real)
+    base = "set -euo pipefail\nerror() { echo \"$*\" >&2; }\n"
+    via_link = (base + f"SCRIPT_DIR={str(real / 'pkg')!r}\nINSTALL_DIR={str(tmp_path / 'praxiszeit')!r}\n"
+                + _refuse_fn() + "refuse_package_inside_install_dir\n")
+    assert subprocess.run(["bash", "-c", via_link], capture_output=True, text=True).returncode != 0
+    fresh = (base + f"SCRIPT_DIR={str(real / 'pkg')!r}\nINSTALL_DIR={str(tmp_path / 'neu')!r}\n"
+             + _refuse_fn() + "refuse_package_inside_install_dir\necho weiter\n")
+    r = subprocess.run(["bash", "-c", fresh], capture_output=True, text=True)
+    assert r.returncode == 0 and "weiter" in r.stdout, r.stderr

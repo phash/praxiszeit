@@ -2089,7 +2089,7 @@ def _reset_matches(change_data: WorkingHoursChangeCreate, norm, reset_schedule) 
     # Altbestand von vor #431 kann einen abweichenden Wert gespeichert haben.
     # Derselbe Abgleich auf der Vorgängerseite, sonst bestünde der eigene
     # ``reset_body`` die Prüfung nie (Ultrareview 2026-10-17).
-    expected_weekly = (round(sum(float(d or 0) for d in reset_schedule.day_hours), 2)
+    expected_weekly = (round(sum(float(d or 0) for d in reset_schedule.day_hours), 6)
                        if reset_schedule.use_daily_schedule else reset_schedule.weekly_hours)
     return _comparable_snapshot(
         norm.weekly_hours, norm.use_daily_schedule, norm.day_hours, norm.work_days_per_week,

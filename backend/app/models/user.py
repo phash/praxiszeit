@@ -29,18 +29,18 @@ class User(Base):
     # working_hours_changes.weekly_hours. Mit Numeric(4,1) rundete der Resync in
     # _sync_user_from_change eine krumme Tagesplan-Summe (17,75) still auf 17,8
     # und liess Benutzerliste/Art.-15-Export der Historie widersprechen.
-    weekly_hours = Column(Numeric(4, 2), nullable=False)  # e.g., 20.0, 30.0, 38.5, 17.75
+    weekly_hours = Column(Numeric(8, 6), nullable=False)  # e.g., 20.0, 30.0, 38.5, 17.75
     vacation_days = Column(Numeric(4, 1), nullable=False, default=30)  # #408: Dezimal (z. B. 16,8)
     work_days_per_week = Column(Integer, nullable=False, default=5)
     track_hours = Column(Boolean, default=True, nullable=False)  # Track Soll/Ist hours for this user
     calendar_color = Column(String(7), nullable=False, default='#93C5FD')  # Pastel blue default
     vacation_carryover_deadline = Column(Date, nullable=True)  # NULL = default (March 31 next year)
     use_daily_schedule = Column(Boolean, default=False, nullable=False)
-    hours_monday = Column(Numeric(4, 2), nullable=True)
-    hours_tuesday = Column(Numeric(4, 2), nullable=True)
-    hours_wednesday = Column(Numeric(4, 2), nullable=True)
-    hours_thursday = Column(Numeric(4, 2), nullable=True)
-    hours_friday = Column(Numeric(4, 2), nullable=True)
+    hours_monday = Column(Numeric(8, 6), nullable=True)
+    hours_tuesday = Column(Numeric(8, 6), nullable=True)
+    hours_wednesday = Column(Numeric(8, 6), nullable=True)
+    hours_thursday = Column(Numeric(8, 6), nullable=True)
+    hours_friday = Column(Numeric(8, 6), nullable=True)
     # Spec 2026-10-08 (E9): Arbeitszeit-Blöcke als Rückfall NUR für Tage vor der
     # ersten Verlaufszeile (wie weekly_hours seit #415) und Spiegel der jüngsten
     # Zeile ≤ heute. Gelesen wird sie AUSSCHLIESSLICH vom Resolver

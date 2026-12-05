@@ -65,13 +65,16 @@ export function normaliseDayHours(values: (number | null | undefined)[]): number
 }
 
 /** Die fünf Tageswerte eines Snapshots als Formularfelder. */
+/** #592: Formularfelder mit 2 Stellen — ein Blocksoll trägt seit Migration 078
+ * 6 Nachkommastellen (4,083333); wechselt die Verwaltung in den Tagesplan,
+ * steht 4,08 im Feld (verglichen wird ohnehin auf 2 Stellen, `comparableSnapshot`). */
 export function dayFieldsFromSnapshot(dayHours: number[]): Record<DayFieldKey, number> {
   return {
-    hours_monday: dayHours[0],
-    hours_tuesday: dayHours[1],
-    hours_wednesday: dayHours[2],
-    hours_thursday: dayHours[3],
-    hours_friday: dayHours[4],
+    hours_monday: round2(dayHours[0]),
+    hours_tuesday: round2(dayHours[1]),
+    hours_wednesday: round2(dayHours[2]),
+    hours_thursday: round2(dayHours[3]),
+    hours_friday: round2(dayHours[4]),
   };
 }
 
@@ -182,7 +185,7 @@ export function formFromSnapshot(s: ScheduleSnapshot, effectiveFrom: string): Fo
   return {
     effective_from: effectiveFrom,
     mode: blocksMode ? 'blocks' : s.use_daily_schedule ? 'days' : 'even',
-    weekly_hours: s.weekly_hours,
+    weekly_hours: round2(s.weekly_hours),  // #592: Feld mit 2 Stellen
     ...dayFieldsFromSnapshot(s.day_hours),
     work_days_per_week: s.work_days_per_week,
     blocks: blocksMode && s.blocks ? s.blocks : emptyWeek(),

@@ -224,11 +224,12 @@ class TestBlockedReasons:
         """#431: Der Tagesplan-Zweig ist weg — seit Task 5 nimmt der POST solche
         Änderungen an, die Vorschau darf sie also nicht mehr als aussichtslos
         melden. Hier zusätzlich der Modus-WECHSEL Tagesplan → gleichmäßig:
-        20 h auf 3 Arbeitstage = 6,67 h an jedem Wochentag."""
+        20 h auf 3 Arbeitstage = 6:40 h an jedem Wochentag (#592: 6,666667,
+        bis 1.26 auf 6,67 gerundet)."""
         body = client.post(**_req(day_plan_user.id, _last_monday(), hours=20.0)).json()
         assert body["blocked_reason"] is None
         assert body["day_targets_current"] == [8.0, 5.0, 4.0, 0.0, 0.0]
-        assert body["day_targets_new"] == [6.67] * 5
+        assert body["day_targets_new"] == [6.666667] * 5
 
     def test_empty_day_plan_is_blocked(self, client, day_plan_user):
         """Tagesplan-Modus ohne einen einzigen Wochentag: der POST lehnte das mit

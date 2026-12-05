@@ -350,7 +350,7 @@ def test_preview_auto_pause_rest_gets_no_break_in_gap_hint(db, test_user):
     test_user.work_blocks = block_week(mon=[("08:00", "12:00"), ("12:50", "17:00")])
     db.commit()
     [e] = parse_xls(_xls((datetime(2026, 6, 1, 8, 0), datetime(2026, 6, 1, 17, 0))), test_user.id, db)
-    assert (e.uncredited_minutes, e.break_minutes, e.net_hours) == (20, 15, 8.42)
+    assert (e.uncredited_minutes, e.break_minutes, e.net_hours) == (20, 15, 8.416667)  # #592: 505 Min, bis 1.26 8,42
     assert not any(w.startswith("Pause in der Lücke") for w in e.arbzg_warnings), e.arbzg_warnings
     assert any(w.startswith("§4 ArbZG: Durchgehend über die Lücke") for w in e.arbzg_warnings)
 

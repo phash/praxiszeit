@@ -289,7 +289,7 @@ def _sat_auto_closed(db, employee_user):
     te._close_stale_entry(db, e)
     db.commit()
     assert (e.end_time, e.raw_end_time, e.auto_closed, e.net_hours) == (
-        time(23, 59), None, True, Decimal("8.98"))
+        time(23, 59), None, True, Decimal("8.983333"))  # 15:00–23:59 = 539 Min (#592, bis 1.26 8,98)
     return e
 
 
@@ -417,7 +417,8 @@ def test_route_start_after_effective_end_rejected(_db_session, auto_closed_entry
 # Zieltag, Beginn → (Beginn, wirksames Ende, Rohende, net_hours) mit eingetipptem 23:59.
 _TYPED_2359 = [
     # ohne Blöcke: ungekappt angerechnet (das Ende ist ein echter Stempel)
-    pytest.param(SAT, time(20, 0), (time(20, 0), time(23, 59), None, Decimal("3.98")), id="samstag"),
+    pytest.param(SAT, time(20, 0), (time(20, 0), time(23, 59), None, Decimal("3.983333")),  # 239 Min (#592)
+                 id="samstag"),
     # Hülle bis 18:15, Beginn danach: Kollaps auf 0 h, Rohstempel bleibt (#201)
     pytest.param(MON2, time(19, 0), (time(19, 0), time(19, 0), time(23, 59), Decimal("0.00")),
                  id="naechster-montag"),

@@ -1,6 +1,7 @@
 """Spec 6.1 / 17.3 (Postgres-only): SQL-Ausdruck von net_hours folgt dem
-Python-Hybrid inkl. uncredited_minutes — bis auf n × 0,005 h (keine Rundung je
-Zeile in SQL, sonst bräche die Byte-Identität bestehender Summen)."""
+Python-Hybrid inkl. uncredited_minutes. #592: beide rechnen ungerundet
+(Python auf 0,000001) — Abweichung höchstens 1e-5 h je Zeile (bis 1.26
+n × 0,005 h, weil Python je Zeile auf 0,01 rundete)."""
 import os
 import uuid
 from datetime import date, time
@@ -47,6 +48,8 @@ def test_sql_sum_matches_python_sum(session):
     rows = [  # (start, end, pause, uncredited) — K1, K4, K3, K7 (gespeichert), K9, offen
         (time(8, 0), time(18, 0), 0, 150),
         (time(8, 0), time(12, 5), 0, 0),
+        (time(8, 0), time(12, 10), 0, 0),   # #592: 4 h 10 (bis 1.26 4,17)
+        (time(8, 0), time(12, 20), 0, 0),   # 4 h 20 (bis 1.26 4,33)
         (time(12, 30), time(14, 30), 0, 120),
         (time(7, 45), time(18, 15), 0, 150),
         (time(8, 0), time(18, 0), 30, 150),
@@ -61,4 +64,5 @@ def test_sql_sum_matches_python_sum(session):
     py_sum = sum((e.net_hours for e in entries), Decimal("0"))
     sql_sum = session.query(func.sum(TimeEntry.net_hours)).filter(TimeEntry.tenant_id == TENANT_ID).scalar()
     closed = sum(1 for e in entries if e.end_time is not None)
-    assert abs(Decimal(str(sql_sum)) - py_sum) <= Decimal("0.005") * closed
+    assert abs(Decimal(str(sql_sum)) - py_sum) <= Decimal("0.00001") * closed
+    assert sum(e.net_minutes for e in entries) == 600 - 150 + 245 + 250 + 260 + 0 + 630 - 150 + 600 - 30 - 150

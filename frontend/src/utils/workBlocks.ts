@@ -313,25 +313,30 @@ export function sumBlocks(day: DayBlocks): DayTotals {
   return { grossMinutes: gross, pauseMinutes: pause, netMinutes: Math.max(0, gross - pause) };
 }
 
-/** Spec 4.1: Netto-Minuten → Tagessoll in Stunden, 0,01 HALF_EVEN — exakt ohne
- * Fließkomma: Hundertstel = 5n/3, der Rest 5n mod 3 ist nie genau 1,5, ein
- * Gleichstand zum Abrunden auf die gerade Ziffer kommt also nie vor. */
+/** Spec 4.1 / #592: Netto-Minuten → Tagessoll in Stunden auf 0,000001
+ * HALF_EVEN (Migration 078; bis 1.26 0,01) — exakt ohne Fließkomma: Millionstel
+ * = 50000·n/3, der Rest mod 3 ist nie genau 1,5, ein Gleichstand zum Abrunden
+ * auf die gerade Ziffer kommt also nie vor. */
 export function minutesToTargetHours(net: number): number {
-  const five = 5 * net;
-  return (Math.floor(five / 3) + (five % 3 === 2 ? 1 : 0)) / 100;
+  return minutesToMicroHours(net) / 1_000_000;
+}
+
+function minutesToMicroHours(net: number): number {
+  const scaled = 50_000 * net;
+  return Math.floor(scaled / 3) + (scaled % 3 === 2 ? 1 : 0);
 }
 
 /** Zwilling von `work_blocks_service.derive_targets` (nur Anzeige/Vergleich —
  * gespeichert wird, was der Server ableitet). */
 export function deriveTargets(week: WeekBlocks): { hours: number[]; weeklyHours: number; workDays: number } {
-  const hours = WEEKDAY_LABELS.map((_, i) => (
-    blocksOf(week[i]).length ? minutesToTargetHours(sumBlocks(week[i]).netMinutes) : 0
+  const micro = WEEKDAY_LABELS.map((_, i) => (
+    blocksOf(week[i]).length ? minutesToMicroHours(sumBlocks(week[i]).netMinutes) : 0
   ));
   return {
-    hours,
-    // Σ der Hundertstel als Ganzzahl, damit 11,42 + 11,42 + … nicht als
-    // 60,010000000000005 an der 60-h-Grenze vorbeirutscht.
-    weeklyHours: hours.reduce((a, b) => a + Math.round(b * 100), 0) / 100,
+    hours: micro.map((m) => m / 1_000_000),
+    // Σ der Millionstel als Ganzzahl, damit 11,416667 + … nicht als
+    // 60,000000000000005 an der 60-h-Grenze vorbeirutscht.
+    weeklyHours: micro.reduce((a, b) => a + b, 0) / 1_000_000,
     workDays: week.filter((d) => blocksOf(d).length > 0).length,
   };
 }
@@ -381,7 +386,9 @@ export function validateWeekBlocks(week: WeekBlocks | null | undefined): string 
     if (spans.length && pause >= gross) return `${label}: Pause muss kürzer sein als die Gesamtzeit der Blöcke.`;
   }
   if (!week.some((d) => blocksOf(d).length > 0)) return 'Mindestens ein Wochentag braucht einen Block.';
-  if (deriveTargets(week).weeklyHours > WEEK_LIMIT_HOURS) return 'Die Wochensumme darf 60 Stunden nicht überschreiten.';
+  // #592: in ganzen Netto-Minuten wie das Backend — genau 60:00 h ist erlaubt.
+  const weekMinutes = week.reduce((sum, d) => sum + (blocksOf(d).length ? sumBlocks(d).netMinutes : 0), 0);
+  if (weekMinutes > WEEK_LIMIT_HOURS * 60) return 'Die Wochensumme darf 60 Stunden nicht überschreiten.';
   return null;
 }
 

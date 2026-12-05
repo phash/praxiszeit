@@ -121,12 +121,25 @@ def is_legacy_week(parsed: Optional[ParsedWeek]) -> bool:
 HOURS_FIELDS = ("hours_monday", "hours_tuesday", "hours_wednesday", "hours_thursday", "hours_friday")
 
 
+# #592 (Migration 078): Skala der Soll-Stunden aus Blöcken — dieselbe wie
+# ``TimeEntry.net_hours``, damit ein genau nach Plan gestempelter Tag Saldo 0
+# ergibt (08:00–12:05 → 4.083333 auf beiden Seiten).
+SOLL_SCALE = Decimal("0.000001")
+
+
+def minutes_to_soll_hours(minutes: int) -> Decimal:
+    """Ganze Minuten → Stunden auf ``SOLL_SCALE`` (ROUND_HALF_EVEN). Auch von
+    Migration 078 benutzt (dort als Kopie, Migrationen importieren keine App)."""
+    return (Decimal(int(minutes)) / Decimal(60)).quantize(SOLL_SCALE, ROUND_HALF_EVEN)
+
+
 def derive_targets(week_blocks: list) -> dict:
     """Spec 4.1 — DIE eine Soll-Ableitung aus NEUEN Blöcken (``pause_minutes`` int).
 
     Erwartet die bereits validierte kanonische JSON-Woche (``validate_week_blocks``).
-    Tagessoll = (Σ Blockdauer − Pause) / 60, ``quantize(0.01, ROUND_HALF_EVEN)``;
-    ``weekly_hours`` = Σ der gerundeten Tageswerte. Genutzt von
+    Tagessoll = (Σ Blockdauer − Pause) / 60, minutengenau auf
+    ``SOLL_SCALE`` (0,000001, #592/Migration 078 — vorher 0,01);
+    ``weekly_hours`` = Σ dieser Tageswerte. Genutzt von
     ``WorkingHoursChangeCreate`` und ``UserCreate``; Frontend-Zwilling
     ``utils/workBlocks.ts::deriveTargets`` (wortgleiche Testfälle)."""
     hours = []
@@ -134,7 +147,7 @@ def derive_targets(week_blocks: list) -> dict:
         blocks = day.get("blocks") or []
         total = sum(hhmm_to_minutes(b["end"]) - hhmm_to_minutes(b["start"]) for b in blocks)
         net = total - int(day.get("pause_minutes") or 0) if blocks else 0
-        hours.append((Decimal(net) / Decimal(60)).quantize(Decimal("0.01"), ROUND_HALF_EVEN))
+        hours.append(minutes_to_soll_hours(net))
     derived = dict(zip(HOURS_FIELDS, hours))
     derived.update(
         weekly_hours=sum(hours, Decimal("0")),

@@ -54,7 +54,7 @@ K_CASES = [
     KCase("K2", K_BLOCKS, MON, _t(13), None, 0, True, False, False, _t(13), None, None, None, 0, 15, "0.00", 0, "clock_in_gap"),
     KCase("K2b", K_BLOCKS, MON, _t(13), _t(18), 0, True, False, False, _t(13), _t(18), None, None, 105, 15, "3.25", 105, "gap"),
     KCase("K3", K_BLOCKS, MON, _t(12, 30), _t(14, 30), 0, True, False, False, _t(12, 30), _t(14, 30), None, None, 120, 15, "0.00", 120, "in_gap"),
-    KCase("K4", K_BLOCKS, MON, _t(8), _t(12, 5), 0, True, False, False, _t(8), _t(12, 5), None, None, 0, 15, "4.08", 0, None),
+    KCase("K4", K_BLOCKS, MON, _t(8), _t(12, 5), 0, True, False, False, _t(8), _t(12, 5), None, None, 0, 15, "4.083333", 0, None),  # #592: 245 Min
     KCase("K5", K_BLOCKS, MON, _t(8), _t(12, 30), 0, True, False, False, _t(8), _t(12, 30), None, None, 15, 15, "4.25", 15, "gap"),
     KCase("K6", K6_BLOCKS, MON, _t(8), _t(16), 0, True, False, False, _t(8), _t(16), None, None, 0, 15, "8.00", 0, None),
     KCase("K7", K_BLOCKS, MON, _t(7), _t(19), 0, True, False, False, _t(7, 45), _t(18, 15), _t(7), _t(19), 150, 15, "8.00", 240, "hull+gap"),

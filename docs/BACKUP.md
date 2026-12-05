@@ -406,8 +406,11 @@ beim Start des Dienstes). Danach die Ausgabe der Migrationen in
 > **Als Dienstkonto, nicht als root:** Bei angehaltenem Dienst muss `restore`
 > PostgreSQL selbst starten, und `pg_ctl` verweigert das als root. Die
 > Backup-Datei muss für das Dienstkonto lesbar sein — eine Datei von außerhalb
-> zuerst nach `data/backups/` kopieren und dem Dienstkonto geben
-> (`chown praxiszeit:praxiszeit …`, macOS `_praxiszeit:_praxiszeit`).
+> als Dienstkonto nach `data/backups/` schreiben:
+> `sudo cat /pfad/backup.sql.gz | sudo -u praxiszeit sh -c 'umask 077; cat > /opt/praxiszeit/data/backups/backup.sql.gz'`
+> (macOS `sudo -u _praxiszeit`). **Nie** per `sudo cp`/`chown` als root in den
+> Ordner des Dienstkontos (SR-01: root folgte dort einem vom Dienstkonto
+> angelegten Link).
 >
 > Bis 1.19 stand hier ein `gunzip -c … | psql` bei **laufendem** Dienst. Das
 > ließ den Dienst gegen den Stand des Backups weiterarbeiten (nach dem Update auf

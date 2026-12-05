@@ -53,7 +53,7 @@ export const K_CASES_FE: KCaseFE[] = [
   c('K2', K, '13:00', null, { start_time: '13:00', end_time: null }, 0),
   c('K2b', K, '13:00', '18:00', { start_time: '13:00', end_time: '18:00', uncredited_minutes: 105, net_hours: 3.25 }, 105),
   c('K3', K, '12:30', '14:30', { start_time: '12:30', end_time: '14:30', uncredited_minutes: 120 }, 120),
-  c('K4', K, '08:00', '12:05', { start_time: '08:00', end_time: '12:05', net_hours: 4.08 }, 0),
+  c('K4', K, '08:00', '12:05', { start_time: '08:00', end_time: '12:05', net_hours: 4.083333 }, 0),
   c('K5', K, '08:00', '12:30', { start_time: '08:00', end_time: '12:30', uncredited_minutes: 15, net_hours: 4.25 }, 15),
   c('K6', K6, '08:00', '16:00', { start_time: '08:00', end_time: '16:00', net_hours: 8 }, 0),
   c('K7', K, '07:00', '19:00', {

@@ -469,7 +469,7 @@ def cancel_approved_vacation_request(
             changed_by=cancelled_by.id,
             action="delete",
             old_date=absence.date,
-            old_note=f"absence:{absence.type.value}:{float(absence.hours)}h (cancelled vacation_request {vr.id})",
+            old_note=f"absence:{absence.type.value}:{round(float(absence.hours), 2)}h (cancelled vacation_request {vr.id})",
             source="vacation_request_cancel",
             tenant_id=vr.tenant_id,
         )

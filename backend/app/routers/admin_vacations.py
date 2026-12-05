@@ -287,7 +287,7 @@ def review_vacation_request(
             # Werktag wird gebucht (Stunden 0, tagebasiert gezaehlt, #191). Die
             # Auswahl steckt seit Gesamtreview 1.20 B5 in ``booked_dates``.
             if vr.half_day:
-                hours_for_day = round(hours_for_day / 2, 2)
+                hours_for_day = round(hours_for_day / 2, 6)  # #592: Skala des Solls
         else:
             hours_for_day = float(vr.hours)
 

@@ -1005,7 +1005,9 @@ def get_night_work_summary(
                 if not m_entries or m_start > today:
                     continue
                 workdays = averaging_workdays(user, m_start, m_end, holiday_dates, neutral)
-                credited = sum(float(e.net_hours or 0) for e in m_entries)
+                # #592: in ganzen Minuten (net_minutes), Grenzvergleich ohne Fließkomma-Rest
+                credited_minutes = sum(e.net_minutes for e in m_entries)
+                credited = credited_minutes / 60.0
                 presence = sum(work_window_service.presence_minutes(e) for e in m_entries) / 60.0
                 avg = credited / workdays if workdays else 0.0
                 presence_avg = presence / workdays if workdays else 0.0
@@ -1018,7 +1020,8 @@ def get_night_work_summary(
                     "presence_average": round(presence_avg, 2),
                     # Arbeit nur an Sonn-/Feiertagen o. Ä. (kein Werktag im
                     # Nenner): kein Urteil statt „konform" mit Ø 0.
-                    "compliant": (avg <= NIGHT_WORKER_MONTHLY_LIMIT) if workdays else None,
+                    "compliant": (credited_minutes <= NIGHT_WORKER_MONTHLY_LIMIT * 60 * workdays + 1e-6)
+                                 if workdays else None,
                 })
 
         result.append({
@@ -1288,7 +1291,8 @@ def get_24_week_averaging_period(
             )
             .all()
         )
-        total_hours = sum(float(e.net_hours or 0) for e in entries)
+        total_minutes = sum(e.net_minutes for e in entries)  # #592: exakt in Minuten
+        total_hours = total_minutes / 60.0
         # Spec 8.1 / P22: zweiter, eigens gekennzeichneter Wert — Anwesenheit laut
         # Stempel (Rohstempel abzüglich erfasster Pausen, bei Auto-Close bis zum
         # wirksamen Ende). Eine Neukappung senkt total_hours, nie diesen Wert.
@@ -1323,12 +1327,13 @@ def get_24_week_averaging_period(
         # Count days where the employee exceeded 8h — these are the days
         # that actually consume the averaging budget.
         over_8h_count = 0
+        # #592: Tagessummen in ganzen Minuten — 3 × 2 h 40 sind genau 480 Min,
+        # nicht 8,01 h (bis 1.26 zählte so ein Tag fälschlich als „> 8 h").
         by_date: dict = {}
         for e in entries:
-            by_date.setdefault(e.date, 0.0)
-            by_date[e.date] += float(e.net_hours or 0)
+            by_date[e.date] = by_date.get(e.date, 0) + e.net_minutes
         for total in by_date.values():
-            if total > 8.0:
+            if total > 8 * 60:
                 over_8h_count += 1
 
         result.append({
@@ -1342,7 +1347,7 @@ def get_24_week_averaging_period(
             "max_budget_hours": round(max_budget, 2),
             "average_daily_hours": round(average, 2),
             "days_over_8h": over_8h_count,
-            "compliant": average <= 8.0,
+            "compliant": total_minutes <= 8 * 60 * scheduled_days if scheduled_days else True,
             "presence_hours": round(presence_hours, 2),
             "presence_average": round(presence_average, 2),
             "presence_weeks": presence_weeks,
@@ -1467,7 +1472,7 @@ def get_arbzg_limits(
         auto_closed_days: set = set()
         for e in entries:
             presence_by_day[e.date] = presence_by_day.get(e.date, 0) + work_window_service.presence_minutes(e)
-            credited_by_day[e.date] = credited_by_day.get(e.date, 0.0) + float(e.net_hours or 0)
+            credited_by_day[e.date] = credited_by_day.get(e.date, 0) + e.net_minutes  # #592: Minuten
             if getattr(e, "auto_closed", False):
                 auto_closed_days.add(e.date)
 
@@ -1476,11 +1481,11 @@ def get_arbzg_limits(
             if not (start <= d <= end):
                 continue
             presence, credited = presence_by_day[d], credited_by_day[d]
-            if presence > DAILY_LIMIT_MINUTES or credited * 60 > DAILY_LIMIT_MINUTES + 1e-6:
+            if presence > DAILY_LIMIT_MINUTES or credited > DAILY_LIMIT_MINUTES:
                 days_over.append({
                     "date": d.isoformat(),
                     "presence_hours": round(presence / 60.0, 2),
-                    "credited_hours": round(credited, 2),
+                    "credited_hours": round(credited / 60.0, 2),
                     "auto_closed": d in auto_closed_days,
                 })
 
