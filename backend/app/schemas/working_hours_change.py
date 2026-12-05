@@ -252,6 +252,9 @@ class WorkingHoursChangeDelete(RetroReasonFields):
 
 
 class WorkingHoursChangeResponse(WorkingHoursChangeBase):
+    # Release-Review 1.26.1 (M1): Leseschema ohne ``le=60`` (Blockwoche mit
+    # genau 60:00 h → gespeichert 60,000001, s. ``UserResponse``).
+    weekly_hours: Optional[float] = Field(None, ge=0)
     id: UUID
     user_id: UUID
     created_at: datetime

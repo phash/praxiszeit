@@ -105,6 +105,19 @@ class UserCreate(UserBase):
     def reject_legacy_window_fields(cls, data):
         return strip_legacy_window_fields(data)
 
+    @model_validator(mode='before')
+    @classmethod
+    def blocks_own_the_weekly_hours(cls, data):
+        """Release-Review 1.26.1 (A2): mit ``work_blocks`` leitet
+        ``derive_from_work_blocks`` die Wochenstunden ab und überschreibt sie.
+        Die mitgeschickte Zahl (Formular: ``deriveTargets`` in Millionstel, bei
+        genau 60:00 h mit krummen Tagen 60,000001) darf vorher nicht an der
+        Feldgrenze ``le=60`` scheitern — die 60-h-Regel prüft
+        ``validate_week_blocks`` an den Netto-Minuten."""
+        if isinstance(data, dict) and data.get("work_blocks") is not None:
+            data = {**data, "weekly_hours": 0}
+        return data
+
     @field_validator("username", mode="before")
     @classmethod
     def _strip_username(cls, v):
@@ -305,6 +318,10 @@ class ScheduleTodayResponse(BaseModel):
 
 
 class UserResponse(UserBase):
+    # Release-Review 1.26.1 (M1): Leseschema ohne ``le=60`` — eine Blockwoche
+    # mit genau 60:00 h speichert die Σ der 6-stelligen Tageswerte (60,000001);
+    # die Eingabegrenze darf Login/Listen nie in einen HTTP 500 verwandeln (E29).
+    weekly_hours: float = Field(..., ge=0)
     id: UUID
     role: UserRole
     is_active: bool
