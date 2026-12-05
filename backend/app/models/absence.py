@@ -118,7 +118,10 @@ class Absence(Base):
     date = Column(Date, nullable=False, index=True)  # Start date (or single day if end_date is NULL)
     end_date = Column(Date, nullable=True, index=True)  # End date for date ranges (NULL for single day)
     type = Column(Enum(AbsenceType), nullable=False)
-    hours = Column(Numeric(4, 2), nullable=False)  # Hours absent per day
+    # #592 (Migration 078): 6 Nachkommastellen — das gebuchte Tagessoll ist
+    # minutengenau (08:00–12:05 → 4.083333), sonst wiche eine Krank-Gutschrift
+    # um bis zu 0,2 Min. vom Soll des Tages ab.
+    hours = Column(Numeric(8, 6), nullable=False)  # Hours absent per day
     # Task 15: der beim BUCHEN festgeschriebene Stundenwert — die
     # Rueckversicherung gegen eine falsche Rueckrechnung, im selben Geist wie
     # ``TimeEntry.raw_start_time``/``raw_end_time`` (#201): dort bleiben die
@@ -144,7 +147,7 @@ class Absence(Base):
     # unveraendert) — es ist reine Rueckversicherung. Nullable: vor der
     # Migration 068 geschriebene Rows haetten sonst keinen Wert; die Migration
     # backfillt sie mit ``hours`` (der bestmoegliche bekannte Ursprungswert).
-    raw_hours = Column(Numeric(4, 2), nullable=True)
+    raw_hours = Column(Numeric(8, 6), nullable=True)  # #592: Skala wie ``hours``
     start_time = Column(Time, nullable=True)  # NULL = ganzer Tag
     end_time = Column(Time, nullable=True)    # NULL = ganzer Tag
     # #205: halber Urlaubstag (0,5). NULLABLE — vor #205 geschriebene Rows sind

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, extract, or_
 from app.models import User, TimeEntry, Absence, AbsenceReason, PublicHoliday, AbsenceType, WorkingHoursChange, YearCarryover
 from app.services import special_days_service, settings_service, work_blocks_service
+from app.services.work_blocks_service import SOLL_SCALE
 
 logger = logging.getLogger(__name__)
 
@@ -782,14 +783,15 @@ def f1_clamp_hours(hours: float, full_target: float, kept_net: float, w: float) 
     5 h statt 2 h (Ist 3 + 5 × 0,5 gegen Soll 4 ⇒ +1,5 h Phantom-Saldo), und die
     Rückrechnung meldete danach bei UNVERÄNDERTEM Vertrag eine Senkung (9.5 (c)).
 
-    Für ``w = 1`` byte-gleich zur bisherigen Regel ``round(max(0, min(hours,
-    full_target − kept_net)), 2)``. Ohne Gewicht (``w <= 0``) gibt es keine
+    Für ``w = 1`` gleich der Regel ``round(max(0, min(hours,
+    full_target − kept_net)), 6)`` (#592: 6 statt 2 Stellen). Ohne Gewicht (``w <= 0``) gibt es keine
     Gutschrift, die die Arbeit verdrängen könnte — ``hours`` bleibt unverändert.
     """
     if w <= 0:
         return hours
     cap_credit = max(0.0, full_target * w - kept_net)
-    return round(max(0.0, min(hours, cap_credit / w)), 2)
+    # #592: auf 6 Stellen (Skala von Soll und ``net_hours``), vorher 0,01 h.
+    return round(max(0.0, min(hours, cap_credit / w)), 6)
 
 
 def retarget_absence_hours(
@@ -987,7 +989,7 @@ def retarget_absence_hours(
         if target <= 0:
             target = Decimal('0')
 
-        # Auf 0,01 h quantisiert VOR der F1-Klemmung (Spec 9.6: „nach der
+        # Auf SOLL_SCALE (#592; bis 1.26 0,01 h) quantisiert VOR der F1-Klemmung (Spec 9.6: „nach der
         # Berechnung von new_hours" — im Bestand war das an dieser Stelle schon
         # quantisiert). Sonst meldete ein Halbtag bei ungeradem Cent-Tagessoll
         # (7,25 h → 3,625) eine Schein-Klemmung, weil round(…, 2) = 3,62 < 3,625.
@@ -1008,7 +1010,7 @@ def retarget_absence_hours(
         if closure_weighted:
             stored_target = special_days_service.special_day_target(
                 d, target, special_cfgs.get(d.year) or {})
-        new_hours_f = float(Decimal(str((stored_target / 2) if a.half_day else stored_target)).quantize(Decimal('0.01')))
+        new_hours_f = float(Decimal(str((stored_target / 2) if a.half_day else stored_target)).quantize(SOLL_SCALE))
         old_hours_f = float(a.hours)
         f1_clamped = False
         credit_reduction = False
@@ -1051,9 +1053,22 @@ def retarget_absence_hours(
                         credit_delta += kept_net - old_kept
                     credit_reduction = (round(credit_delta, 2)
                                         < round((full_target - old_full) * w, 2))
-        new_hours = Decimal(str(new_hours_f)).quantize(Decimal('0.01'))
-        old_hours = Decimal(str(a.hours)).quantize(Decimal('0.01'))
-        if old_hours == new_hours:
+        # #592: geschrieben wird der minutengenaue Wert, protokolliert auf
+        # 0,01 h. Unverändert ist eine Zeile, wenn sie dem neuen Wert entspricht:
+        # minutengenau gebuchte Zeilen exakt (Toleranz 2·10⁻⁶ für die
+        # Float-Rundung der Buchungspfade), Bestand mit höchstens 2 Stellen
+        # (gebucht vor Migration 078, Krank 4,08 gegen 4,083333) auf 0,01 h
+        # gerundet wie bis 1.26 — so zieht ein unveränderter Vertrag keine
+        # Zeile nach, eine echte Änderung um eine Minute aber schon.
+        new_exact = Decimal(str(new_hours_f)).quantize(SOLL_SCALE)
+        new_hours = new_exact.quantize(Decimal('0.01'))
+        stored = Decimal(str(a.hours))
+        old_hours = stored.quantize(Decimal('0.01'))
+        if stored == old_hours:
+            unchanged = old_hours == new_hours
+        else:
+            unchanged = abs(stored - new_exact) <= Decimal('0.000002')
+        if unchanged:
             continue
 
         # KEINE stille Obergrenze (CLAUDE.md „no silent caps"): beruehrt ein
@@ -1066,7 +1081,7 @@ def retarget_absence_hours(
         ))
         if not dry_run:
             # NUR ``hours``. ``raw_hours`` bleibt stehen — siehe Docstring.
-            a.hours = float(new_hours)
+            a.hours = float(new_exact)
 
     if changed and not dry_run:
         db.flush()
@@ -1288,12 +1303,14 @@ def get_daily_target_for_date(user: User, target_date: date, schedule: Schedule)
         day_hours = schedule.day_hours[weekday]
         if day_hours is None:
             return Decimal('0')
-        return Decimal(str(day_hours)).quantize(Decimal('0.01'))
+        # #592: minutengenau (Migration 078: Spalten mit 6 Nachkommastellen) —
+        # vorher auf 0,01 gerundet, 08:00–12:05 ergab 4,08 statt 4,083333.
+        return Decimal(str(day_hours)).quantize(SOLL_SCALE)
 
     work_days = Decimal(str(schedule.work_days_per_week))
     if work_days == 0:
         return Decimal('0')
-    return (schedule.weekly_hours / work_days).quantize(Decimal('0.01'))
+    return (Decimal(str(schedule.weekly_hours)) / work_days).quantize(SOLL_SCALE)
 
 
 def is_vacation_billable_day(
@@ -1751,11 +1768,12 @@ def _weighted_credit(hours, weight: Decimal) -> Decimal:
     """``hours × weight`` einer Ist-Gutschrift. An einem verkürzten Tag ist das
     Gewicht ``min(t, X) ÷ t`` periodisch (3,75 ÷ 11,93) — das Produkt lag dann
     1e-27 unter dem Soll und ergab ``-0,00`` im Saldo (F014). Dort wird auf
-    0,01 h gerundet; alle anderen Gewichte bleiben exakt und bitgleich."""
+    ``SOLL_SCALE`` gerundet (#592, vorher 0,01); alle anderen Gewichte bleiben
+    exakt und bitgleich."""
     product = Decimal(str(hours)) * weight
     if weight in _EXACT_CREDIT_WEIGHTS:
         return product
-    return product.quantize(Decimal('0.01'))
+    return product.quantize(SOLL_SCALE)
 
 
 def credited_absence_hours(day_absences, d: date, holiday_dates: set,

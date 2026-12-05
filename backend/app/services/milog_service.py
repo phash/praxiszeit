@@ -231,7 +231,10 @@ def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
         if not _account_month(y, m):  # Teil A: Monat ohne Arbeitszeitkonto
             continue
         mo = detailed[(y, m)]
-        delta = Decimal(str(mo.actual)) - Decimal(str(mo.target))
+        # #592: Ist/Soll sind minutengenau; das Monats-Delta auf 0,01 h, damit
+        # keine Rest-Töpfe im 10⁻⁶-Bereich als „fällig" altern (die Historie
+        # liefert heute schon 2 Stellen — hier ausdrücklich, falls sich das ändert).
+        delta = (Decimal(str(mo.actual)) - Decimal(str(mo.target))).quantize(Decimal("0.01"))
         if delta > 0:
             # zuerst ein mitgeführtes Defizit auffüllen (Konto klettert erst auf 0)
             if carried_deficit > 0:

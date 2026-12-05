@@ -183,10 +183,13 @@ def test_53_wochen_byte_identisch_zur_einzelrechnung(db, seeded_user, frozen_tod
 
 
 # Fingerabdruck der vollständigen Antwort (alle 53 Zeilen, alle Felder), erzeugt
-# mit der Einzelrechnung je Woche VOR dem Umbau.
+# mit der Einzelrechnung je Woche VOR dem Umbau. #592 neu erzeugt: der Seed
+# enthält Einträge bis 14:10 (6 h 10) und 07:45–12:05; bis 1.26 rundete jeder
+# auf 0,01 h und das Konto (``cumulative``) lief um bis zu 0,15 h davon
+# (Vergleich gegen 1.26: 51 Abweichungen, alle im Feld ``cumulative``).
 _SNAPSHOT_SHA256 = {
-    "tages_soll": "462f25d617ddd65b0d4831947887e77dfed9511a7014f03bf343a5c01b6eed87",
-    "festes_monats_soll": "75c63615be593b6b63a8ae254be62d53da11e4fbb6986c71bc0ebf04f7393adb",
+    "tages_soll": "b8751b68b781ba3a4eafdb508ea169b2f04ebef2a77d479692ffc09f63f4eeac",
+    "festes_monats_soll": "22dfb003113fb9df5df6c4873be1f5b9488fa3a3dea1ca86308f4010756291aa",
 }
 
 

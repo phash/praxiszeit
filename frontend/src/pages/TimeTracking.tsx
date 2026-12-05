@@ -703,7 +703,9 @@ export default function TimeTracking() {
     setNoBreakConfirmed(false);
   };
 
-  const totalNet = entries.reduce((sum, entry) => sum + entry.net_hours, 0);
+  // #592: in ganzen Minuten summieren — die Summe ist exakt die der
+  // angezeigten Zeilen (H:MM), unabhängig von den Nachkommastellen der API.
+  const totalNet = entries.reduce((sum, entry) => sum + Math.round(entry.net_hours * 60), 0) / 60;
   const weekdayNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   const isAdmin = user?.role === 'admin';
   // Spec P21: die Anrechnung wird an eigenen, geschlossenen, nicht anerkannten

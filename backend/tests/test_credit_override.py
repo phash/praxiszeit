@@ -618,7 +618,7 @@ def test_grant_on_auto_closed_entry_with_a_typed_2359(_db_session, employee_user
     _db_session.refresh(e)
     assert (e.credit_override, e.auto_closed, e.start_time, e.end_time, e.raw_end_time) == (
         True, False, time(8), time(23, 59), None)
-    assert float(e.net_hours) == 15.98
+    assert e.net_minutes == 959  # 08:00–23:59; #592: minutengenau (bis 1.26 15,98)
     assert "DAILY_HOURS_HARD" in _codes(r)
 
 
