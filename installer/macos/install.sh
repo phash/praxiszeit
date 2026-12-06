@@ -70,11 +70,23 @@ if [ -z "${INSTALL_DIR}" ]; then
     error "Installationsordner darf nicht / sein."
     exit 1
 fi
-if [ -d "${INSTALL_DIR}" ] && [ "$(cd "${INSTALL_DIR}" && pwd -P)" = "$(cd "${SCRIPT_DIR}" && pwd -P)" ]; then
-    error "Der Installer laeuft aus dem Installationsordner selbst (${INSTALL_DIR})."
-    error "  Bitte das Paket in einen eigenen Ordner entpacken und von dort starten."
-    exit 1
-fi
+# Release-Review 1.26.1 (wie Linux F06): das Paket darf weder der
+# Installationsordner selbst sein noch DARUNTER liegen — die Quarantaene unten
+# verschoebe sonst den Paketordner, nachdem bin/ und app/ geloescht sind, und
+# unter data/ fuehrte root einen Interpreter aus, den das Dienstkonto aendern kann.
+refuse_package_inside_install_dir() {
+    local pkg inst
+    [ -d "${INSTALL_DIR}" ] || return 0
+    pkg="$(cd "${SCRIPT_DIR}" && pwd -P)"
+    inst="$(cd "${INSTALL_DIR}" && pwd -P)"
+    case "${pkg}/" in
+        "${inst}/"*)
+            error "Das Paket liegt im Installationsordner (${pkg})."
+            error "  Bitte das Paket ausserhalb des Installationsordners entpacken (z. B. ~/Downloads) und von dort starten."
+            exit 1 ;;
+    esac
+}
+refuse_package_inside_install_dir
 if [ -d "${INSTALL_DIR}" ] && [ -n "$(ls -A "${INSTALL_DIR}")" ] \
    && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config/praxiszeit.conf" ]; then
     error "${INSTALL_DIR} ist nicht leer und enthaelt keine PraxisZeit-Installation."

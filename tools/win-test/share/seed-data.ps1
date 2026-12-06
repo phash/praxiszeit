@@ -61,11 +61,13 @@ function Snapshot($file) {
   [IO.File]::WriteAllText($pass, "127.0.0.1:${Port}:praxiszeit:praxiszeit:$pgpw`n")
   $env:PGPASSFILE = $pass
   $sqlf = Join-Path $h 'snap.sql'
+  # 1.26.1: Stundenspalten auf 6 Stellen normalisiert - Migration 078 verbreitert sie
+  # auf Numeric(8,6), die Textform wechselt bei gleichem Wert (40.00 -> 40.000000).
   $sql = @'
-SELECT 'users', count(*), md5(coalesce(string_agg(id::text||'/'||username||'/'||coalesce(email,'')||'/'||first_name||'/'||last_name||'/'||weekly_hours::text||'/'||vacation_days::text||'/'||role::text||'/'||is_active::text, ',' ORDER BY id::text),'')) FROM users
+SELECT 'users', count(*), md5(coalesce(string_agg(id::text||'/'||username||'/'||coalesce(email,'')||'/'||first_name||'/'||last_name||'/'||round(weekly_hours, 6)::text||'/'||vacation_days::text||'/'||role::text||'/'||is_active::text, ',' ORDER BY id::text),'')) FROM users
 UNION ALL SELECT 'time_entries', count(*), md5(coalesce(string_agg(id::text||'/'||user_id::text||'/'||date::text||'/'||start_time::text||'/'||coalesce(end_time::text,'')||'/'||break_minutes::text||'/'||coalesce(note,'')||'/'||coalesce(raw_start_time::text,'')||'/'||coalesce(raw_end_time::text,'')||'/'||uncredited_minutes::text||'/'||credit_override::text, ',' ORDER BY id::text),'')) FROM time_entries
-UNION ALL SELECT 'absences', count(*), md5(coalesce(string_agg(id::text||'/'||user_id::text||'/'||date::text||'/'||type::text||'/'||hours::text||'/'||coalesce(note,''), ',' ORDER BY id::text),'')) FROM absences
-UNION ALL SELECT 'working_hours_changes', count(*), md5(coalesce(string_agg(id::text||'/'||user_id::text||'/'||effective_from::text||'/'||weekly_hours::text||'/'||use_daily_schedule::text||'/'||vacation_days::text||'/'||coalesce(blocks::text,''), ',' ORDER BY id::text),'')) FROM working_hours_changes
+UNION ALL SELECT 'absences', count(*), md5(coalesce(string_agg(id::text||'/'||user_id::text||'/'||date::text||'/'||type::text||'/'||round(hours, 6)::text||'/'||coalesce(note,''), ',' ORDER BY id::text),'')) FROM absences
+UNION ALL SELECT 'working_hours_changes', count(*), md5(coalesce(string_agg(id::text||'/'||user_id::text||'/'||effective_from::text||'/'||round(weekly_hours, 6)::text||'/'||use_daily_schedule::text||'/'||vacation_days::text||'/'||coalesce(blocks::text,''), ',' ORDER BY id::text),'')) FROM working_hours_changes
 UNION ALL SELECT 'public_holidays', count(*), md5(coalesce(string_agg(id::text||'/'||date::text, ',' ORDER BY id::text),'')) FROM public_holidays
 UNION ALL SELECT 'time_entry_audit_logs', count(*), md5(coalesce(string_agg(id::text||'/'||coalesce(row_hash,''), ',' ORDER BY id::text),'')) FROM time_entry_audit_logs
 '@

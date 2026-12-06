@@ -148,7 +148,7 @@ export const soRechnet: Handbook = {
           ],
         },
         { kind: 'prose', text:
-            'Das Ist eines Zeiteintrags wird auf zwei Nachkommastellen gerundet, deshalb ergibt 4:05 h hier 4,08 h. Ein offener Eintrag ohne Ende zählt noch 0 h. Zusätzlich zählen Krank und Fortbildung als Ist (siehe [Abwesenheiten](#abwesenheiten)).' },
+            'PraxisZeit rechnet minutengenau und rundet erst für die Anzeige: 4:05 h steht hier als 4,08 h, gerechnet wird mit genau 4:05 h – auch in Monats- und Jahressummen und beim Tagessoll aus Arbeitszeit-Blöcken. Ein offener Eintrag ohne Ende zählt noch 0 h. Zusätzlich zählen Krank und Fortbildung als Ist (siehe [Abwesenheiten](#abwesenheiten)).' },
         { kind: 'tip', tone: 'info', text:
             'Die Ruhepausen nach § 4 ArbZG prüft PraxisZeit je Tag; aneinandergereihte Zeiteinträge eines Tages zählen dafür zusammen. Die Lage der Pause prüft PraxisZeit nicht.' },
         { kind: 'prose', text:

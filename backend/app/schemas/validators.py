@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator
 
-from app.services.work_blocks_service import WEEK_SHAPE_TEXT, WEEKDAY_LABELS, derive_targets, hhmm_to_minutes
+from app.services.work_blocks_service import WEEK_SHAPE_TEXT, WEEKDAY_LABELS, hhmm_to_minutes
 
 
 AGREED_HOURS_MIN_DETAIL = "Die vereinbarte Monatsarbeitszeit muss mindestens 0,1 Stunden betragen."
@@ -125,8 +125,11 @@ def strip_legacy_window_fields(data: Any) -> Any:
 
 
 # Spec 3.4: Obergrenze der Wochensumme (bestehende Grenze der Wochenstunden,
-# ``le=60`` in UserBase/WorkingHoursChangeBase). Geprüft wird die Σ der je Tag
-# gerundeten Tagessolls (4.1) — exakt der Wert, den ``derive_targets`` speichert.
+# ``le=60`` in UserBase/WorkingHoursChangeBase). Geprüft wird die Σ der
+# Netto-Minuten (#592: das Soll ist minutengenau).
+# Toleranz für Σ der Tageswerte (je ≤ 5·10⁻⁷ h Rundung auf 6 Stellen), damit
+# eine Woche mit genau 60:00 h die Summenprüfung der Schemas besteht.
+WEEK_SUM_TOLERANCE = 0.00001
 WEEK_LIMIT_HOURS = Decimal(60)
 
 
@@ -193,9 +196,13 @@ def validate_week_blocks(value: Any) -> list:
         })
     if not any(d["blocks"] for d in week):
         raise ValueError("Mindestens ein Wochentag braucht einen Block.")
-    # Nicht die ungerundeten Netto-Minuten: eine Woche mit genau 60:00 h, in der
-    # mehrere Tage aufgerundet werden, ergäbe gespeichert 60,01 h — die lehnte
-    # danach ``le=60`` mit einem fremden Text ab (Review Task 1).
-    if derive_targets(week)["weekly_hours"] > WEEK_LIMIT_HOURS:
+    # #592: in ganzen Netto-Minuten — das Soll ist minutengenau, eine Woche mit
+    # genau 60:00 h ist erlaubt (Σ der 6-stelligen Tageswerte kann 60,000001
+    # ergeben; bis 1.26 rundete jeder Tag auf 0,01 und dieselbe Woche ergab
+    # 60,01 h, Review Task 1).
+    net_minutes = sum(
+        sum(hhmm_to_minutes(b["end"]) - hhmm_to_minutes(b["start"]) for b in d["blocks"]) - d["pause_minutes"]
+        for d in week if d["blocks"])
+    if net_minutes > WEEK_LIMIT_HOURS * 60:
         raise ValueError("Die Wochensumme darf 60 Stunden nicht überschreiten.")
     return week

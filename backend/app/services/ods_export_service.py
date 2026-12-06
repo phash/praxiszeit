@@ -76,8 +76,11 @@ def _str_cell(value: str, style=None) -> TableCell:
 
 
 def _float_cell(value: float, style=None) -> TableCell:
-    cell = TableCell(valuetype="float", value=str(round(value, 2)), stylename=style)
-    cell.addElement(P(text=f"{value:.2f}"))
+    # Release-Review 1.26.1 (E2): ``+ 0.0`` macht aus −0,0 eine 0 — ein exaktes
+    # −0,001 zeigt „0.00“ wie XLSX/PDF, nicht „-0.00“.
+    shown = round(value, 2) + 0.0
+    cell = TableCell(valuetype="float", value=str(shown), stylename=style)
+    cell.addElement(P(text=f"{shown:.2f}"))
     return cell
 
 

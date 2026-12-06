@@ -25,17 +25,17 @@ class WorkingHoursChange(Base):
     # create_working_hours_change eine ueberfluessige Basis-Zeile anlegen.
     # (``users.weekly_hours`` bleibt bewusst Numeric(4,1) — andere Tabelle,
     # eigene Entscheidung.)
-    weekly_hours = Column(Numeric(4, 2), nullable=False)  # e.g., 20.0, 30.0, 38.5, 17.75
+    weekly_hours = Column(Numeric(8, 6), nullable=False)  # e.g., 20.0, 30.0, 38.5, 17.75
     # #431: die Zeile ist ein vollstaendiger Vertrags-Snapshot ab
     # ``effective_from`` — nicht nur die Wochenstunden. Damit ist „die naechste
     # Zeile" immer die richtige Fenstergrenze, egal WELCHER Soll-Treiber sich
     # geaendert hat (Modus, Tageswerte, Arbeitstage, Wochenstunden).
     use_daily_schedule = Column(Boolean, nullable=False, default=False, server_default='false')
-    hours_monday = Column(Numeric(4, 2), nullable=True)
-    hours_tuesday = Column(Numeric(4, 2), nullable=True)
-    hours_wednesday = Column(Numeric(4, 2), nullable=True)
-    hours_thursday = Column(Numeric(4, 2), nullable=True)
-    hours_friday = Column(Numeric(4, 2), nullable=True)
+    hours_monday = Column(Numeric(8, 6), nullable=True)
+    hours_tuesday = Column(Numeric(8, 6), nullable=True)
+    hours_wednesday = Column(Numeric(8, 6), nullable=True)
+    hours_thursday = Column(Numeric(8, 6), nullable=True)
+    hours_friday = Column(Numeric(8, 6), nullable=True)
     # NULL = Rueckfall auf user.work_days_per_week (Bestandszeilen vor #431
     # tragen den Backfill-Wert, neue Zeilen setzen ihn immer).
     work_days_per_week = Column(Integer, nullable=True)

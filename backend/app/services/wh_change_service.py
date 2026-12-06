@@ -499,7 +499,8 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         shortening_reasons=reasons,
         shortening_closed_years=sorted(y for y in closed if y in loss_years) if reasons else [],
         earliest_lossless_date=earliest, earliest_lossless_note=note,
-        months=[{"month": k, "entries": v[0], "net_before": float(v[1]), "net_after": float(v[2])}
+        # #592: Summen exakt, ausgegeben auf 0,01 h (Anzeige).
+        months=[{"month": k, "entries": v[0], "net_before": round(float(v[1]), 2), "net_after": round(float(v[2]), 2)}
                 for k, v in sorted(months.items())],
         arbzg={
             "days_over_10_credited_before": credited_before[0],
@@ -528,8 +529,9 @@ def _change_out(c, impact: Optional[ChangeImpact] = None, recognized_keys: froze
     return {
         "entry_id": str(c.entry_id), "date": c.date,
         "old_start": c.old_start, "old_end": c.old_end, "old_uncredited": c.old_uncredited,
-        "old_net": float(c.old_net), "new_start": c.new_start, "new_end": c.new_end,
-        "new_uncredited": c.new_uncredited, "new_net": float(c.new_net), "not_extendable": c.not_extendable,
+        "old_net": round(float(c.old_net), 2), "new_start": c.new_start, "new_end": c.new_end,
+        "new_uncredited": c.new_uncredited, "new_net": round(float(c.new_net), 2),
+        "not_extendable": c.not_extendable,
         "recognizable": bool(flags.get("recognizable", False)),
         "recognized": recognized,
         "blockless_workday": bool(flags.get("blockless_workday", False)),
@@ -584,7 +586,8 @@ def preview_fields(impact: ChangeImpact) -> dict:
         # Einträgen, steht aber nicht in ``time_entry_changes`` — ohne das Feld
         # nennte der Kasten eine kleinere Zahl als ``criteria_text`` in der 400.
         "open_entry_loses": impact.open_entry_loses,
-        "lost_credited_hours": float(sum((c.old_net - c.new_net for c in changed if c.new_net < c.old_net), _ZERO)),
+        "lost_credited_hours": round(float(sum((c.old_net - c.new_net for c in changed if c.new_net < c.old_net),
+                                               _ZERO)), 2),  # #592: exakt summiert, Anzeige 0,01 h
         "target_delta_hours": float(impact.target_delta),
         "credited_delta_hours": float(impact.credited_delta),
         "saldo_delta_hours": float(impact.saldo_delta),

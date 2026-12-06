@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.26.1] - 2026-12-05
+
+### 🐛 Ist und Soll minutengenau (#592)
+
+- **Ist-Summen um bis zu eine Minute zu hoch/niedrig (Meldung einer Praxis).** `TimeEntry.net_hours` rundete jeden Zeiteintrag auf 0,01 h, die Summen (Ist Monat/Jahr, Saldo, Überstundenkonto, Wochenübersicht, Journal-Summen, Datei-Exporte) addierten die gerundeten Werte: 5 × 4 h 10 + 4 h 20 ergab 25,18 h (25:11) statt 25:10, im gemeldeten Februar Ist 59:31 und Saldo +2:31 statt 59:30 und +2:30. `net_hours` rechnet jetzt aus ganzen Sekunden mit 6 Nachkommastellen (4 h 10 → 4,166667), dazu `TimeEntry.net_minutes` (ganze Minuten). Gerundet wird erst für die Anzeige. Die Summe der Liste „Zeiterfassung“ zählt in ganzen Minuten.
+- **Soll aus Arbeitszeit-Blöcken minutengenau (Migration 078).** Das Tagessoll aus Blöcken war ebenfalls auf 0,01 h gerundet (08:00–12:05 → 4,08). `hours_monday…friday`/`weekly_hours` (Personen und Verlaufszeilen) sowie `absences.hours`/`raw_hours` tragen jetzt 6 Nachkommastellen; die Migration rechnet das Soll jeder Verlaufszeile mit Blöcken aus ihren Blöcken neu (4,083333) und zieht die Stunden gebuchter Abwesenheiten nach, die genau dem alten Tagessoll bzw. dessen Hälfte entsprachen. Von Hand eingetragene Tagesstunden und Altfenster (Migration 073) bleiben unverändert. Ein genau nach Plan gestempelter Tag ergibt Saldo 0, auch über einen Monat. Das gleichmäßige Tagessoll (Wochenstunden ÷ Arbeitstage) ist ebenfalls nicht mehr auf 0,01 h gerundet (20 h an 3 Tagen → 6:40 h statt 6,67 h).
+- **Verhaltensänderung:** Ist, Soll und Saldo laufender und vergangener Monate können sich gegenüber 1.26 um Minuten verschieben (der bisherige Rundungsfehler entfällt). **Abgeschlossene Jahre werden nicht neu berechnet** — ihr eingefrorener Übertrag bleibt, eine heutige Rechnung über diese Jahre kann um Minuten davon abweichen. ArbZG-Berichte zählen Tage „> 8 h“ bzw. „> 10 h“ jetzt in ganzen Minuten (3 × 2 h 40 = 8:00 h ist kein Tag über 8 h mehr). Datei-Exporte schreiben Tageszellen weiter mit 2 Nachkommastellen; die Farbe der Tages-Differenz folgt dem angezeigten Wert.
+
 ### 🔒 Sicherheit (Audit 2026-11-28)
 
 - **Endlöschung von Verwaltungspersonen bewahrt Nachweise über Dritte (B-1).** `DELETE /api/admin/users/{id}/purge` antwortet mit 409 „… Bitte das Konto stattdessen anonymisieren.“, wenn die Person Vermerke früherer Endlöschungen oder Ketten-Neuverankerungen verfasst hat (dauerhaft; ausgenommen der Vermerk des nächtlichen Aufbewahrungs-Purges über die eigenen Zeilen der Person — er geht bei ihrer Endlöschung mit, seine Kettenglieder übernimmt der neue Vermerk) oder Verwaltungsvorgänge bzw. Art.-9-Nachweise (Einstellungen, Feiertage, verkürzte Tage, Betriebsferien, Gesundheitsdaten-Exporte, Lizenzvermerke) innerhalb der letzten 730 Tage bzw. seit der Deaktivierung. Andere Vermerke kann kein Löschpfad mehr entfernen (`audit_chain_service.delete_rows`), und das Anonymisieren leert ihre Notizen nicht mehr — die Prüfung des Änderungsprotokolls bleibt intakt. Die Liste der Löschkandidaten nennt den Grund (`purge_blocked_reason`).
@@ -11,6 +19,23 @@
 - **macOS-Installer führt keinen Code des Dienstkontos mehr als root aus (SR-02).** `SECRET_KEY` per `openssl`, `bin/`/`app/` root:wheel und beim Update gespiegelt, Prozesse des Dienstkontos vor dem Update beendet, fremde Einträge und root-eigene Protokolldateien in `.quarantaene-*` verschoben; launchd-Protokolle liegen jetzt unter `/Library/Logs/PraxisZeit/`.
 - **`praxiszeit-server.py` verweigert root auf dienstkonto-eigenen Installationen** und nennt die passende Zeile `sudo -u praxiszeit …` (bzw. `_praxiszeit`). `reset-admin-password` und `restore` laufen dort nur noch als Dienstkonto.
 - **Review-Nachträge zum Audit:** Das Anonymisieren lässt die Angaben zu den Kettengliedern in Vermerken unangetastet (es ersetzt nur Fundstellen von Name/E-Mail). Die Endlöschung sperrt zuerst das Zielkonto und prüft erst danach, was sie entfernen darf. macOS-Installer: vor dem Update werden auch die launchd-Domänen des Dienstkontos (`user/<uid>`, `gui/<uid>`) beendet. Linux-Installer (`install.sh`, `install-local.sh`): root-eigene Einträge direkt in `logs/` (z. B. ein von `reset-admin-password` oder `restore` als root angelegtes `praxiszeit.log`, an dem der Dienst sonst mit `PermissionError` scheiterte) werden wie unter macOS nach `.quarantaene-*/logs/` verschoben; bei aktivem SELinux erhalten `bin/`, `app/` und `praxiszeit-server.py` per `restorecon -RF` den Standardkontext des Zielorts (`install.sh`); liegt das entpackte Paket im Installationsverzeichnis, bricht der Installer vor jeder Änderung mit Meldung ab. root-eigene Reste eines abgebrochenen früheren Laufs (`.bin.new.*` usw.) entfernt `install.sh` statt sie in die Quarantäne zu legen. Benutzerformular: Verlangt der Server die Passwort-Rückfrage, obwohl das Formular sie nicht erwartet hat (Rolle zwischenzeitlich geändert), öffnet sich der Dialog „Ihr Passwort“ statt nur einer Fehlermeldung. `docs/UPDATE.md`: Konfig-Sicherung außerhalb der Installationswurzel, Quarantäne-Ordner prüfen und löschen, Rollback-Hinweis zum vollständigen Ersetzen von `bin/`/`app/`; `docs/INSTALL-NATIVE.md`: Rechte-Fix ohne `chown -R`.
+
+### 🔍 Release-Review 1.26.1
+
+- **Arbeitszeit-Blöcke mit genau 60:00 h pro Woche.** Seit #592 gilt die 60-h-Grenze den Netto-Minuten; bei Tagen, die kein Vielfaches von 3 Minuten sind, ergibt die Summe der minutengenauen Tageswerte 60,000001 h. Das Anlegen einer Person mit solchen Blöcken scheiterte im Formular mit 422 („Die Wochenstunden dürfen höchstens 60 betragen.“), eine solche Arbeitszeit-Änderung wurde gespeichert, aber die Antwort und danach jeder Abruf der Person (Benutzerliste, Profil, Anmeldung) endeten mit HTTP 500. Die Leseschemas haben keine Obergrenze mehr, und beim Anlegen mit Blöcken zählt allein die aus den Blöcken abgeleitete Zahl.
+- **macOS-Installer:** Liegt das entpackte Paket im Installationsordner (auch in einem Unterordner), bricht der Installer jetzt vor jeder Änderung ab — wie unter Linux. Bisher verschob die Aufräumprüfung (SR-02) den Paketordner, nachdem `bin/` und `app/` schon entfernt waren, und der Dienst startete ohne Programmdateien neu.
+- **ODS-Export:** Eine Tagesdifferenz knapp unter null erscheint als „0.00“ wie in XLSX und PDF, nicht als „-0.00“.
+- **Doku:** Admin-Cheatsheet (Anonymisieren: Notizen an Zeiteinträgen bleiben als §16-Beleg), `docs/BACKUP.md` (Sicherung als Dienstkonto nach `data/backups/` schreiben, nie per `sudo cp`/`chown`), `docs/NATIVE-BETRIEB.md` (`restore` als root auf Installationen mit Dienstkonto), Handbuch Praxisleitung (auch „2FA zurücksetzen“ fragt nach dem eigenen Passwort).
+
+### 🔒 Abhängigkeiten
+
+- `npm audit fix` ohne Major-Sprung: Frontend `minimatch` 11.0.10 (GHSA-cf2h-pxjq-68xw u. a., nur Build), `react-router`/`react-router-dom` 7.18.7 (GHSA-qhgm-jj2j-75wj, GHSA-2rq8-3rm6-2w8f), `cross-spawn` 7.1.2, `terser` 5.51.4; `tools/` `ws` (Puppeteer). Der Service Worker lädt weiter alle 43 Dateien vor. Ersetzt Dependabot-PR #591.
+
+### 🧪 Folgeaufgaben 1.26.0 (#589)
+
+- Neun veraltete E2E-Specs an das gewollte Verhalten angeglichen (volle Suite 159/0).
+- Urlaubsplanung: offene Änderungsanträge ohne N+1-Abfragen (Abwesenheiten, Feiertage, Sondertage und Vertragsverlauf einmal vorab geladen).
+- Windows-Testumgebung (`tools/win-test`): Seed/Verify im Update-Lauf, Fertig-Marke `done.txt`, Abbruch bei `!` im Kennwort.
 
 ## [1.26.0] - 2026-11-27
 

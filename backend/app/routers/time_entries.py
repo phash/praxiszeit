@@ -456,9 +456,9 @@ def _toblockless_workday_net_minutes(db: Session, user: User, today: date) -> in
 
     ``net_hours`` ist derselbe Wert, der ins Ist geht (gekappte Zeit #201, Pause
     abgezogen, nie negativ) — die Karte rechnet ihn bewusst nicht aus Start/Ende
-    nach. Ultrareview: über ``presence_service.credited_minutes`` je Eintrag auf
-    Minuten gerundet (``net_hours`` trägt nur 0,01 h) — summiert und dann
-    umgerechnet wichen drei Einträge à 20 Min. um eine Minute ab (59 statt 60).
+    nach. Über ``presence_service.credited_minutes`` in ganzen Minuten
+    (``TimeEntry.net_minutes``, #592); bis 1.26 trug ``net_hours`` nur 0,01 h,
+    drei Einträge à 20 Min. ergaben summiert 59 statt 60.
     ``closed_entries`` filtert wie bisher auf Person, Mandant (F-026), den Tag
     und gesetztes Ende.
     """

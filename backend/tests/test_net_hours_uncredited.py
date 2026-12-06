@@ -1,6 +1,7 @@
 """Spec E13 / 7.1: nicht angerechnete Minuten in net_hours und den Netto-Helfern."""
 from datetime import time
 
+from decimal import Decimal
 import pytest
 
 from app.models import TimeEntry
@@ -46,7 +47,7 @@ def test_transient_entry_without_flush_counts_zero():
     """``or 0``: vor dem flush greift der Spalten-Default noch nicht."""
     e = TimeEntry(start_time=time(8, 0), end_time=time(9, 0), break_minutes=0)
     e.uncredited_minutes = None
-    assert str(e.net_hours) == "1.0"
+    assert e.net_hours == Decimal("1") and e.net_minutes == 60  # #592: feste Skala, numerisch vergleichen
 
 
 def test_helpers_sum_whole_minutes_exactly_at_the_limit(db, test_user):

@@ -650,7 +650,8 @@ export default function UserForm({
                 // sonst nimmt das Anlegen 20,25 h nicht an, das spätere Ändern
                 // derselben Zahl aber schon.
                 step="0.25"
-                value={createBlocksActive ? createDerived.weeklyHours : formData.weekly_hours}
+                // #592: abgeleitet minutengenau (20,416665), angezeigt mit 2 Stellen.
+                value={createBlocksActive ? Math.round(createDerived.weeklyHours * 100) / 100 : formData.weekly_hours}
                 onChange={(e) => setFormData({ ...formData, weekly_hours: parseHours(e.target.value) })}
                 // Spec 12.2: im Block-Modus aus den Blöcken abgeleitet. `readOnly`
                 // nimmt das Feld zugleich aus der nativen Formularprüfung — ein
