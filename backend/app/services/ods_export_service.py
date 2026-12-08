@@ -199,15 +199,19 @@ def _get_active_users(db: Session, tenant_id=None, period=None, include_hidden: 
 # Monthly report
 # ---------------------------------------------------------------------------
 
-def generate_monthly_report(db: Session, year: int, month: int, include_health_data: bool = False, tenant_id=None, include_hidden: bool = False) -> BytesIO:
-    """One sheet per employee, daily rows with target/actual/diff.
+def generate_monthly_report(db: Session, year: int, month: int, include_health_data: bool = False, tenant_id=None, include_hidden: bool = False, *, only_user=None) -> BytesIO:
+    """One sheet per employee (#596: ``only_user`` = nur diese Person), daily rows with target/actual/diff.
     DSGVO F-003: sick absences are masked when include_health_data=False (default).
     F-026: pass tenant_id for belt-and-suspenders explicit filter."""
     doc, bold, normal = _doc_with_styles()
 
-    users = _get_active_users(db, tenant_id, period=(
-        date(year, month, 1), date(year, month, monthrange(year, month)[1])),
-        include_hidden=include_hidden)  # A2-6
+    if only_user is not None:
+        from app.services.export_service import single_user_selection
+        users = single_user_selection(only_user, tenant_id)
+    else:
+        users = _get_active_users(db, tenant_id, period=(
+            date(year, month, 1), date(year, month, monthrange(year, month)[1])),
+            include_hidden=include_hidden)  # A2-6
     for user in users:
         _monthly_sheet(doc, db, user, year, month, bold, normal, include_health_data)
 

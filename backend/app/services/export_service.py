@@ -720,9 +720,20 @@ def escape_pdf_text(value):
     return _xml_escape(str(value))
 
 
-def generate_monthly_report(db: Session, year: int, month: int, include_health_data: bool = False, tenant_id=None, include_hidden: bool = False) -> BytesIO:
+def single_user_selection(only_user, tenant_id):
+    """#596: Personenfilter der Monats-Exporter — ``[only_user]``.
+
+    ``tenant_id`` muss (falls gesetzt) der Mandant der Person sein, sonst ``ValueError``.
+    """
+    if tenant_id is not None and str(tenant_id) != str(only_user.tenant_id):
+        raise ValueError("only_user gehört nicht zum angegebenen Mandanten")
+    return [only_user]
+
+
+def generate_monthly_report(db: Session, year: int, month: int, include_health_data: bool = False, tenant_id=None, include_hidden: bool = False, *, only_user=None) -> BytesIO:
     """
     Generate Excel report for all employees for a given month.
+    #596: ``only_user`` setzt die Auswahl auf genau diese Person (Mandant muss passen).
     Creates one sheet per employee.
 
     Args:
@@ -740,9 +751,12 @@ def generate_monthly_report(db: Session, year: int, month: int, include_health_d
     wb.remove(wb.active)
 
     # Get all active, non-hidden employees (F-026: explicit tenant filter on top of RLS)
-    users = export_users(db, tenant_id, date(year, month, 1),
-                         date(year, month, monthrange(year, month)[1]),
-                         include_hidden=include_hidden)  # A2-6
+    if only_user is not None:
+        users = single_user_selection(only_user, tenant_id)
+    else:
+        users = export_users(db, tenant_id, date(year, month, 1),
+                             date(year, month, monthrange(year, month)[1]),
+                             include_hidden=include_hidden)  # A2-6
 
     for user in users:
         _create_employee_sheet(wb, db, user, year, month, include_health_data)
@@ -2190,9 +2204,9 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
 # PDF Export (reportlab)
 # ---------------------------------------------------------------------------
 
-def generate_monthly_report_pdf(db: Session, year: int, month: int, include_health_data: bool = False, tenant_id=None, include_hidden: bool = False) -> BytesIO:
+def generate_monthly_report_pdf(db: Session, year: int, month: int, include_health_data: bool = False, tenant_id=None, include_hidden: bool = False, *, only_user=None) -> BytesIO:
     """
-    Generate PDF monthly report for all employees.
+    Generate PDF monthly report for all employees (#596: ``only_user`` = nur diese Person).
     One page per employee, landscape A4.
     Same data as Excel monthly report.
     F-026: pass tenant_id for belt-and-suspenders explicit filter.
@@ -2266,9 +2280,12 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
                                               textColor=colors.HexColor(hex_color)))
 
     # F-026: explicit tenant filter (belt-and-suspenders on top of RLS)
-    users = export_users(db, tenant_id, date(year, month, 1),
-                         date(year, month, monthrange(year, month)[1]),
-                         include_hidden=include_hidden)  # A2-6
+    if only_user is not None:
+        users = single_user_selection(only_user, tenant_id)
+    else:
+        users = export_users(db, tenant_id, date(year, month, 1),
+                             date(year, month, monthrange(year, month)[1]),
+                             include_hidden=include_hidden)  # A2-6
 
     # Landscape A4: 297mm − 30mm margins = 267mm usable
     # #498: + „Unterbr. (Min)" direkt neben „Pause" (15 mm, aus Abwesenheit/
