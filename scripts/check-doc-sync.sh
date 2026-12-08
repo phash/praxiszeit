@@ -1515,6 +1515,14 @@ group_vertrag_ab_eintritt() {
   need "$h" '„2 Einträge werden mit der ganzen gestempelten Zeit angerechnet (zusätzlich 3:00 h). Anerkennen lässt sich nicht zurücknehmen. Der Vorgang wird protokolliert.“'
   need docs/handbuch/HANDBUCH-ADMIN.md 'Ausgewählte anerkennen (2)'
   need docs/handbuch/CHEATSHEET-ADMIN.md 'Ausgewählte anerkennen (n)'
+  # #580: Misch-Tag in der Anerkennen-Liste (Kennzeichen + Zeile).
+  need "$t" "export const MIXED_DAY_BADGE = 'Misch-Tag';"
+  need "$t" "'Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.'"
+  need "$t" "'Kein Eintrag dieses Tages lässt sich hier anerkennen – die Senkung zählt als Verkürzung.'"
+  need "$t" "'Der Eintrag dieses Tages wird anerkannt – die Senkung ist keine Verkürzung.'"
+  need "$t" '`${weekdayShortDate(day.date)}: Gutschrift der Abwesenheit ${hm(day.old_hours)} h → ${hm(day.new_hours)} h. ${tail}`'
+  need "$h" '„Mo 05.10.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.“'
+  need "$h" 'das Kennzeichen „Misch-Tag“'
 }
 
 # Altzeilen nach Schlüsselwechsel anerkennen (#595): Knopf, Felder und

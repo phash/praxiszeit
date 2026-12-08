@@ -4,8 +4,8 @@
 // `new_net` und die Kennzeichen beschreiben die Neukappung, nicht das Ergebnis
 // nach dem Anerkennen. So bleibt die Liste stehen, während Häkchen gesetzt werden.
 import { formatHoursHM } from '../../../utils/formatters';
-import type { TimeEntryChange } from './workingHoursTypes';
-import { shortDate } from './workingHoursTexts';
+import type { AbsenceCreditReduction, TimeEntryChange } from './workingHoursTypes';
+import { weekdayShortDate } from './workingHoursTexts';
 
 /** Einträge, die durch die Änderung angerechnete Zeit verlieren. */
 export function losingEntries(changes: TimeEntryChange[]): TimeEntryChange[] {
@@ -37,15 +37,42 @@ export function pruneSelection(selected: Iterable<string>, changes: TimeEntryCha
   return [...new Set(selected)].filter((id) => allowed.has(id)).sort();
 }
 
-const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+/** #580: ein Misch-Tag (Abwesenheit + Eintrag), dessen Gutschrift stärker sinkt
+ * als das Tagessoll — Summe je Tag und die anerkennbaren verlierenden Einträge
+ * dieses Tages (deren Anerkennen hebt die Verkürzung auf, `old_kept_net_by_date`). */
+export interface MixedDay {
+  date: string;
+  old_hours: number;
+  new_hours: number;
+  entryIds: string[];
+}
+
+/** #580: Misch-Tage aus `absence_credit_reductions`, nach Datum sortiert. */
+export function mixedDays(
+  changes: TimeEntryChange[], reductions: AbsenceCreditReduction[] | undefined,
+): MixedDay[] {
+  const byDate = new Map<string, MixedDay>();
+  for (const r of reductions ?? []) {
+    const date = r.date.slice(0, 10);
+    const day = byDate.get(date) ?? { date, old_hours: 0, new_hours: 0, entryIds: [] };
+    day.old_hours += r.old_hours;
+    day.new_hours += r.new_hours;
+    byDate.set(date, day);
+  }
+  for (const c of losingEntries(changes)) {
+    const day = byDate.get(c.date.slice(0, 10));
+    if (day && c.recognizable) day.entryIds.push(c.entry_id);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 const clock = (t: string | null) => (t ? t.slice(0, 5) : '–');
 
 /** „Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h" —
  * „gestempelt" = Rohstempel vor der Änderung (`raw_*`), sonst die angerechnete Zeit. */
 export function recognizeRowText(c: TimeEntryChange): string {
-  const weekday = WEEKDAYS[new Date(`${c.date.slice(0, 10)}T00:00:00Z`).getUTCDay()];
   const start = c.raw_start ?? c.old_start;
   const end = c.raw_end ?? c.old_end;
-  return `${weekday} ${shortDate(c.date)} · gestempelt ${clock(start)}–${clock(end)}`
+  return `${weekdayShortDate(c.date)} · gestempelt ${clock(start)}–${clock(end)}`
     + ` · bisher ${formatHoursHM(c.old_net)} h → neu ${formatHoursHM(c.new_net)} h`;
 }

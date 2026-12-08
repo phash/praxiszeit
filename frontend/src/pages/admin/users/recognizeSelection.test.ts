@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { TimeEntryChange } from './workingHoursTypes';
-import { defaultSelection, losingEntries, pruneSelection, recognizableLosingIds, recognizeRowText } from './recognizeSelection';
+import {
+  defaultSelection, losingEntries, mixedDays, pruneSelection, recognizableLosingIds, recognizeRowText,
+} from './recognizeSelection';
 
 // Plan 2026-11-21 Task 6: Kundenfall — Blöcke nur noch Mo + Di ab 01.10.2026.
 const change = (over: Partial<TimeEntryChange> & { entry_id: string; date: string }): TimeEntryChange => ({
@@ -45,5 +47,23 @@ describe('recognizeSelection (Plan 2026-11-21 Task 6)', () => {
 
   it('row text: weekday, date, stamped span, before → after in H:MM', () => {
     expect(recognizeRowText(BLOCKLESS)).toBe('Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h');
+  });
+});
+
+// #580: Misch-Tage (Abwesenheit + Eintrag), deren Gutschrift stärker sinkt als das Tagessoll.
+describe('mixedDays (#580)', () => {
+  const red = (date: string, absence_id = date) => ({ absence_id, date, old_hours: 8, new_hours: 4 });
+
+  it('je Tag einmal, sortiert, mit den anerkennbaren verlierenden Einträgen des Tages', () => {
+    const days = mixedDays([BLOCKLESS, NEWLY, AUTO, GAIN], [red('2026-10-08'), red('2026-10-05'), red('2026-10-05', 'b')]);
+    expect(days).toEqual([
+      { date: '2026-10-05', old_hours: 16, new_hours: 8, entryIds: ['mon'] },
+      { date: '2026-10-08', old_hours: 8, new_hours: 4, entryIds: [] },
+    ]);
+  });
+
+  it('ohne Reduktionen leer', () => {
+    expect(mixedDays([BLOCKLESS], [])).toEqual([]);
+    expect(mixedDays([BLOCKLESS], undefined)).toEqual([]);
   });
 });

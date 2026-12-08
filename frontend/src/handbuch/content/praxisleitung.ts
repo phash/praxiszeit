@@ -1584,7 +1584,9 @@ export const praxisleitung: Handbook = {
                 '**Einträge, die Zeit verlieren:** Verliert ein Eintrag angerechnete Zeit, steht er mit Haken in dieser Liste, z. B. „Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h“. ' +
                 'Gewählte Einträge werden beim Speichern anerkannt und verlieren nichts; die Auswirkung zeigt den Stand mit Anerkennen. Vorausgewählt sind Einträge an einem „Tag ohne Block“ und an Tagen, die bisher gar nicht gekappt wurden – ' +
                 'nicht dagegen Einträge, die nur am Rand eines bestehenden Blocks gekappt werden. Ein automatisch geschlossener Eintrag lässt sich hier nicht wählen. ' +
-                'Bleiben nicht gewählte Verluste, gilt für sie die Verkürzung wie bisher; wählen Sie dort „Ab heute … wirksam“, wird nichts anerkannt („Gilt nur mit dem eingegebenen Datum.“). Mit Auswahl heißt der Knopf z. B. [[Speichern und 2 Einträge anerkennen]].',
+                'Bleiben nicht gewählte Verluste, gilt für sie die Verkürzung wie bisher; wählen Sie dort „Ab heute … wirksam“, wird nichts anerkannt („Gilt nur mit dem eingegebenen Datum.“). Mit Auswahl heißt der Knopf z. B. [[Speichern und 2 Einträge anerkennen]]. ' +
+                '**Misch-Tag:** Hat die Person an einem Tag gestempelt und dort zugleich eine Abwesenheit (z. B. krank ab mittags), kann die Gutschrift der Abwesenheit stärker sinken als das Tagessoll. Der Eintrag dieses Tages trägt dann das Kennzeichen „Misch-Tag“, und unter der Liste steht z. B. „Mo 05.10.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.“ ' +
+                'Bleibt der Eintrag abgewählt, nennt der Kasten zur Verkürzung den Tag. Steht kein Eintrag dieses Tages in der Liste, lässt sich die Senkung nicht durch Anerkennen vermeiden.',
             },
             { n: 5, text: 'Setzen Sie den Haken [[Ich habe die Auswirkungen geprüft und möchte speichern]] und klicken Sie auf [[Speichern]]. PraxisZeit meldet danach, wie viele Einträge neu berechnet wurden.' },
           ],

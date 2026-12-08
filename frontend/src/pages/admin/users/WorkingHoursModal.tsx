@@ -12,7 +12,7 @@ import { blocksOf, deriveTargets, emptyWeek, formatBlocksText, validateWeekBlock
 import type { WeekBlocks } from '../../../types/workBlocks';
 import { DEFAULT_VACATION_DAYS, MAX_VACATION_DAYS } from './workingHoursTypes';
 import type {
-  ContractTerms, RecognizeEntriesBody, TimeEntryChange, WorkingHoursChange, WorkingHoursChangePreview,
+  AbsenceCreditReduction, ContractTerms, RecognizeEntriesBody, TimeEntryChange, WorkingHoursChange, WorkingHoursChangePreview,
 } from './workingHoursTypes';
 import ContractTermsFields from './ContractTermsFields';
 import WhImpactBox from './WhImpactBox';
@@ -243,7 +243,10 @@ export default function WorkingHoursModal({
   // neu gekappten Einträge der letzten Vorschau, samt dem Schlüssel der Eingabe
   // OHNE Auswahl, zu der sie gehören. Solange die Admin nichts angeklickt hat
   // (`recognizeTouched`), folgt die Auswahl der Vorauswahl jeder neuen Vorschau.
-  const [recognizeCandidates, setRecognizeCandidates] = useState<{ key: string; changes: TimeEntryChange[] } | null>(null);
+  // #580: `reductions` = Misch-Tage aus der Vorschau OHNE Auswahl (stabil beim Anhaken).
+  const [recognizeCandidates, setRecognizeCandidates] = useState<{
+    key: string; changes: TimeEntryChange[]; reductions: AbsenceCreditReduction[];
+  } | null>(null);
   const [recognizeSelected, setRecognizeSelected] = useState<string[]>([]);
   const [recognizeTouched, setRecognizeTouched] = useState(false);
 
@@ -347,10 +350,13 @@ export default function WorkingHoursModal({
   // Liste zum Abwählen wäre weg.
   const baseKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody });
   const candidateChanges = recognizeCandidates?.key === baseKey ? recognizeCandidates.changes : null;
+  const candidateReductions = recognizeCandidates?.key === baseKey ? recognizeCandidates.reductions : [];
   const recognizeIds = candidateChanges ? pruneSelection(recognizeSelected, candidateChanges) : [];
   const recognizeBody: RecognizeEntriesBody = recognizeIds.length ? { recognize_entry_ids: recognizeIds } : {};
   const previewKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody, ...recognizeBody });
-  const showRecognizeList = !!candidateChanges && losingEntries(candidateChanges).length > 0;
+  // #580: auch ohne verlierenden Eintrag, wenn ein Misch-Tag zu erklären ist.
+  const showRecognizeList = !!candidateChanges
+    && (losingEntries(candidateChanges).length > 0 || candidateReductions.length > 0);
   // Branch-Review: die Eingabe (`baseKey`), für die Option und Bestätigungen
   // zuletzt zurückgesetzt wurden — ein Häkchen in der Anerkennen-Liste ist
   // keine neue Eingabe und darf Option 2 nicht auf Option 1 zurückwerfen.
@@ -395,7 +401,15 @@ export default function WorkingHoursModal({
           // Task 6: die Kandidaten sind in jeder Vorschau dieselben (erhoben
           // vor dem Anerkennen) — nur eine gültige Eingabe liefert sie.
           if (res.data && !res.data.blocked_reason) {
-            setRecognizeCandidates({ key: baseKey, changes: res.data.time_entry_changes ?? [] });
+            // #580: die Misch-Tage nur aus einer Vorschau ohne Auswahl — mit
+            // Auswahl fehlen die Tage, deren Eintrag schon angehakt ist.
+            const withSelection = previewKey !== baseKey;
+            const fresh: AbsenceCreditReduction[] = res.data.absence_credit_reductions ?? [];
+            setRecognizeCandidates((prev) => ({
+              key: baseKey,
+              changes: res.data.time_entry_changes ?? [],
+              reductions: !withSelection ? fresh : prev?.key === baseKey ? prev.reductions : [],
+            }));
           }
         })
         .catch((error) => {
@@ -1028,6 +1042,7 @@ export default function WorkingHoursModal({
                       selected={new Set(recognizeIds)}
                       onChange={changeRecognizeSelection}
                       disabled={useLossless}
+                      creditReductions={candidateReductions}
                     />
                   )}
 

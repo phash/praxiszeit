@@ -4,7 +4,7 @@
 // (Backend `reclamp_audit.REASON_TYPES`), die Oberfläche zeigt nur die Beschriftungen.
 import { formatDayCount, formatDayNumber, formatHoursHM, formatIsoDateDe } from '../../../utils/formatters';
 import { MAX_VACATION_DAYS } from './workingHoursTypes';
-import type { ContractTerms, WorkingHoursChangePreview } from './workingHoursTypes';
+import type { AbsenceCreditReduction, ContractTerms, WorkingHoursChangePreview } from './workingHoursTypes';
 
 export const LEGAL_HINT =
   'Ändert sich der Umfang der Arbeitszeit (Tagessoll/Wochenstunden), ist das eine Vertragsänderung und braucht das '
@@ -166,6 +166,54 @@ export function signedDays(value: number): string {
   return v > 0 ? `+${text}` : v < 0 ? `−${text}` : text;
 }
 
+const WEEKDAY_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+/** „Mo 21.09." — Wochentag + Tag/Monat eines ISO-Datums (UTC, reine Tagesrechnung). */
+export function weekdayShortDate(iso: string): string {
+  return `${WEEKDAY_SHORT[new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay()]} ${shortDate(iso)}`;
+}
+
+/** #580: höchstens so viele Tage nennt die Kopfzeile zu (c), danach „und n weitere". */
+const MAX_NAMED_REDUCTION_DAYS = 5;
+
+/** #580: „Mo 21.09. 8:00 h → 4:00 h, …" — die Tage der Kopfzeile zu (c), nach Datum. */
+function reductionDaysText(reductions: AbsenceCreditReduction[]): string {
+  // Je Tag einmal (zwei Abwesenheiten am selben Tag zusammen).
+  const byDate = new Map<string, { date: string; old_hours: number; new_hours: number }>();
+  for (const r of reductions) {
+    const date = r.date.slice(0, 10);
+    const day = byDate.get(date) ?? { date, old_hours: 0, new_hours: 0 };
+    day.old_hours += r.old_hours;
+    day.new_hours += r.new_hours;
+    byDate.set(date, day);
+  }
+  const sorted = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const named = sorted.slice(0, MAX_NAMED_REDUCTION_DAYS)
+    .map((r) => `${weekdayShortDate(r.date)} ${hm(r.old_hours)} h → ${hm(r.new_hours)} h`);
+  const rest = sorted.length - named.length;
+  return named.join(', ') + (rest > 0 ? ` und ${rest} weitere` : '');
+}
+
+/** #580: Kennzeichen eines Eintrags an einem Misch-Tag in der Anerkennen-Liste. */
+export const MIXED_DAY_BADGE = 'Misch-Tag';
+/** #580: Zeile je Misch-Tag — der Tag hat einen anerkennbaren Eintrag in der Liste. */
+export const MIXED_DAY_FIXABLE = 'Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.';
+/** #580: … oder keinen — dann bleibt es eine Verkürzung. */
+export const MIXED_DAY_NOT_FIXABLE =
+  'Kein Eintrag dieses Tages lässt sich hier anerkennen – die Senkung zählt als Verkürzung.';
+
+/** #580: … oder der Eintrag ist schon gewählt. */
+export const MIXED_DAY_FIXED = 'Der Eintrag dieses Tages wird anerkannt – die Senkung ist keine Verkürzung.';
+
+/** #580: „Mo 21.09.: Gutschrift der Abwesenheit 8:00 h → 4:00 h. …" —
+ * `state`: Eintrag des Tages wählbar, schon gewählt, oder keiner in der Liste. */
+export function mixedDayText(
+  day: { date: string; old_hours: number; new_hours: number }, state: 'fixable' | 'fixed' | 'not_fixable',
+): string {
+  const tail = state === 'fixed' ? MIXED_DAY_FIXED : state === 'fixable' ? MIXED_DAY_FIXABLE : MIXED_DAY_NOT_FIXABLE;
+  return `${weekdayShortDate(day.date)}: Gutschrift der Abwesenheit ${hm(day.old_hours)} h → ${hm(day.new_hours)} h. ${tail}`;
+}
+
 /** Plan 2026-11-21 Task 6: Überschrift der Anerkennen-Liste im Dialog. */
 export const RECOGNIZE_TITLE = 'Einträge, die Zeit verlieren';
 /** Plan 2026-11-21 (Global Constraints): Hinweis unter der Anerkennen-Liste, wörtlich. */
@@ -245,9 +293,11 @@ export function shorteningHeadlines(p: WorkingHoursChangePreview): string[] {
     }
   }
   if (reasons.includes('absence_credit')) {
-    const n = (p.absence_credit_reductions ?? []).length;
+    const reductions = p.absence_credit_reductions ?? [];
+    const n = reductions.length;
+    const days = reductionDaysText(reductions);
     out.push(`${n === 1 ? '1 Abwesenheits-Gutschrift sinkt' : `${n} Abwesenheits-Gutschriften sinken`} stärker als das `
-      + 'Tagessoll (Arbeit und Gutschrift am selben Tag)');
+      + `Tagessoll (Arbeit und Gutschrift am selben Tag)${days ? `: ${days}` : ''}`);
   }
   if (reasons.includes('vacation_entitlement')) {
     for (const e of p.vacation_entitlement ?? []) {
