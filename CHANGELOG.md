@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-09
+
 ### ✨ Neu
 
 - **Mitarbeitende laden ihre Monatsübersicht herunter (#596).** Im Monatsjournal („Mein Monat“) stehen die Knöpfe **Herunterladen: PDF · Excel · ODS**. Die Datei entspricht dem Monatsblatt der Verwaltung, enthält aber nur die eigene Person (`GET /api/journal/me/export?month=YYYY-MM&format=pdf|xlsx|ods`, 20 Aufrufe je Minute, Monat 2000–2100). Eigene Krankheitstage stehen im Klartext; bei „Login als“ werden sie wie in der Ansicht maskiert.
