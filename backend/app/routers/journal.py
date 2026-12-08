@@ -165,6 +165,10 @@ def export_my_month(
         year, month_num = parse_year_month(month)
     except ValueError:
         raise HTTPException(status_code=422, detail="Ungültiges Monatsformat (YYYY-MM erwartet)")
+    # Wie ``GET /journal/me`` (2000–2100): ein unbegrenztes Jahr ließe die
+    # Kontoberechnung Jahrtausende iterieren bzw. ``date()`` mit 500 scheitern.
+    if not 2000 <= year <= 2100:
+        raise HTTPException(status_code=422, detail="Ungültiges Monatsformat (YYYY-MM erwartet)")
 
     # Art. 9 DSGVO (Security-Review 2026-10-26, wie ``GET /journal/me``): die
     # eigenen Gesundheitsdaten stehen im Klartext; unter Impersonation (#370)

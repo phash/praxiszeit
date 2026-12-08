@@ -256,7 +256,7 @@ def test_export_masks_health_data_under_impersonation(_db_session, petra):
     assert "Krank" not in text
 
 
-@pytest.mark.parametrize("month", ["2026-13", "abc"])
+@pytest.mark.parametrize("month", ["2026-13", "abc", "9999-12", "0-01", "10000-01", "1999-12"])
 def test_invalid_month_is_422(_db_session, petra, month):
     r = _get(_client_for(_db_session, petra), month=month)
     assert r.status_code == 422
@@ -335,3 +335,8 @@ def test_no_health_export_audit_row(_db_session, petra):
     assert _get(_client_for(_db_session, petra)).status_code == 200
     assert _db_session.query(TimeEntryAuditLog).filter(
         TimeEntryAuditLog.action == "health_export").count() == 0
+
+
+def test_lower_year_bound_2000_is_ok(_db_session, petra):
+    r = _get(_client_for(_db_session, petra), month="2000-01")
+    assert r.status_code == 200, r.text

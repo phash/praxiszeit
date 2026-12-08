@@ -4,6 +4,7 @@ test.describe('Employee Journal Export (#596)', () => {
   for (const { label, ext } of [
     { label: 'Excel', ext: 'xlsx' },
     { label: 'PDF', ext: 'pdf' },
+    { label: 'ODS', ext: 'ods' },
   ]) {
     test(`Mitarbeitende laden Monatsübersicht als ${label}`, async ({ employeePage }) => {
       await employeePage.goto('/time-tracking');

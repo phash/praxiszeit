@@ -22,6 +22,7 @@ from app.services.arbzg_utils import is_night_work
 from app.services.date_filters import date_in_month, date_in_year
 from app.services.export_service import (
     absence_day_target,  # Release-Review 1.16.0
+    single_user_selection,  # #596
     export_users,  # Release-Review 1.16.0
     neutralize_spreadsheet_formula, safe_sheet_title, _load_reason_names, _absence_export_label, _group_by_date,
     format_weekly_hours_history,  # #415
@@ -206,7 +207,6 @@ def generate_monthly_report(db: Session, year: int, month: int, include_health_d
     doc, bold, normal = _doc_with_styles()
 
     if only_user is not None:
-        from app.services.export_service import single_user_selection
         users = single_user_selection(only_user, tenant_id)
     else:
         users = _get_active_users(db, tenant_id, period=(

@@ -898,7 +898,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: 'Klicken Sie in der Zeiterfassung auf den Tab [[Journal]].' },
             { n: 2, text: 'Je Tag stehen Art, Von–Bis, Pause, Ist und Soll; **Saldo** ist die Differenz des Tages.' },
             { text: 'Mit den Pfeilen neben dem Monatsnamen blättern Sie zwischen den Monaten.' },
-            { n: 3, text: 'Neben **Herunterladen:** laden Sie den angezeigten Monat als [[PDF]], [[Excel]] oder [[ODS]] herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann mit Nullen).' },
+            { n: 3, text: 'Neben **Herunterladen:** laden Sie den angezeigten Monat als [[PDF]], [[Excel]] oder [[ODS]] herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann ohne Stunden in den Tageszeilen).' },
           ],
         },
       ],
