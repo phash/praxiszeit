@@ -1152,6 +1152,12 @@ def accept_audit_legacy_key(
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc))
+    except audit_chain_service.AuditChainBroken:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Das Kettenende fehlt oder stimmt nicht. Bitte zuerst das Kettenende neu setzen.",
+        )
     result["last_check"] = audit_chain_service.read_last_check(db, current_user.tenant_id)
     return result
 

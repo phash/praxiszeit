@@ -562,11 +562,32 @@ def _is_legacy_entry_row(row) -> bool:
     return entry_gone or cr_gone
 
 
-def _legacy_key_eligible(row, legacy_cutoff: str | None) -> bool:
+def _key_change_bound(db: Session, tenant_id) -> str | None:
+    """#595: Zeitgrenze eines Schluesselwechsels — fruehester ``created_at``
+    (``canonical_timestamp``) einer v2-Zeile, deren Pruefsumme unter dem
+    AKTUELLEN Schluessel stimmt. Bei einem echten Wechsel ist jede scheiternde
+    v2-Zeile aelter als jede stimmende; eine scheiternde Zeile dahinter ist
+    veraendert, nie anerkennbar. ``None`` = keine stimmende v2-Zeile."""
+    rows = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.hash_version.is_(None),
+        TimeEntryAuditLog.row_hash.isnot(None),
+        TimeEntryAuditLog.created_at.isnot(None),
+    ).yield_per(500)
+    bound = None
+    for row in rows:
+        stamp = audit_integrity.canonical_timestamp(row.created_at)
+        if (bound is None or stamp < bound) and audit_integrity.verify_row(row):
+            bound = stamp
+    return bound
+
+
+def _legacy_key_eligible(row, legacy_cutoff: str | None, key_change_bound: str | None) -> bool:
     """#595: kann diese v2-Zeile nach einem Schluesselwechsel anerkannt werden?
     Nur Altbestand mit Pruefsumme (vor der festen 076-Grenze), dessen
-    Kettenglied mit dem AKTUELLEN Schluessel stimmt. Prueft bewusst NICHT
-    ``verify_row`` (das scheitert ja gerade)."""
+    Kettenglied mit dem AKTUELLEN Schluessel stimmt und der aelter ist als jede
+    unter dem aktuellen Schluessel stimmende v2-Zeile (``_key_change_bound``).
+    Prueft bewusst NICHT ``verify_row`` (das scheitert ja gerade)."""
     if row.hash_version is not None or not row.row_hash:
         return False
     if _is_legacy_entry_row(row):
@@ -575,7 +596,10 @@ def _legacy_key_eligible(row, legacy_cutoff: str | None) -> bool:
         return False
     if legacy_cutoff is None or row.created_at is None:
         return False
-    return audit_integrity.canonical_timestamp(row.created_at) <= legacy_cutoff
+    stamp = audit_integrity.canonical_timestamp(row.created_at)
+    if key_change_bound is not None and stamp >= key_change_bound:
+        return False
+    return stamp <= legacy_cutoff
 
 
 def _accepted_fingerprints(db: Session, tenant_id) -> dict[str, set[str]]:
@@ -614,6 +638,7 @@ def verify_tenant(db: Session, tenant_id) -> dict:
     kein unerklaertes fehlendes Kettenglied, Kopf stimmt."""
     legacy_cutoff = read_legacy_cutoff(db, tenant_id)
     accepted = _accepted_fingerprints(db, tenant_id)
+    key_change_bound = _key_change_bound(db, tenant_id) if legacy_cutoff else None
 
     checked = ok = tampered = legacy = legacy_deleted = unsealed = reanchored = 0
     legacy_key_changed = suspect_hits = 0
@@ -667,7 +692,7 @@ def verify_tenant(db: Session, tenant_id) -> dict:
             # #595: v2-Pruefsumme passt nicht. Unter einem anderen SECRET_KEY
             # berechnet (Serverumzug) und per Vermerk mit unveraendertem
             # Fingerabdruck anerkannt → eigener Topf; sonst veraendert.
-            eligible = _legacy_key_eligible(row, legacy_cutoff)
+            eligible = _legacy_key_eligible(row, legacy_cutoff, key_change_bound)
             if eligible and audit_integrity.v2_fingerprint(row) in accepted.get(str(row.id), ()):
                 legacy_key_changed += 1
                 if len(legacy_key_changed_ids) < 100:
@@ -723,9 +748,11 @@ def verify_tenant(db: Session, tenant_id) -> dict:
         "legacy_entry_deleted_ids": legacy_deleted_ids,
         "legacy_key_changed": legacy_key_changed,
         "legacy_key_changed_ids": legacy_key_changed_ids,
-        # Alle veraenderten Zeilen sind anerkennbare Altzeilen → vermutlich ein
-        # anderer Schluessel, keine Manipulation (Hinweis, kein Freispruch).
-        "key_change_suspected": tampered > 0 and suspect_hits == tampered,
+        # Alle veraenderten Zeilen sind anerkennbare Altzeilen und die
+        # Verkettung stimmt → vermutlich ein anderer Schluessel, keine
+        # Manipulation (Hinweis, kein Freispruch).
+        "key_change_suspected": (tampered > 0 and suspect_hits == tampered
+                                 and not missing and broken_links == 0 and head_ok),
     }
 
 
@@ -851,6 +878,7 @@ def legacy_key_candidates(db: Session, tenant_id) -> list[TimeEntryAuditLog]:
     if legacy_cutoff is None:
         return []
     accepted = _accepted_fingerprints(db, tenant_id)
+    key_change_bound = _key_change_bound(db, tenant_id)
     rows = db.query(TimeEntryAuditLog).filter(
         TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
         TimeEntryAuditLog.hash_version.is_(None),
@@ -858,7 +886,7 @@ def legacy_key_candidates(db: Session, tenant_id) -> list[TimeEntryAuditLog]:
     ).order_by(TimeEntryAuditLog.created_at, TimeEntryAuditLog.id).all()
     return [
         row for row in rows
-        if _legacy_key_eligible(row, legacy_cutoff)
+        if _legacy_key_eligible(row, legacy_cutoff, key_change_bound)
         and not audit_integrity.verify_row(row)
         and audit_integrity.v2_fingerprint(row) not in accepted.get(str(row.id), ())
     ]

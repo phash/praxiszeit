@@ -113,7 +113,7 @@ def test_constants_registered():
 
 def test_foreign_key_v2_row_is_tampered_and_suspected(db, test_user, test_admin, monkeypatch):
     row = _legacy_row(db, test_user, test_admin, monkeypatch)
-    assert audit_chain_service._legacy_key_eligible(row, _cutoff(db))
+    assert audit_chain_service._legacy_key_eligible(row, _cutoff(db), None)
     r = _verify(db)
     assert r["tampered"] == 1
     assert r["key_change_suspected"] is True
@@ -218,7 +218,7 @@ def test_v3_row_never_eligible(db, test_user, test_admin):
     row.created_at = OLD  # auch alt datiert bleibt v3 v3
     db.commit()
     _seal(db)
-    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db))
+    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db), None)
     row.new_note = "geändert"
     db.commit()
     r = _verify(db)
@@ -229,7 +229,7 @@ def test_v3_row_never_eligible(db, test_user, test_admin):
 def test_row_newer_than_cutoff_never_eligible(db, test_user, test_admin, monkeypatch):
     row = _legacy_row(db, test_user, test_admin, monkeypatch,
                       cutoff=datetime(2025, 12, 1, tzinfo=timezone.utc))
-    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db))
+    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db), None)
     _marker(db, test_admin, [(str(row.id), audit_integrity.v2_fingerprint(row))])
     _seal(db)
     r = _verify(db)
@@ -243,14 +243,14 @@ def test_legacy_entry_deleted_row_never_eligible(db, test_user, test_admin, monk
     _foreign_key_v2(db, row, monkeypatch)
     _set_legacy_cutoff(db, CUTOFF)
     _seal(db)
-    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db))
+    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db), None)
     assert _verify(db)["legacy_entry_deleted"] == 1
 
 
 def test_without_cutoff_never_eligible(db, test_user, test_admin, monkeypatch):
     row = _legacy_row(db, test_user, test_admin, monkeypatch, cutoff=None)
     assert _cutoff(db) is None
-    assert not audit_chain_service._legacy_key_eligible(row, None)
+    assert not audit_chain_service._legacy_key_eligible(row, None, None)
     r = _verify(db)
     assert r["tampered"] == 1
     assert r["key_change_suspected"] is False
@@ -261,7 +261,7 @@ def test_unsealed_row_never_eligible(db, test_user, test_admin, monkeypatch):
     _foreign_key_v2(db, row, monkeypatch)
     _set_legacy_cutoff(db, CUTOFF)
     assert row.chain_seq is None
-    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db))
+    assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db), None)
 
 
 # ── Anonymisieren, Meldetext, letzte Pruefung ───────────────────────────────
@@ -470,3 +470,99 @@ def test_service_accept_raises_without_candidates(db, test_admin):
     with pytest.raises(ValueError, match="keine Altzeilen"):
         audit_chain_service.accept_legacy_key_rows(
             db, T, changed_by=test_admin.id, reason=GOOD_REASON)
+
+
+# ── Final-Review: Zeitgrenze, Kettenzustand, Kettenende ─────────────────────
+
+def _v2_current_key(db, row, when):
+    """v2-Zeile, deren Pruefsumme unter dem AKTUELLEN Schluessel stimmt."""
+    row.hash_version = None
+    row.entry_ref = row.time_entry_id
+    row.changed_by_ref = row.changed_by
+    row.change_request_ref = row.change_request_id
+    row.created_at = when
+    row.row_hash = audit_integrity.compute_row_hash(row)
+    db.commit()
+
+
+def test_time_bound_excludes_rows_newer_than_a_verifying_v2_row(db, test_user, test_admin, monkeypatch):
+    """Echter Schluesselwechsel: jede scheiternde v2-Zeile ist AELTER als jede
+    v2-Zeile, die unter dem aktuellen Schluessel stimmt. Eine scheiternde Zeile
+    hinter einer stimmenden ist veraendert, nie anerkennbar — auch vor der
+    076-Grenze."""
+    older = _audit(db, test_user, test_admin, time_entry_id=_entry(db, test_user).id)
+    _foreign_key_v2(db, older, monkeypatch)  # 2026-01-01, alter Schluessel
+    good = _audit(db, test_user, test_admin,
+                  time_entry_id=_entry(db, test_user, date(2026, 1, 7)).id)
+    _v2_current_key(db, good, datetime(2026, 1, 15, tzinfo=timezone.utc))
+    newer = _audit(db, test_user, test_admin,
+                   time_entry_id=_entry(db, test_user, date(2026, 1, 8)).id)
+    _v2_current_key(db, newer, datetime(2026, 1, 20, tzinfo=timezone.utc))
+    _set_legacy_cutoff(db, CUTOFF)
+    _seal(db)
+    newer.new_note = "nachträglich geändert"  # Manipulation nach dem Versiegeln
+    db.commit()
+
+    bound = audit_chain_service._key_change_bound(db, T)
+    assert bound == audit_integrity.canonical_timestamp(good.created_at)
+    cutoff = _cutoff(db)
+    assert audit_chain_service._legacy_key_eligible(older, cutoff, bound)
+    assert not audit_chain_service._legacy_key_eligible(newer, cutoff, bound)
+
+    assert [c.id for c in audit_chain_service.legacy_key_candidates(db, T)] == [older.id]
+    r = _verify(db)
+    assert r["tampered"] == 2
+    assert r["key_change_suspected"] is False
+
+    # Ein Vermerk ueber die neuere Zeile hilft nicht
+    _marker(db, test_admin, [(str(older.id), audit_integrity.v2_fingerprint(older)),
+                             (str(newer.id), audit_integrity.v2_fingerprint(newer))])
+    _seal(db)
+    r = _verify(db)
+    assert r["legacy_key_changed"] == 1
+    assert r["tampered_ids"] == [str(newer.id)]
+
+
+def test_key_change_bound_none_without_verifying_v2_rows(db, test_user, test_admin, monkeypatch):
+    _legacy_row(db, test_user, test_admin, monkeypatch)
+    assert audit_chain_service._key_change_bound(db, T) is None
+
+
+def test_suspected_requires_intact_linking(db, test_user, test_admin, monkeypatch):
+    """Die Karte sagt „Verkettung in Ordnung“ — also nur ohne fehlende Glieder."""
+    _legacy_row(db, test_user, test_admin, monkeypatch)
+    a = _audit(db, test_user, test_admin)
+    _audit(db, test_user, test_admin)
+    _seal(db)
+    assert _verify(db)["key_change_suspected"] is True
+    db.delete(a)
+    db.commit()
+    r = _verify(db)
+    assert r["missing_links"] == 1
+    assert r["key_change_suspected"] is False
+
+
+def test_suspected_requires_head_ok(db, test_user, test_admin, monkeypatch):
+    _legacy_row(db, test_user, test_admin, monkeypatch)
+    head = db.query(SystemSetting).filter(
+        SystemSetting.key == audit_chain_service.HEAD_SETTING_KEY,
+        SystemSetting.tenant_id == T).one()
+    head.value = "1:kaputt:kaputt"
+    db.commit()
+    r = _verify(db)
+    assert r["head_ok"] is False
+    assert r["key_change_suspected"] is False
+
+
+def test_accept_with_broken_chain_end_is_409(admin_client, db, test_user, test_admin, monkeypatch):
+    _customer_case(db, test_user, test_admin, monkeypatch, n=1)
+    head = db.query(SystemSetting).filter(
+        SystemSetting.key == audit_chain_service.HEAD_SETTING_KEY,
+        SystemSetting.tenant_id == T).one()
+    head.value = "1:kaputt:kaputt"
+    db.commit()
+    r = _accept(admin_client)
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == (
+        "Das Kettenende fehlt oder stimmt nicht. Bitte zuerst das Kettenende neu setzen.")
+    assert _markers(db) == []
