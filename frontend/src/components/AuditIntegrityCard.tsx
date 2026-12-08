@@ -117,6 +117,7 @@ export default function AuditIntegrityCard() {
       setCandidates(res.data?.count ?? 0);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Die betroffenen Zeilen konnten nicht geladen werden'));
+      setKeyOpen(false);
     }
   };
 
