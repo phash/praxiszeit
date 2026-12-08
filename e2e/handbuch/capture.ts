@@ -14,6 +14,7 @@
  * - Der Ausschnitt (crop) wird nicht ins Bild geschnitten, er wirkt nur ueber die viewBox.
  */
 import { chromium, request, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import sharp from 'sharp';
@@ -468,6 +469,14 @@ export function stableManifestJson(man: Manifest): string {
 
 // ── Lauf ────────────────────────────────────────────────────────────────────
 
+/** #578: Zusatzdaten eines Shots (`fixture`) an- bzw. ablegen — über run.sh, im Backend-Container. */
+function setFixture(fixture: NonNullable<ShotDef['fixture']>, on: boolean): void {
+  console.log(`  · Zusatzdaten ${fixture}: ${on ? 'an' : 'aus'}`);
+  execFileSync('bash', [resolve(ROOT, 'e2e/handbuch/run.sh'), fixture, on ? 'on' : 'off'], {
+    cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'],
+  });
+}
+
 async function main() {
   const { only } = parseArgs(process.argv.slice(2));
   const { baseUrl, stichtag } = readState();
@@ -480,16 +489,26 @@ async function main() {
   const defs = orderShots(only ? ALL_SHOTS.filter((s) => only.includes(s.id)) : ALL_SHOTS);
   console.log(`Aufnahme: ${defs.length} Shot(s) gegen ${baseUrl}, Stichtag ${stichtag} ${CLOCK_TIME} ${TZ}`);
 
+  // #578: Zusatzdaten nie in Bildern ohne `fixture` — vorher entfernen, erst vor dem
+  // ersten Shot mit `fixture` anlegen (orderShots stellt diese ans Ende), danach wieder weg.
+  const fixtures = [...new Set(ALL_SHOTS.map((d) => d.fixture).filter((f): f is NonNullable<ShotDef['fixture']> => !!f))];
+  for (const f of fixtures) setFixture(f, false);
+  const active = new Set<NonNullable<ShotDef['fixture']>>();
   const browser = await chromium.launch();
   const results: Captured[] = [];
   try {
     for (const def of defs) {
+      if (def.fixture && !active.has(def.fixture)) {
+        setFixture(def.fixture, true);
+        active.add(def.fixture);
+      }
       const c = await captureShot(browser, def, baseUrl, stichtag);
       console.log(`  ✓ ${def.id} ${c.entry.pxWidth}×${c.entry.pxHeight}px, ${Object.keys(c.entry.markers).length} Marker`);
       results.push(c);
     }
   } finally {
     await browser.close();
+    for (const f of active) setFixture(f, false);
   }
 
   // Erst schreiben, wenn alle Shots gelungen sind.

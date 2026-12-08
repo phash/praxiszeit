@@ -10,6 +10,10 @@
 
 - **Native Installation: keine Warnung mehr bei einzelnen verspäteten PostgreSQL-Prüfungen (#579).** Der Wachhund meldet „PostgreSQL-Port …: Zustand nicht feststellbar“ erst, wenn die Prüfung dreimal in Folge (etwa 15 s) kein Ergebnis bringt. Ein einzelner Treffer unter Last (Virenscan, Sicherung) steht nur noch als Info im Protokoll. An Neustart- und Abbruchentscheidungen ändert sich nichts.
 
+### 📖 Handbuch
+
+- **Neue Bilder für die Funktionen aus 1.25.0 (#578):** „Arbeitszeit ab dem ersten Arbeitstag“ (Hinweis „Ab … übernehmen“), die Liste „Einträge, die Zeit verlieren“, das Sammel-Anerkennen im Monatsjournal und „Problem melden“ für Mitarbeitende (Vorschau) und Praxisleitung (Protokollauszug). Neue Abschnitte „Einträge, die Zeit verlieren: Was bedeuten die Haken?“, „Wie erkenne ich mehrere Einträge auf einmal an?“ und im Mitarbeiter-Handbuch „Was bedeutet das kleine „?“ neben einer Überschrift?“. Das Bild „Neue:n Benutzer:in anlegen“ zeigt die feste Kopfleiste wieder vollständig.
+
 ## [1.26.1] - 2026-12-05
 
 ### 🐛 Ist und Soll minutengenau (#592)

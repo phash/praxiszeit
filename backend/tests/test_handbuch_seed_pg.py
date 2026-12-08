@@ -44,7 +44,7 @@ if not (APP_DB_URL.startswith("postgresql") and ADMIN_DB_URL.startswith("postgre
     )
 
 from app.database import SessionLocal, set_superadmin_context  # noqa: E402
-from app.models import ChangeRequest, User  # noqa: E402
+from app.models import ChangeRequest, User, WorkingHoursChange  # noqa: E402
 from app.models.change_request import ChangeRequestStatus, ChangeRequestType  # noqa: E402
 
 TENANT_ID = uuid.UUID("b9b90000-0000-4000-8000-000000000001")
@@ -958,3 +958,88 @@ def test_team_blocks_are_future_snapshots_with_unchanged_soll(full_tenant, app_e
         assert rows == [(effective, True)], name
         assert now_h == user_h == future_h, (name, now_h, future_h, user_h)
     assert r["petra"][0] == [] and r["sarah"][0] == []
+
+
+def test_aushilfe_dates_are_relative_to_stichtag():
+    seed = _load_seed()
+    monday = STICHTAG - timedelta(days=STICHTAG.weekday())
+    first = monday - timedelta(weeks=5)
+    d = seed.aushilfe_dates(STICHTAG, {first + timedelta(days=2)})
+    assert d["change_from"] == monday and d["change_from"].weekday() == 0
+    assert d["first_work_day"] == first
+    # Feiertag am ersten Mittwoch → die beiden nächsten Mittwoche
+    assert d["wednesdays"] == [first + timedelta(days=9), first + timedelta(days=16)]
+    # Stichtag am Monatsanfang: erster Arbeitstag nie vor dem Datenbeginn
+    early = date(2027, 3, 3)
+    e = seed.aushilfe_dates(early, set())
+    assert e["first_work_day"] >= seed.data_start(early) and e["first_work_day"].weekday() == 0
+
+
+def test_aushilfe_shows_first_work_day_case(full_tenant, app_engine, monkeypatch):
+    """#578: Nina (ausgeblendet) — Ausgangszeile 40 h/5 Tage ab dem ersten
+    Arbeitstag, Blöcke Mo + Di ab dem Montag der Stichtag-Woche, zwei
+    Mittwochs-Einsätze; alle übrigen Einträge liegen genau in den Blöcken."""
+    from app.models import TimeEntry
+    from app.services.reclamp_audit import BASELINE_ROW_NOTE
+
+    seed = _load_seed()
+    _run_seed(app_engine, seed, monkeypatch)
+    # nicht Teil von seed_all — erst `--aushilfe on` legt sie an
+    assert _read(app_engine, lambda db: db.query(User).filter(
+        User.tenant_id == TENANT_ID, User.username == "nina").count()) == 0
+    db = SessionLocal(bind=app_engine)
+    try:
+        set_superadmin_context(db)
+        seed.create_aushilfe(db, STICHTAG, {SEED_HOLIDAY})
+    finally:
+        db.close()
+
+    def collect(db):
+        nina = db.query(User).filter(User.tenant_id == TENANT_ID, User.username == "nina").one()
+        rows = (db.query(WorkingHoursChange)
+                .filter(WorkingHoursChange.tenant_id == TENANT_ID, WorkingHoursChange.user_id == nina.id)
+                .order_by(WorkingHoursChange.effective_from).all())
+        entries = db.query(TimeEntry).filter(TimeEntry.tenant_id == TENANT_ID,
+                                             TimeEntry.user_id == nina.id).all()
+        return {
+            "hidden": nina.is_hidden, "first": nina.first_work_day, "weekly": float(nina.weekly_hours),
+            "rows": [(r.effective_from, r.note, float(r.weekly_hours or 0), bool(r.blocks)) for r in rows],
+            "weekdays": sorted({e.date.weekday() for e in entries}),
+            "wed": sorted(e.date for e in entries if e.date.weekday() == 2),
+            "closed": all(e.end_time for e in entries),
+            "last": max(e.date for e in entries),
+        }
+
+    r = _read(app_engine, collect)
+    dates = seed.aushilfe_dates(STICHTAG, {SEED_HOLIDAY})
+    assert r["hidden"] is True and r["first"] == dates["first_work_day"]
+    assert r["weekly"] == 16.0
+    assert r["rows"] == [
+        (dates["first_work_day"], BASELINE_ROW_NOTE, 40.0, False),
+        (dates["change_from"], None, 16.0, True),
+    ]
+    assert r["weekdays"] == [0, 1, 2]
+    assert r["wed"] == dates["wednesdays"] and len(r["wed"]) == 2
+    assert r["closed"] and r["last"] < STICHTAG
+
+
+def test_aushilfe_purge_leaves_everything_else(full_tenant, app_engine, monkeypatch):
+    """#578: ``--aushilfe off`` entfernt nur Nina samt Zeilen — Betriebsferien,
+    Schichtplan und die übrigen Konten bleiben."""
+    from app.models import TimeEntry
+    from app.models.company_closure import CompanyClosure
+
+    seed = _load_seed()
+    _run_seed(app_engine, seed, monkeypatch)
+    count = lambda db: (db.query(User).filter(User.tenant_id == TENANT_ID).count(),  # noqa: E731
+                        db.query(TimeEntry).filter(TimeEntry.tenant_id == TENANT_ID).count(),
+                        db.query(CompanyClosure).filter(CompanyClosure.tenant_id == TENANT_ID).count())
+    before = _read(app_engine, count)
+    db = SessionLocal(bind=app_engine)
+    try:
+        set_superadmin_context(db)
+        seed.create_aushilfe(db, STICHTAG, {SEED_HOLIDAY})
+        seed._purge_users(db, [seed.AUSHILFE["username"]])
+    finally:
+        db.close()
+    assert _read(app_engine, count) == before

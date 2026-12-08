@@ -775,6 +775,33 @@
       }
     }
   },
+  "ma-kurzhilfe": {
+    "file": "ma-kurzhilfe.webp",
+    "width": 1440,
+    "height": 900,
+    "pxWidth": 2880,
+    "pxHeight": 1800,
+    "crop": {
+      "x": 561.4,
+      "y": 231,
+      "w": 480,
+      "h": 225
+    },
+    "markers": {
+      "mehr": {
+        "x": 737,
+        "y": 396,
+        "w": 141.7,
+        "h": 20
+      },
+      "symbol": {
+        "x": 724,
+        "y": 271,
+        "w": 16,
+        "h": 16
+      }
+    }
+  },
   "ma-loeschung-beantragen": {
     "file": "ma-loeschung-beantragen.webp",
     "width": 1440,
@@ -985,6 +1012,33 @@
         "y": 573,
         "w": 1070,
         "h": 42
+      }
+    }
+  },
+  "ma-problem-melden": {
+    "file": "ma-problem-melden.webp",
+    "width": 1440,
+    "height": 900,
+    "pxWidth": 2880,
+    "pxHeight": 1800,
+    "crop": {
+      "x": 432,
+      "y": 273,
+      "w": 576,
+      "h": 478
+    },
+    "markers": {
+      "senden": {
+        "x": 865,
+        "y": 655,
+        "w": 87,
+        "h": 40
+      },
+      "vorschau": {
+        "x": 488,
+        "y": 329,
+        "w": 464,
+        "h": 154
       }
     }
   },
@@ -2423,10 +2477,10 @@
     "pxWidth": 2880,
     "pxHeight": 1800,
     "crop": {
-      "x": 233,
-      "y": 132,
-      "w": 1207,
-      "h": 612
+      "x": 256,
+      "y": 0,
+      "w": 1184,
+      "h": 688
     },
     "markers": {
       "arbeitstage": {
@@ -2550,6 +2604,33 @@
         "x": 312,
         "y": 768,
         "w": 130,
+        "h": 40
+      }
+    }
+  },
+  "pl-problem-melden": {
+    "file": "pl-problem-melden.webp",
+    "width": 1440,
+    "height": 900,
+    "pxWidth": 2880,
+    "pxHeight": 1800,
+    "crop": {
+      "x": 440,
+      "y": 619,
+      "w": 560,
+      "h": 281
+    },
+    "markers": {
+      "protokoll": {
+        "x": 488,
+        "y": 667,
+        "w": 464,
+        "h": 20
+      },
+      "vorschau": {
+        "x": 851,
+        "y": 815,
+        "w": 101,
         "h": 40
       }
     }
@@ -2722,6 +2803,33 @@
         "y": 344,
         "w": 96,
         "h": 20
+      }
+    }
+  },
+  "pl-sammel-anerkennen": {
+    "file": "pl-sammel-anerkennen.webp",
+    "width": 1440,
+    "height": 900,
+    "pxWidth": 2880,
+    "pxHeight": 1800,
+    "crop": {
+      "x": 927,
+      "y": 5,
+      "w": 505,
+      "h": 122
+    },
+    "markers": {
+      "alle": {
+        "x": 975,
+        "y": 53,
+        "w": 223,
+        "h": 26
+      },
+      "knopf": {
+        "x": 1206,
+        "y": 53,
+        "w": 178,
+        "h": 26
       }
     }
   },
@@ -3256,6 +3364,33 @@
       }
     }
   },
+  "pl-vertrag-ab-eintritt": {
+    "file": "pl-vertrag-ab-eintritt.webp",
+    "width": 1440,
+    "height": 900,
+    "pxWidth": 2880,
+    "pxHeight": 1800,
+    "crop": {
+      "x": 380,
+      "y": 262,
+      "w": 710,
+      "h": 160
+    },
+    "markers": {
+      "hinweis": {
+        "x": 420,
+        "y": 302,
+        "w": 394,
+        "h": 80
+      },
+      "uebernehmen": {
+        "x": 846,
+        "y": 302,
+        "w": 204,
+        "h": 38
+      }
+    }
+  },
   "pl-vertragsverlauf": {
     "file": "pl-vertragsverlauf.webp",
     "width": 1440,
@@ -3286,6 +3421,33 @@
         "y": 1019,
         "w": 720,
         "h": 150
+      }
+    }
+  },
+  "pl-zeit-verlieren": {
+    "file": "pl-zeit-verlieren.webp",
+    "width": 1440,
+    "height": 900,
+    "pxWidth": 2880,
+    "pxHeight": 1800,
+    "crop": {
+      "x": 334,
+      "y": 366,
+      "w": 772,
+      "h": 132
+    },
+    "markers": {
+      "alle": {
+        "x": 906,
+        "y": 394,
+        "w": 96,
+        "h": 20
+      },
+      "liste": {
+        "x": 390,
+        "y": 422,
+        "w": 660,
+        "h": 20
       }
     }
   },

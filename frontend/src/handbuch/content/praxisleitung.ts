@@ -13,6 +13,16 @@ const PETRA_HOURS = { role: 'button', name: 'Arbeitszeit & Wochenstunden für Pe
 
 const JULIA_HOURS = { role: 'button', name: 'Arbeitszeit & Wochenstunden für Julia Meyer', exact: true } as const;
 
+/** #578: ausgeblendete Aushilfe Nina Krüger (`fixture: 'aushilfe'`, Seed ``create_aushilfe``) — erst „Ausgeblendete anzeigen“. */
+const NINA_DIALOG: PrepareStep[] = [
+  { click: { label: 'Ausgeblendete anzeigen', within: 'main' } },
+  { waitFor: { role: 'button', name: 'Arbeitszeit & Wochenstunden für Nina Krüger', exact: true } },
+  { click: { role: 'button', name: 'Arbeitszeit & Wochenstunden für Nina Krüger', exact: true } },
+  { waitFor: { css: "[role='dialog'] >> text=/gilt noch der Vertrag vom Anlegen/" } },
+];
+const NINA_TAKEOVER = { css: "[role='dialog'] button:has-text('übernehmen')" } as const;
+const RECOGNIZE_LIST = { css: "[role='dialog'] section:has(h4:has-text('Einträge, die Zeit verlieren'))" } as const;
+
 /** Import: Petra, Beispieldatei aus e2e/test-data (Januar 2026). Die Vorschau schreibt nichts, bestätigt wird nie. */
 const IMPORT_UPLOAD: PrepareStep[] = [
   { select: { css: 'main select' }, value: 'Petra Schulz (petra)' },
@@ -197,7 +207,9 @@ const shots: ShotDef[] = [
       { fill: { css: '#f-weekly-hours' }, value: '30' },
       { fill: { css: '#f-work-days' }, value: '4' },
     ],
-    crop: { around: ['benutzername', 'arbeitstage', 'urlaub'], pad: 80 },
+    // #578: ab dem oberen Rand des Hauptbereichs, damit die feste Kopfleiste
+    // („Neue:n Benutzer:in anlegen“ mit Speichern/Abbrechen) ganz im Bild ist.
+    crop: { mainTo: ['urlaub'], pad: 24 },
     markers: [
       { n: 1, id: 'benutzername', locator: { label: 'Benutzername *', within: 'main' }, badge: 'left' },
       { n: 2, id: 'passwort', locator: { label: 'Passwort *', within: 'main' }, badge: 'top' },
@@ -1069,6 +1081,79 @@ const shots: ShotDef[] = [
     ],
     alt: 'Dialog „Automatisch füllen“ mit der Zielwoche, der Wahl zwischen „Alle Zuweisungen neu verteilen“ und „Nur Lücken auffüllen“ und dem Knopf „Generieren“',
   },
+  // ── #578: Funktionen aus 1.25.0 ────────────────────────────────────────
+  {
+    id: 'pl-vertrag-ab-eintritt',
+    fixture: 'aushilfe',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: NINA_DIALOG,
+    crop: { around: ['hinweis', 'uebernehmen'], pad: 40 },
+    markers: [
+      { n: 1, id: 'hinweis', locator: { css: "[role='dialog'] >> text=/gilt noch der Vertrag vom Anlegen/" }, badge: 'left' },
+      { n: 2, id: 'uebernehmen', locator: NINA_TAKEOVER, badge: 'right' },
+    ],
+    alt: 'Dialog „Arbeitszeit & Wochenstunden“ einer Aushilfe: Hinweis, dass vom ersten Arbeitstag bis zur gespeicherten Änderung noch der Vertrag vom Anlegen gilt, mit dem Knopf „Ab … übernehmen“',
+  },
+  {
+    id: 'pl-zeit-verlieren',
+    fixture: 'aushilfe',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      ...NINA_DIALOG,
+      { click: NINA_TAKEOVER },
+      { waitFor: RECOGNIZE_LIST },
+      { scrollTo: RECOGNIZE_LIST },
+    ],
+    crop: { around: ['liste'], pad: 56 },
+    markers: [
+      { n: 1, id: 'liste', locator: { css: "[role='dialog'] section:has(h4:has-text('Einträge, die Zeit verlieren')) li >> nth=0" }, badge: 'left' },
+      { n: 2, id: 'alle', locator: { role: 'button', name: 'Alle auswählen', exact: true, within: 'dialog' }, badge: 'top' },
+    ],
+    alt: 'Liste „Einträge, die Zeit verlieren“ im Arbeitszeit-Dialog: zwei Mittwochs-Einträge der Aushilfe mit dem Kennzeichen „Tag ohne Block“, beide zum Anerkennen ausgewählt',
+  },
+  {
+    id: 'pl-sammel-anerkennen',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { click: { css: "main tr:has-text('Klein, Sarah') button[title='Monatsjournal anzeigen']" } },
+      { waitFor: { role: 'heading', name: 'Monatsjournal: Sarah Klein', exact: true } },
+      { waitFor: { role: 'button', name: 'Alle nicht angerechneten auswählen', exact: true, within: 'main' } },
+      { click: { role: 'button', name: 'Alle nicht angerechneten auswählen', exact: true, within: 'main' } },
+    ],
+    crop: { around: ['alle', 'knopf'], pad: 48 },
+    markers: [
+      { n: 1, id: 'alle', locator: { role: 'button', name: 'Alle nicht angerechneten auswählen', exact: true, within: 'main' }, badge: 'left' },
+      { n: 2, id: 'knopf', locator: { css: "main button:has-text('Ausgewählte anerkennen (')" }, badge: 'top' },
+    ],
+    alt: 'Monatsjournal von Sarah Klein: Knöpfe „Alle nicht angerechneten auswählen“ und „Ausgewählte anerkennen (2)“ über der Tabelle',
+  },
+  {
+    id: 'pl-problem-melden',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin',
+    prepare: [
+      { click: { role: 'button', name: 'Hilfe öffnen', exact: true } },
+      { click: { role: 'button', name: 'Fehler melden / Feedback', exact: true } },
+      { fill: { css: '#fb-title' }, value: 'Export bricht ab' },
+      { fill: { css: '#fb-desc' }, value: 'Beim Monatsreport als PDF erscheint nach dem Klick eine Fehlermeldung. Erwartet: Download der Datei.' },
+      // Das Fenster ist höher als der Bildschirm und scrollt in sich.
+      { scrollTo: { role: 'button', name: 'Vorschau', exact: true, within: 'dialog' } },
+    ],
+    // Die Hilfe-Leiste bleibt darunter offen (zweiter Dialog) — Ausschnitt um die Markierungen.
+    crop: { around: ['protokoll', 'vorschau'], pad: 48 },
+    markers: [
+      { n: 1, id: 'protokoll', locator: { css: "[role='dialog'] label:has-text('Protokollauszug anhängen (bereinigt)')" }, badge: 'left' },
+      { n: 2, id: 'vorschau', locator: { role: 'button', name: 'Vorschau', exact: true, within: 'dialog' }, badge: 'top' },
+    ],
+    alt: 'Unterer Teil des Fensters „Problem melden“ für die Praxisleitung: das voreingestellte Häkchen „Protokollauszug anhängen (bereinigt)“, der Hinweis ohne Namen und Notizen und der Knopf „Vorschau“',
+  },
 ];
 
 export const praxisleitung: Handbook = {
@@ -1525,21 +1610,27 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'vertrag-ab-eintritt',
           title: 'Die Arbeitszeit gilt erst ab heute – wie korrigiere ich sie ab dem ersten Arbeitstag?',
+          shot: 'pl-vertrag-ab-eintritt',
           intro:
             'Der Dialog „Arbeitszeit & Wochenstunden“ schlägt als „Gültig ab“ den heutigen Tag vor. Wird die vereinbarte Arbeitszeit einer neuen Person damit gespeichert, ' +
             'gilt vom ersten Arbeitstag bis gestern weiter der Vertrag vom Anlegen. So korrigieren Sie das in einem Schritt:',
           steps: [
             { text: '**Symptom:** Im Monatsjournal stimmt das Soll vor dem Änderungsdatum nicht – z. B. 8 h an allen fünf Werktagen, obwohl zwei Tage vereinbart sind. Die Person hat dadurch Minusstunden.' },
             {
+              n: 1,
               text:
                 'Öffnen Sie [[Arbeitszeit anpassen…]]. Über „Ab diesem Datum gilt“ steht ein Hinweis, auch wenn die Änderung schon gespeichert ist, z. B. ' +
-                '„Vom 01.10.2026 (erster Arbeitstag) bis zum 19.11.2026 gilt noch der Vertrag vom Anlegen (40 Std/Woche · 5 Tage/Woche). Soll die heutige Arbeitszeit schon ab dem ersten Arbeitstag gelten?“ ' +
+                '„Vom 01.10.2026 (erster Arbeitstag) bis zum 19.11.2026 gilt noch der Vertrag vom Anlegen (40,0 Std/Woche · 5 Tage/Woche). Soll die heutige Arbeitszeit schon ab dem ersten Arbeitstag gelten?“',
+            },
+            {
+              n: 2,
+              text:
                 'Klicken Sie auf [[Ab 01.10.2026 übernehmen]]: „Gültig ab“ springt auf den ersten Arbeitstag, das Formular zeigt die heute gültige Arbeitszeit, und die Auswirkung wird neu berechnet.',
             },
             {
               text:
                 '**Vorschau lesen:** Hat die Person an Tagen gestempelt, die nach dem neuen Vertrag keine Arbeitstage sind (z. B. als Aushilfe), stehen diese Einträge unter **Einträge, die Zeit verlieren** mit dem Kennzeichen „Tag ohne Block“. ' +
-                'Sie sind vorausgewählt. Lassen Sie den Haken bei jedem Eintrag, an dem tatsächlich gearbeitet wurde; [[Alle auswählen]] und [[Keine]] setzen bzw. entfernen alle Haken.',
+                'Sie sind vorausgewählt. Lassen Sie den Haken bei jedem Eintrag, an dem tatsächlich gearbeitet wurde; [[Alle auswählen]] und [[Keine]] setzen bzw. entfernen alle Haken (siehe [Einträge, die Zeit verlieren](#zeit-verlieren)).',
             },
             {
               text:
@@ -1579,16 +1670,29 @@ export const praxisleitung: Handbook = {
             { n: 2, text: '**Zeiteinträge:** wie viele neu berechnet werden, je Monat mit der angerechneten Zeit vorher → nachher; übersprungene mit Grund. Danach die Zahl der Abwesenheiten, deren Stunden umgestellt werden. Offene Einträge vergangener Tage (vergessenes Ausstempeln) schließt PraxisZeit vorher automatisch und rechnet sie danach regulär neu; beim Überstundenkonto zählen sie in der Tabelle schon unter „bisher“.' },
             { n: 3, text: '**Tabelle** mit den Spalten bisher, neu und Δ: **Überstunden** und **Urlaub verbraucht** (bei geändertem Anspruch auch **Urlaubsanspruch**) mit allen drei Werten; für **Soll im Zeitraum** und **Angerechnet** steht nur die Differenz Δ.' },
             { n: 4, text: '[[Einzelheiten]] listet jeden Eintrag mit seinen Zeiten vorher → nachher.' },
+            { text: '**Einträge, die Zeit verlieren:** Verliert ein Eintrag angerechnete Zeit, steht er in einer eigenen Liste mit Haken zum Anerkennen, siehe [Einträge, die Zeit verlieren](#zeit-verlieren).' },
+            { n: 5, text: 'Setzen Sie den Haken [[Ich habe die Auswirkungen geprüft und möchte speichern]] und klicken Sie auf [[Speichern]]. PraxisZeit meldet danach, wie viele Einträge neu berechnet wurden.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'zeit-verlieren',
+          title: 'Einträge, die Zeit verlieren: Was bedeuten die Haken?',
+          intro:
+            'Verliert ein Eintrag durch eine Arbeitszeit-Änderung angerechnete Zeit, steht er im Dialog „Arbeitszeit & Wochenstunden“ über der Verkürzungswahl in der Liste **Einträge, die Zeit verlieren**. ' +
+            'Gewählte Einträge werden beim Speichern anerkannt und verlieren nichts; die Auswirkung zeigt den Stand mit Anerkennen.',
+          shot: 'pl-zeit-verlieren',
+          steps: [
+            { n: 1, text: 'Jede Zeile nennt Tag, Stempel und die angerechnete Zeit vorher → nachher, z. B. „Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h“; an Tagen ohne vereinbarten Block mit dem Kennzeichen „Tag ohne Block“.' },
+            { n: 2, text: '[[Alle auswählen]] und [[Keine]] setzen bzw. entfernen alle Haken. Mit Auswahl heißt der Knopf z. B. [[Speichern und 2 Einträge anerkennen]].' },
             {
               text:
-                '**Einträge, die Zeit verlieren:** Verliert ein Eintrag angerechnete Zeit, steht er mit Haken in dieser Liste, z. B. „Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h“. ' +
-                'Gewählte Einträge werden beim Speichern anerkannt und verlieren nichts; die Auswirkung zeigt den Stand mit Anerkennen. Vorausgewählt sind Einträge an einem „Tag ohne Block“ und an Tagen, die bisher gar nicht gekappt wurden – ' +
+                'Vorausgewählt sind Einträge an einem „Tag ohne Block“ und an Tagen, die bisher gar nicht gekappt wurden – ' +
                 'nicht dagegen Einträge, die nur am Rand eines bestehenden Blocks gekappt werden. Ein automatisch geschlossener Eintrag lässt sich hier nicht wählen. ' +
-                'Bleiben nicht gewählte Verluste, gilt für sie die Verkürzung wie bisher; wählen Sie dort „Ab heute … wirksam“, wird nichts anerkannt („Gilt nur mit dem eingegebenen Datum.“). Mit Auswahl heißt der Knopf z. B. [[Speichern und 2 Einträge anerkennen]]. ' +
+                'Bleiben nicht gewählte Verluste, gilt für sie die Verkürzung wie bisher; wählen Sie dort „Ab heute … wirksam“, wird nichts anerkannt („Gilt nur mit dem eingegebenen Datum.“). ' +
                 '**Misch-Tag:** Hat die Person an einem Tag gestempelt und dort zugleich eine Abwesenheit (z. B. krank ab mittags), kann die Gutschrift der Abwesenheit stärker sinken als das Tagessoll. Der Eintrag dieses Tages trägt dann das Kennzeichen „Misch-Tag“, und unter der Liste steht z. B. „Mo 05.10.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.“ ' +
                 'Bleibt der Eintrag abgewählt, nennt der Kasten zur Verkürzung den Tag. Steht kein Eintrag dieses Tages in der Liste, lässt sich die Senkung nicht durch Anerkennen vermeiden.',
             },
-            { n: 5, text: 'Setzen Sie den Haken [[Ich habe die Auswirkungen geprüft und möchte speichern]] und klicken Sie auf [[Speichern]]. PraxisZeit meldet danach, wie viele Einträge neu berechnet wurden.' },
           ],
         },
         {
@@ -1639,17 +1743,28 @@ export const praxisleitung: Handbook = {
               text:
                 'Wurde in dieser Zeit tatsächlich gearbeitet, klicken Sie auf [[Anerkennen]] und bestätigen. Dann wird die gesamte gestempelte Zeit angerechnet – dauerhaft, auch bei späteren Neuberechnungen. Der Vorgang wird protokolliert.',
             },
-            {
-              text:
-                '**Mehrere auf einmal im Monatsjournal:** Setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen** – oder klicken Sie auf [[Alle nicht angerechneten auswählen]]. ' +
-                'Der Knopf zählt mit, z. B. [[Ausgewählte anerkennen (2)]]. Nach dem Klick fragt PraxisZeit nach: „2 Einträge werden mit der ganzen gestempelten Zeit angerechnet (zusätzlich 3:00 h). Anerkennen lässt sich nicht zurücknehmen. Der Vorgang wird protokolliert.“ ' +
-                'PraxisZeit erkennt dann alle gewählten Einträge an oder keinen: Scheitert einer, nennt die Meldung den Tag, und nichts wird gespeichert. Offene und automatisch geschlossene Einträge haben kein Häkchen.',
-            },
+            { text: '**Mehrere auf einmal:** siehe [Mehrere Einträge auf einmal anerkennen](#mehrere-anerkennen).' },
             {
               text:
                 '**Im Dialog beim Speichern:** Verlieren Einträge durch eine Arbeitszeit-Änderung Zeit, erkennen Sie sie direkt im Dialog „Arbeitszeit & Wochenstunden“ mit an – ' +
                 'über die Liste **Einträge, die Zeit verlieren**, siehe [Was zeigt mir die Auswirkung vor dem Speichern?](#auswirkung-pruefen) und [Arbeitszeit ab dem ersten Arbeitstag](#vertrag-ab-eintritt).',
             },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'mehrere-anerkennen',
+          title: 'Wie erkenne ich mehrere Einträge auf einmal an?',
+          intro: 'Im Monatsjournal einer Person (Buch-Symbol in der Benutzerliste) setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen**.',
+          shot: 'pl-sammel-anerkennen',
+          steps: [
+            { n: 1, text: 'Oder klicken Sie auf [[Alle nicht angerechneten auswählen]]: Das wählt alle Einträge des Monats mit nicht angerechneter Zeit.' },
+            {
+              n: 2,
+              text:
+                'Der Knopf zählt mit, z. B. [[Ausgewählte anerkennen (2)]]. Nach dem Klick fragt PraxisZeit nach: „2 Einträge werden mit der ganzen gestempelten Zeit angerechnet (zusätzlich 3:00 h). Anerkennen lässt sich nicht zurücknehmen. Der Vorgang wird protokolliert.“',
+            },
+            { text: 'PraxisZeit erkennt dann alle gewählten Einträge an oder keinen: Scheitert einer, nennt die Meldung den Tag, und nichts wird gespeichert. Offene und automatisch geschlossene Einträge haben kein Häkchen.' },
           ],
         },
         {
@@ -2856,13 +2971,14 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'pl-problem-melden',
           title: 'Problem melden: Wie schicke ich einen Fehler an die Entwickler?',
+          shot: 'pl-problem-melden',
           intro: 'Fehler und Vorschläge melden Sie über [[Hilfe]] → [[Fehler melden / Feedback]]. Es öffnet sich das Fenster **Problem melden** mit den Arten **Fehler** und **Feedback**, wie im [Mitarbeiter-Handbuch](handbuch:mitarbeitende#problem-melden) beschrieben. Als Admin haben Sie zwei weitere Wege und können einen bereinigten Protokollauszug mitschicken.',
           steps: [
-            { n: 1, text: '**Aus der Fehlermeldung:** Scheitert eine Aktion mit einem Serverfehler, trägt die rote Meldung den Knopf [[An Entwickler schicken]]. Er öffnet **Problem melden** mit Titel und Fehlerdaten schon ausgefüllt.' },
-            { n: 2, text: '**Aus dem Fehler-Monitoring:** Jede Karte hat das Symbol **An Entwickler schicken** (Papierflieger). Es meldet genau diesen Fehler.' },
-            { n: 3, text: '**Protokollauszug anhängen (bereinigt):** Das Häkchen ist voreingestellt. PraxisZeit hängt die letzten Einträge des Fehler-Monitorings und, bei einer Installation ohne Docker, die letzten Zeilen des Server-Protokolls an. Vorher macht PraxisZeit unkenntlich: **Namen in Protokollzeilen**, **Notizen und Begründungen aus Zeiteinträgen**, **E-Mail- und IP-Adressen** sowie **Kennwörter und Schlüssel**.' },
-            { n: 4, text: 'Klicken Sie auf [[Vorschau]]. Was dort steht, wird genau so übertragen. Prüfen Sie den Text; mit [[Zurück]] entfernen Sie das Häkchen oder ändern die Beschreibung. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**' },
-            { n: 5, text: 'Klicken Sie auf [[Senden]]. Sie erhalten eine **Nummer** der Meldung und den Link [[Bekannte Probleme ansehen]] (Anmeldung auf praxiszeit.mr-development.de). Scheitert das Senden („Senden fehlgeschlagen – als Datei speichern?“), speichern Sie die Meldung mit [[Als Datei speichern]] und schicken die Datei per E-Mail an den Support. Ihre Eingaben bleiben dabei erhalten, und der Knopf [[Senden]] heißt nach einem Fehlschlag [[Erneut senden]]. Ohne eingerichteten Meldeschlüssel (älterer Meldeweg) wird die freiwillige Rückmelde-E-Mail nicht übertragen.' },
+            { text: '**Aus der Fehlermeldung:** Scheitert eine Aktion mit einem Serverfehler, trägt die rote Meldung den Knopf [[An Entwickler schicken]]. Er öffnet **Problem melden** mit Titel und Fehlerdaten schon ausgefüllt.' },
+            { text: '**Aus dem Fehler-Monitoring:** Jede Karte hat das Symbol **An Entwickler schicken** (Papierflieger). Es meldet genau diesen Fehler.' },
+            { n: 1, text: '**Protokollauszug anhängen (bereinigt):** Das Häkchen ist voreingestellt. PraxisZeit hängt die letzten Einträge des Fehler-Monitorings und, bei einer Installation ohne Docker, die letzten Zeilen des Server-Protokolls an. Vorher macht PraxisZeit unkenntlich: **Namen in Protokollzeilen**, **Notizen und Begründungen aus Zeiteinträgen**, **E-Mail- und IP-Adressen** sowie **Kennwörter und Schlüssel**.' },
+            { n: 2, text: 'Klicken Sie auf [[Vorschau]]. Was dort steht, wird genau so übertragen. Prüfen Sie den Text; mit [[Zurück]] entfernen Sie das Häkchen oder ändern die Beschreibung. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**' },
+            { text: 'Klicken Sie auf [[Senden]]. Sie erhalten eine **Nummer** der Meldung und den Link [[Bekannte Probleme ansehen]] (Anmeldung auf praxiszeit.mr-development.de). Scheitert das Senden („Senden fehlgeschlagen – als Datei speichern?“), speichern Sie die Meldung mit [[Als Datei speichern]] und schicken die Datei per E-Mail an den Support. Ihre Eingaben bleiben dabei erhalten, und der Knopf [[Senden]] heißt nach einem Fehlschlag [[Erneut senden]]. Ohne eingerichteten Meldeschlüssel (älterer Meldeweg) wird die freiwillige Rückmelde-E-Mail nicht übertragen.' },
           ],
         },
         {

@@ -596,10 +596,22 @@ PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:
 
 1. Wenden Sie sich an Ihre Verwaltung. Sie setzt Ihr Passwort zurück.
 
+<a id="kurzhilfe"></a>
+### Was bedeutet das kleine „?“ neben einer Überschrift?
+
+An vielen Stellen steht neben einer Überschrift ein kleines **?**. Es erklärt die Stelle in zwei, drei Sätzen, ohne die Seite zu verlassen.
+
+![Geöffnete Kurzhilfe neben der Kachel Überstundenkonto: kurzer Erklärtext und der Link „Mehr im Handbuch →“](/help/img/ma-kurzhilfe.webp)
+
+1. Klicken Sie auf das **?**. Ein kleines Fenster mit der Erklärung öffnet sich; ein zweiter Klick, die Escape-Taste oder ein Klick daneben schließt es.
+2. `Mehr im Handbuch →` öffnet die passende Stelle in diesem Handbuch.
+
 <a id="problem-melden"></a>
 ### Problem melden: Wie schicke ich einen Fehler oder einen Vorschlag an die Entwickler?
 
 Klicken Sie unten links in der Seitenleiste auf `Hilfe` und dann unten in der Hilfe auf `Fehler melden / Feedback`. Es öffnet sich das Fenster **Problem melden**.
+
+![Fenster „Problem melden“ in der Vorschau: Titel und bereinigte Beschreibung (E-Mail-Adresse unkenntlich), darunter Zurück, Als Datei speichern und Senden](/help/img/ma-problem-melden.webp)
 
 1. Wählen Sie die Art: **Fehler**, wenn etwas nicht so funktioniert wie erwartet, oder **Feedback** für Vorschläge und Wünsche.
 2. Geben Sie einen **Titel** und eine **Beschreibung** ein: Was haben Sie getan, was ist passiert, was hätten Sie erwartet? Ein Bildschirmfoto und eine Rückmelde-E-Mail sind freiwillig. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**

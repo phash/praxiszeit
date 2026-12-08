@@ -13,6 +13,15 @@ export function readsAuditLog(def: ShotDef): boolean {
   return def.route.split(/[?#]/)[0].startsWith('/admin/audit-log');
 }
 
+/**
+ * #578: Shots mit Zusatzdaten (`fixture`) laufen ganz zuletzt — die Aufnahme legt die Daten
+ * erst davor an (`capture.ts`), alle anderen Bilder entstehen ohne sie.
+ */
 export function orderShots(defs: readonly ShotDef[]): ShotDef[] {
-  return [...defs.filter(readsAuditLog), ...defs.filter((d) => !readsAuditLog(d))];
+  const plain = defs.filter((d) => !d.fixture);
+  return [
+    ...plain.filter(readsAuditLog),
+    ...plain.filter((d) => !readsAuditLog(d)),
+    ...defs.filter((d) => d.fixture),
+  ];
 }

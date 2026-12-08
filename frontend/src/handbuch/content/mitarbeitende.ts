@@ -536,6 +536,41 @@ const shots: ShotDef[] = [
     ],
     alt: 'Dashboard-Karte „Deine Einteilung heute“ mit Arbeitsplatz, Uhrzeit, Planname und dem Hinweis zur Einteilung',
   },
+  // ── #578: Funktionen aus 1.25.0 ────────────────────────────────────────
+  {
+    id: 'ma-problem-melden',
+    persona: 'maria',
+    viewport: 'desktop',
+    route: '/',
+    prepare: [
+      { click: { role: 'button', name: 'Hilfe öffnen', exact: true } },
+      { click: { role: 'button', name: 'Fehler melden / Feedback', exact: true } },
+      { fill: { css: '#fb-title' }, value: 'Stempelkarte zeigt falsche Uhrzeit' },
+      { fill: { css: '#fb-desc' }, value: 'Nach dem Einstempeln um 07:45 zeigt die Karte 07:15. Erwartet: 07:45. Rückfragen gern an praxis@beispiel.example' },
+      { click: { role: 'button', name: 'Vorschau', exact: true, within: 'dialog' } },
+      { waitFor: { css: "[data-testid='feedback-preview-description']" } },
+    ],
+    // Die Hilfe-Leiste bleibt darunter offen (zweiter Dialog) — Ausschnitt um die Markierungen.
+    crop: { around: ['vorschau', 'senden'], pad: 56 },
+    markers: [
+      { n: 1, id: 'vorschau', locator: { css: "[data-testid='feedback-preview-description']" }, badge: 'left' },
+      { n: 2, id: 'senden', locator: { role: 'button', name: 'Senden', exact: true, within: 'dialog' }, badge: 'top' },
+    ],
+    alt: 'Fenster „Problem melden“ in der Vorschau: Titel und bereinigte Beschreibung (E-Mail-Adresse unkenntlich), darunter Zurück, Als Datei speichern und Senden',
+  },
+  {
+    id: 'ma-kurzhilfe',
+    persona: 'maria',
+    viewport: 'desktop',
+    route: '/',
+    prepare: [{ click: { role: 'button', name: 'Hilfe: Überstundenkonto', exact: false } }],
+    crop: { around: ['symbol', 'mehr'], pad: 40 },
+    markers: [
+      { n: 1, id: 'symbol', locator: { role: 'button', name: 'Hilfe: Überstundenkonto', exact: false }, badge: 'left' },
+      { n: 2, id: 'mehr', locator: { role: 'link', name: 'Mehr im Handbuch', exact: false }, badge: 'right' },
+    ],
+    alt: 'Geöffnete Kurzhilfe neben der Kachel Überstundenkonto: kurzer Erklärtext und der Link „Mehr im Handbuch →“',
+  },
 ];
 
 export const mitarbeitende: Handbook = {
@@ -1550,15 +1585,27 @@ export const mitarbeitende: Handbook = {
         },
         {
           kind: 'task',
+          id: 'kurzhilfe',
+          title: 'Was bedeutet das kleine „?“ neben einer Überschrift?',
+          intro: 'An vielen Stellen steht neben einer Überschrift ein kleines **?**. Es erklärt die Stelle in zwei, drei Sätzen, ohne die Seite zu verlassen.',
+          shot: 'ma-kurzhilfe',
+          steps: [
+            { n: 1, text: 'Klicken Sie auf das **?**. Ein kleines Fenster mit der Erklärung öffnet sich; ein zweiter Klick, die Escape-Taste oder ein Klick daneben schließt es.' },
+            { n: 2, text: '[[Mehr im Handbuch →]] öffnet die passende Stelle in diesem Handbuch.' },
+          ],
+        },
+        {
+          kind: 'task',
           id: 'problem-melden',
           title: 'Problem melden: Wie schicke ich einen Fehler oder einen Vorschlag an die Entwickler?',
+          shot: 'ma-problem-melden',
           intro: 'Klicken Sie unten links in der Seitenleiste auf [[Hilfe]] und dann unten in der Hilfe auf [[Fehler melden / Feedback]]. Es öffnet sich das Fenster **Problem melden**.',
           steps: [
-            { n: 1, text: 'Wählen Sie die Art: **Fehler**, wenn etwas nicht so funktioniert wie erwartet, oder **Feedback** für Vorschläge und Wünsche.' },
-            { n: 2, text: 'Geben Sie einen **Titel** und eine **Beschreibung** ein: Was haben Sie getan, was ist passiert, was hätten Sie erwartet? Ein Bildschirmfoto und eine Rückmelde-E-Mail sind freiwillig. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**' },
-            { n: 3, text: 'Klicken Sie auf [[Vorschau]]. Sie sehen genau den Text, der übertragen wird; PraxisZeit hat ihn vorher bereinigt (zum Beispiel E-Mail-Adressen unkenntlich gemacht). Mit [[Zurück]] ändern Sie Ihre Angaben.' },
-            { n: 4, text: 'Klicken Sie auf [[Senden]]. Nach dem Senden zeigt PraxisZeit eine **Nummer** der Meldung. Notieren Sie sie, wenn Sie später nachfragen möchten. Der Link [[Bekannte Probleme ansehen]] zeigt bereits gemeldete Probleme; die Seite verlangt eine Anmeldung auf praxiszeit.mr-development.de.' },
-            { n: 5, text: '**Ohne Internet oder wenn das Senden scheitert** („Senden fehlgeschlagen – als Datei speichern?“): Klicken Sie auf [[Als Datei speichern]] und geben Sie die Datei Ihrer Verwaltung. Ihre Eingaben bleiben im Fenster erhalten; der Knopf heißt nach einem Fehlschlag [[Erneut senden]], falls das Netz wieder da ist. Hat Ihre Praxis keinen Meldeschlüssel eingerichtet (älterer Meldeweg), wird die freiwillige Rückmelde-E-Mail nicht übertragen.' },
+            { text: 'Wählen Sie die Art: **Fehler**, wenn etwas nicht so funktioniert wie erwartet, oder **Feedback** für Vorschläge und Wünsche.' },
+            { text: 'Geben Sie einen **Titel** und eine **Beschreibung** ein: Was haben Sie getan, was ist passiert, was hätten Sie erwartet? Ein Bildschirmfoto und eine Rückmelde-E-Mail sind freiwillig. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**' },
+            { n: 1, text: 'Klicken Sie auf [[Vorschau]]. Sie sehen genau den Text, der übertragen wird; PraxisZeit hat ihn vorher bereinigt (zum Beispiel E-Mail-Adressen unkenntlich gemacht). Mit [[Zurück]] ändern Sie Ihre Angaben.' },
+            { n: 2, text: 'Klicken Sie auf [[Senden]]. Nach dem Senden zeigt PraxisZeit eine **Nummer** der Meldung. Notieren Sie sie, wenn Sie später nachfragen möchten. Der Link [[Bekannte Probleme ansehen]] zeigt bereits gemeldete Probleme; die Seite verlangt eine Anmeldung auf praxiszeit.mr-development.de.' },
+            { text: '**Ohne Internet oder wenn das Senden scheitert** („Senden fehlgeschlagen – als Datei speichern?“): Klicken Sie auf [[Als Datei speichern]] und geben Sie die Datei Ihrer Verwaltung. Ihre Eingaben bleiben im Fenster erhalten; der Knopf heißt nach einem Fehlschlag [[Erneut senden]], falls das Netz wieder da ist. Hat Ihre Praxis keinen Meldeschlüssel eingerichtet (älterer Meldeweg), wird die freiwillige Rückmelde-E-Mail nicht übertragen.' },
           ],
         },
       ],
