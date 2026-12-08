@@ -416,7 +416,7 @@ def delete_rows(db: Session, rows=None, *, tenant_id, user_id, changed_by, sourc
     if any(is_protected_marker(r) for r in rows):
         raise ProtectedAuditRows(
             "Vermerke im Änderungsprotokoll (Endlöschung, entfernte Protokollzeilen, "
-            "Neusetzen des Kettenendes) dürfen nicht gelöscht werden.")
+            "Neusetzen des Kettenendes, Anerkennung von Altzeilen) dürfen nicht gelöscht werden.")
     # PR-590-Review F09: ein Aufbewahrungs-Vermerk mit ungueltiger Pruefsumme
     # ist ein Manipulationsbefund. Still mitgeloescht (Grabstein) waere das
     # Beweisstueck weg und die Pruefung saehe nur noch eine Luecke.
@@ -500,7 +500,8 @@ def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
     markers = q.filter(TimeEntryAuditLog.action.in_(MARKER_ACTIONS)).all()
     if any(is_protected_marker(r) for r in markers):
         return ("Endgültiges Löschen nicht möglich: Diese Person hat als Verwaltung "
-                "Endlöschungen oder ein Neusetzen des Kettenendes vorgenommen. Die Vermerke "
+                "Endlöschungen, ein Neusetzen des Kettenendes oder eine Anerkennung von "
+                "Altzeilen nach Schlüsselwechsel vorgenommen. Die Vermerke "
                 "dazu belegen das Änderungsprotokoll dauerhaft und dürfen nicht entfernt "
                 f"werden. {ANONYMIZE_INSTEAD_HINT}")
     # Paritaet mit delete_rows (F09): ein eigener Aufbewahrungs-Vermerk mit
