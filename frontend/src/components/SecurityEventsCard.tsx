@@ -35,6 +35,7 @@ const EVENT_LABELS: Record<string, string> = {
   totp_disabled: 'Zwei-Faktor im Profil abgeschaltet',
   audit_integrity_failed: 'Änderungsprotokoll: Prüfung fehlgeschlagen',
   audit_chain_reanchored: 'Änderungsprotokoll: Kettenende neu gesetzt',
+  audit_legacy_key_accepted: 'Änderungsprotokoll: Altzeilen nach Schlüsselwechsel anerkannt',
   // Audit 2026-11-07 (#543)
   user_created: 'Konto angelegt',
   username_changed: 'Benutzername geändert',

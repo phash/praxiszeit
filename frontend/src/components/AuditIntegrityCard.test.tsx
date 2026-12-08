@@ -79,4 +79,68 @@ describe('<AuditIntegrityCard />', () => {
     expect(await screen.findByText(/in Ordnung/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kettenende neu setzen…' })).not.toBeInTheDocument();
   });
+
+  it('Schlüsselwechsel: Hinweis, Anzahl, Anerkennen mit Grund und Passwort (#595)', async () => {
+    getMock.mockImplementation((url: string) => Promise.resolve(
+      url === '/admin/audit/legacy-key-candidates'
+        ? { data: { count: 4, oldest: null, newest: null } }
+        : { data: { last_check: { checked_at: '2026-11-07T02:15:00Z', intact: false, checked: 3, tampered: 4, missing_links: 0, head_ok: true, key_change_suspected: true } } },
+    ));
+    postMock.mockResolvedValue({ data: { ...ok, legacy_key_changed: 4 } });
+    render(<AuditIntegrityCard />);
+    expect(await screen.findByText(/config\/\.secret-key/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Altzeilen anerkennen…' }));
+    expect(await screen.findByText(/4 Altzeilen betroffen/)).toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: 'Anerkennen' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Grund/), { target: { value: 'Serverumzug geklärt' } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Ihr Passwort'), { target: { value: 'geheim' } });
+    fireEvent.click(submit);
+    expect(await screen.findByText(/4 Altzeilen nach Schlüsselwechsel anerkannt/)).toBeInTheDocument();
+    expect(postMock).toHaveBeenCalledWith('/admin/audit/accept-legacy-key', { reason: 'Serverumzug geklärt', current_password: 'geheim' });
+  });
+
+  it('ohne Schlüsselwechsel-Verdacht kein Anerkennen-Knopf', async () => {
+    getMock.mockResolvedValue({ data: { last_check: { checked_at: '2026-11-07T02:15:00Z', intact: false, checked: 3, tampered: 1, missing_links: 0, head_ok: true } } });
+    render(<AuditIntegrityCard />);
+    await screen.findByText(/Abweichung gefunden/);
+    expect(screen.queryByRole('button', { name: 'Altzeilen anerkennen…' })).not.toBeInTheDocument();
+  });
+
+  it('integritySummary nennt anerkannte Altzeilen', () => {
+    expect(integritySummary({ ...ok, legacy_key_changed: 3 })).toContain('3 Altzeilen nach Schlüsselwechsel anerkannt');
+  });
+
+  it('integritySummary nennt anerkannte Altzeilen auch bei einer Abweichung', () => {
+    expect(integritySummary({ ...ok, intact: false, tampered: 1, legacy_key_changed: 2 }))
+      .toBe('Abweichung gefunden: 1 veränderte Zeile(n) — von 12 geprüften Zeilen. 2 Altzeilen nach Schlüsselwechsel anerkannt.');
+  });
+
+  const suspectedLast = { data: { last_check: { checked_at: '2026-11-07T02:15:00Z', intact: false, checked: 3, tampered: 2, missing_links: 0, head_ok: true, key_change_suspected: true } } };
+
+  it('Anerkennen gesperrt, solange die Anzahl lädt oder 0 ist (#595)', async () => {
+    let resolveCandidates: (v: unknown) => void = () => {};
+    getMock.mockImplementation((url: string) => (url === '/admin/audit/legacy-key-candidates'
+      ? new Promise((r) => { resolveCandidates = r; })
+      : Promise.resolve(suspectedLast)));
+    render(<AuditIntegrityCard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Altzeilen anerkennen…' }));
+    fireEvent.change(screen.getByLabelText(/Grund/), { target: { value: 'Serverumzug geklärt' } });
+    fireEvent.change(screen.getByLabelText('Ihr Passwort'), { target: { value: 'geheim' } });
+    const submit = screen.getByRole('button', { name: 'Anerkennen' });
+    expect(submit).toBeDisabled();
+    resolveCandidates({ data: { count: 0, oldest: null, newest: null } });
+    expect(await screen.findByText('Keine Altzeilen anzuerkennen.')).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+  });
+
+  it('Dialog nennt den Zeitraum der Altzeilen (#595)', async () => {
+    getMock.mockImplementation((url: string) => Promise.resolve(url === '/admin/audit/legacy-key-candidates'
+      ? { data: { count: 2, oldest: '2025-03-04T08:00:00+00:00', newest: '2026-01-05T09:00:00+00:00' } }
+      : suspectedLast));
+    render(<AuditIntegrityCard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Altzeilen anerkennen…' }));
+    expect(await screen.findByText('2 Altzeilen betroffen, vom 04.03.2025 bis 05.01.2026.')).toBeInTheDocument();
+  });
 });

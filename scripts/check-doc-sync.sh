@@ -1517,6 +1517,24 @@ group_vertrag_ab_eintritt() {
   need docs/handbuch/CHEATSHEET-ADMIN.md 'Ausgewählte anerkennen (n)'
 }
 
+# Altzeilen nach Schlüsselwechsel anerkennen (#595): Knopf, Felder und
+# Ergebnissatz der Karte „Prüfung des Änderungsprotokolls“, wie sie Handbuch
+# und BACKUP.md zitieren.
+group_audit_key_change() {
+  local k=frontend/src/components/AuditIntegrityCard.tsx
+  local h=frontend/src/handbuch/content/praxisleitung.ts
+  need_code_label "$k" 'Altzeilen anerkennen…'
+  need_code_label "$k" 'Ihr Passwort'
+  need "$k" 'Altzeilen nach Schlüsselwechsel anerkannt.'
+  need "$h" '[[Altzeilen anerkennen…]]'
+  need "$h" '**Ihr Passwort**'
+  need "$h" '„Altzeilen nach Schlüsselwechsel anerkannt“'
+  need docs/handbuch/HANDBUCH-ADMIN.md 'Altzeilen nach Schlüsselwechsel'
+  need docs/BACKUP.md '[Altzeilen anerkennen…]'
+  need docs/BACKUP.md '„Altzeilen nach Schlüsselwechsel anerkannt“'
+  need CLAUDE.md '`audit_key_change` (#595)'
+}
+
 # --- weitere Gruppen werden oberhalb dieser Zeile eingefügt ---
 
 run_group() {

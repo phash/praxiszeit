@@ -38,7 +38,9 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core import audit_integrity
 from app.models import SecurityEvent, SystemSetting, Tenant, TimeEntryAuditLog
-from app.models.security_event import EVENT_AUDIT_CHAIN_REANCHORED, EVENT_AUDIT_INTEGRITY_FAILED  # noqa: F401
+from app.models.security_event import (  # noqa: F401
+    EVENT_AUDIT_CHAIN_REANCHORED, EVENT_AUDIT_INTEGRITY_FAILED, EVENT_AUDIT_LEGACY_KEY_ACCEPTED,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,13 @@ LAST_CHECK_SETTING_KEY = "audit_integrity_last_check"
 LEGACY_CUTOFF_KEY = "audit_legacy_cutoff"   # Migration 076: feste Grenze fuer Altbestand
 REANCHOR_ACTION = "audit_chain_reanchored"   # < 40 Zeichen (varchar(40))
 REANCHOR_SOURCE = "audit_reanchor"
+# #595: Altzeilen (v2) nach einem Schluesselwechsel bewusst anerkannt.
+KEY_CHANGE_ACTION = "audit_legacy_key_accepted"   # < 40 Zeichen (varchar(40))
+KEY_CHANGE_SOURCE = "audit_key_change"
+KEY_CHANGE_BLOCK_HEADER = "Anerkannte Altzeilen (id sha256):"
+_KEY_CHANGE_PAIR_RE = re.compile(r"^[0-9a-f-]{36} [0-9a-f]{64}$")
+# Alles, woran ``str.splitlines`` trennt, plus Tab: im Grund zu Leerzeichen.
+_KEY_CHANGE_FLATTEN = str.maketrans({c: " " for c in "\n\r\t\v\f\x1c\x1d\x1e\x85\u2028\u2029"})
 _SEAL_BATCH = 500
 _MARKER_RE = re.compile(r"Kettenglieder ([0-9,\-]+)")
 # Aktionen, deren Zeilen an einem Zeiteintrag hingen (Altbestand, A2-1).
@@ -60,7 +69,7 @@ _ENTRY_ACTIONS = ("create", "update", "delete")
 # nie — verschwaende einer, waeren die von ihm erklaerten Glieder unerklaert und
 # die Pruefung meldete dauerhaft ``audit_integrity_failed``.
 DSGVO_PURGE_ACTION = "dsgvo_purge"
-MARKER_ACTIONS = (PURGE_ACTION, DSGVO_PURGE_ACTION, REANCHOR_ACTION)
+MARKER_ACTIONS = (PURGE_ACTION, DSGVO_PURGE_ACTION, REANCHOR_ACTION, KEY_CHANGE_ACTION)
 # Ausnahme: der Vermerk des naechtlichen Aufbewahrungs-Purges
 # (``lifecycle_service.purge_expired_vacation_audit_logs``) traegt die
 # BETROFFENE Person als ``user_id`` und erklaert nur deren eigene Zeilen. Er
@@ -78,7 +87,7 @@ ADMIN_PROCESS_ACTIONS = (
 # Lizenz-Vermerk mit user_id = aelteste aktive Verwaltung; hier als Literal,
 # ``app.main`` laesst sich aus einem Service nicht importieren).
 ADMIN_PROCESS_SOURCES = ("settings", "holidays", "company_closure", REANCHOR_SOURCE,
-                         "license_startup")
+                         "license_startup", KEY_CHANGE_SOURCE)
 
 
 class ProtectedAuditRows(Exception):
@@ -310,6 +319,12 @@ def mask_outside_marker(note, mask):
     nie personenbezogene Angaben."""
     if not note:
         return note
+    # #595: der Fingerabdruck-Block eines Schluesselwechsel-Vermerks (nur ids
+    # und Hex-Werte) bleibt unberuehrt — sonst passten die anerkannten Zeilen
+    # nach dem Anonymisieren nicht mehr.
+    pos = note.rfind(KEY_CHANGE_BLOCK_HEADER)
+    if pos != -1:
+        return (mask_outside_marker(note[:pos], mask) or "") + note[pos:]
     m = _MARKER_RE.search(note)
     if not m:
         return mask(note)
@@ -328,6 +343,34 @@ def parse_marker_seqs(note) -> set:
                 found.update(range(int(a), int(b) + 1))
         elif part.isdigit():
             found.add(int(part))
+    return found
+
+
+def key_change_note(pairs, reason: str) -> tuple[str, str]:
+    """#595: ``(old_note, new_note)`` des Vermerks ``audit_legacy_key_accepted``.
+    ``new_note`` = Kopfzeile mit Grund (Zeilenumbrueche eingeebnet), die feste
+    Zeile ``KEY_CHANGE_BLOCK_HEADER``, dann je Altzeile ``<id> <sha256>``.
+    Gegenstueck: ``parse_key_change_note``."""
+    old_note = f"{len(pairs)} Altzeile(n) mit nicht prüfbarer Prüfsumme (anderer Schlüssel)"
+    flat = (reason or "").translate(_KEY_CHANGE_FLATTEN)
+    lines = [f"Altzeilen nach Schlüsselwechsel anerkannt. Grund: {flat}", KEY_CHANGE_BLOCK_HEADER]
+    lines += [f"{row_id} {fingerprint}" for row_id, fingerprint in pairs]
+    return old_note, "\n".join(lines)
+
+
+def parse_key_change_note(note) -> dict[str, str]:
+    """#595: ``{id: sha256}`` aus dem Block NACH dem letzten Vorkommen des
+    Kopfes; nur Zeilen, die exakt ``<id> <64 hex>`` sind."""
+    found: dict[str, str] = {}
+    if not note:
+        return found
+    pos = note.rfind(KEY_CHANGE_BLOCK_HEADER)
+    if pos == -1:
+        return found
+    for line in note[pos + len(KEY_CHANGE_BLOCK_HEADER):].split("\n"):
+        if _KEY_CHANGE_PAIR_RE.fullmatch(line):
+            row_id, fingerprint = line.split(" ", 1)
+            found[row_id] = fingerprint
     return found
 
 
@@ -373,7 +416,7 @@ def delete_rows(db: Session, rows=None, *, tenant_id, user_id, changed_by, sourc
     if any(is_protected_marker(r) for r in rows):
         raise ProtectedAuditRows(
             "Vermerke im Änderungsprotokoll (Endlöschung, entfernte Protokollzeilen, "
-            "Neusetzen des Kettenendes) dürfen nicht gelöscht werden.")
+            "Neusetzen des Kettenendes, Anerkennung von Altzeilen) dürfen nicht gelöscht werden.")
     # PR-590-Review F09: ein Aufbewahrungs-Vermerk mit ungueltiger Pruefsumme
     # ist ein Manipulationsbefund. Still mitgeloescht (Grabstein) waere das
     # Beweisstueck weg und die Pruefung saehe nur noch eine Luecke.
@@ -457,7 +500,8 @@ def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
     markers = q.filter(TimeEntryAuditLog.action.in_(MARKER_ACTIONS)).all()
     if any(is_protected_marker(r) for r in markers):
         return ("Endgültiges Löschen nicht möglich: Diese Person hat als Verwaltung "
-                "Endlöschungen oder ein Neusetzen des Kettenendes vorgenommen. Die Vermerke "
+                "Endlöschungen, ein Neusetzen des Kettenendes oder eine Anerkennung von "
+                "Altzeilen nach Schlüsselwechsel vorgenommen. Die Vermerke "
                 "dazu belegen das Änderungsprotokoll dauerhaft und dürfen nicht entfernt "
                 f"werden. {ANONYMIZE_INSTEAD_HINT}")
     # Paritaet mit delete_rows (F09): ein eigener Aufbewahrungs-Vermerk mit
@@ -518,6 +562,63 @@ def _is_legacy_entry_row(row) -> bool:
     return entry_gone or cr_gone
 
 
+def _key_change_bound(db: Session, tenant_id) -> str | None:
+    """#595: Zeitgrenze eines Schluesselwechsels — fruehester ``created_at``
+    (``canonical_timestamp``) einer v2-Zeile, deren Pruefsumme unter dem
+    AKTUELLEN Schluessel stimmt. Bei einem echten Wechsel ist jede scheiternde
+    v2-Zeile aelter als jede stimmende; eine scheiternde Zeile dahinter ist
+    veraendert, nie anerkennbar. ``None`` = keine stimmende v2-Zeile."""
+    rows = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.hash_version.is_(None),
+        TimeEntryAuditLog.row_hash.isnot(None),
+        TimeEntryAuditLog.created_at.isnot(None),
+    ).yield_per(500)
+    bound = None
+    for row in rows:
+        stamp = audit_integrity.canonical_timestamp(row.created_at)
+        if (bound is None or stamp < bound) and audit_integrity.verify_row(row):
+            bound = stamp
+    return bound
+
+
+def _legacy_key_eligible(row, legacy_cutoff: str | None, key_change_bound: str | None) -> bool:
+    """#595: kann diese v2-Zeile nach einem Schluesselwechsel anerkannt werden?
+    Nur Altbestand mit Pruefsumme (vor der festen 076-Grenze), dessen
+    Kettenglied mit dem AKTUELLEN Schluessel stimmt und der aelter ist als jede
+    unter dem aktuellen Schluessel stimmende v2-Zeile (``_key_change_bound``).
+    Prueft bewusst NICHT ``verify_row`` (das scheitert ja gerade)."""
+    if row.hash_version is not None or not row.row_hash:
+        return False
+    if _is_legacy_entry_row(row):
+        return False
+    if row.chain_seq is None or not audit_integrity.verify_chain_link(row):
+        return False
+    if legacy_cutoff is None or row.created_at is None:
+        return False
+    stamp = audit_integrity.canonical_timestamp(row.created_at)
+    if key_change_bound is not None and stamp >= key_change_bound:
+        return False
+    return stamp <= legacy_cutoff
+
+
+def _accepted_fingerprints(db: Session, tenant_id) -> dict[str, set[str]]:
+    """#595: ``{id: {sha256, …}}`` aus gueltigen (v3, Pruefsumme stimmt)
+    Vermerken ``audit_legacy_key_accepted`` des Mandanten."""
+    accepted: dict[str, set[str]] = {}
+    markers = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.action == KEY_CHANGE_ACTION,
+        TimeEntryAuditLog.hash_version == audit_integrity.CURRENT_HASH_VERSION,
+    ).all()
+    for marker in markers:
+        if not audit_integrity.verify_row(marker):
+            continue
+        for row_id, fingerprint in parse_key_change_note(marker.new_note).items():
+            accepted.setdefault(row_id, set()).add(fingerprint)
+    return accepted
+
+
 _CUTOFF_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$")
 
 
@@ -536,10 +637,14 @@ def verify_tenant(db: Session, tenant_id) -> dict:
     """Prueft das Protokoll eines Mandanten. ``intact`` = keine manipulierte Zeile,
     kein unerklaertes fehlendes Kettenglied, Kopf stimmt."""
     legacy_cutoff = read_legacy_cutoff(db, tenant_id)
+    accepted = _accepted_fingerprints(db, tenant_id)
+    key_change_bound = _key_change_bound(db, tenant_id) if legacy_cutoff else None
 
     checked = ok = tampered = legacy = legacy_deleted = unsealed = reanchored = 0
+    legacy_key_changed = suspect_hits = 0
     tampered_ids: list[str] = []
     legacy_deleted_ids: list[str] = []
+    legacy_key_changed_ids: list[str] = []
     links: dict[int, tuple] = {}
     purged: set = set()
     seen_bad: set = set()
@@ -584,7 +689,18 @@ def verify_tenant(db: Session, tenant_id) -> dict:
             if len(legacy_deleted_ids) < 100:
                 legacy_deleted_ids.append(str(row.id))
         else:
-            _bad(row)
+            # #595: v2-Pruefsumme passt nicht. Unter einem anderen SECRET_KEY
+            # berechnet (Serverumzug) und per Vermerk mit unveraendertem
+            # Fingerabdruck anerkannt → eigener Topf; sonst veraendert.
+            eligible = _legacy_key_eligible(row, legacy_cutoff, key_change_bound)
+            if eligible and audit_integrity.v2_fingerprint(row) in accepted.get(str(row.id), ()):
+                legacy_key_changed += 1
+                if len(legacy_key_changed_ids) < 100:
+                    legacy_key_changed_ids.append(str(row.id))
+            else:
+                _bad(row)
+                if eligible:
+                    suspect_hits += 1
 
         if row.chain_seq is None:
             unsealed += 1
@@ -630,6 +746,13 @@ def verify_tenant(db: Session, tenant_id) -> dict:
         "tampered_ids": tampered_ids,
         "missing_seqs": missing[:100],
         "legacy_entry_deleted_ids": legacy_deleted_ids,
+        "legacy_key_changed": legacy_key_changed,
+        "legacy_key_changed_ids": legacy_key_changed_ids,
+        # Alle veraenderten Zeilen sind anerkennbare Altzeilen und die
+        # Verkettung stimmt → vermutlich ein anderer Schluessel, keine
+        # Manipulation (Hinweis, kein Freispruch).
+        "key_change_suspected": (tampered > 0 and suspect_hits == tampered
+                                 and not missing and broken_links == 0 and head_ok),
     }
 
 
@@ -641,6 +764,8 @@ def _store_last_check(db: Session, tenant_id, result: dict, at: datetime) -> Non
         "tampered": result["tampered"],
         "missing_links": result["missing_links"],
         "head_ok": result["head_ok"],
+        "legacy_key_changed": result.get("legacy_key_changed", 0),
+        "key_change_suspected": bool(result.get("key_change_suspected")),
     })
     row = db.query(SystemSetting).filter(
         SystemSetting.key == LAST_CHECK_SETTING_KEY, SystemSetting.tenant_id == tenant_id,
@@ -671,6 +796,9 @@ def failure_detail(result: dict) -> str:
         f"{result['broken_links']} gebrochene Verknüpfung(en)"
         + ("" if result["head_ok"] else f", Kettenende {result.get('head_problem') or 'passt nicht'}")
         + f" — von {result['checked']} geprüften Zeilen."
+        + (" Alle veränderten Zeilen stammen aus der Zeit vor Migration 076 — vermutlich ein "
+           "anderer SECRET_KEY (Serverumzug/Neuinstallation)."
+           if result.get("key_change_suspected") else "")
     )
 
 
@@ -734,6 +862,70 @@ def reanchor_chain(db: Session, tenant_id, *, changed_by, reason: str) -> dict:
     db.add(SecurityEvent(
         tenant_id=tenant_id, event=EVENT_AUDIT_CHAIN_REANCHORED,
         actor=f"user:{changed_by}", detail=f"Kettenende {problem} — neu gesetzt auf Glied {top_seq}",
+    ))
+    db.commit()
+    return check_tenant(db, tenant_id, actor=f"user:{changed_by}", record_failure=True)
+
+
+def legacy_key_candidates(db: Session, tenant_id) -> list[TimeEntryAuditLog]:
+    """#595: v2-Altzeilen, die nach einem Schluesselwechsel anerkannt werden
+    koennen — anerkennbar (``_legacy_key_eligible``), Pruefsumme passt nicht
+    (``verify_row``) und ihr AKTUELLER Fingerabdruck ist noch nicht anerkannt.
+    Eine frueher anerkannte, seitdem veraenderte Zeile (z. B. Notiz beim
+    Anonymisieren ersetzt) ist wieder Kandidat: anerkannt war ein anderer
+    Inhalt. Nach ``created_at`` sortiert (nur lesend)."""
+    legacy_cutoff = read_legacy_cutoff(db, tenant_id)
+    if legacy_cutoff is None:
+        return []
+    accepted = _accepted_fingerprints(db, tenant_id)
+    key_change_bound = _key_change_bound(db, tenant_id)
+    rows = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.hash_version.is_(None),
+        TimeEntryAuditLog.row_hash.isnot(None),
+    ).order_by(TimeEntryAuditLog.created_at, TimeEntryAuditLog.id).all()
+    return [
+        row for row in rows
+        if _legacy_key_eligible(row, legacy_cutoff, key_change_bound)
+        and not audit_integrity.verify_row(row)
+        and audit_integrity.v2_fingerprint(row) not in accepted.get(str(row.id), ())
+    ]
+
+
+def accept_legacy_key_rows(db: Session, tenant_id, *, changed_by, reason: str) -> dict:
+    """#595: erkennt v2-Altzeilen bewusst an, deren Pruefsumme unter einem
+    anderen ``SECRET_KEY`` berechnet wurde (Serverumzug/Neuinstallation;
+    Verwaltung, nach Klaerung). Hinterlaesst eine gehashte, sofort versiegelte
+    Vermerk-Zeile mit Grund und je Zeile ``id sha256`` ihres Fingerabdrucks
+    (``key_change_note``) und einen ``security_events``-Vorgang. Die Pruefung
+    zaehlt die Zeilen danach als ``legacy_key_changed`` — nur solange der Inhalt
+    dem anerkannten Fingerabdruck entspricht. Kandidaten werden erst UNTER der
+    Kettensperre ermittelt (zwei parallele Anerkennungen ergeben nicht zwei
+    Vermerke ueber dieselben Zeilen). Wirft ``ValueError`` ohne Kandidaten.
+    Committet."""
+    _lock_chain(db, tenant_id)
+    db.flush()
+    rows = legacy_key_candidates(db, tenant_id)
+    if not rows:
+        raise ValueError("Es gibt keine Altzeilen, die anerkannt werden können.")
+    pairs = [(str(row.id), audit_integrity.v2_fingerprint(row)) for row in rows]
+    old_note, new_note = key_change_note(pairs, reason)
+    db.add(TimeEntryAuditLog(
+        time_entry_id=None,
+        user_id=changed_by,
+        changed_by=changed_by,
+        action=KEY_CHANGE_ACTION,
+        source=KEY_CHANGE_SOURCE,
+        old_note=old_note,
+        new_note=new_note,
+        tenant_id=tenant_id,
+    ))
+    db.flush()
+    seal_chain(db, tenant_id)
+    db.add(SecurityEvent(
+        tenant_id=tenant_id, event=EVENT_AUDIT_LEGACY_KEY_ACCEPTED,
+        actor=f"user:{changed_by}",
+        detail=f"{len(rows)} Altzeile(n) nach Schlüsselwechsel anerkannt",
     ))
     db.commit()
     return check_tenant(db, tenant_id, actor=f"user:{changed_by}", record_failure=True)

@@ -155,7 +155,32 @@ Die Datenbanksicherung allein reicht für einen **neuen Rechner** nicht: mit dem
 Schlüssel `SECRET_KEY` sind die 2FA-Geheimnisse verschlüsselt und die
 Prüfsummen des Änderungsprotokolls (§ 16 ArbZG, „Integrität prüfen“) gebildet.
 Ohne den alten Schlüssel muss jede Person 2FA neu einrichten, und die
-Integritätsprüfung meldet alle Protokollzeilen als verändert.
+Integritätsprüfung meldet die Protokollzeilen, deren Prüfsumme mit dem alten
+Schlüssel gebildet wurde, als verändert.
+
+Zwei Auswege, in dieser Reihenfolge:
+
+1. **Alten Schlüssel zurücklegen.** Liegt die alte `config/.secret-key` (bzw.
+   der alte `SECRET_KEY` der `.env`) noch vor, diese zurücklegen und den Dienst
+   neu starten — dann sind die Zeilen wieder prüfbar und die Prüfung meldet
+   „in Ordnung“. Das ist der einzige Weg für Sicherungen ab Version 1.23.0
+   (Migration 076): dort hängen auch die Kette und alle neueren Zeilen am
+   Schlüssel.
+2. **Altzeilen anerkennen.** Wurde eine Sicherung von **vor 1.23.0** auf einer
+   neuen Installation eingespielt und ist der alte Schlüssel verloren, sind nur
+   die Zeilen aus der Zeit vor der Umstellung des Protokolls betroffen; ihre
+   Verkettung entstand erst auf dem neuen Server und stimmt. Dieses Muster
+   (alle veränderten Zeilen älter als jede noch prüfbare Zeile aus dieser Zeit,
+   keine fehlenden Glieder, Kettenende in Ordnung) erkennt die Karte „Prüfung des Änderungsprotokolls“ und bietet
+   [Altzeilen anerkennen…] an — mit Grund (mindestens 10 Zeichen) und Ihrem
+   Passwort. Folgen: Die Echtheit dieser Zeilen ist danach nicht mehr belegbar;
+   der Vorgang steht dauerhaft und versiegelt im Protokoll (und unter
+   „Konto-Vorgänge“), die anerkennende Person kann nicht mehr endgültig gelöscht
+   werden (nur anonymisiert). Die Prüfung zählt die Zeilen danach als
+   „Altzeilen nach Schlüsselwechsel anerkannt“. Wird eine anerkannte Zeile
+   später verändert — auch durch das Anonymisieren einer Person, deren Name in
+   einer Notiz der Zeile steht —, meldet die Prüfung sie wieder als verändert;
+   sie lässt sich dann erneut anerkennen.
 
 | Variante | Wo liegt der Schlüssel? |
 |----------|--------------------------|

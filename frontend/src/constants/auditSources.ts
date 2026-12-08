@@ -29,4 +29,6 @@ export const AUDIT_SOURCE_LABELS: Record<string, string> = {
   retention: 'Aufbewahrungsfrist',
   // A1-17: § 18, Nachtarbeit und Beschäftigungsfenster in der Benutzerverwaltung
   user_admin: 'Benutzerverwaltung',
+  audit_key_change: 'Schlüsselwechsel',
+  audit_reanchor: 'Kettenende',
 };

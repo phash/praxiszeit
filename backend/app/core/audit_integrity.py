@@ -143,6 +143,14 @@ def compute_row_hash(audit) -> str:
     return hmac.new(_audit_key(), _canonical(audit, row_version(audit)), hashlib.sha256).hexdigest()
 
 
+def v2_fingerprint(audit) -> str:
+    """#595: SHA-256 (ohne Schluessel) ueber den kanonischen v2-Text einer
+    Altzeile. Ein Vermerk ``audit_legacy_key_accepted`` haelt ihn fest, wenn die
+    Verwaltung Altzeilen nach einem Schluesselwechsel anerkennt — aendert sich
+    die Zeile danach, passt der Fingerabdruck nicht mehr."""
+    return hashlib.sha256(_canonical(audit, 2)).hexdigest()
+
+
 def refs_consistent(audit) -> bool:
     """v3: ein Fremdschluessel darf nur NULL (ON DELETE SET NULL) oder gleich
     seiner festen Kopie sein — sonst wurde er umgebogen."""

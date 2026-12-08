@@ -2763,13 +2763,14 @@ export const praxisleitung: Handbook = {
             ['**in Ordnung**', 'Keine Zeile verändert, keine entfernt. Ältere Zeilen ohne prüfbare Prüfsumme (Altbestand) werden nur gezählt.'],
             ['**Abweichung gefunden**', 'Zeilen wurden außerhalb von PraxisZeit verändert oder entfernt, zum Beispiel direkt in der Datenbank. Der Vorgang steht zusätzlich unter „Konto-Vorgänge“ und im Fehler-Monitoring. Bewahren Sie die Datensicherungen auf und informieren Sie den Support.'],
             ['**Kettenende fehlt** oder **ungültig**', 'Der versiegelte Abschluss der Kette ist weg oder verändert. PraxisZeit legt ihn **nicht** von selbst neu an. Bis zur Klärung sind das endgültige Löschen von Personen und das automatische Entfernen nach der Aufbewahrungsfrist gesperrt. Erst wenn die Ursache geklärt ist (zum Beispiel eine Datensicherung geprüft), setzen Sie ihn mit [[Kettenende neu setzen…]] und einem **Grund** (mindestens 10 Zeichen) neu. Das Neusetzen steht danach dauerhaft im Protokoll.'],
+            ['**Altzeilen nach Schlüsselwechsel**', 'Alle veränderten Zeilen stammen aus der Zeit vor der Umstellung des Protokolls (vor Version 1.23.0) und sind älter als jede noch prüfbare Zeile aus dieser Zeit, die Kette ist sonst in Ordnung. Das passt zu einer Neuinstallation, auf der eine alte Sicherung ohne die alte Datei config/.secret-key eingespielt wurde; die Karte erklärt das. Liegt die alte Datei noch vor, legen Sie zuerst diese zurück. Ist sie verloren, klicken Sie nach Klärung auf [[Altzeilen anerkennen…]], geben einen **Grund** (mindestens 10 Zeichen) und **Ihr Passwort** ein und bestätigen mit [[Anerkennen]]. Die Echtheit dieser Zeilen ist danach nicht mehr belegbar; der Vorgang steht dauerhaft im Protokoll und unter „Konto-Vorgänge“, und Ihr Konto lässt sich danach nur noch anonymisieren, nicht endgültig löschen. Das Ergebnis nennt die Zeilen als „Altzeilen nach Schlüsselwechsel anerkannt“. Wird eine anerkannte Zeile später verändert, meldet die Prüfung sie wieder – auch nach dem Anonymisieren einer Person, deren Name in einer Notiz der Zeile steht. Dann können Sie sie erneut anerkennen.'],
           ],
         },
         {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Der Schlüssel SECRET_KEY gehört zur Prüfung:** Die Prüfsummen hängen am geheimen Schlüssel des Servers. Geht er verloren (zum Beispiel bei einer Neuinstallation ohne die Datei config/.secret-key), lassen sich die Prüfsummen nicht mehr prüfen. Bewahren Sie ihn getrennt von den Sicherungen auf.',
+            '**Der Schlüssel SECRET_KEY gehört zur Prüfung:** Die Prüfsummen hängen am geheimen Schlüssel des Servers. Geht er verloren (zum Beispiel bei einer Neuinstallation ohne die Datei config/.secret-key), lassen sich die Prüfsummen nicht mehr prüfen. Bewahren Sie ihn getrennt von den Sicherungen auf. Zurücklegen der alten Datei ist immer der erste Ausweg; nur für Zeilen aus der Zeit vor Version 1.23.0 gibt es zusätzlich [[Altzeilen anerkennen…]] (siehe Tabelle).',
         },
         {
           kind: 'task',
