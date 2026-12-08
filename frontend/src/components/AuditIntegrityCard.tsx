@@ -216,8 +216,9 @@ export default function AuditIntegrityCard() {
               Die veränderten Zeilen stammen alle aus der Zeit vor der Umstellung des Protokolls
               und ihre Verkettung ist in Ordnung. Das passt zu einem Serverumzug oder einer
               Neuinstallation ohne die alte Datei config/.secret-key (Docker: SECRET_KEY in der
-              .env). Liegt die alte Datei noch vor, legen Sie zuerst diese zurück — dann sind die
-              Zeilen wieder prüfbar.
+              .env). Liegt die alte Datei noch vor, legen Sie diese zurück und spielen danach die
+              Sicherung erneut ein — nur Zurücklegen reicht nicht, die Kette ist inzwischen mit dem
+              neuen Schlüssel versiegelt.
             </p>
             {keyOpen ? (
               <div className="space-y-2">

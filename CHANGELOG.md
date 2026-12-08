@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### ✨ Neu
+
+- **Mitarbeitende laden ihre Monatsübersicht herunter (#596).** Im Monatsjournal („Mein Monat“) stehen die Knöpfe **Herunterladen: PDF · Excel · ODS**. Die Datei entspricht dem Monatsblatt der Verwaltung, enthält aber nur die eigene Person (`GET /api/journal/me/export?month=YYYY-MM&format=pdf|xlsx|ods`, 20 Aufrufe je Minute, Monat 2000–2100). Eigene Krankheitstage stehen im Klartext; bei „Login als“ werden sie wie in der Ansicht maskiert.
+- **Änderungsprotokoll: Altzeilen nach einem Schlüsselwechsel anerkennen (#595).** Wurde eine Sicherung von vor 1.23.0 mit einem anderen `SECRET_KEY` eingespielt, meldet die Prüfung des Änderungsprotokolls die alten Zeilen als verändert. Erkennt sie das Muster (nur alte v2-Zeilen, Kette und Kettenende intakt), bietet die Karte „Prüfung des Änderungsprotokolls“ den Knopf **Altzeilen anerkennen…** (Grund ≥ 10 Zeichen, Passwort-Rückfrage). PraxisZeit schreibt einen versiegelten Vermerk mit den Fingerabdrücken der anerkannten Zeilen; spätere Änderungen an ihnen fallen weiter auf. Das Löschen der anerkennenden Verwaltungsperson ist danach gesperrt (nur Anonymisieren). Bei neueren Sicherungen hilft nur das Zurücklegen des alten Schlüssels (docs/BACKUP.md).
+
 ### ✨ Verbessert
 
 - **Arbeitszeit-Dialog: Misch-Tage beim Anerkennen erklärt (#580).** Senkt eine Änderung an einem Tag mit Zeiteintrag und Abwesenheit die Gutschrift der Abwesenheit stärker als das Tagessoll, nennt der Kasten zur Verkürzung jetzt den Tag (z. B. „Mo 05.10. 4:00 h → 2:00 h“). In „Einträge, die Zeit verlieren“ trägt der Eintrag dieses Tages das Kennzeichen „Misch-Tag“, und eine Zeile erklärt: Wird der Eintrag anerkannt, ist die Senkung keine Verkürzung. Steht kein Eintrag dieses Tages in der Liste, sagt die Zeile, dass sich die Senkung nicht durch Anerkennen vermeiden lässt.
