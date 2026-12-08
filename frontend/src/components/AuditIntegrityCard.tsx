@@ -38,9 +38,24 @@ export interface IntegrityResult {
   intact: boolean;
 }
 
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, pattern = 'dd.MM.yyyy HH:mm'): string {
   const d = parseISO(iso);
-  return isNaN(d.getTime()) ? iso : format(d, 'dd.MM.yyyy HH:mm');
+  return isNaN(d.getTime()) ? iso : format(d, pattern);
+}
+
+interface KeyCandidates {
+  count: number;
+  oldest: string | null;
+  newest: string | null;
+}
+
+function candidatesText(c: KeyCandidates | null): string {
+  if (c === null) return 'Lädt…';
+  if (c.count === 0) return 'Keine Altzeilen anzuerkennen.';
+  const range = c.oldest && c.newest
+    ? `, vom ${formatWhen(c.oldest, 'dd.MM.yyyy')} bis ${formatWhen(c.newest, 'dd.MM.yyyy')}`
+    : '';
+  return `${c.count} Altzeilen betroffen${range}.`;
 }
 
 /** Ergebnis in einem Satz — exportiert für den Test. */
@@ -57,7 +72,8 @@ export function integritySummary(r: IntegrityResult): string {
   if (r.missing_links > 0) parts.push(`${r.missing_links} fehlende Zeile(n)`);
   if (r.broken_links > 0) parts.push(`${r.broken_links} gebrochene Verknüpfung(en)`);
   if (!r.head_ok) parts.push(r.head_problem ? `Kettenende ${r.head_problem}` : 'Kettenende passt nicht');
-  return `Abweichung gefunden: ${parts.join(', ')} — von ${r.checked} geprüften Zeilen.`;
+  return `Abweichung gefunden: ${parts.join(', ')} — von ${r.checked} geprüften Zeilen.`
+    + ((r.legacy_key_changed ?? 0) > 0 ? ` ${r.legacy_key_changed} Altzeilen nach Schlüsselwechsel anerkannt.` : '');
 }
 
 export default function AuditIntegrityCard() {
@@ -70,7 +86,7 @@ export default function AuditIntegrityCard() {
   const [keyOpen, setKeyOpen] = useState(false);
   const [keyReason, setKeyReason] = useState('');
   const [keyPassword, setKeyPassword] = useState('');
-  const [candidates, setCandidates] = useState<number | null>(null);
+  const [candidates, setCandidates] = useState<KeyCandidates | null>(null);
 
   // Einmal beim Öffnen — ohne `toast` in den Abhängigkeiten (instabile Referenz).
   useEffect(() => {
@@ -114,7 +130,11 @@ export default function AuditIntegrityCard() {
     setCandidates(null);
     try {
       const res = await apiClient.get('/admin/audit/legacy-key-candidates');
-      setCandidates(res.data?.count ?? 0);
+      setCandidates({
+        count: res.data?.count ?? 0,
+        oldest: res.data?.oldest ?? null,
+        newest: res.data?.newest ?? null,
+      });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Die betroffenen Zeilen konnten nicht geladen werden'));
       setKeyOpen(false);
@@ -202,7 +222,7 @@ export default function AuditIntegrityCard() {
             {keyOpen ? (
               <div className="space-y-2">
                 <p className="text-gray-700">
-                  {candidates === null ? 'Lädt…' : `${candidates} Altzeilen betroffen.`}
+                  {candidatesText(candidates)}
                 </p>
                 <p className="text-gray-600">
                   Nach dem Anerkennen ist die Echtheit dieser Zeilen nicht mehr belegbar. Nur nach
@@ -234,7 +254,7 @@ export default function AuditIntegrityCard() {
                 <div className="flex gap-2">
                   <button
                     onClick={acceptLegacy}
-                    disabled={running || keyReason.trim().length < 10 || keyPassword === ''}
+                    disabled={running || !candidates?.count || keyReason.trim().length < 10 || keyPassword === ''}
                     className="px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg disabled:opacity-50"
                   >
                     Anerkennen

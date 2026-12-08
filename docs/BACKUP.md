@@ -170,7 +170,8 @@ Zwei Auswege, in dieser Reihenfolge:
    neuen Installation eingespielt und ist der alte Schlüssel verloren, sind nur
    die Zeilen aus der Zeit vor der Umstellung des Protokolls betroffen; ihre
    Verkettung entstand erst auf dem neuen Server und stimmt. Dieses Muster
-   erkennt die Karte „Prüfung des Änderungsprotokolls“ und bietet
+   (alle veränderten Zeilen älter als jede noch prüfbare Zeile aus dieser Zeit,
+   keine fehlenden Glieder, Kettenende in Ordnung) erkennt die Karte „Prüfung des Änderungsprotokolls“ und bietet
    [Altzeilen anerkennen…] an — mit Grund (mindestens 10 Zeichen) und Ihrem
    Passwort. Folgen: Die Echtheit dieser Zeilen ist danach nicht mehr belegbar;
    der Vorgang steht dauerhaft und versiegelt im Protokoll (und unter
