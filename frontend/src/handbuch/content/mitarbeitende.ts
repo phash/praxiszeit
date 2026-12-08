@@ -205,8 +205,9 @@ const shots: ShotDef[] = [
     markers: [
       { n: 1, id: 'tab', locator: { role: 'button', name: 'Journal', exact: true, within: 'main' }, badge: 'top' },
       { n: 2, id: 'saldo', locator: { role: 'columnheader', name: 'Saldo', exact: true }, badge: 'top' },
+      { n: 3, id: 'herunterladen', locator: { role: 'button', name: 'Monatsübersicht als PDF herunterladen', exact: true, within: 'main' }, badge: 'top' },
     ],
-    alt: 'Journal in der Zeiterfassung: jeder Tag des Monats mit Art, Von–Bis, Pause, Ist, Soll und Saldo, Urlaubstage blau',
+    alt: 'Journal in der Zeiterfassung: jeder Tag des Monats mit Art, Von–Bis, Pause, Ist, Soll und Saldo, Urlaubstage blau; oben die Knöpfe zum Herunterladen als PDF, Excel oder ODS',
   },
 
   // ── 4. Abwesenheiten ─────────────────────────────────────────────────────
@@ -897,7 +898,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: 'Klicken Sie in der Zeiterfassung auf den Tab [[Journal]].' },
             { n: 2, text: 'Je Tag stehen Art, Von–Bis, Pause, Ist und Soll; **Saldo** ist die Differenz des Tages.' },
             { text: 'Mit den Pfeilen neben dem Monatsnamen blättern Sie zwischen den Monaten.' },
-            { text: 'Neben **Herunterladen:** laden Sie den angezeigten Monat als [[PDF]], [[Excel]] oder [[ODS]] herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge.' },
+            { n: 3, text: 'Neben **Herunterladen:** laden Sie den angezeigten Monat als [[PDF]], [[Excel]] oder [[ODS]] herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann mit Nullen).' },
           ],
         },
       ],
