@@ -42,6 +42,7 @@ from app.services import auth_service
 from app.services import calculation_service
 from app.services import holiday_service
 from app.services import work_window_service
+from app.services.reclamp_audit import BASELINE_ROW_NOTE
 from app.services.work_blocks_service import derive_targets
 
 random.seed(42)  # Reproduzierbar
@@ -127,6 +128,26 @@ JULIA_FUTURE_BLOCKS = [_NONE, _blk(("08:00", "13:00")), _NONE, _blk(("08:00", "1
 FUTURE_TEAM_BLOCKS = {
     "thomas": THOMAS_FUTURE_BLOCKS, "maria": MARIA_FUTURE_BLOCKS, "julia": JULIA_FUTURE_BLOCKS,
 }
+
+
+# #578: Aushilfe für die Aufnahmen mit ``fixture: 'aushilfe'`` („Arbeitszeit ab dem
+# ersten Arbeitstag“, „Einträge, die Zeit verlieren“). NICHT Teil von ``seed_all``:
+# ``run.sh aushilfe on|off`` (von capture.ts gerufen) legt sie nur für diese Shots an,
+# sonst zeigten Dashboard und ArbZG-Berichte „1 ausgeblendete:r Mitarbeiter:in …“.
+# (Kundenfall #571). Angelegt mit 40 h an 5 Tagen, seit ``first_work_day``
+# beschäftigt; die vereinbarten Blöcke Mo + Di wurden erst am Montag der
+# Stichtag-Woche eingetragen. An zwei Mittwochen hat sie als Aushilfe
+# gearbeitet. AUSGEBLENDET, damit Listen, Dashboard, Kalender und Berichte der
+# übrigen Aufnahmen unverändert bleiben.
+AUSHILFE = {
+    "username": "nina", "first_name": "Nina", "last_name": "Krüger",
+    "weekly_hours": Decimal("40.0"), "work_days_per_week": 5, "vacation_days": 30,
+    "calendar_color": "#FDE68A",
+}
+AUSHILFE_BLOCKS = [_blk(("08:00", "12:00"), ("13:00", "17:00")),
+                   _blk(("08:00", "12:00"), ("13:00", "17:00")), _NONE, _NONE, _NONE]
+AUSHILFE_WEEKS_BEFORE = 5      # erster Arbeitstag: Montag 5 Wochen vor dem Stichtag
+AUSHILFE_EXTRA_WEDNESDAYS = 2  # Mittwochs-Einsätze als Aushilfe (4 h)
 
 
 def team_blocks_effective(stichtag: date) -> date:
@@ -334,6 +355,12 @@ def _purge_existing(db, usernames) -> None:
         Workstation.tenant_id == TENANT_ID,
         Workstation.name.in_([name for name, _ in SHIFT_WORKSTATIONS]),
     ).delete(synchronize_session=False)
+    _purge_users(db, usernames)
+
+
+def _purge_users(db, usernames) -> None:
+    """Nur die Konten samt ihrer Zeilen (ohne Betriebsferien/Schichtplan) —
+    auch allein für ``--aushilfe off`` (#578)."""
     existing = db.query(User).filter(
         User.tenant_id == TENANT_ID, User.username.in_(list(usernames)),
     ).all()
@@ -368,7 +395,7 @@ def _apply_blocks(user: User, blocks) -> None:
 
 
 def create_employees(db) -> list:
-    _purge_existing(db, [e["username"] for e in EMPLOYEES])
+    _purge_existing(db, [e["username"] for e in EMPLOYEES] + [AUSHILFE["username"]])
     created = []
     for emp in EMPLOYEES:
         u = User(
@@ -487,6 +514,82 @@ def create_contract_history(db, users: list, stichtag: date) -> None:
                              created_at=_berlin(stichtag - timedelta(days=3), 15, 30)))
         print(f"  ✓ {user.first_name}: Arbeitszeit-Blöcke ab {effective}")
     db.commit()
+
+
+# ── Aushilfe: Arbeitszeit ab dem ersten Arbeitstag (#578) ────────────────────
+
+def aushilfe_dates(stichtag: date, holiday_dates) -> dict:
+    """Erster Arbeitstag (Montag ``AUSHILFE_WEEKS_BEFORE`` Wochen vor dem
+    Stichtag), Datum der gespeicherten Änderung (Montag der Stichtag-Woche) und
+    die Mittwochs-Einsätze (die ersten Mittwoche ohne Feiertag davor)."""
+    monday = stichtag - timedelta(days=stichtag.weekday())
+    first = monday - timedelta(weeks=AUSHILFE_WEEKS_BEFORE)
+    # nie vor dem Datenbeginn (Feiertage sind erst ab dort geladen)
+    while first < data_start(stichtag):
+        first += timedelta(weeks=1)
+    wednesdays = []
+    d = first + timedelta(days=2)
+    while d < monday and len(wednesdays) < AUSHILFE_EXTRA_WEDNESDAYS:
+        if d not in holiday_dates:
+            wednesdays.append(d)
+        d += timedelta(weeks=1)
+    return {"first_work_day": first, "change_from": monday, "wednesdays": wednesdays}
+
+
+def create_aushilfe(db, stichtag: date, holiday_dates) -> User:
+    """Nina Krüger (ausgeblendet): Ausgangszeile 40 h/5 Tage ab dem ersten
+    Arbeitstag (wie sie die App beim ersten Speichern einfriert), dann die
+    Blöcke Mo + Di ab dem Montag der Stichtag-Woche. Zeiteinträge Mo/Di genau
+    in den Blöcken, dazu die Mittwochs-Einsätze 08:00–12:00. Der Dialog zeigt so
+    „Ab … übernehmen“ und danach zwei Einträge „Tag ohne Block“."""
+    dates = aushilfe_dates(stichtag, holiday_dates)
+    first, change_from = dates["first_work_day"], dates["change_from"]
+    emp = AUSHILFE
+    u = User(
+        tenant_id=TENANT_ID, username=emp["username"],
+        email=f"nina.krueger@{MAIL_DOMAIN}",
+        first_name=emp["first_name"], last_name=emp["last_name"],
+        password_hash=auth_service.hash_password(PASSWORD), role=UserRole.EMPLOYEE,
+        weekly_hours=emp["weekly_hours"], work_days_per_week=emp["work_days_per_week"],
+        vacation_days=emp["vacation_days"], calendar_color=emp["calendar_color"],
+        track_hours=True, is_night_worker=False, exempt_from_arbzg=False,
+        milog_working_time_account=False, is_active=True, is_hidden=True,
+        first_work_day=first, onboarding_completed_at=datetime.now(timezone.utc),
+    )
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    db.add(_snapshot_row(u, first, weekly_hours=emp["weekly_hours"], work_days=emp["work_days_per_week"],
+                         vacation_days=u.vacation_days, note=BASELINE_ROW_NOTE,
+                         created_at=_berlin(change_from, 9, 40)))
+    db.add(_snapshot_row(u, change_from, weekly_hours=None, work_days=None,
+                         vacation_days=u.vacation_days, blocks=AUSHILFE_BLOCKS,
+                         created_at=_berlin(change_from, 9, 40)))
+    _apply_blocks(u, AUSHILFE_BLOCKS)  # User-Zeile spiegelt die jüngste Zeile
+    db.commit()
+
+    grace = work_window_service.get_grace_minutes(db, TENANT_ID)
+    spans = []
+    d = first
+    while d < stichtag:
+        if d not in holiday_dates and d.weekday() in (0, 1):
+            spans += [(d, 8 * 60, 12 * 60), (d, 13 * 60, 17 * 60)]
+        d += timedelta(days=1)
+    spans += [(w, 8 * 60, 12 * 60) for w in dates["wednesdays"]]
+    for day, s_min, e_min in sorted(spans):
+        r = work_window_service.clamp(db, u, day, _minutes_to_time(s_min), _minutes_to_time(e_min),
+                                      grace, credit_override=False)
+        db.add(TimeEntry(
+            tenant_id=TENANT_ID, user_id=u.id, date=day,
+            start_time=r.eff_start, end_time=r.eff_end,
+            raw_start_time=r.raw_start, raw_end_time=r.raw_end,
+            uncredited_minutes=r.uncredited_minutes, clamp_grace_minutes=r.grace_minutes,
+            break_minutes=0, note="",
+        ))
+    db.commit()
+    print(f"  ✓ Nina Krüger (ausgeblendet): erster Arbeitstag {first}, Blöcke ab {change_from}, "
+          f"{len(spans)} Zeiteinträge")
+    return u
 
 
 # ── Einstellungen, Grund, verkürzter Tag ──────────────────────────────────────
@@ -1003,6 +1106,8 @@ def seed_all(db, stichtag: date) -> None:
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Handbuch-Demodaten relativ zu einem Stichtag")
     parser.add_argument("--stichtag", help="YYYY-MM-DD (Standard: Mittwoch der Woche vor 14 Tagen)")
+    parser.add_argument("--aushilfe", choices=("on", "off"),
+                        help="#578: nur die ausgeblendete Aushilfe anlegen (on) bzw. entfernen (off); braucht --stichtag")
     parser.add_argument("--print-stichtag", action="store_true",
                         help="nur den Stichtag berechnen und als STICHTAG=... ausgeben (schreibt nichts außer fehlenden Feiertagen)")
     args = parser.parse_args(argv)
@@ -1022,6 +1127,16 @@ def main(argv=None):
             stichtag = default_stichtag(today, around)
             ensure_holidays(db, data_start(stichtag), stichtag + timedelta(days=80))
 
+        if args.aushilfe:
+            if not args.stichtag:
+                parser.error("--aushilfe braucht --stichtag")
+            _purge_users(db, [AUSHILFE["username"]])
+            if args.aushilfe == "on":
+                holidays = get_holiday_dates(db, data_start(stichtag) - timedelta(days=7), stichtag)
+                create_aushilfe(db, stichtag, holidays)
+            else:
+                print("  ✓ Aushilfe entfernt")
+            return
         if args.print_stichtag:
             print(f"STICHTAG={stichtag}")
             return
@@ -1032,7 +1147,7 @@ def main(argv=None):
         seed_all(db, stichtag)
         print("\n" + "=" * 60)
         print("Zugangsdaten (alle Konten): " + PASSWORD)
-        print("  admin | maria | sarah | thomas | petra | julia")
+        print("  admin | maria | sarah | thomas | petra | julia  (nina: run.sh aushilfe on)")
         print("=" * 60)
     finally:
         db.close()

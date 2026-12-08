@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wegwerf-Instanz fuer Handbuch-Screenshots: run.sh up|seed|down|all
+# Wegwerf-Instanz fuer Handbuch-Screenshots: run.sh up|seed|down|all|aushilfe on|off
 # Projektname IMMER pzhandbuch (nie praxiszeit: Dev-Volumes!).
 set -euo pipefail
 
@@ -134,6 +134,24 @@ smoke_check() {
   echo "Smoke: Admin-Login und Einstellungs-PUT (16, dann 15) ok: HTTP 200"
 }
 
+# #578: ausgeblendete Aushilfe (Shots mit `fixture: 'aushilfe'`) an- bzw. ablegen.
+# capture.ts ruft das selbst: vor dem Lauf `off`, vor dem ersten Fixture-Shot `on`.
+cmd_aushilfe() {
+  local mode="${1:-}" day cid out
+  [[ "$mode" == on || "$mode" == off ]] || { echo "Aufruf: $0 aushilfe on|off" >&2; exit 2; }
+  day="$(sed -n 's/^STICHTAG=//p' "$STATE_FILE" 2>/dev/null)"
+  [ -n "$day" ] || { echo "Erst 'run.sh seed' ausfuehren" >&2; exit 1; }
+  cid="$(dc ps -q backend)"
+  [ -n "$cid" ] || { echo "Backend-Container laeuft nicht" >&2; exit 1; }
+  docker cp backend/create_handbuch_testdata.py "$cid:/app/create_handbuch_testdata.py"
+  if ! out="$(dc exec -T -e HANDBUCH_SEED=1 backend python create_handbuch_testdata.py --stichtag "$day" --aushilfe "$mode" </dev/null 2>&1)"; then
+    printf '%s\n' "$out" >&2
+    echo "Aushilfe $mode fehlgeschlagen" >&2
+    exit 1
+  fi
+  printf '%s\n' "$out" | tail -n 2
+}
+
 cmd_down() {
   if [ -f "$ENV_FILE" ]; then
     dc down -v --remove-orphans
@@ -147,9 +165,10 @@ case "${1:-}" in
   up) cmd_up ;;
   seed) cmd_seed ;;
   down) cmd_down ;;
+  aushilfe) cmd_aushilfe "${2:-}" ;;
   all)
     cmd_up
     cmd_seed
     ;;
-  *) echo "Aufruf: $0 up|seed|down|all" >&2; exit 2 ;;
+  *) echo "Aufruf: $0 up|seed|down|all|aushilfe on|off" >&2; exit 2 ;;
 esac

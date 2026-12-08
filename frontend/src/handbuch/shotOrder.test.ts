@@ -15,6 +15,16 @@ describe('orderShots (R36)', () => {
     expect(out.map((d) => d.id)).toEqual(['p1', 'p2', 'a', 's', 'b']);
   });
 
+  it('#578: shots with a fixture run last, even after audit-log shots', () => {
+    const fx: ShotDef = { ...shot('f', '/admin/users'), fixture: 'aushilfe' };
+    const out = orderShots([fx, shot('a', '/a'), shot('p', '/admin/audit-log')]);
+    expect(out.map((d) => d.id)).toEqual(['p', 'a', 'f']);
+    const real = orderShots(ALL_SHOTS);
+    const firstFixture = real.findIndex((d) => d.fixture);
+    expect(firstFixture).toBeGreaterThan(0);
+    expect(real.slice(firstFixture).every((d) => d.fixture)).toBe(true);
+  });
+
   it('keeps every shot exactly once', () => {
     const out = orderShots(ALL_SHOTS);
     expect(out).toHaveLength(ALL_SHOTS.length);

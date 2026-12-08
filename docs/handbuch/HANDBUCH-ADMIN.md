@@ -273,11 +273,14 @@ Liegt „Gültig ab“ in der Vergangenheit, rechnet PraxisZeit die erfassten Ze
 
 Der Dialog „Arbeitszeit \& Wochenstunden“ schlägt als „Gültig ab“ den heutigen Tag vor. Wird die vereinbarte Arbeitszeit einer neuen Person damit gespeichert, gilt vom ersten Arbeitstag bis gestern weiter der Vertrag vom Anlegen. So korrigieren Sie das in einem Schritt:
 
+![Dialog „Arbeitszeit & Wochenstunden“ einer Aushilfe: Hinweis, dass vom ersten Arbeitstag bis zur gespeicherten Änderung noch der Vertrag vom Anlegen gilt, mit dem Knopf „Ab … übernehmen“](img/pl-vertrag-ab-eintritt.webp)
+
 1. **Symptom:** Im Monatsjournal stimmt das Soll vor dem Änderungsdatum nicht – z. B. 8 h an allen fünf Werktagen, obwohl zwei Tage vereinbart sind. Die Person hat dadurch Minusstunden.
-2. Öffnen Sie `Arbeitszeit anpassen…`. Über „Ab diesem Datum gilt“ steht ein Hinweis, auch wenn die Änderung schon gespeichert ist, z. B. „Vom 01.10.2026 (erster Arbeitstag) bis zum 19.11.2026 gilt noch der Vertrag vom Anlegen (40 Std/Woche · 5 Tage/Woche). Soll die heutige Arbeitszeit schon ab dem ersten Arbeitstag gelten?“ Klicken Sie auf `Ab 01.10.2026 übernehmen`: „Gültig ab“ springt auf den ersten Arbeitstag, das Formular zeigt die heute gültige Arbeitszeit, und die Auswirkung wird neu berechnet.
-3. **Vorschau lesen:** Hat die Person an Tagen gestempelt, die nach dem neuen Vertrag keine Arbeitstage sind (z. B. als Aushilfe), stehen diese Einträge unter **Einträge, die Zeit verlieren** mit dem Kennzeichen „Tag ohne Block“. Sie sind vorausgewählt. Lassen Sie den Haken bei jedem Eintrag, an dem tatsächlich gearbeitet wurde; `Alle auswählen` und `Keine` setzen bzw. entfernen alle Haken.
-4. Setzen Sie den Haken `Ich habe die Auswirkungen geprüft und möchte speichern` und klicken Sie auf `Speichern und 2 Einträge anerkennen`. Der Dialog fragt nicht nach einem Grund, wenn kein Eintrag mehr Zeit verliert, das Überstundenkonto nicht sinkt und der Urlaubsanspruch nicht sinkt. Wurde mit der Änderung auch der Urlaubsanspruch herabgesetzt (z. B. von 30 auf 12 Tage, weil 2 statt 5 Tage je Woche vereinbart sind), sinkt er jetzt schon ab dem ersten Arbeitstag. Dann fragt der Dialog nach Grund und Begründung: Wählen Sie „Rückwirkend ab … mit Neuberechnung“ und als Grund in der Regel „Arbeitszeit war falsch hinterlegt (Fehlerkorrektur)“.
-5. **Ergebnis prüfen:** Im Monatsjournal steht vor dem Änderungsdatum jetzt das richtige Soll; die anerkannten Einträge tragen das Kennzeichen „anerkannt“ und zählen mit der ganzen gestempelten Zeit.
+2. Öffnen Sie `Arbeitszeit anpassen…`. Über „Ab diesem Datum gilt“ steht ein Hinweis, auch wenn die Änderung schon gespeichert ist, z. B. „Vom 01.10.2026 (erster Arbeitstag) bis zum 19.11.2026 gilt noch der Vertrag vom Anlegen (40,0 Std/Woche · 5 Tage/Woche). Soll die heutige Arbeitszeit schon ab dem ersten Arbeitstag gelten?“
+3. Klicken Sie auf `Ab 01.10.2026 übernehmen`: „Gültig ab“ springt auf den ersten Arbeitstag, das Formular zeigt die heute gültige Arbeitszeit, und die Auswirkung wird neu berechnet.
+4. **Vorschau lesen:** Hat die Person an Tagen gestempelt, die nach dem neuen Vertrag keine Arbeitstage sind (z. B. als Aushilfe), stehen diese Einträge unter **Einträge, die Zeit verlieren** mit dem Kennzeichen „Tag ohne Block“. Sie sind vorausgewählt. Lassen Sie den Haken bei jedem Eintrag, an dem tatsächlich gearbeitet wurde; `Alle auswählen` und `Keine` setzen bzw. entfernen alle Haken (siehe [Einträge, die Zeit verlieren](#zeit-verlieren)).
+5. Setzen Sie den Haken `Ich habe die Auswirkungen geprüft und möchte speichern` und klicken Sie auf `Speichern und 2 Einträge anerkennen`. Der Dialog fragt nicht nach einem Grund, wenn kein Eintrag mehr Zeit verliert, das Überstundenkonto nicht sinkt und der Urlaubsanspruch nicht sinkt. Wurde mit der Änderung auch der Urlaubsanspruch herabgesetzt (z. B. von 30 auf 12 Tage, weil 2 statt 5 Tage je Woche vereinbart sind), sinkt er jetzt schon ab dem ersten Arbeitstag. Dann fragt der Dialog nach Grund und Begründung: Wählen Sie „Rückwirkend ab … mit Neuberechnung“ und als Grund in der Regel „Arbeitszeit war falsch hinterlegt (Fehlerkorrektur)“.
+6. **Ergebnis prüfen:** Im Monatsjournal steht vor dem Änderungsdatum jetzt das richtige Soll; die anerkannten Einträge tragen das Kennzeichen „anerkannt“ und zählen mit der ganzen gestempelten Zeit.
 
 > **Gut zu wissen:** **Rechenbeispiel:** Vereinbart sind 2 Tage à 8 h (Montag und Dienstag). Im Oktober hat die Person zusätzlich an zwei Mittwochen je 4 h als Aushilfe gearbeitet. Ab dem ersten Arbeitstag sind die Mittwoche keine Arbeitstage mehr: Ohne Anerkennen werden die beiden Einträge mit **0 h** angerechnet, mit Anerkennen zählen sie voll, zusammen **+8 h** auf dem Überstundenkonto.
 
@@ -294,8 +297,19 @@ Ist „Gültig ab“ rückwirkend oder betrifft die Änderung schon Erfasstes, s
 2. **Zeiteinträge:** wie viele neu berechnet werden, je Monat mit der angerechneten Zeit vorher → nachher; übersprungene mit Grund. Danach die Zahl der Abwesenheiten, deren Stunden umgestellt werden. Offene Einträge vergangener Tage (vergessenes Ausstempeln) schließt PraxisZeit vorher automatisch und rechnet sie danach regulär neu; beim Überstundenkonto zählen sie in der Tabelle schon unter „bisher“.
 3. **Tabelle** mit den Spalten bisher, neu und Δ: **Überstunden** und **Urlaub verbraucht** (bei geändertem Anspruch auch **Urlaubsanspruch**) mit allen drei Werten; für **Soll im Zeitraum** und **Angerechnet** steht nur die Differenz Δ.
 4. `Einzelheiten` listet jeden Eintrag mit seinen Zeiten vorher → nachher.
-5. **Einträge, die Zeit verlieren:** Verliert ein Eintrag angerechnete Zeit, steht er mit Haken in dieser Liste, z. B. „Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h“. Gewählte Einträge werden beim Speichern anerkannt und verlieren nichts; die Auswirkung zeigt den Stand mit Anerkennen. Vorausgewählt sind Einträge an einem „Tag ohne Block“ und an Tagen, die bisher gar nicht gekappt wurden – nicht dagegen Einträge, die nur am Rand eines bestehenden Blocks gekappt werden. Ein automatisch geschlossener Eintrag lässt sich hier nicht wählen. Bleiben nicht gewählte Verluste, gilt für sie die Verkürzung wie bisher; wählen Sie dort „Ab heute … wirksam“, wird nichts anerkannt („Gilt nur mit dem eingegebenen Datum.“). Mit Auswahl heißt der Knopf z. B. `Speichern und 2 Einträge anerkennen`. **Misch-Tag:** Hat die Person an einem Tag gestempelt und dort zugleich eine Abwesenheit (z. B. krank ab mittags), kann die Gutschrift der Abwesenheit stärker sinken als das Tagessoll. Der Eintrag dieses Tages trägt dann das Kennzeichen „Misch-Tag“, und unter der Liste steht z. B. „Mo 05.10.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.“ Bleibt der Eintrag abgewählt, nennt der Kasten zur Verkürzung den Tag. Steht kein Eintrag dieses Tages in der Liste, lässt sich die Senkung nicht durch Anerkennen vermeiden.
+5. **Einträge, die Zeit verlieren:** Verliert ein Eintrag angerechnete Zeit, steht er in einer eigenen Liste mit Haken zum Anerkennen, siehe [Einträge, die Zeit verlieren](#zeit-verlieren).
 6. Setzen Sie den Haken `Ich habe die Auswirkungen geprüft und möchte speichern` und klicken Sie auf `Speichern`. PraxisZeit meldet danach, wie viele Einträge neu berechnet wurden.
+
+<a id="zeit-verlieren"></a>
+### Einträge, die Zeit verlieren: Was bedeuten die Haken?
+
+Verliert ein Eintrag durch eine Arbeitszeit-Änderung angerechnete Zeit, steht er im Dialog „Arbeitszeit \& Wochenstunden“ über der Verkürzungswahl in der Liste **Einträge, die Zeit verlieren**. Gewählte Einträge werden beim Speichern anerkannt und verlieren nichts; die Auswirkung zeigt den Stand mit Anerkennen.
+
+![Liste „Einträge, die Zeit verlieren“ im Arbeitszeit-Dialog: zwei Mittwochs-Einträge der Aushilfe mit dem Kennzeichen „Tag ohne Block“, beide zum Anerkennen ausgewählt](img/pl-zeit-verlieren.webp)
+
+1. Jede Zeile nennt Tag, Stempel und die angerechnete Zeit vorher → nachher, z. B. „Mi 07.10. · gestempelt 07:50–12:05 · bisher 4:15 h → neu 0:00 h“; an Tagen ohne vereinbarten Block mit dem Kennzeichen „Tag ohne Block“.
+2. `Alle auswählen` und `Keine` setzen bzw. entfernen alle Haken. Mit Auswahl heißt der Knopf z. B. `Speichern und 2 Einträge anerkennen`.
+3. Vorausgewählt sind Einträge an einem „Tag ohne Block“ und an Tagen, die bisher gar nicht gekappt wurden – nicht dagegen Einträge, die nur am Rand eines bestehenden Blocks gekappt werden. Ein automatisch geschlossener Eintrag lässt sich hier nicht wählen. Bleiben nicht gewählte Verluste, gilt für sie die Verkürzung wie bisher; wählen Sie dort „Ab heute … wirksam“, wird nichts anerkannt („Gilt nur mit dem eingegebenen Datum.“). **Misch-Tag:** Hat die Person an einem Tag gestempelt und dort zugleich eine Abwesenheit (z. B. krank ab mittags), kann die Gutschrift der Abwesenheit stärker sinken als das Tagessoll. Der Eintrag dieses Tages trägt dann das Kennzeichen „Misch-Tag“, und unter der Liste steht z. B. „Mo 05.10.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.“ Bleibt der Eintrag abgewählt, nennt der Kasten zur Verkürzung den Tag. Steht kein Eintrag dieses Tages in der Liste, lässt sich die Senkung nicht durch Anerkennen vermeiden.
 
 > **Achtung:** **Falsche Stempelzeiten bitte am Zeiteintrag korrigieren, nicht über die Arbeitszeit.** Eine rückwirkende Arbeitszeit-Änderung berichtigt nur eine falsch hinterlegte Arbeitszeit. Bei „Sonstiges“ warnt der Dialog zusätzlich: Eine einseitige rückwirkende Kürzung deckt das Direktionsrecht nicht (§ 106 GewO); geleistete Arbeit bleibt zu vergüten.
 
@@ -314,8 +328,19 @@ Nicht angerechnete Zeit steht als Zusatzzeile unter der Uhrzeit – im Monatsjou
 
 1. Die Zusatzzeile nennt Stempel, angerechnete Zeit und den nicht angerechneten Teil, z. B. „gestempelt 08:00–16:00 · angerechnet 5:30 h · 2:30 h zwischen den Blöcken nicht angerechnet“.
 2. Wurde in dieser Zeit tatsächlich gearbeitet, klicken Sie auf `Anerkennen` und bestätigen. Dann wird die gesamte gestempelte Zeit angerechnet – dauerhaft, auch bei späteren Neuberechnungen. Der Vorgang wird protokolliert.
-3. **Mehrere auf einmal im Monatsjournal:** Setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen** – oder klicken Sie auf `Alle nicht angerechneten auswählen`. Der Knopf zählt mit, z. B. `Ausgewählte anerkennen (2)`. Nach dem Klick fragt PraxisZeit nach: „2 Einträge werden mit der ganzen gestempelten Zeit angerechnet (zusätzlich 3:00 h). Anerkennen lässt sich nicht zurücknehmen. Der Vorgang wird protokolliert.“ PraxisZeit erkennt dann alle gewählten Einträge an oder keinen: Scheitert einer, nennt die Meldung den Tag, und nichts wird gespeichert. Offene und automatisch geschlossene Einträge haben kein Häkchen.
+3. **Mehrere auf einmal:** siehe [Mehrere Einträge auf einmal anerkennen](#mehrere-anerkennen).
 4. **Im Dialog beim Speichern:** Verlieren Einträge durch eine Arbeitszeit-Änderung Zeit, erkennen Sie sie direkt im Dialog „Arbeitszeit \& Wochenstunden“ mit an – über die Liste **Einträge, die Zeit verlieren**, siehe [Was zeigt mir die Auswirkung vor dem Speichern?](#auswirkung-pruefen) und [Arbeitszeit ab dem ersten Arbeitstag](#vertrag-ab-eintritt).
+
+<a id="mehrere-anerkennen"></a>
+### Wie erkenne ich mehrere Einträge auf einmal an?
+
+Im Monatsjournal einer Person (Buch-Symbol in der Benutzerliste) setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen**.
+
+![Monatsjournal von Sarah Klein: Knöpfe „Alle nicht angerechneten auswählen“ und „Ausgewählte anerkennen (2)“ über der Tabelle](img/pl-sammel-anerkennen.webp)
+
+1. Oder klicken Sie auf `Alle nicht angerechneten auswählen`: Das wählt alle Einträge des Monats mit nicht angerechneter Zeit.
+2. Der Knopf zählt mit, z. B. `Ausgewählte anerkennen (2)`. Nach dem Klick fragt PraxisZeit nach: „2 Einträge werden mit der ganzen gestempelten Zeit angerechnet (zusätzlich 3:00 h). Anerkennen lässt sich nicht zurücknehmen. Der Vorgang wird protokolliert.“
+3. PraxisZeit erkennt dann alle gewählten Einträge an oder keinen: Scheitert einer, nennt die Meldung den Tag, und nichts wird gespeichert. Offene und automatisch geschlossene Einträge haben kein Häkchen.
 
 > **Achtung:** **Anerkennen lässt sich nicht zurücknehmen.** Wurde nur ein Teil der Zeit gearbeitet, teilen oder korrigieren Sie den Eintrag besser. Ein offener Eintrag lässt sich erst nach dem Ausstempeln anerkennen, ein automatisch geschlossener erst, wenn das tatsächliche Ende eingetragen ist. Nichtanrechnung ersetzt keine Vergütungsentscheidung: angeordnete, gebilligte oder geduldete Arbeit ist zu vergüten.
 
@@ -1029,6 +1054,8 @@ Klicken Sie in der Navigation auf `Fehler-Monitoring`. Die Seite zeigt technisch
 ### Problem melden: Wie schicke ich einen Fehler an die Entwickler?
 
 Fehler und Vorschläge melden Sie über `Hilfe` → `Fehler melden / Feedback`. Es öffnet sich das Fenster **Problem melden** mit den Arten **Fehler** und **Feedback**, wie im [Mitarbeiter-Handbuch](HANDBUCH-MITARBEITER.md#problem-melden) beschrieben. Als Admin haben Sie zwei weitere Wege und können einen bereinigten Protokollauszug mitschicken.
+
+![Unterer Teil des Fensters „Problem melden“ für die Praxisleitung: das voreingestellte Häkchen „Protokollauszug anhängen (bereinigt)“, der Hinweis ohne Namen und Notizen und der Knopf „Vorschau“](img/pl-problem-melden.webp)
 
 1. **Aus der Fehlermeldung:** Scheitert eine Aktion mit einem Serverfehler, trägt die rote Meldung den Knopf `An Entwickler schicken`. Er öffnet **Problem melden** mit Titel und Fehlerdaten schon ausgefüllt.
 2. **Aus dem Fehler-Monitoring:** Jede Karte hat das Symbol **An Entwickler schicken** (Papierflieger). Es meldet genau diesen Fehler.
