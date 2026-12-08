@@ -1304,3 +1304,16 @@ describe('<MonthlyJournal /> Sammel-Anerkennen (Plan 2026-11-21 Task 10)', () =>
     expect(screen.queryByRole('button', { name: /Alle nicht angerechneten auswählen/ })).toBeNull();
   });
 });
+
+describe('MonthlyJournal Download-Knöpfe (#596)', () => {
+  it('zeigt sie nur in der Mitarbeitenden-Ansicht', async () => {
+    getMock.mockResolvedValue({ data: validJournal });
+    const { unmount } = render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    expect(await screen.findByRole('button', { name: 'Monatsübersicht als PDF herunterladen' })).toBeInTheDocument();
+    unmount();
+    render(<MonthlyJournal userId="u1" isAdminView={true} />);
+    await waitFor(() => expect(getMock).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: 'Monatsübersicht als PDF herunterladen' })).toBeNull();
+  });
+});

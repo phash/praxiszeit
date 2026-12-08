@@ -12,6 +12,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useConfirm } from '../hooks/useConfirm';
 import ConfirmDialog from './ConfirmDialog';
 import MonthSelector from './MonthSelector';
+import MyMonthExportButtons from './MyMonthExportButtons';
 import LoadingSpinner from './LoadingSpinner';
 import { RawStampNote } from './RawStampNote';
 import CreditOverrideButton from './CreditOverrideButton';
@@ -942,6 +943,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
             cancelEdit();
           }}
         />
+        {!isAdminView && <MyMonthExportButtons month={selectedMonth} />}
         {/* Task 10: Sammel-Anerkennen — nur, wenn der Monat anerkennbare Einträge hat.
             Der Knopf steht bei (0) gesperrt da, damit die Leiste nicht springt. */}
         {isAdminView && recognizableEntries.length > 0 && (
