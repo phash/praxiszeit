@@ -1,14 +1,21 @@
 # backend/app/routers/journal.py
 """Journal-Router: Monatsjournal für Admin und Mitarbeiter."""
 import logging
+import re
+from typing import Literal
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 
 from app.database import get_db
 from app.models import User, TimeEntryAuditLog
 from app.middleware.auth import get_current_user, require_admin
-from app.services import journal_service
+from app.core.limiter import limiter
+from app.services import journal_service, export_service, ods_export_service
+from app.services.date_filters import parse_year_month
 from app.services.timezone_service import now_local
 from app.schemas.journal import JournalResponse
 
@@ -112,4 +119,79 @@ def get_my_journal(
     impersonating = bool(getattr(request.state, "is_impersonating", False))
     return journal_service.get_journal(
         db, current_user, year, month, include_health_data=not impersonating,
+    )
+
+
+# #596: Media-Types wie die Admin-Exporte in ``routers/reports.py``.
+_EXPORT_MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "ods": "application/vnd.oasis.opendocument.spreadsheet",
+}
+_UMLAUTS = str.maketrans({
+    "ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss",
+})
+
+
+def _safe_filename_part(name: str) -> str:
+    """#596: Nachname für den Dateinamen — nur ``[A-Za-z0-9_-]``.
+
+    Umlaute werden umschrieben (ä→ae, ö→oe, ü→ue, ß→ss), jedes andere Zeichen
+    wird ``_``; ein leerer Name ergibt ``Mitarbeiter``.
+    """
+    part = re.sub(r"[^A-Za-z0-9_-]", "_", (name or "").translate(_UMLAUTS))
+    return part or "Mitarbeiter"
+
+
+@router.get("/journal/me/export")
+@limiter.limit("20/minute")
+def export_my_month(
+    request: Request,
+    month: str = Query(..., description="Monat im Format YYYY-MM"),
+    format: Literal["pdf", "xlsx", "ods"] = Query(..., description="Dateiformat"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """#596: eigene Monatsübersicht als PDF/Excel/ODS herunterladen.
+
+    Dieselben Exporter wie der Admin-Monatsreport, aber nur mit der
+    angemeldeten Person (``only_user``) und im eigenen Mandanten (F-026) — es
+    gibt bewusst keinen Parameter für eine fremde Person. Ein Monat außerhalb
+    des Beschäftigungsfensters liefert trotzdem eine Datei (Blatt mit Nullen),
+    wie der Admin-Export für eine aktive Person. Rechtsbeleg: voller Monat,
+    kein Saldo-Stichtag.
+    """
+    try:
+        year, month_num = parse_year_month(month)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Ungültiges Monatsformat (YYYY-MM erwartet)")
+
+    # Art. 9 DSGVO (Security-Review 2026-10-26, wie ``GET /journal/me``): die
+    # eigenen Gesundheitsdaten stehen im Klartext; unter Impersonation (#370)
+    # liest ein Admin → maskiert. Kein ``_audit_health_export``: das
+    # Leseprotokoll gilt dem Zugriff der Verwaltung auf FREMDE Daten, hier lädt
+    # die Person ihre eigenen herunter (unter Impersonation ist ohnehin maskiert).
+    impersonating = bool(getattr(request.state, "is_impersonating", False))
+    include_health_data = not impersonating
+
+    if format == "pdf":
+        generate = export_service.generate_monthly_report_pdf
+    elif format == "ods":
+        generate = ods_export_service.generate_monthly_report
+    else:
+        generate = export_service.generate_monthly_report
+    file_obj = generate(
+        db, year, month_num, include_health_data,
+        tenant_id=current_user.tenant_id, only_user=current_user,
+    )
+
+    filename = (
+        f"PraxisZeit_Monat_{year}-{month_num:02d}_"
+        f"{_safe_filename_part(current_user.last_name)}.{format}"
+    )
+    db.close()  # F-053: Verbindung vor dem Streamen freigeben
+    return StreamingResponse(
+        file_obj,
+        media_type=_EXPORT_MEDIA_TYPES[format],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"; filename*=UTF-8\'\'{quote(filename)}'},
     )
