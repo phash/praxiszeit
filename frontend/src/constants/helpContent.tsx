@@ -48,7 +48,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Tabs</h3>
           <ul className="space-y-1 text-sm text-gray-600">
             <li><span className="font-medium">Einträge</span> – Monatliche Zeittabelle, neue Einträge</li>
-            <li><span className="font-medium">Journal</span> – Tagesübersicht des Monats</li>
+            <li><span className="font-medium">Journal</span> – Tagesübersicht des Monats; „Herunterladen:“ PDF, Excel oder ODS speichert den Monat als Datei</li>
             <li><span className="font-medium">Anträge</span> – Korrekturanträge stellen &amp; verfolgen</li>
           </ul>
         </section>
@@ -445,7 +445,7 @@ export const getFallbackHelp = (): HelpEntry => ({
       </section>
       <section>
         <h3 className="font-semibold text-gray-800 mb-2">Journal</h3>
-        <p className="text-sm text-gray-600">Zeiterfassung → Tab „Journal" – Monatsübersicht mit allen Tagen.</p>
+        <p className="text-sm text-gray-600">Zeiterfassung → Tab „Journal" – Monatsübersicht mit allen Tagen; über „Herunterladen:“ als PDF, Excel oder ODS.</p>
       </section>
       <section>
         <h3 className="font-semibold text-gray-800 mb-2">Weiteres</h3>

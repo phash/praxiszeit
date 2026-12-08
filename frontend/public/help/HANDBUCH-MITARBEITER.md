@@ -202,11 +202,12 @@ Hat Ihre Praxis **Arbeitszeit-Blöcke** für Sie hinterlegt, wird nur die Zeit i
 
 Das Journal zeigt jeden Tag des Monats – Arbeitstage, Wochenenden, Feiertage und Abwesenheiten.
 
-![Journal in der Zeiterfassung: jeder Tag des Monats mit Art, Von–Bis, Pause, Ist, Soll und Saldo, Urlaubstage blau](/help/img/ma-journal.webp)
+![Journal in der Zeiterfassung: jeder Tag des Monats mit Art, Von–Bis, Pause, Ist, Soll und Saldo, Urlaubstage blau; oben die Knöpfe zum Herunterladen als PDF, Excel oder ODS](/help/img/ma-journal.webp)
 
 1. Klicken Sie in der Zeiterfassung auf den Tab `Journal`.
 2. Je Tag stehen Art, Von–Bis, Pause, Ist und Soll; **Saldo** ist die Differenz des Tages.
 3. Mit den Pfeilen neben dem Monatsnamen blättern Sie zwischen den Monaten.
+4. Neben **Herunterladen:** laden Sie den angezeigten Monat als `PDF`, `Excel` oder `ODS` herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann ohne Stunden in den Tageszeilen).
 
 <a id="urlaub-und-abwesenheit"></a>
 ## Urlaub & Abwesenheit: Kalender, Antrag, Halbtag

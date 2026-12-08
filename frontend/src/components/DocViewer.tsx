@@ -64,6 +64,7 @@ export function CheatsheetMitarbeiter() {
             </ol>
             <p className="text-sm text-gray-500 mt-1">Mobil: <strong>+</strong>-Button oben rechts auf der Seite</p>
             <p className="text-sm text-gray-500 mt-1"><strong>Vergangener Tag</strong> (z. B. Stempeln vergessen): Button <strong>Antrag</strong> (links neben <strong>+ Neuer Eintrag</strong>) oder im Journal <strong>+</strong> in der Zeile des Tages → Änderungsantrag mit Begründung.</p>
+            <p className="text-sm text-gray-500 mt-1"><strong>Monatsübersicht herunterladen:</strong> Tab <strong>Journal</strong> → neben „Herunterladen:“ <strong>PDF</strong>, <strong>Excel</strong> oder <strong>ODS</strong> (voller Monat, wie der Export der Praxisleitung).</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700 mb-1">Pflichtpausen (§4 ArbZG)</p>

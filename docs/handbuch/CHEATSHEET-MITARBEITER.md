@@ -49,6 +49,9 @@ Mobil: **+**-Button oben rechts auf der Zeiterfassungsseite
 
 **Vergangener Tag** (z. B. Stempeln vergessen): Button **Antrag** (links neben **+ Neuer Eintrag**) oder im Journal **+** in der Zeile des Tages → Änderungsantrag mit Begründung. Ein anderes Datum unter **+ Neuer Eintrag** lehnt PraxisZeit ab: *„Einträge für vergangene Tage können nur per Änderungsantrag erstellt werden"*.
 
+### Monatsübersicht herunterladen
+**Zeiterfassung** → Tab **Journal** → neben **Herunterladen:** **PDF**, **Excel** oder **ODS** – der angezeigte Monat (voller Monat, gleiches Monatsblatt wie im Export der Praxisleitung; auch für Monate ohne Einträge)
+
 ### Eintrag bearbeiten / löschen
 Aktionsspalte in der Einträge-Tabelle:
 - **Bearbeiten** – nur heutige Einträge (ältere → **Änderungsantrag**, s. u.)
