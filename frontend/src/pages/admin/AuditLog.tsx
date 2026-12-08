@@ -85,6 +85,7 @@ const actionLabels: Record<string, string> = {
   user_field_change: 'Benutzerangabe geändert',
   audit_rows_purged: 'Protokollzeilen entfernt',
   audit_chain_reanchored: 'Kettenende neu gesetzt',
+  audit_legacy_key_accepted: 'Altzeilen anerkannt (Schlüsselwechsel)',
 };
 
 const actionColors: Record<string, string> = {
@@ -111,6 +112,7 @@ const actionColors: Record<string, string> = {
   user_field_change: 'bg-blue-100 text-blue-800',
   audit_rows_purged: 'bg-red-100 text-red-800',
   audit_chain_reanchored: 'bg-red-100 text-red-800',
+  audit_legacy_key_accepted: 'bg-red-100 text-red-800',
 };
 
 export default function AuditLog() {
