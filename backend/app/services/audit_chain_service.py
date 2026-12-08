@@ -38,7 +38,9 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core import audit_integrity
 from app.models import SecurityEvent, SystemSetting, Tenant, TimeEntryAuditLog
-from app.models.security_event import EVENT_AUDIT_CHAIN_REANCHORED, EVENT_AUDIT_INTEGRITY_FAILED  # noqa: F401
+from app.models.security_event import (  # noqa: F401
+    EVENT_AUDIT_CHAIN_REANCHORED, EVENT_AUDIT_INTEGRITY_FAILED, EVENT_AUDIT_LEGACY_KEY_ACCEPTED,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -832,6 +834,69 @@ def reanchor_chain(db: Session, tenant_id, *, changed_by, reason: str) -> dict:
     db.add(SecurityEvent(
         tenant_id=tenant_id, event=EVENT_AUDIT_CHAIN_REANCHORED,
         actor=f"user:{changed_by}", detail=f"Kettenende {problem} — neu gesetzt auf Glied {top_seq}",
+    ))
+    db.commit()
+    return check_tenant(db, tenant_id, actor=f"user:{changed_by}", record_failure=True)
+
+
+def legacy_key_candidates(db: Session, tenant_id) -> list[TimeEntryAuditLog]:
+    """#595: v2-Altzeilen, die nach einem Schluesselwechsel anerkannt werden
+    koennen — anerkennbar (``_legacy_key_eligible``), Pruefsumme passt nicht
+    (``verify_row``) und ihr AKTUELLER Fingerabdruck ist noch nicht anerkannt.
+    Eine frueher anerkannte, seitdem veraenderte Zeile (z. B. Notiz beim
+    Anonymisieren ersetzt) ist wieder Kandidat: anerkannt war ein anderer
+    Inhalt. Nach ``created_at`` sortiert (nur lesend)."""
+    legacy_cutoff = read_legacy_cutoff(db, tenant_id)
+    if legacy_cutoff is None:
+        return []
+    accepted = _accepted_fingerprints(db, tenant_id)
+    rows = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == tenant_id,  # F-026
+        TimeEntryAuditLog.hash_version.is_(None),
+        TimeEntryAuditLog.row_hash.isnot(None),
+    ).order_by(TimeEntryAuditLog.created_at, TimeEntryAuditLog.id).all()
+    return [
+        row for row in rows
+        if _legacy_key_eligible(row, legacy_cutoff)
+        and not audit_integrity.verify_row(row)
+        and audit_integrity.v2_fingerprint(row) not in accepted.get(str(row.id), ())
+    ]
+
+
+def accept_legacy_key_rows(db: Session, tenant_id, *, changed_by, reason: str) -> dict:
+    """#595: erkennt v2-Altzeilen bewusst an, deren Pruefsumme unter einem
+    anderen ``SECRET_KEY`` berechnet wurde (Serverumzug/Neuinstallation;
+    Verwaltung, nach Klaerung). Hinterlaesst eine gehashte, sofort versiegelte
+    Vermerk-Zeile mit Grund und je Zeile ``id sha256`` ihres Fingerabdrucks
+    (``key_change_note``) und einen ``security_events``-Vorgang. Die Pruefung
+    zaehlt die Zeilen danach als ``legacy_key_changed`` — nur solange der Inhalt
+    dem anerkannten Fingerabdruck entspricht. Kandidaten werden erst UNTER der
+    Kettensperre ermittelt (zwei parallele Anerkennungen ergeben nicht zwei
+    Vermerke ueber dieselben Zeilen). Wirft ``ValueError`` ohne Kandidaten.
+    Committet."""
+    _lock_chain(db, tenant_id)
+    db.flush()
+    rows = legacy_key_candidates(db, tenant_id)
+    if not rows:
+        raise ValueError("Es gibt keine Altzeilen, die anerkannt werden können.")
+    pairs = [(str(row.id), audit_integrity.v2_fingerprint(row)) for row in rows]
+    old_note, new_note = key_change_note(pairs, reason)
+    db.add(TimeEntryAuditLog(
+        time_entry_id=None,
+        user_id=changed_by,
+        changed_by=changed_by,
+        action=KEY_CHANGE_ACTION,
+        source=KEY_CHANGE_SOURCE,
+        old_note=old_note,
+        new_note=new_note,
+        tenant_id=tenant_id,
+    ))
+    db.flush()
+    seal_chain(db, tenant_id)
+    db.add(SecurityEvent(
+        tenant_id=tenant_id, event=EVENT_AUDIT_LEGACY_KEY_ACCEPTED,
+        actor=f"user:{changed_by}",
+        detail=f"{len(rows)} Altzeile(n) nach Schlüsselwechsel anerkannt",
     ))
     db.commit()
     return check_tenant(db, tenant_id, actor=f"user:{changed_by}", record_failure=True)

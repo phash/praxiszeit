@@ -65,8 +65,8 @@ def _seal(db):
     db.commit()
 
 
-def _entry(db, user):
-    e = TimeEntry(tenant_id=T, user_id=user.id, date=date(2026, 1, 6),
+def _entry(db, user, day=date(2026, 1, 6)):
+    e = TimeEntry(tenant_id=T, user_id=user.id, date=day,
                   start_time=time(8, 0), end_time=time(17, 0), break_minutes=30)
     db.add(e)
     db.commit()
@@ -300,3 +300,173 @@ def test_last_check_stores_key_change_fields(db, test_user, test_admin, monkeypa
     last = audit_chain_service.read_last_check(db, T)
     assert last["key_change_suspected"] is True
     assert last["legacy_key_changed"] == 0
+
+
+# ── Task 2: Anerkennen (Service + API) ──────────────────────────────────────
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.database import get_db  # noqa: E402
+from app.middleware.auth import get_current_user, require_admin  # noqa: E402
+from app.models import SecurityEvent  # noqa: E402
+
+ADMIN_PW = "adminpassword123"
+GOOD_REASON = "Serverumzug auf neue Hardware im Dezember"
+
+
+@pytest.fixture
+def admin_client(db, test_admin):
+    from tests.test_endpoints import test_app
+
+    def _override_db():
+        yield db
+    test_app.dependency_overrides[get_db] = _override_db
+    test_app.dependency_overrides[get_current_user] = lambda: test_admin
+    test_app.dependency_overrides[require_admin] = lambda: test_admin
+    yield TestClient(test_app)
+    test_app.dependency_overrides.clear()
+
+
+def _customer_case(db, user, admin, monkeypatch, *, n=2, cutoff=CUTOFF):
+    """Kundenfall: ``n`` v2-Altzeilen unter einem fremden Schluessel, Kette und
+    Grenze stimmen."""
+    rows = []
+    for i in range(n):
+        row = _audit(db, user, admin, time_entry_id=_entry(db, user, date(2026, 1, 6 + i)).id)
+        _foreign_key_v2(db, row, monkeypatch)
+        rows.append(row)
+    if cutoff is not None:
+        _set_legacy_cutoff(db, cutoff)
+    _seal(db)
+    return rows
+
+
+def _accept(client, *, reason=GOOD_REASON, password=ADMIN_PW):
+    body = {"reason": reason}
+    if password is not None:
+        body["current_password"] = password
+    return client.post("/api/admin/audit/accept-legacy-key", json=body)
+
+
+def _markers(db):
+    return db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.tenant_id == T, TimeEntryAuditLog.action == KEY_CHANGE_ACTION,
+    ).all()
+
+
+def test_candidates_endpoint_counts_rows(admin_client, db, test_user, test_admin, monkeypatch):
+    _customer_case(db, test_user, test_admin, monkeypatch)
+    r = admin_client.get("/api/admin/audit/legacy-key-candidates")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 2
+    assert body["oldest"] and body["newest"]
+
+
+def test_candidates_endpoint_empty(admin_client, db):
+    r = admin_client.get("/api/admin/audit/legacy-key-candidates")
+    assert r.status_code == 200
+    assert r.json() == {"count": 0, "oldest": None, "newest": None}
+
+
+def test_accept_requires_password_and_reason(admin_client, db, test_user, test_admin, monkeypatch):
+    _customer_case(db, test_user, test_admin, monkeypatch)
+    assert _accept(admin_client, password=None).status_code == 422
+    assert _accept(admin_client, password="falschesPasswort1").status_code == 400
+    assert _accept(admin_client, reason="kurz").status_code == 422
+    assert _markers(db) == []
+
+
+def test_accept_documents_and_clears_finding(admin_client, db, test_user, test_admin, monkeypatch):
+    rows = _customer_case(db, test_user, test_admin, monkeypatch)
+    r = _accept(admin_client)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["intact"]
+    assert body["legacy_key_changed"] == 2
+    assert sorted(body["legacy_key_changed_ids"]) == sorted(str(x.id) for x in rows)
+    assert body["last_check"]["intact"]
+    assert "current_password" not in r.text
+
+    markers = _markers(db)
+    assert len(markers) == 1
+    marker = markers[0]
+    assert marker.chain_seq is not None
+    assert marker.time_entry_id is None
+    assert marker.user_id == test_admin.id and marker.changed_by == test_admin.id
+    assert marker.source == KEY_CHANGE_SOURCE
+    assert audit_integrity.verify_row(marker)
+    assert GOOD_REASON in marker.new_note
+    assert set(parse_key_change_note(marker.new_note)) == {str(x.id) for x in rows}
+
+    events = db.query(SecurityEvent).filter(
+        SecurityEvent.tenant_id == T, SecurityEvent.event == "audit_legacy_key_accepted",
+    ).all()
+    assert len(events) == 1
+    assert events[0].actor == f"user:{test_admin.id}"
+    assert "2 Altzeile(n)" in events[0].detail
+
+    again = _accept(admin_client)
+    assert again.status_code == 400
+    assert again.json()["detail"] == "Es gibt keine Altzeilen, die anerkannt werden können."
+
+    with pytest.raises(audit_chain_service.ProtectedAuditRows):
+        audit_chain_service.delete_rows(
+            db, [marker], tenant_id=T, user_id=test_admin.id, changed_by=test_admin.id,
+            source="manual", reason="Versuch",
+        )
+    db.rollback()
+
+
+def test_accept_without_cutoff_is_400(admin_client, db, test_user, test_admin, monkeypatch):
+    _customer_case(db, test_user, test_admin, monkeypatch, cutoff=None)
+    assert admin_client.get("/api/admin/audit/legacy-key-candidates").json()["count"] == 0
+    r = _accept(admin_client)
+    assert r.status_code == 400
+    assert _markers(db) == []
+
+
+def test_mixed_findings_keep_v3_tampered(admin_client, db, test_user, test_admin, monkeypatch):
+    _customer_case(db, test_user, test_admin, monkeypatch, n=1)
+    v3 = _audit(db, test_user, test_admin)
+    _seal(db)
+    v3.new_note = "nachträglich geändert"
+    db.commit()
+    before = _verify(db)
+    assert before["tampered"] == 2
+    assert before["key_change_suspected"] is False
+    assert len(audit_chain_service.legacy_key_candidates(db, T)) == 1
+
+    r = _accept(admin_client)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["legacy_key_changed"] == 1
+    assert body["tampered"] == 1
+    assert body["tampered_ids"] == [str(v3.id)]
+    assert not body["intact"]
+
+
+def test_scrubbed_accepted_row_becomes_candidate_again(admin_client, db, test_user, test_admin, monkeypatch):
+    rows = _customer_case(db, test_user, test_admin, monkeypatch, n=1)
+    assert _accept(admin_client).status_code == 200
+    assert audit_chain_service.legacy_key_candidates(db, T) == []
+    audit_chain_service.set_notes(db, rows[0], None, "[anonymisiert]")
+    db.commit()
+    r = _verify(db)
+    assert r["tampered"] == 1
+    assert r["legacy_key_changed"] == 0
+    cands = audit_chain_service.legacy_key_candidates(db, T)
+    assert [c.id for c in cands] == [rows[0].id]
+
+
+def test_purge_blocker_protects_accepting_admin(admin_client, db, test_user, test_admin, monkeypatch):
+    _customer_case(db, test_user, test_admin, monkeypatch)
+    assert _accept(admin_client).status_code == 200
+    assert audit_chain_service.purge_blocker(db, DEFAULT_TENANT_ID, test_admin) is not None
+
+
+def test_service_accept_raises_without_candidates(db, test_admin):
+    with pytest.raises(ValueError, match="keine Altzeilen"):
+        audit_chain_service.accept_legacy_key_rows(
+            db, T, changed_by=test_admin.id, reason=GOOD_REASON)

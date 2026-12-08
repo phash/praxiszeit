@@ -33,6 +33,8 @@ EVENT_TOTP_DISABLED_SELF = "totp_disabled"
 # #537: Pruefung des Aenderungsprotokolls (audit_chain_service).
 EVENT_AUDIT_INTEGRITY_FAILED = "audit_integrity_failed"
 EVENT_AUDIT_CHAIN_REANCHORED = "audit_chain_reanchored"
+# #595: v2-Altzeilen nach einem Schluesselwechsel (SECRET_KEY) anerkannt.
+EVENT_AUDIT_LEGACY_KEY_ACCEPTED = "audit_legacy_key_accepted"
 # Audit 2026-11-07 (#543): Konten, Anmeldung und Datenbank-Sicherungen.
 EVENT_USER_CREATED = "user_created"                  # S1-03, detail nennt die Rolle
 EVENT_USERNAME_CHANGED = "username_changed"          # S1-03

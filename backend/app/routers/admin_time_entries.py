@@ -1,6 +1,6 @@
 """Admin sub-router: Admin Time Entry CRUD + Audit Log."""
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.services.date_filters import date_in_year, date_in_month
@@ -1092,6 +1092,61 @@ def reanchor_audit_chain(
         raise HTTPException(status_code=422, detail="Bitte einen Grund mit mindestens 10 Zeichen angeben.")
     try:
         result = audit_chain_service.reanchor_chain(
+            db, current_user.tenant_id, changed_by=current_user.id, reason=reason,
+        )
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+    result["last_check"] = audit_chain_service.read_last_check(db, current_user.tenant_id)
+    return result
+
+
+@router.get("/audit/legacy-key-candidates")
+def audit_legacy_key_candidates(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """#595: Altzeilen (v2), die nach einem Schluesselwechsel anerkannt werden
+    koennen — Anzahl und Zeitraum (nur lesend)."""
+    from app.services import audit_chain_service
+
+    rows = audit_chain_service.legacy_key_candidates(db, current_user.tenant_id)
+    stamps = [r.created_at for r in rows if r.created_at is not None]
+    return {
+        "count": len(rows),
+        "oldest": min(stamps).isoformat() if stamps else None,
+        "newest": max(stamps).isoformat() if stamps else None,
+    }
+
+
+class AuditAcceptLegacyKeyRequest(BaseModel):
+    reason: str = Field(..., max_length=300)
+    # EXT-01-Muster: Passwort der HANDELNDEN Verwaltung, nie in Antwort/Log.
+    current_password: Optional[str] = Field(None, exclude=True)
+
+
+@router.post("/audit/accept-legacy-key")
+def accept_audit_legacy_key(
+    body: AuditAcceptLegacyKeyRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """#595: Altzeilen nach einem Schluesselwechsel (Serverumzug mit neuem
+    ``SECRET_KEY``) bewusst anerkennen. Verlangt einen Grund und die
+    Passwort-Rueckfrage; hinterlaesst eine gehashte Vermerk-Zeile mit den
+    Fingerabdruecken und einen Konto-Vorgang. 400, wenn es nichts anzuerkennen
+    gibt."""
+    from app.routers.admin_users import _require_admin_stepup
+    from app.services import audit_chain_service
+
+    reason = body.reason.strip()
+    if len(reason) < 10:
+        raise HTTPException(status_code=422, detail="Bitte einen Grund mit mindestens 10 Zeichen angeben.")
+    _require_admin_stepup(db, request, current_user, body.current_password,
+                          purpose="audit_accept_legacy_key")
+    try:
+        result = audit_chain_service.accept_legacy_key_rows(
             db, current_user.tenant_id, changed_by=current_user.id, reason=reason,
         )
     except ValueError as exc:
