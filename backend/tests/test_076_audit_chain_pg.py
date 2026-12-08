@@ -23,6 +23,7 @@ Eingehaengt in ``scripts/local-ci.sh`` Schritt 2 und den PostgreSQL-Schritt von
 import os
 import secrets
 import uuid
+from contextlib import contextmanager
 from datetime import date, time
 from pathlib import Path
 
@@ -56,6 +57,12 @@ LEGACY = str(uuid.UUID(int=0x7676_0000_0000_4000_8000_0000_0000_0004))
 def env():
     """(owner_url, app_url) — Wegwerf-DB auf Stand 075 mit Altbestand, App-Rolle
     mit den Rechten aus init-db-user.sql, dann Upgrade auf 076."""
+    with _make_env(_seed_075) as result:
+        yield result
+
+
+@contextmanager
+def _make_env(seed):
     role = f"pz076_app_{uuid.uuid4().hex[:10]}"
     password = secrets.token_hex(16)
     admin = create_engine(ADMIN_URL, isolation_level="AUTOCOMMIT")
@@ -69,7 +76,7 @@ def env():
                 conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{role}"'))
                 conn.execute(text(
                     f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{role}"'))
-                _seed_075(conn)
+                seed(conn)
             _alembic(url, "upgrade", HEAD_REV)
             app_url = make_url(url).set(username=role, password=password).render_as_string(
                 hide_password=False)
@@ -1316,6 +1323,163 @@ def test_pr590_anonymizing_short_username_keeps_marker_links(env, username):
         assert dsgvo.old_note.endswith(f"durch Admin deleted_{str(b_id)[:8]}")
         result = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
         assert result["intact"], result
+    finally:
+        s.close()
+        eng.dispose()
+
+
+# ── #595: Altzeilen nach Schluesselwechsel anerkennen ───────────────────────
+
+FOREIGN = str(uuid.UUID(int=0x7676_0000_0000_4000_8000_0000_0000_0595))
+FOREIGN_SECRET = "f" * 64  # SECRET_KEY des alten Servers
+
+
+def _seed_075_foreign_key(conn):
+    """Wie ``_seed_075``, dazu eine v2-Zeile mit Pruefsumme (vorlaeufig ein
+    Platzhalter; die echte, unter dem alten Schluessel gebildete setzt
+    ``env_foreign_key`` nach 076). Sie ist die aelteste gehashte Zeile und legt
+    damit die feste Altbestandsgrenze fest; die ungehashte Altzeile liegt davor."""
+    _seed_075(conn)
+    conn.execute(text("UPDATE time_entry_audit_logs SET created_at = '2025-12-01 08:00+00' "
+                      "WHERE id = :i"), {"i": LEGACY})
+    conn.execute(text(
+        "INSERT INTO time_entry_audit_logs (id, tenant_id, time_entry_id, user_id, changed_by, "
+        "action, source, old_date, old_start_time, old_end_time, new_date, new_start_time, "
+        "new_end_time, new_note, row_hash, created_at) VALUES "
+        "(:id, :t, :e, :u, :a, 'update', 'manual', '2026-03-02', '08:00', '16:00', "
+        "'2026-03-02', '08:00', '17:00', 'vom alten Server', 'platzhalter', "
+        "'2026-01-05 09:00+00')"),
+        {"id": FOREIGN, "t": TENANT, "e": ENTRY, "u": EMP, "a": ADM})
+
+
+@pytest.fixture
+def env_foreign_key(monkeypatch):
+    """``env`` mit einer v2-Altzeile, deren Pruefsumme unter einem ANDEREN
+    ``SECRET_KEY`` gebildet ist (Serverumzug). Die Pruefsumme setzt die
+    Eigentuemerin nach 076 (der Trigger laesst sie durch) — ueber das geladene
+    Objekt, damit sie genau dem kanonischen v2-Text der Zeile entspricht."""
+    from app.config import settings
+    from app.core import audit_integrity
+    from app.models import TimeEntryAuditLog
+    with _make_env(_seed_075_foreign_key) as result:
+        url, engine, app_url, role = result
+        s = sessionmaker(bind=engine)()
+        try:
+            s.execute(text("SET app.is_superadmin = 'true'"))
+            row = s.get(TimeEntryAuditLog, uuid.UUID(FOREIGN))
+            assert row.hash_version is None and row.entry_ref == uuid.UUID(ENTRY)
+            current = settings.SECRET_KEY
+            monkeypatch.setattr(settings, "SECRET_KEY", FOREIGN_SECRET)
+            foreign_hash = audit_integrity.compute_row_hash(row)
+            monkeypatch.setattr(settings, "SECRET_KEY", current)
+            s.execute(text("UPDATE time_entry_audit_logs SET row_hash = :h WHERE id = :i"),
+                      {"h": foreign_hash, "i": FOREIGN})
+            s.commit()
+        finally:
+            s.close()
+        yield result
+
+
+def _accept_foreign_key_rows(s, reason="Serverumzug geprüft"):
+    """Versiegeln, Befund pruefen, anerkennen — als App-Rolle."""
+    from app.services import audit_chain_service
+    tid = uuid.UUID(TENANT)
+    audit_chain_service.seal_chain(s, tid)
+    s.commit()
+    before = audit_chain_service.verify_tenant(s, tid)
+    assert before["tampered"] == 1, before
+    assert before["key_change_suspected"] is True
+    assert before["legacy_key_changed"] == 0
+    assert [r.id for r in audit_chain_service.legacy_key_candidates(s, tid)] == [uuid.UUID(FOREIGN)]
+    result = audit_chain_service.accept_legacy_key_rows(
+        s, tid, changed_by=uuid.UUID(ADM), reason=reason)
+    return result
+
+
+def test_595_accept_legacy_key_as_app_role(env_foreign_key):
+    """#595 auf PostgreSQL: die Anerkennung (Vermerk anfuegen, versiegeln,
+    Kettenende, ``security_events``) laeuft als App-Rolle unter den
+    076-Triggern; danach intakt, die Altzeile zaehlt als ``legacy_key_changed``."""
+    from app.models import SecurityEvent, TimeEntryAuditLog
+    from app.services import audit_chain_service
+    url, engine, app_url, role = env_foreign_key
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        result = _accept_foreign_key_rows(s)
+        assert result["intact"], result
+        assert result["legacy_key_changed"] == 1
+        assert result["head_ok"]
+        assert result["legacy_unhashed"] == 1  # die ungehashte Altzeile vor der Grenze
+
+        marker = s.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.action == audit_chain_service.KEY_CHANGE_ACTION).one()
+        assert marker.chain_seq is not None and marker.hash_version is not None
+        assert FOREIGN in marker.new_note and "Serverumzug geprüft" in marker.new_note
+        assert _head_seq(engine) == marker.chain_seq  # Vermerk ist das Kettenende
+        assert s.query(SecurityEvent).filter(
+            SecurityEvent.event == audit_chain_service.EVENT_AUDIT_LEGACY_KEY_ACCEPTED).count() == 1
+
+        s.expire_all()
+        again = audit_chain_service.verify_tenant(s, tid)
+        assert again["intact"] and again["legacy_key_changed"] == 1
+        assert audit_chain_service.legacy_key_candidates(s, tid) == []
+        with pytest.raises(ValueError):
+            audit_chain_service.accept_legacy_key_rows(
+                s, tid, changed_by=uuid.UUID(ADM), reason="Serverumzug geprüft")
+        s.rollback()
+    finally:
+        s.close()
+        eng.dispose()
+
+
+def test_595_anonymizing_accepting_admin_keeps_fingerprints(env_foreign_key):
+    """#595 (offene Frage aus Task 1): Die Verwaltung, die anerkannt hat, wird
+    spaeter anonymisiert. Ihr Benutzername steht im Grund des Vermerks —
+    ``pz_audit_set_notes``/``pz_audit_scrub_ok`` nehmen die Maskierung an, der
+    Fingerabdruck-Block bleibt unberuehrt, die Pruefung bleibt intakt."""
+    from app.models import TimeEntryAuditLog, User
+    from app.routers import admin_users
+    from app.services import audit_chain_service
+    url, engine, app_url, role = env_foreign_key
+    b_id = _b1_user(engine, "b595_verwaltung", role="ADMIN")
+    eng, s = _app_session(app_url)
+    try:
+        tid = uuid.UUID(TENANT)
+        audit_chain_service.seal_chain(s, tid)
+        s.commit()
+        result = audit_chain_service.accept_legacy_key_rows(
+            s, tid, changed_by=b_id, reason="Serverumzug geprüft durch b595_verwaltung")
+        assert result["intact"] and result["legacy_key_changed"] == 1, result
+
+        def _marker():
+            s.expire_all()
+            return s.query(TimeEntryAuditLog).filter(
+                TimeEntryAuditLog.action == audit_chain_service.KEY_CHANGE_ACTION).one()
+
+        before = _marker()
+        before_note, before_pairs = before.new_note, \
+            audit_chain_service.parse_key_change_note(before.new_note)
+        assert "b595_verwaltung" in before_note and before_pairs
+
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL app.is_superadmin = 'true'"))
+            conn.execute(text("UPDATE users SET is_active = false, "
+                              "deactivated_at = now() - interval '3000 days' WHERE id = :i"),
+                         {"i": str(b_id)})
+        s.expire_all()
+        admin_users.anonymize_user(str(b_id), db=s, current_user=s.get(User, uuid.UUID(ADM)))
+        s.commit()
+
+        after = _marker()
+        assert after.new_note != before_note  # maskiert, nicht unveraendert
+        assert "b595_verwaltung" not in after.new_note
+        assert after.new_note  # Vermerk-Notizen werden nie geleert
+        assert audit_chain_service.parse_key_change_note(after.new_note) == before_pairs
+        verified = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
+        assert verified["intact"], verified
+        assert verified["legacy_key_changed"] == 1
+        assert audit_chain_service.legacy_key_candidates(s, tid) == []
     finally:
         s.close()
         eng.dispose()
