@@ -258,6 +258,7 @@ class TestClusterOwnership:
         monkeypatch.setattr(srv.time, "sleep", lambda s: None)
         monkeypatch.setattr(srv, "_watchdog_foreign_streak", 0)
         monkeypatch.setattr(srv, "_watchdog_down_streak", 0)
+        monkeypatch.setattr(srv, "_watchdog_unknown_streak", 0)
         self.pg_data = pg_data
 
     @staticmethod
@@ -393,6 +394,45 @@ class TestClusterOwnership:
     def test_watchdog_unknown_neither_restarts_nor_exits(self, srv, monkeypatch):
         called = self._watch(srv, monkeypatch, ["foreign", "foreign", "unknown"] * 3)
         for _ in range(9):
+            srv._watchdog_check_pg()
+        assert called == []
+
+    # #579: ein einzelnes "unknown" (pg_isready/pg_ctl status unter Last zu
+    # langsam) ist keine Warnung wert; erst ab WATCHDOG_UNKNOWN_LIMIT in Folge.
+    @staticmethod
+    def _unknown_warnings(caplog):
+        return [r for r in caplog.records
+                if r.levelname == "WARNING" and "nicht feststellbar" in r.getMessage()]
+
+    def test_watchdog_single_unknown_is_not_a_warning(self, srv, monkeypatch, caplog):
+        called = self._watch(srv, monkeypatch, ["unknown", "own", "unknown", "unknown", "own"])
+        with caplog.at_level("INFO"):
+            for _ in range(5):
+                srv._watchdog_check_pg()
+        assert self._unknown_warnings(caplog) == []
+        assert called == []
+        assert srv._watchdog_unknown_streak == 0
+
+    def test_watchdog_warns_after_repeated_unknown(self, srv, monkeypatch, caplog):
+        assert srv.WATCHDOG_UNKNOWN_LIMIT == 3
+        called = self._watch(srv, monkeypatch, ["unknown"] * 4 + ["own"])
+        with caplog.at_level("INFO"):
+            for _ in range(3):
+                srv._watchdog_check_pg()
+            warnings = self._unknown_warnings(caplog)
+            assert len(warnings) == 1
+            assert "3 Pruefungen in Folge" in warnings[0].getMessage()
+            srv._watchdog_check_pg()
+            assert len(self._unknown_warnings(caplog)) == 2
+            srv._watchdog_check_pg()
+        assert "wieder feststellbar" in caplog.text
+        assert called == []
+        assert srv._watchdog_unknown_streak == 0
+
+    def test_watchdog_unknown_streak_never_counts_as_foreign(self, srv, monkeypatch):
+        called = self._watch(srv, monkeypatch, ["foreign", "unknown", "unknown", "unknown",
+                                                "foreign", "unknown", "foreign"])
+        for _ in range(7):
             srv._watchdog_check_pg()
         assert called == []
 

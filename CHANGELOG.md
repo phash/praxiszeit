@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 🐛 Behoben
+
+- **Native Installation: keine Warnung mehr bei einzelnen verspäteten PostgreSQL-Prüfungen (#579).** Der Wachhund meldet „PostgreSQL-Port …: Zustand nicht feststellbar“ erst, wenn die Prüfung dreimal in Folge (etwa 15 s) kein Ergebnis bringt. Ein einzelner Treffer unter Last (Virenscan, Sicherung) steht nur noch als Info im Protokoll. An Neustart- und Abbruchentscheidungen ändert sich nichts.
+
 ## [1.26.1] - 2026-12-05
 
 ### 🐛 Ist und Soll minutengenau (#592)

@@ -3452,6 +3452,13 @@ _watchdog_foreign_streak = 0
 WATCHDOG_PG_DOWN_LIMIT = 3
 _watchdog_down_streak = 0
 
+# #579: "Zustand nicht feststellbar" erst ab so vielen Pruefungen in Folge als
+# Warnung. Ein einzelnes "unknown" (pg_isready/pg_ctl status unter Last, z. B.
+# Virenscan oder Sicherung, zu langsam) ist kein Befund. Aendert nur das
+# Protokoll: "unknown" startet nie neu und beendet nie (S3-08).
+WATCHDOG_UNKNOWN_LIMIT = 3
+_watchdog_unknown_streak = 0
+
 # Dienstzustaende, in denen jemand anderes (Dienststeuerung, Verwaltung) den
 # PostgreSQL-Dienst gerade bewegt — dann nicht dazwischenstarten.
 _WIN_SERVICE_PENDING_STATES = {"STOP_PENDING", "START_PENDING"}
@@ -3513,8 +3520,12 @@ def _watchdog_check_pg(is_stopping=lambda: _shutdown_requested) -> None:
     Folge herauskommt: Exit 78 ist endgueltig (NSSM AppExit 78 Exit), ein
     einzelner Messfehler darf die Praxis nicht ohne Zeiterfassung lassen.
     """
-    global _watchdog_foreign_streak, _watchdog_down_streak
+    global _watchdog_foreign_streak, _watchdog_down_streak, _watchdog_unknown_streak
     state = pg_cluster_state()
+    if state != "unknown" and _watchdog_unknown_streak:
+        if _watchdog_unknown_streak >= WATCHDOG_UNKNOWN_LIMIT:
+            logger.info("PostgreSQL-Port %s: Zustand wieder feststellbar.", pg_port())
+        _watchdog_unknown_streak = 0
     if state == "foreign":
         _watchdog_down_streak = 0
         _watchdog_foreign_streak += 1
@@ -3531,9 +3542,19 @@ def _watchdog_check_pg(is_stopping=lambda: _shutdown_requested) -> None:
         # pg_ctl status lief in die Zeitgrenze, pg_isready antwortete nicht
         # rechtzeitig oder der Server lehnt ab (faehrt hoch/herunter, S3-08,
         # Log-Audit A9): weder neu starten noch beenden, erneut pruefen.
+        # Gewarnt wird erst bei Wiederholung (#579).
+        _watchdog_unknown_streak += 1
+        if _watchdog_unknown_streak < WATCHDOG_UNKNOWN_LIMIT:
+            logger.info(
+                "PostgreSQL-Port %s: Pruefung ohne Ergebnis (%s von %s) - "
+                "erneute Pruefung beim naechsten Durchlauf.",
+                pg_port(), _watchdog_unknown_streak, WATCHDOG_UNKNOWN_LIMIT,
+            )
+            return
         logger.warning(
-            "PostgreSQL-Port %s: Zustand nicht feststellbar - "
-            "erneute Pruefung beim naechsten Durchlauf.", pg_port(),
+            "PostgreSQL-Port %s: Zustand nicht feststellbar (%s Pruefungen in "
+            "Folge) - erneute Pruefung beim naechsten Durchlauf.",
+            pg_port(), _watchdog_unknown_streak,
         )
         return
     if state != "down":

@@ -1215,6 +1215,10 @@ class TestResetAdminPasswordRootHinweisJePlattform:
         # auf macOS mit Unterstrich (dscl in installer/macos/install.sh).
         monkeypatch.setattr(srv, "IS_MACOS", macos)
         monkeypatch.setattr(srv, "BASE_DIR", tmp_path / "gibt-es-nicht")
+        # _install_owner liest DATA_DIR/CONFIG_DIR (beim Import aus BASE_DIR
+        # gebildet) — sonst zaehlt ein data/ bzw. config/ im Checkout mit.
+        monkeypatch.setattr(srv, "DATA_DIR", tmp_path / "gibt-es-nicht" / "data")
+        monkeypatch.setattr(srv, "CONFIG_DIR", tmp_path / "gibt-es-nicht" / "config")
         assert srv._install_owner() == erwartet
 
 
