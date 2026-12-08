@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### ✨ Verbessert
+
+- **Arbeitszeit-Dialog: Misch-Tage beim Anerkennen erklärt (#580).** Senkt eine Änderung an einem Tag mit Zeiteintrag und Abwesenheit die Gutschrift der Abwesenheit stärker als das Tagessoll, nennt der Kasten zur Verkürzung jetzt den Tag (z. B. „Mo 05.10. 4:00 h → 2:00 h“). In „Einträge, die Zeit verlieren“ trägt der Eintrag dieses Tages das Kennzeichen „Misch-Tag“, und eine Zeile erklärt: Wird der Eintrag anerkannt, ist die Senkung keine Verkürzung. Steht kein Eintrag dieses Tages in der Liste, sagt die Zeile, dass sich die Senkung nicht durch Anerkennen vermeiden lässt.
+
 ### 🐛 Behoben
 
 - **Native Installation: keine Warnung mehr bei einzelnen verspäteten PostgreSQL-Prüfungen (#579).** Der Wachhund meldet „PostgreSQL-Port …: Zustand nicht feststellbar“ erst, wenn die Prüfung dreimal in Folge (etwa 15 s) kein Ergebnis bringt. Ein einzelner Treffer unter Last (Virenscan, Sicherung) steht nur noch als Info im Protokoll. An Neustart- und Abbruchentscheidungen ändert sich nichts.

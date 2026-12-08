@@ -1561,7 +1561,7 @@ describe('Spec 2026-10-08 (PR3): Verkürzungs-Kasten', () => {
     });
     const region = await enterShortening();
     expect(within(region).getByText(
-      '1 Abwesenheits-Gutschrift sinkt stärker als das Tagessoll (Arbeit und Gutschrift am selben Tag)',
+      '1 Abwesenheits-Gutschrift sinkt stärker als das Tagessoll (Arbeit und Gutschrift am selben Tag): Mo 15.06. 8:00 h → 4:00 h',
     )).toBeInTheDocument();
     fireEvent.click(within(region).getByRole('radio', { name: /^Rückwirkend ab/ }));
     const box = await screen.findByRole('status');
@@ -2658,5 +2658,62 @@ describe('Plan 2026-11-21 Task 6: Anerkennen-Liste im Dialog', () => {
     expect(within(again).getByRole('radio', { name: /^Rückwirkend ab 01\.06\.2026/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Do 04\.06\./ })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Speichern und 1 Eintrag anerkennen' })).toBeInTheDocument();
+  });
+  // #580: Misch-Tag am Montag — die Gutschrift der Abwesenheit sinkt nur, solange
+  // der Eintrag dieses Tages nicht anerkannt ist. Die Zeile bleibt beim Anhaken stehen.
+  it('#580: Misch-Tag steht in der Liste und bleibt beim Anerkennen stehen', async () => {
+    const MON = { ...RECOG('e-mon', '2026-06-01'), blockless_workday: false, old_net: 4, new_net: 2 };
+    getMock.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
+      if (!String(url).includes('/preview')) return Promise.resolve(historyResponse([]));
+      const params = config?.params ?? {};
+      if (params.effective_from !== '2026-06-01') {
+        return Promise.resolve(previewResponse({ ...QUIET, is_shortening: false, shortening_reasons: [] }));
+      }
+      const ids = (params.recognize_entry_ids as string[] | undefined) ?? [];
+      const monFixed = ids.includes('e-mon');
+      return Promise.resolve(previewResponse({
+        ...SHORTENING,
+        is_shortening: true,
+        shortening_reasons: monFixed ? ['entries'] : ['entries', 'absence_credit'],
+        time_entry_changes: [MON, ...CHANGES].map((c) => ({ ...c, recognized: ids.includes(c.entry_id) })),
+        absence_credit_reductions: monFixed ? [] : [{ absence_id: 'a1', date: '2026-06-01', old_hours: 4, new_hours: 2 }],
+      }));
+    });
+    await enterChange();
+    const line = 'Mo 01.06.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. '
+      + 'Anerkennen Sie den Eintrag dieses Tages, ist die Senkung keine Verkürzung.';
+    expect(await screen.findByText(line, {}, { timeout: 3000 })).toBeInTheDocument();
+    // Option 1 (verlustfreies Datum) sperrt die Liste — Option 2 wählen.
+    const region = await screen.findByRole('region', { name: 'Verkürzung' });
+    expect(within(region).getByText(/Abwesenheits-Gutschrift sinkt .*: Mo 01\.06\. 4:00 h → 2:00 h$/)).toBeInTheDocument();
+    fireEvent.click(within(region).getByRole('radio', { name: /^Rückwirkend ab/ }));
+    const mon = screen.getByRole('checkbox', { name: /Mo 01\.06\..*Misch-Tag/ });
+    await waitFor(() => expect(mon).toBeEnabled());
+    expect(mon).not.toBeChecked();
+    fireEvent.click(mon);
+    await flushDebounce();
+    await waitFor(() => expect(lastPreviewParams().recognize_entry_ids).toContain('e-mon'));
+    await waitFor(() => expect(screen.queryByText('Prüfe Auswirkungen…')).not.toBeInTheDocument());
+    // Zeile bleibt (Zahlen der Vorschau ohne Auswahl), jetzt als „wird anerkannt".
+    expect(screen.getByText('Mo 01.06.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. '
+      + 'Der Eintrag dieses Tages wird anerkannt – die Senkung ist keine Verkürzung.')).toBeInTheDocument();
+    expect(screen.queryByText(/Abwesenheits-Gutschrift sinkt/)).not.toBeInTheDocument();
+  });
+
+  it('#580: Misch-Tag ohne verlierenden Eintrag zeigt die Liste mit der Erklärung', async () => {
+    getMock.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
+      if (!String(url).includes('/preview')) return Promise.resolve(historyResponse([]));
+      if ((config?.params ?? {}).effective_from !== '2026-06-01') {
+        return Promise.resolve(previewResponse({ ...QUIET, is_shortening: false, shortening_reasons: [] }));
+      }
+      return Promise.resolve(previewResponse({
+        ...SHORTENING, shortening_reasons: ['absence_credit'], time_entry_changes: [],
+        absence_credit_reductions: [{ absence_id: 'a1', date: '2026-06-01', old_hours: 4, new_hours: 2 }],
+      }));
+    });
+    await enterChange();
+    expect(await screen.findByText('Mo 01.06.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. '
+      + 'Kein Eintrag dieses Tages lässt sich hier anerkennen – die Senkung zählt als Verkürzung.', {}, { timeout: 3000 }))
+      .toBeInTheDocument();
   });
 });

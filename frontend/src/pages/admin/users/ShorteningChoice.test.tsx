@@ -91,11 +91,25 @@ describe('shorteningHeadlines (Spec 12.1)', () => {
       ],
     }));
     expect(lines).toHaveLength(3);
-    expect(lines[2]).toBe('2 Abwesenheits-Gutschriften sinken stärker als das Tagessoll (Arbeit und Gutschrift am selben Tag)');
+    expect(lines[2]).toBe('2 Abwesenheits-Gutschriften sinken stärker als das Tagessoll (Arbeit und Gutschrift am selben Tag): '
+      + 'Mo 21.09. 8:00 h → 4:00 h, Mo 28.09. 8:00 h → 4:00 h');
     expect(shorteningHeadlines(P({
       shortening_reasons: ['absence_credit'],
       absence_credit_reductions: [{ absence_id: 'x', date: '2026-09-21', old_hours: 8, new_hours: 4 }],
-    }))).toEqual(['1 Abwesenheits-Gutschrift sinkt stärker als das Tagessoll (Arbeit und Gutschrift am selben Tag)']);
+    }))).toEqual(['1 Abwesenheits-Gutschrift sinkt stärker als das Tagessoll (Arbeit und Gutschrift am selben Tag): Mo 21.09. 8:00 h → 4:00 h']);
+    // #580: zwei Abwesenheiten am selben Tag → ein Tag, summiert.
+    expect(shorteningHeadlines(P({
+      shortening_reasons: ['absence_credit'],
+      absence_credit_reductions: [
+        { absence_id: 'x', date: '2026-09-21', old_hours: 2, new_hours: 1 },
+        { absence_id: 'y', date: '2026-09-21', old_hours: 2, new_hours: 1 },
+      ],
+    }))[0]).toMatch(/: Mo 21\.09\. 4:00 h → 2:00 h$/);
+    // #580: mehr als fünf Tage → „und n weitere“.
+    const many = ['2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25', '2026-09-28', '2026-09-29']
+      .map((date, i) => ({ absence_id: String(i), date, old_hours: 8, new_hours: 4 }));
+    expect(shorteningHeadlines(P({ shortening_reasons: ['absence_credit'], absence_credit_reductions: many }))[0])
+      .toMatch(/: Mo 21\.09\. 8:00 h → 4:00 h, .*Fr 25\.09\. 8:00 h → 4:00 h und 2 weitere$/);
   });
 });
 

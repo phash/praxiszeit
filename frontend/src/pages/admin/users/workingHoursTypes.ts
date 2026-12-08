@@ -139,11 +139,19 @@ export interface WorkingHoursChangePreview {
   saldo_delta_hours?: number;
   open_day_saldo_delta_hours?: number;
   absence_f1_adjustments?: number;
-  absence_credit_reductions?: { absence_id: string; date: string; old_hours: number; new_hours: number }[];
+  absence_credit_reductions?: AbsenceCreditReduction[];
   /** Nur `delete-preview`: fertiger Anlege-Body „auf vorherigen Stand zurücksetzen" (9.7). */
   reset_body?: Record<string, unknown> | null;
   stale_entries_closed?: number;
   arbzg_findings?: ArbzgFindings;
   milog_warning?: string[];
   block_break_notices?: string[];
+}
+
+/** Spec 9.5 (c): eine Abwesenheits-Gutschrift, die STÄRKER sinkt als das Tagessoll (Misch-Tag, #580). */
+export interface AbsenceCreditReduction {
+  absence_id: string;
+  date: string;
+  old_hours: number;
+  new_hours: number;
 }

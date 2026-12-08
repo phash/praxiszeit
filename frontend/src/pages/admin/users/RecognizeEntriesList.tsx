@@ -1,9 +1,11 @@
 import { useId } from 'react';
 import HandbookHint from '../../../components/HandbookHint';
 import { AUTO_CLOSED_HINT, OPEN_ENTRY_HINT } from '../../../utils/creditOverride';
-import type { TimeEntryChange } from './workingHoursTypes';
-import { losingEntries, recognizableLosingIds, recognizeRowText } from './recognizeSelection';
-import { RECOGNIZE_LOSSLESS_NOTE, RECOGNIZE_NOTE, RECOGNIZE_TITLE } from './workingHoursTexts';
+import type { AbsenceCreditReduction, TimeEntryChange } from './workingHoursTypes';
+import { losingEntries, mixedDays, recognizableLosingIds, recognizeRowText } from './recognizeSelection';
+import {
+  MIXED_DAY_BADGE, mixedDayText, RECOGNIZE_LOSSLESS_NOTE, RECOGNIZE_NOTE, RECOGNIZE_TITLE,
+} from './workingHoursTexts';
 
 interface RecognizeEntriesListProps {
   /** `time_entry_changes` der Vorschau (alle neu gekappten Einträge). */
@@ -12,6 +14,9 @@ interface RecognizeEntriesListProps {
   onChange: (next: Set<string>) => void;
   /** Option 1 (verlustfreies Datum): die Auswahl wird nicht gesendet — Liste gesperrt mit Hinweis. */
   disabled?: boolean;
+  /** #580: `absence_credit_reductions` der Vorschau OHNE Auswahl — Misch-Tage,
+   * deren Gutschrift stärker sinkt als das Tagessoll. */
+  creditReductions?: AbsenceCreditReduction[];
 }
 
 /**
@@ -21,9 +26,13 @@ interface RecognizeEntriesListProps {
  * geschlossene) Einträge haben ein deaktiviertes Häkchen mit dem Hinweis aus
  * `utils/creditOverride.ts` (offene Einträge: `OPEN_ENTRY_HINT`).
  */
-export default function RecognizeEntriesList({ changes, selected, onChange, disabled = false }: RecognizeEntriesListProps) {
+export default function RecognizeEntriesList({
+  changes, selected, onChange, disabled = false, creditReductions,
+}: RecognizeEntriesListProps) {
   const baseId = useId();
   const losing = losingEntries(changes);
+  const mixed = mixedDays(changes, creditReductions);
+  const mixedDates = new Set(mixed.map((d) => d.date));
   const anyRecognizable = losing.some((c) => c.recognizable);
   const toggle = (id: string, checked: boolean) => {
     const next = new Set(selected);
@@ -86,6 +95,11 @@ export default function RecognizeEntriesList({ changes, selected, onChange, disa
                       Tag ohne Block
                     </span>
                   )}
+                  {recognizable && mixedDates.has(c.date.slice(0, 10)) && (
+                    <span className="ml-2 inline-block rounded bg-amber-200 px-1.5 text-xs font-medium text-amber-900">
+                      {MIXED_DAY_BADGE}
+                    </span>
+                  )}
                 </span>
               </label>
               {!recognizable && (
@@ -97,6 +111,16 @@ export default function RecognizeEntriesList({ changes, selected, onChange, disa
           );
         })}
       </ul>
+      {mixed.length > 0 && (
+        <ul aria-label="Misch-Tage" className="mt-2 space-y-0.5 text-xs text-amber-800">
+          {mixed.map((d) => {
+            // Option 1 sendet keine Auswahl — dann gilt nichts als anerkannt.
+            const fixed = !disabled && d.entryIds.some((id) => selected.has(id));
+            const state = fixed ? 'fixed' : d.entryIds.length > 0 ? 'fixable' : 'not_fixable';
+            return <li key={d.date}>{mixedDayText(d, state)}</li>;
+          })}
+        </ul>
+      )}
       <p className="mt-2 text-xs text-amber-800">{RECOGNIZE_NOTE}</p>
     </section>
   );
