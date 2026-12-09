@@ -160,12 +160,19 @@ Schlüssel gebildet wurde, als verändert.
 
 Zwei Auswege, in dieser Reihenfolge:
 
-1. **Alten Schlüssel zurücklegen.** Liegt die alte `config/.secret-key` (bzw.
-   der alte `SECRET_KEY` der `.env`) noch vor, diese zurücklegen und den Dienst
-   neu starten — dann sind die Zeilen wieder prüfbar und die Prüfung meldet
-   „in Ordnung“. Das ist der einzige Weg für Sicherungen ab Version 1.23.0
-   (Migration 076): dort hängen auch die Kette und alle neueren Zeilen am
-   Schlüssel.
+1. **Alten Schlüssel zurücklegen und die Sicherung erneut einspielen.** Liegt
+   die alte `config/.secret-key` (bzw. der alte `SECRET_KEY` der `.env`) noch
+   vor, diese zurücklegen, den Dienst neu starten und die Sicherung **noch
+   einmal einspielen** — dann prüft PraxisZeit alle Zeilen mit dem alten
+   Schlüssel, und die Prüfung meldet „in Ordnung“. Nur Zurücklegen reicht
+   nicht, sobald PraxisZeit auf dem neuen Server schon geprüft oder neue
+   Zeilen geschrieben hat (spätestens die nächtliche Prüfung um 03:15
+   versiegelt die Kette mit dem neuen Schlüssel): Dann stimmen die alten Zeilen
+   wieder, aber Kette, Kettenende und alle seither geschriebenen Zeilen nicht.
+   Seit dem ersten Einspielen erfasste Daten gehen beim erneuten Einspielen
+   verloren — sie sind nachzutragen. Das ist der einzige Weg für Sicherungen ab
+   Version 1.23.0 (Migration 076): dort hängen auch die Kette und alle neueren
+   Zeilen am Schlüssel.
 2. **Altzeilen anerkennen.** Wurde eine Sicherung von **vor 1.23.0** auf einer
    neuen Installation eingespielt und ist der alte Schlüssel verloren, sind nur
    die Zeilen aus der Zeit vor der Umstellung des Protokolls betroffen; ihre
