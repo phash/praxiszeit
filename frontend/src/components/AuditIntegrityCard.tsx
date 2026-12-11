@@ -215,8 +215,9 @@ export default function AuditIntegrityCard() {
             <p className="text-gray-600">
               Die veränderten Zeilen stammen alle aus der Zeit vor der Umstellung des Protokolls
               und ihre Verkettung ist in Ordnung. Das passt zu einem Serverumzug oder einer
-              Neuinstallation ohne die alte Datei config/.secret-key (Docker: SECRET_KEY in der
-              .env). Liegt die alte Datei noch vor, legen Sie diese zurück und spielen danach die
+              Neuinstallation ohne den alten Schlüssel (Linux/macOS: secret_key in
+              config/praxiszeit.conf, Windows: config/.secret-key, Docker: SECRET_KEY in der .env).
+              Liegt der alte Schlüssel noch vor, legen Sie ihn zurück und spielen danach die
               Sicherung erneut ein — nur Zurücklegen reicht nicht, die Kette ist inzwischen mit dem
               neuen Schlüssel versiegelt.
             </p>

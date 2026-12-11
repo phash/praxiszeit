@@ -450,7 +450,7 @@ first_name = "Admin"
 last_name = "Praxis"
 
 [security]
-# secret_key = ""                     # leer = auto-generiert in config/.secret-key
+# secret_key = ""                     # Linux/macOS: setzt der Installer; leer = auto-generiert in config/.secret-key (Windows)
 login_rate_limit = "5/minute"
 cookie_secure = true                  # MUSS false sein, wenn ohne SSL!
 
@@ -783,7 +783,7 @@ C:\PraxisZeit\                    (Windows)
 │   └── backups/                  tägliche Backups
 ├── config/
 │   ├── praxiszeit.conf           Hauptkonfiguration (chmod 600)
-│   ├── .secret-key               (auto-generiert, NICHT löschen!)
+│   ├── .secret-key               (nur Windows bzw. ohne secret_key in praxiszeit.conf; NICHT löschen!)
 │   ├── license.key               (optional)
 │   └── ssl/                      SSL-Zertifikate
 ├── logs/

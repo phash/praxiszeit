@@ -248,7 +248,7 @@ unverändert.
 
 Die native Installation aktualisiert man durch **erneutes Ausführen des
 Installers in dasselbe Verzeichnis**. Daten (`data/db`), Konfiguration
-(`config/`, inkl. `.env`/`.secret-key`/`.db-credentials`/`license.key`) und
+(`config/`, inkl. `praxiszeit.conf` mit dem Schlüssel `secret_key` bzw. unter Windows `.secret-key`, `.db-credentials`, `license.key`) und
 das Backup-Verzeichnis bleiben dabei erhalten.
 
 ### Linux
@@ -314,7 +314,7 @@ sudo launchctl list | grep de.praxiszeit
 > Der Installer legt `data/`, `config/` und `logs/` mit `mkdir -p` an (dort
 > löscht er nichts), übernimmt eine vorhandene `license.key` und lässt ein bereits initialisiertes
 > PostgreSQL-Datenverzeichnis unangetastet. **`config/` niemals vorher löschen**
-> — dort liegen `.secret-key` und `.db-credentials` (sonst Session-/DB-Verlust,
+> — dort liegen der Schlüssel (`secret_key` in `praxiszeit.conf`) und `.db-credentials` (sonst Session-/DB-Verlust,
 > siehe „Disaster Recovery" in [INSTALL-NATIVE.md](INSTALL-NATIVE.md)).
 >
 > **Ab dem Sicherheitsaudit 2026-11-28 (SR-01/SR-02):** `bin/`, `app/` und

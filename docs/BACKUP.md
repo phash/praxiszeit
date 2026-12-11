@@ -161,8 +161,7 @@ Schlüssel gebildet wurde, als verändert.
 Zwei Auswege, in dieser Reihenfolge:
 
 1. **Alten Schlüssel zurücklegen und die Sicherung erneut einspielen.** Liegt
-   die alte `config/.secret-key` (bzw. der alte `SECRET_KEY` der `.env`) noch
-   vor, diese zurücklegen, den Dienst neu starten und die Sicherung **noch
+   der alte Schlüssel (siehe Tabelle unten) noch vor, diesen zurücklegen, den Dienst neu starten und die Sicherung **noch
    einmal einspielen** — dann prüft PraxisZeit alle Zeilen mit dem alten
    Schlüssel, und die Prüfung meldet „in Ordnung“. Nur Zurücklegen reicht
    nicht, sobald PraxisZeit auf dem neuen Server schon geprüft oder neue
@@ -191,7 +190,8 @@ Zwei Auswege, in dieser Reihenfolge:
 
 | Variante | Wo liegt der Schlüssel? |
 |----------|--------------------------|
-| Native (Linux/macOS/Windows) | `config/.secret-key` (bzw. `[security] secret_key` in `config/praxiszeit.conf`, falls dort gesetzt) |
+| Native Linux/macOS | `[security] secret_key` in `config/praxiszeit.conf` (der Installer trägt ihn dort ein; eine Datei `config/.secret-key` gibt es dann nicht) |
+| Native Windows | Datei `config/.secret-key` (bzw. `[security] secret_key` in `config/praxiszeit.conf`, falls dort von Hand gesetzt) |
 | Docker | `SECRET_KEY` in der `.env` |
 
 Den Schlüssel **einmal** (und nach jeder Änderung) zusammen mit
@@ -199,8 +199,8 @@ Den Schlüssel **einmal** (und nach jeder Änderung) zusammen mit
 Dumps aufbewahren — etwa im Passwort-Safe der Praxis. Er gehört bewusst **nicht**
 in jede Sicherungsdatei: wer Dump und Schlüssel zusammen hat, könnte sich mit
 dem Schlüssel zusätzlich gültige Anmelde-Token ausstellen. Bei einer
-Wiederherstellung auf einem neuen Rechner die alte `config/.secret-key` (bzw.
-den alten `SECRET_KEY` in der `.env`) **vor dem ersten Start** zurücklegen —
+Wiederherstellung auf einem neuen Rechner den alten Schlüssel (Tabelle oben:
+`config/praxiszeit.conf`, `config/.secret-key` bzw. `.env`) **vor dem ersten Start** zurücklegen —
 dann prüft die Wiederherstellung auch die Signatur der alten Sicherungen.
 
 ## Automatisches Backup — pro Variante
@@ -531,7 +531,7 @@ docker compose start backend
 - [ ] Automatisches Backup aktiv (Native: ja ab Installation; **Docker: in der Admin-Oberfläche *Datensicherung* aktivieren** oder Host-Cron)
 - [ ] Aufbewahrung deckt **mind. 2 Jahre** ab (`retention_days` erhöhen oder Jahresarchive extern)
 - [ ] Backup-Ziel liegt **nicht nur** auf demselben Server (externe Kopie, **verschlüsselt**)
-- [ ] `SECRET_KEY` (`config/.secret-key` bzw. `.env`) einmal getrennt und verschlüsselt aufbewahrt
+- [ ] `SECRET_KEY` (Linux/macOS `config/praxiszeit.conf`, Windows `config/.secret-key`, Docker `.env`) einmal getrennt und verschlüsselt aufbewahrt
 - [ ] Restore regelmäßig testen
 - [ ] Vor jedem **Update** zusätzlich ein Backup ziehen → [UPDATE.md](UPDATE.md)
 
