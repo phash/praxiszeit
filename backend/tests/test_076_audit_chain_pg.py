@@ -1225,6 +1225,10 @@ def test_b1_anonymizing_keeps_marker_notes_and_chain_intact(env):
     from app.routers import admin_users
     from app.services import audit_chain_service, lifecycle_service
     url, engine, app_url, role = env
+    # anonymize_tenant laedt Modelle (z. B. ShiftPlan) mit allen Spalten des
+    # aktuellen Codes — die DB muss dafuer auf dem neuesten Stand sein, nicht
+    # nur auf 076 (Spalten-Grants der Tabelle gelten fuer neue Spalten mit).
+    _alembic(url, "upgrade", "head")
     b_id = _b1_user(engine, "b1_anon_verwaltung", role="ADMIN")
     c_id = _b1_user(engine, "b1_anon_ehemals", deactivated_days_ago=1)
     e_id = _b1_user(engine, "b1_anon_mitarbeiterin", deactivated_days_ago=3000)
