@@ -168,3 +168,22 @@ describe('ui-22 Ladefehler der Mitarbeiter', () => {
     expect(h.toast.error).toHaveBeenCalled();
   });
 });
+
+describe('#607 Plan im Wechsel im Editor', () => {
+  const rot = {
+    rotation_weeks: 2, rotation_position: 1, rotation_anchor_date: '2026-12-14',
+    rotation_label: 'Im Wechsel: Woche 2 von 2 (Wochen ab 21.12.2026, 04.01.2027, 18.01.2027)',
+    in_force_today: true, active_today: false,
+  };
+
+  it('Kopfzeile nennt den Rhythmus und „diese Woche nicht“, Liste zeigt 2/2', async () => {
+    h.api.listPlans.mockResolvedValue([{ ...plan(rot), slot_count: 1, is_valid: true }]);
+    h.api.getPlan.mockResolvedValue(plan(rot));
+    await open();
+    const note = await screen.findByTestId('rotation-label');
+    expect(note).toHaveTextContent('Im Wechsel: Woche 2 von 2 (Wochen ab 21.12.2026');
+    expect(note).toHaveTextContent('diese Woche nicht');
+    expect(screen.getByText('2/2')).toBeInTheDocument();
+    expect(screen.getAllByText('Im Wechsel — diese Woche nicht').length).toBeGreaterThan(0);
+  });
+});

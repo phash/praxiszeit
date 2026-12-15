@@ -57,6 +57,15 @@ export interface PlanSummary {
   active_until_date: string | null;
   active_today: boolean; // is_active OR window covers today
   visible_to_employees: boolean; // #443: ausdrücklich für Mitarbeitende freigegeben
+  // #607: im Wechsel alle N Wochen (alle drei null = jede Woche). `in_force_today`
+  // = eingeschaltet ohne Rhythmus; true bei active_today false heißt „diese
+  // Woche ist die andere dran“. `rotation_label` = Vermerk aus EINER Quelle.
+  rotation_weeks?: number | null;
+  rotation_position?: number | null; // 0-basiert, Anzeige +1
+  rotation_anchor_date?: string | null; // immer ein Montag
+  in_force_today?: boolean;
+  rotation_label?: string | null;
+  rotation_next_weeks?: string[];
   slot_count: number;
   is_valid: boolean;
 }
@@ -70,6 +79,15 @@ export interface PlanDetail {
   active_until_date: string | null;
   active_today: boolean;
   visible_to_employees: boolean; // #443: ausdrücklich für Mitarbeitende freigegeben
+  // #607: im Wechsel alle N Wochen (alle drei null = jede Woche). `in_force_today`
+  // = eingeschaltet ohne Rhythmus; true bei active_today false heißt „diese
+  // Woche ist die andere dran“. `rotation_label` = Vermerk aus EINER Quelle.
+  rotation_weeks?: number | null;
+  rotation_position?: number | null; // 0-basiert, Anzeige +1
+  rotation_anchor_date?: string | null; // immer ein Montag
+  in_force_today?: boolean;
+  rotation_label?: string | null;
+  rotation_next_weeks?: string[];
   slots: ShiftSlot[];
   validation: { is_valid: boolean; understaffed_slot_ids: string[]; unqualified_slot_ids?: string[] };
 }
@@ -156,6 +174,11 @@ export interface PlanUpdateBody {
   // hier laut fehlschlagen (TS-Fehler beim Aufrufer), nicht still auf "nicht
   // sichtbar" zurückfallen.
   visible_to_employees: boolean;
+  // #607: ebenfalls verpflichtend (Vollersatz-PUT) — fehlt der Rhythmus, wäre
+  // er nach dem Speichern still abgeschaltet. null = jede Woche.
+  rotation_weeks: number | null;
+  rotation_position: number | null;
+  rotation_anchor_date: string | null;
 }
 // #461 K-7: den Rumpf NICHT noch einmal Feld fuer Feld aufzaehlen. `visible_to_employees`
 // wurde oben absichtlich verpflichtend gemacht, damit ein vergesslicher Aufrufer

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, CalendarRange } from 'lucide-react';
 import type { PlanSummary } from '../../api/shiftPlanning';
 import { colorForWorkstation } from './weekGridUtils';
 import { formatIsoDateDe } from '../../utils/formatters';
+import { rotationSegments } from '../../utils/shiftRotation';
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
@@ -11,6 +12,8 @@ const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 
  * Zeitraum welcher Plan automatisch aktiv ist (Datums-Fenster), als
  * proportionaler Jahres-Balken je Plan. Manuell aktive Pläne (ohne Fenster)
  * werden als durchgehend aktiv dargestellt.
+ * #607: Pläne im Wechsel zeigen nur ihre Wochen (einzelne Wochenabschnitte
+ * statt eines durchgehenden Balkens).
  */
 export default function YearTimeline({ plans }: { plans: PlanSummary[] }) {
   const [open, setOpen] = useState(false);
@@ -71,6 +74,7 @@ export default function YearTimeline({ plans }: { plans: PlanSummary[] }) {
                   const hasWindow = !!(p.active_from_date || p.active_until_date);
                   // ui-23: manuell aktiv (is_active) gilt ganzjährig, auch mit Fenster
                   const manual = p.is_active;
+                  const rotating = p.rotation_weeks != null && p.rotation_position != null;
                   const outsideYear =
                     !manual &&
                     ((p.active_from_date && p.active_from_date > isoDay(year, 12, 31)) ||
@@ -78,24 +82,57 @@ export default function YearTimeline({ plans }: { plans: PlanSummary[] }) {
                   const left = manual || !p.active_from_date ? 0 : frac(p.active_from_date);
                   const right = manual || !p.active_until_date ? 1 : frac(p.active_until_date);
                   const windowText = `${p.active_from_date ? formatIsoDateDe(p.active_from_date) : '…'} – ${p.active_until_date ? formatIsoDateDe(p.active_until_date) : '…'}`;
-                  const rowText = manual
+                  const baseText = manual
                     ? hasWindow ? `dauerhaft aktiv (Fenster ${windowText})` : 'dauerhaft aktiv'
                     : outsideYear ? `nicht in ${year} (${windowText})` : windowText;
+                  const rowText = rotating
+                    ? `${baseText}, im Wechsel: Woche ${(p.rotation_position ?? 0) + 1} von ${p.rotation_weeks}`
+                    : baseText;
                   const color = colorForWorkstation(null, idx);
+                  const nextDay = (iso: string) => {
+                    const d = new Date(`${iso}T00:00:00Z`);
+                    d.setUTCDate(d.getUTCDate() + 1);
+                    return d.toISOString().slice(0, 10);
+                  };
+                  const spanFrom = manual || !p.active_from_date || p.active_from_date < isoDay(year, 1, 1)
+                    ? isoDay(year, 1, 1)
+                    : p.active_from_date;
+                  const spanUntil = manual || !p.active_until_date || p.active_until_date > isoDay(year, 12, 31)
+                    ? isoDay(year + 1, 1, 1)
+                    : nextDay(p.active_until_date);
+                  const segments = rotating && !outsideYear ? rotationSegments(p, spanFrom, spanUntil) : [];
+
                   return (
                     <div key={p.id} className="flex items-center py-1.5">
                       <div className="w-40 shrink-0 truncate text-sm text-gray-700 pr-2">{p.name}</div>
                       <div className="relative flex-1 h-5 rounded bg-gray-100">
-                        {/* active segment */}
-                        <div
-                          className="absolute top-0 bottom-0 rounded"
-                          style={{
-                            left: `${left * 100}%`,
-                            width: outsideYear ? '0%' : `${Math.max(0, right - left) * 100}%`,
-                            backgroundColor: hasWindow && !manual ? `${color}99` : `${color}40`,
-                          }}
-                          title={manual ? 'manuell aktiv (ganzjährig)' : `aktiv ${windowText}`}
-                        />
+                        {rotating ? (
+                          /* #607: nur die Wochen des Plans im Wechsel */
+                          segments.map(([s0, s1]) => (
+                            <div
+                              key={s0}
+                              data-testid="rotation-segment"
+                              className="absolute top-0 bottom-0"
+                              style={{
+                                left: `${frac(s0) * 100}%`,
+                                width: `${Math.max(0, frac(s1) - frac(s0)) * 100}%`,
+                                backgroundColor: `${color}99`,
+                              }}
+                              title={`Woche ab ${formatIsoDateDe(s0)}`}
+                            />
+                          ))
+                        ) : (
+                          /* active segment */
+                          <div
+                            className="absolute top-0 bottom-0 rounded"
+                            style={{
+                              left: `${left * 100}%`,
+                              width: outsideYear ? '0%' : `${Math.max(0, right - left) * 100}%`,
+                              backgroundColor: hasWindow && !manual ? `${color}99` : `${color}40`,
+                            }}
+                            title={manual ? 'manuell aktiv (ganzjährig)' : `aktiv ${windowText}`}
+                          />
+                        )}
                         {/* today marker */}
                         {year === currentYear && (
                           <div
