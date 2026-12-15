@@ -328,7 +328,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Rechtliche Bedeutung</h3>
           <div className="text-sm bg-blue-50 border border-blue-200 rounded-sm p-2 text-blue-700">
-            Das Audit-Log dient als Nachweis für Änderungen gemäß §16 ArbZG. PraxisZeit kann Zeilen nur anfügen; jede Zeile trägt eine Prüfsumme, und die Karte „Prüfung des Änderungsprotokolls" (jede Nacht automatisch, „Jetzt prüfen") erkennt Zeilen, die außerhalb von PraxisZeit verändert oder entfernt wurden. Fehlt das Kettenende, sind Löschungen gesperrt, bis es mit Grund neu gesetzt wird.
+            Das Audit-Log dient als Nachweis für Änderungen gemäß §16 ArbZG. PraxisZeit kann Zeilen nur anfügen; jede Zeile trägt eine Prüfsumme, und die Karte „Prüfung des Änderungsprotokolls" (jede Nacht automatisch, „Jetzt prüfen") erkennt Zeilen, die außerhalb von PraxisZeit verändert oder entfernt wurden. Fehlt das Kettenende, sind Löschungen gesperrt, bis es mit Grund neu gesetzt wird. Die Karte steht ganz unten auf dieser Seite. „Altzeilen anerkennen…“ erscheint nur, wenn die Prüfung Altzeilen nach einem Schlüsselwechsel meldet.
           </div>
         </section>
       </div>
@@ -352,6 +352,24 @@ export const helpContent: Record<string, HelpEntry> = {
             <li><span className="font-medium">„Änderung speichern…"</span> öffnet den Dialog „Arbeitszeit &amp; Wochenstunden" mit den neuen Blöcken; „Gültig ab" ist der gewählte Tag. Erst dort gespeichert ändert sich das Soll – mit Vorschau wie jede Arbeitszeit-Änderung.</li>
           </ol>
           <p className="text-sm text-gray-600 mt-2">Personen ohne Blöcke, ohne Stundenzählung oder mit übernommenem Arbeitszeit-Fenster ändern Sie über „Ändern…" direkt im Dialog.</p>
+        </section>
+      </div>
+    ),
+  },
+
+  '/admin/shift-planning': {
+    handbook: { book: 'praxisleitung', anchor: 'schichtplanung' },
+    title: 'Schichtplanung',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Wann gilt ein Plan?</h3>
+          <p className="text-sm text-gray-600">Ein Plan gilt, wenn er aktiv geschaltet ist oder das heutige Datum in seinem Zeitraum liegt (Plan-Einstellungen über „Bearbeiten"). Mehrere Pläne dürfen gleichzeitig gelten; das Dashboard zeigt jeder Person ihre Einteilungen aus allen.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Im Wechsel</h3>
+          <p className="text-sm text-gray-600">Unter „Wiederholung" gilt ein Plan nur jede 2., 3. … Woche. Für zwei MFA im Wochenwechsel: zwei Pläne, beide aktiv, gleicher Stichtag, einmal „Woche 1 von 2", einmal „Woche 2 von 2". Gezählt wird ab dem Stichtag, nicht nach gerader/ungerader Kalenderwoche – so bleibt der Wechsel auch über KW 53 gleichmäßig.</p>
+          <p className="text-sm text-gray-600 mt-2">Der Kopf des Plans zeigt „gilt diese Woche" oder „diese Woche nicht"; die Jahresübersicht zeigt nur seine Wochen.</p>
         </section>
       </div>
     ),

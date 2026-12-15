@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Printer } from 'lucide-react';
+import { CalendarDays, Printer, Repeat } from 'lucide-react';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -21,7 +21,7 @@ function todayIsoLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-type PlanTimeStatus = 'active' | 'upcoming' | 'expired';
+type PlanTimeStatus = 'active' | 'offWeek' | 'upcoming' | 'expired';
 
 /**
  * #443 F-4 (Prüfrunde 2, Minor): "gilt noch nicht" (upcoming) und "gilt nicht
@@ -34,8 +34,12 @@ type PlanTimeStatus = 'active' | 'upcoming' | 'expired';
  * Bildschirm dazu inhaltlich stimmig (keine wortgleiche Pflicht, aber
  * dieselbe Unterscheidung).
  */
-function planTimeStatus(p: Pick<PlanSummary, 'active_today' | 'active_until_date'>): PlanTimeStatus {
+function planTimeStatus(
+  p: Pick<PlanSummary, 'active_today' | 'active_until_date' | 'in_force_today'>,
+): PlanTimeStatus {
   if (p.active_today) return 'active';
+  // #607: eingeschaltet, aber im Wechsel diese Woche nicht dran
+  if (p.in_force_today) return 'offWeek';
   if (p.active_until_date && p.active_until_date < todayIsoLocal()) return 'expired';
   return 'upcoming';
 }
@@ -44,6 +48,7 @@ function planTimeStatus(p: Pick<PlanSummary, 'active_today' | 'active_until_date
 function planHint(p: PlanSummary): string {
   const status = planTimeStatus(p);
   if (status === 'active') return 'Aktuell';
+  if (status === 'offWeek') return 'Im Wechsel, diese Woche nicht';
   if (status === 'expired') return 'Nicht mehr gültig';
   if (p.active_from_date) {
     const d = new Date(`${p.active_from_date}T00:00:00`);
@@ -54,11 +59,28 @@ function planHint(p: PlanSummary): string {
 
 function StatusBox({ status }: { status: PlanTimeStatus }) {
   if (status === 'active') return null;
+  if (status === 'offWeek') {
+    return (
+      <p className="mb-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+        Diese Woche gilt dieser Plan nicht — er wechselt sich mit einem anderen Plan ab.
+      </p>
+    );
+  }
   return (
     <p className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
       {status === 'expired'
         ? 'Dieser Plan gilt nicht mehr — er ist zur Ansicht freigegeben.'
         : 'Dieser Plan gilt noch nicht — er ist zur Ansicht freigegeben.'}
+    </p>
+  );
+}
+
+/** #607: Vermerk „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ — Text vom Server. */
+function RotationNote({ detail }: { detail: PlanDetail }) {
+  if (!detail.rotation_label) return null;
+  return (
+    <p className="mb-3 flex items-center gap-1 text-sm text-gray-600" data-testid="rotation-label">
+      <Repeat size={14} aria-hidden="true" /> {detail.rotation_label}
     </p>
   );
 }
@@ -96,6 +118,7 @@ function PlanBlock({
       ) : detail ? (
         <>
           {detail.description && <p className="text-sm text-gray-500 mb-3">{detail.description}</p>}
+          <RotationNote detail={detail} />
           <StatusBox status={planTimeStatus(detail)} />
           <WeekGrid slots={detail.slots} weekdays={weekdays} />
         </>
@@ -116,7 +139,16 @@ export default function ShiftPlanning() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-  const activePlans = useMemo(() => plans.filter((p) => p.active_today), [plans]);
+  // #607: auch eingeschaltete Pläne im Wechsel, die diese Woche nicht dran sind
+  // (`in_force_today`) — die zweite MFA soll ihren Plan sehen. Die heute
+  // geltenden zuerst.
+  const activePlans = useMemo(
+    () =>
+      plans
+        .filter((p) => p.active_today || p.in_force_today)
+        .sort((a, b) => Number(b.active_today) - Number(a.active_today)),
+    [plans],
+  );
   // #461 W-1: `visible_to_employees` MUSS hier mitgeprüft werden. Für
   // Mitarbeitende ist die Bedingung ein No-op — der Server liefert ihnen über
   // `is_plan_visible_to` ohnehin nur Freigegebenes. Für **Admins** filtert der
@@ -125,7 +157,7 @@ export default function ShiftPlanning() {
   // die für sie nicht stimmt. Ausgerechnet hier sieht man nach, ob eine
   // Freigabe angekommen ist.
   const previewPlans = useMemo(
-    () => plans.filter((p) => !p.active_today && p.visible_to_employees),
+    () => plans.filter((p) => !p.active_today && !p.in_force_today && p.visible_to_employees),
     [plans],
   );
   // #443 F-2: gilt heute gar kein Plan UND ist genau ein sichtbarer
@@ -179,7 +211,7 @@ export default function ShiftPlanning() {
   // gemeldet — stillschweigendes Weglassen allein hätte einen echten Fehler
   // (nicht nur "heute nichts eingeteilt") unbemerkt gelassen.
   useEffect(() => {
-    const ids = plans.filter((p) => p.active_today).map((p) => p.id);
+    const ids = plans.filter((p) => p.active_today || p.in_force_today).map((p) => p.id);
     if (ids.length === 0) {
       setActiveDetails({});
       // Release-Review 1.19.0: die Ladeanzeige MUSS hier zurueckgesetzt werden.
@@ -360,6 +392,7 @@ export default function ShiftPlanning() {
                     {previewDetail.description && (
                       <p className="text-sm text-gray-500 mb-3">{previewDetail.description}</p>
                     )}
+                    <RotationNote detail={previewDetail} />
                     <StatusBox status={planTimeStatus(previewDetail)} />
                     <WeekGrid slots={previewDetail.slots} weekdays={weekdays} />
                   </>

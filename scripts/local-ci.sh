@@ -86,6 +86,7 @@ if docker compose exec -T -e TZ=Europe/Berlin backend pytest tests/ -q --tb=shor
        --ignore=tests/test_076_audit_chain_pg.py \
        --ignore=tests/test_077_legacy_half_day_pg.py \
        --ignore=tests/test_078_exact_soll_pg.py \
+       --ignore=tests/test_shift_rotation_pg.py \
        --ignore=tests/test_net_hours_parity_pg.py \
        --ignore=tests/test_reclamp_concurrency.py \
        --ignore=tests/test_handbuch_seed_pg.py \
@@ -125,7 +126,7 @@ fi
 # reduced_days + 1 purge, Teil B — + 2 migration-075, Teil A: round trip with
 # backfill, backfill as non-superuser owner under FORCE RLS — + 7 migration-076, #537:
 # audit log append-only for the app role, trigger, definer functions, round
-# trip — + 1 migration-078 round trip, #592 — + 3 PG log privacy, audit 2026-11-07 S2-1 — + 3 bulk credit override,
+# trip — + 1 migration-078 round trip, #592 — + 9 shift rotation, #607: migration-079 round trip, 7 CHECK rules, SQL parity — + 3 PG log privacy, audit 2026-11-07 S2-1 — + 3 bulk credit override,
 # plan 2026-11-21 Task 9: parallel calls without deadlock, rollback, start collision); the 18
 # cross-tenant tests run inside step 1. Same files as the Actions step
 # "Cross-tenant RLS + Art.17 purge + Race-Tests (real Postgres)".
@@ -139,6 +140,7 @@ if docker compose exec -T -e TZ=Europe/Berlin backend pytest \
        tests/test_075_contract_history_pg.py tests/test_076_audit_chain_pg.py \
        tests/test_077_legacy_half_day_pg.py tests/test_078_exact_soll_pg.py tests/test_pg_log_privacy_pg.py \
        tests/test_generator_overtime_savepoint_pg.py tests/test_credit_override_bulk_pg.py \
+       tests/test_shift_rotation_pg.py \
        -q --tb=short </dev/null 2>&1 | tail -5; then
     ok "Postgres integration verified"
 else

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### ✨ Neu
+
+- **Schichtpläne im Wechsel alle N Wochen (#607).** In den Plan-Einstellungen gibt es die **Wiederholung** „jede Woche“ (wie bisher) oder „im Wechsel“: alle 2–12 Wochen, „dieser Plan ist Woche k“ und ein Stichtag (wird auf den Montag seiner Woche gelegt), mit Vorschau der nächsten Kalenderwochen. Beispiel: zwei dauerhaft aktive Pläne „Do-Nachmittag A/B“ mit Woche 1 bzw. 2 von 2 wechseln sich jede Woche ab — gezählt ab dem Stichtag, nicht nach gerader/ungerader KW (2026 hat KW 53). Ein Plan in seiner freien Woche liefert keine „Einteilung heute“ und belegt beim automatischen Füllen niemanden; Mitarbeitende sehen ihn weiter mit dem Hinweis „Diese Woche gilt dieser Plan nicht“. Vermerk „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ im Editor, in der Mitarbeiteransicht und im PDF-Aushang; die Jahresübersicht zeigt nur die Wochen des Plans; „Duplizieren“ übernimmt den Rhythmus. Migration 079 (`shift_plans.rotation_weeks`/`rotation_position`/`rotation_anchor_date`, NULL = jede Woche; Bestand unverändert). Rein planerisch: keine Wirkung auf Zeiterfassung, Soll/Ist oder Urlaub.
+
 ### 🐛 Behoben
 
 - **Linux-Installer: kein Ausräumen fremder Ordner mehr.** `install.sh` nimmt als Installationsverzeichnis nur noch einen absoluten Pfad, nie `/` und keinen nicht leeren Ordner ohne PraxisZeit-Installation (`praxiszeit-server.py` oder `config/`) — wie bisher schon der macOS-Installer und `install-local.sh`. Ein vertipptes `/usr/local` hätte sonst dort `bin/` ersetzt und alle übrigen Einträge in `.quarantaene-*` verschoben. Abbruch mit Meldung direkt nach der Frage, vor jeder Änderung.

@@ -1466,6 +1466,13 @@ export const mitarbeitende: Handbook = {
             '„Dieser Plan gilt noch nicht — er ist zur Ansicht freigegeben.“ bzw. „Dieser Plan gilt nicht mehr — er ist zur Ansicht freigegeben.“',
         },
         {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Pläne im Wechsel:** Wechseln Sie sich mit einer Kollegin wochenweise ab, steht über dem Plan zum Beispiel „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ mit Ihren nächsten Wochen. ' +
+            'In der Woche, in der der andere Plan dran ist, steht dort „Diese Woche gilt dieser Plan nicht — er wechselt sich mit einem anderen Plan ab.“, und das Dashboard zeigt keine Einteilung aus diesem Plan.',
+        },
+        {
           kind: 'task',
           id: 'einteilung-heute',
           title: 'Wo sehe ich meine Einteilung für heute?',

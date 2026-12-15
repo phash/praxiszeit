@@ -25,6 +25,7 @@ import {
   Copy,
   Printer,
   Eye,
+  Repeat,
 } from 'lucide-react';
 import DialogFocusTrap from '../../components/DialogFocusTrap';
 import apiClient from '../../api/client';
@@ -318,7 +319,7 @@ export default function AdminShiftPlanning() {
   // ui-11: Deaktivieren eines laufenden bzw. freigegebenen Plans nimmt ihn für
   // alle sofort aus der Mitarbeiteransicht → erst nachfragen.
   const toggleActive = (plan: PlanSummary) => {
-    if (plan.is_active && (plan.active_today || plan.visible_to_employees)) {
+    if (plan.is_active && (plan.active_today || plan.in_force_today || plan.visible_to_employees)) {
       confirm({
         title: 'Schichtplan deaktivieren',
         message: `„${plan.name}" ist ${
@@ -686,12 +687,28 @@ export default function AdminShiftPlanning() {
                           >
                             <span className="sr-only">{p.is_active ? 'Aktiv' : 'Heute aktiv (Zeitraum)'}</span>
                           </span>
+                        ) : p.in_force_today ? (
+                          /* #607: eingeschaltet, aber im Wechsel diese Woche nicht dran */
+                          <span
+                            className="h-2 w-2 rounded-full border border-green-500 bg-white"
+                            title="Im Wechsel — diese Woche nicht"
+                          >
+                            <span className="sr-only">Im Wechsel — diese Woche nicht</span>
+                          </span>
                         ) : (
                           <span className="h-2 w-2 rounded-full bg-gray-300" title="Inaktiv">
                             <span className="sr-only">Inaktiv</span>
                           </span>
                         )}
                         <span className="truncate">{p.name}</span>
+                        {p.rotation_weeks != null && p.rotation_position != null && (
+                          <span
+                            className="shrink-0 text-xs text-gray-400"
+                            title={p.rotation_label ?? undefined}
+                          >
+                            {p.rotation_position + 1}/{p.rotation_weeks}
+                          </span>
+                        )}
                       </span>
                       <span className="flex items-center gap-1.5 shrink-0">
                         {/* #443 F-3: Freigabe war bisher nur im "Bearbeiten"-Dialog sichtbar. */}
@@ -746,6 +763,20 @@ export default function AdminShiftPlanning() {
                         {planDetail.active_until_date ? ` bis ${formatIsoDateDe(planDetail.active_until_date)}` : ''}
                         {planDetail.active_today && !planDetail.is_active && (
                           <span className="ml-2 rounded-full bg-green-100 px-1.5 py-0.5 text-green-700">heute aktiv</span>
+                        )}
+                      </p>
+                    )}
+                    {planDetail.rotation_label && (
+                      <p className="mt-1 text-xs text-gray-500 flex flex-wrap items-center gap-1" data-testid="rotation-label">
+                        <Repeat size={12} aria-hidden="true" /> {planDetail.rotation_label}
+                        {planDetail.in_force_today && (
+                          <span
+                            className={`ml-1 rounded-full px-1.5 py-0.5 ${
+                              planDetail.active_today ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                            }`}
+                          >
+                            {planDetail.active_today ? 'gilt diese Woche' : 'diese Woche nicht'}
+                          </span>
                         )}
                       </p>
                     )}
@@ -905,6 +936,7 @@ export default function AdminShiftPlanning() {
         <GenerateDialog
           planId={planDetail.id}
           assignmentCount={planDetail.slots.reduce((n, sl) => n + sl.assignments.length, 0)}
+          rotation={planDetail}
           onGenerated={refreshSelected}
           onClose={() => setGenerateOpen(false)}
         />
