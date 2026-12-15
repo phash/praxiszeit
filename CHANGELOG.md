@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-15
+
 ### ✨ Neu
 
 - **Schichtpläne im Wechsel alle N Wochen (#607).** In den Plan-Einstellungen gibt es die **Wiederholung** „jede Woche“ (wie bisher) oder „im Wechsel“: alle 2–12 Wochen, „dieser Plan ist Woche k“ und ein Stichtag (wird auf den Montag seiner Woche gelegt), mit Vorschau der nächsten Kalenderwochen. Beispiel: zwei dauerhaft aktive Pläne „Do-Nachmittag A/B“ mit Woche 1 bzw. 2 von 2 wechseln sich jede Woche ab — gezählt ab dem Stichtag, nicht nach gerader/ungerader KW (2026 hat KW 53). Ein Plan in seiner freien Woche liefert keine „Einteilung heute“ und blockiert beim automatischen Füllen eines anderen Plans niemanden; Mitarbeitende sehen ihn weiter mit dem Hinweis „Diese Woche gilt dieser Plan nicht“. Vermerk „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ im Editor, in der Mitarbeiteransicht und im PDF-Aushang; die Jahresübersicht zeigt nur die Wochen des Plans; „Duplizieren“ übernimmt den Rhythmus. Migration 079 (`shift_plans.rotation_weeks`/`rotation_position`/`rotation_anchor_date`, NULL = jede Woche; Bestand unverändert). Rein planerisch: keine Wirkung auf Zeiterfassung, Soll/Ist oder Urlaub.
@@ -10,6 +12,11 @@
 
 - **Linux-Installer: kein Ausräumen fremder Ordner mehr.** `install.sh` nimmt als Installationsverzeichnis nur noch einen absoluten Pfad, nie `/` und keinen nicht leeren Ordner ohne PraxisZeit-Installation (`praxiszeit-server.py` oder `config/praxiszeit.conf`) — wie bisher schon der macOS-Installer; `install-local.sh` erkennt eine Installation ebenso nicht mehr schon an einem Ordner `config/`. Ein vertipptes `/usr/local` hätte sonst dort `bin/` ersetzt und alle übrigen Einträge in `.quarantaene-*` verschoben. Abbruch mit Meldung direkt nach der Frage, vor jeder Änderung.
 - **Update hängt nicht mehr an kaputten Arbeitszeit-Blöcken (Migration 078).** Stand in einer Verlaufszeile oder Person eine strukturell kaputte Blockwoche (Block ohne Ende, Uhrzeit mit Sekunden, `blocks` als Objekt, kaputtes JSON), brach die Migration ab und das Update auf 1.26.1 oder neuer scheiterte. Solche Zeilen bleiben jetzt unverändert, wie die Anwendung sie auch sonst als „keine Blöcke“ liest.
+
+### 📖 Dokumentation
+
+- **„So rechnet PraxisZeit“ mit dem Code abgeglichen:** Überstundenkonto mit Übertrag, Gutschrift für Krank/Fortbildung an freien Sondertagen und verkürzten Tagen, eigene Gründe und Kind-krank-Kontingent, Anspruchswechsel im Jahr, Urlaub ohne Stundenzählung, Jahresend-Warnung, Teilnahme an Betriebsferien, fester Monats-Soll (anteilig bei Eintritt/Austritt), Löschen eines Jahresabschlusses; zwei neue, mit der echten Berechnung geprüfte Rechenbeispiele. `docs/BERECHNUNGEN.md` §8.2 beschrieb die Zählung genommener Urlaubstage noch als Stunden ÷ Tagessoll.
+- Kurzanleitungen und `UPDATE.md` nennen die Schichtpläne im Wechsel und den strengeren Linux-Installer.
 
 ### 🔧 Abhängigkeiten
 
