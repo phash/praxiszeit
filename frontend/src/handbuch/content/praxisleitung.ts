@@ -1056,10 +1056,11 @@ const shots: ShotDef[] = [
     markers: [
       { n: 1, id: 'name', locator: { label: 'Name' }, badge: 'left' },
       { n: 2, id: 'zeitraum', locator: { css: "xpath=//label[starts-with(normalize-space(),'von')]/ancestor::div[contains(@class,'grid')][1]" }, badge: 'left' },
-      { n: 3, id: 'sichtbar', locator: { css: "xpath=//span[starts-with(normalize-space(),'Für Mitarbeitende sichtbar')]/ancestor::label[1]" }, badge: 'left' },
-      { n: 4, id: 'speichern', locator: { css: "xpath=//form[.//span[starts-with(normalize-space(),'Für Mitarbeitende sichtbar')]]//button[normalize-space()='Speichern']" }, badge: 'right' },
+      { n: 3, id: 'wiederholung', locator: { css: "xpath=//legend[normalize-space()='Wiederholung']/ancestor::fieldset[1]" }, badge: 'left' },
+      { n: 4, id: 'sichtbar', locator: { css: "xpath=//span[starts-with(normalize-space(),'Für Mitarbeitende sichtbar')]/ancestor::label[1]" }, badge: 'left' },
+      { n: 5, id: 'speichern', locator: { css: "xpath=//form[.//span[starts-with(normalize-space(),'Für Mitarbeitende sichtbar')]]//button[normalize-space()='Speichern']" }, badge: 'right' },
     ],
-    alt: 'Dialog „Plan-Einstellungen“ mit Name, Beschreibung, dem Zeitraum für die automatische Aktivierung und dem Haken „Für Mitarbeitende sichtbar“',
+    alt: 'Dialog „Plan-Einstellungen“ mit Name, Beschreibung, dem Zeitraum für die automatische Aktivierung, der Wiederholung „jede Woche“ oder „im Wechsel“ und dem Haken „Für Mitarbeitende sichtbar“',
   },
   {
     id: 'pl-schicht-fuellen',
@@ -3177,7 +3178,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Tragen Sie unter **Neuer Plan** einen Namen ein, zum Beispiel „Normalzustand“, und legen Sie den Plan mit dem Plus-Knopf an. Ein Klick auf einen Plan in der Liste öffnet ihn; ein Punkt oder Haken zeigt, ob er aktiv ist.' },
             { n: 2, text: '[[Aktiv schalten]] macht den Plan für alle sichtbar; bei einem aktiven Plan, wie im Bild, heißt der Knopf [[Deaktivieren]]. **Mehrere Pläne können gleichzeitig aktiv** sein, zum Beispiel einer je Standort.' },
-            { n: 3, text: '[[Bearbeiten]] öffnet die Plan-Einstellungen mit Name, Zeitraum und Freigabe, siehe [Plan freigeben](#schicht-plan-einstellungen).' },
+            { n: 3, text: '[[Bearbeiten]] öffnet die Plan-Einstellungen mit Name, Zeitraum, Wiederholung und Freigabe, siehe [Plan freigeben](#schicht-plan-einstellungen).' },
             { n: 4, text: '[[PDF]] erzeugt einen Aushang im Querformat mit einer Tabelle Arbeitsplatz × Wochentag, zum Aushängen am Schwarzen Brett.' },
             { n: 5, text: 'Der Umschalter [[Woche]] / [[Tag]] wechselt zwischen der Wochenansicht und einem einzelnen Wochentag in voller Breite; das ist beim Einrichten übersichtlich. Im Raster ziehen Sie einen Slot per Drag & Drop auf einen anderen Tag oder eine andere Uhrzeit (15-Minuten-Raster); ein Klick auf eine freie Fläche legt einen Slot an, ein Klick auf einen Slot bearbeitet ihn.' },
           ],
@@ -3258,9 +3259,30 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Ändern Sie bei Bedarf den **Namen** und die Beschreibung.' },
             { n: 2, text: '**Automatisch aktiv im Zeitraum (optional):** Liegt das heutige Datum zwischen **von** und **bis**, gilt der Plan automatisch als aktiv, zusätzlich zum Knopf „Aktiv schalten“. Eine offene Grenze ist erlaubt.' },
-            { n: 3, text: 'Mit dem Haken **Für Mitarbeitende sichtbar** erscheint der Plan in der Mitarbeiteransicht, auch wenn er heute noch nicht gilt, zum Beispiel um einen ab September geltenden Plan früh bekannt zu machen.' },
-            { n: 4, text: 'Klicken Sie auf [[Speichern]].' },
+            { n: 3, text: '**Wiederholung:** „jede Woche“ (voreingestellt) oder „im Wechsel“ — dann gilt der Plan nur in jeder zweiten, dritten … Woche, siehe [Schicht im Wechsel](#schicht-wechsel).' },
+            { n: 4, text: 'Mit dem Haken **Für Mitarbeitende sichtbar** erscheint der Plan in der Mitarbeiteransicht, auch wenn er heute noch nicht gilt, zum Beispiel um einen ab September geltenden Plan früh bekannt zu machen.' },
+            { n: 5, text: 'Klicken Sie auf [[Speichern]].' },
           ],
+        },
+        {
+          kind: 'task',
+          id: 'schicht-wechsel',
+          title: 'Wie plane ich eine Schicht im Wechsel?',
+          intro:
+            'Beispiel: Den Donnerstagnachmittag besetzen zwei MFA im wöchentlichen Wechsel, das ganze Jahr über. Dafür legen Sie **je Woche einen eigenen Plan** an und lassen beide dauerhaft aktiv.',
+          steps: [
+            { n: 1, text: 'Legen Sie den Plan „Do-Nachmittag A“ an, mit dem Slot am Donnerstag und der ersten MFA. Mit [[Duplizieren]] entsteht „Do-Nachmittag B“; tauschen Sie dort die Person.' },
+            { n: 2, text: 'Öffnen Sie in Plan A [[Bearbeiten]], wählen Sie bei **Wiederholung** „im Wechsel“, **alle 2 Wochen**, **Woche 1 von 2** und einen **Stichtag**. Die Woche des Stichtags ist Woche 1; PraxisZeit legt ihn auf den Montag dieser Woche.' },
+            { n: 3, text: 'In Plan B dasselbe mit **Woche 2 von 2** und **demselben Stichtag**. Die Vorschau „Nächste Wochen, in denen dieser Plan gilt“ nennt die Kalenderwochen.' },
+            { n: 4, text: 'Schalten Sie beide Pläne mit [[Aktiv schalten]] aktiv. Jede Woche gilt jetzt genau einer; Mitarbeitende sehen auf dem Dashboard nur die Einteilung des Plans, der diese Woche dran ist.' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Warum ein Stichtag und nicht gerade/ungerade Kalenderwoche?** Manche Jahre haben 53 Kalenderwochen, 2026 zum Beispiel. Dann wären KW 53 und KW 1 beide ungerade, und dieselbe Person wäre zweimal hintereinander dran. PraxisZeit zählt die Wochen deshalb ab dem Stichtag durch, auch über den Jahreswechsel. ' +
+            'Im Kopf des Plans steht der Vermerk, etwa „Im Wechsel: Woche 1 von 2 (Wochen ab …)“, mit „gilt diese Woche“ oder „diese Woche nicht“; in der Planliste steht „1/2“. Die Jahresübersicht zeigt nur die Wochen des Plans. Urlaub und Feiertage verschieben den Wechsel nicht. „Automatisch füllen“ schlägt die nächste Woche des Plans als Zielwoche vor.',
         },
         {
           kind: 'tip',
@@ -3273,7 +3295,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**PDF-Aushang:** Gilt der gedruckte Plan gerade nicht (Vorschau oder abgelaufen), steht fett in der Kopfzeile „Vorschau — gilt derzeit nicht“ beziehungsweise „Nicht mehr gültig“, damit er am Schwarzen Brett nicht mit dem geltenden Plan verwechselt wird. Haben alle Arbeitsplätze denselben Standort, steht er einmal in der Kopfzeile, sonst hinter dem Namen jedes Arbeitsplatzes. Auch Mitarbeitende können den Plan, den sie sehen, mit dem Knopf „PDF“ drucken. Mitarbeitende sehen ihre heutige Einteilung auf dem Dashboard; ihre Seite beschreibt das Handbuch für Mitarbeitende.',
+            '**PDF-Aushang:** Gilt der gedruckte Plan gerade nicht (Vorschau oder abgelaufen), steht fett in der Kopfzeile „Vorschau — gilt derzeit nicht“ beziehungsweise „Nicht mehr gültig“, damit er am Schwarzen Brett nicht mit dem geltenden Plan verwechselt wird. Ein Plan im Wechsel trägt stattdessen den Vermerk „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ mit den nächsten drei Wochen. Haben alle Arbeitsplätze denselben Standort, steht er einmal in der Kopfzeile, sonst hinter dem Namen jedes Arbeitsplatzes. Auch Mitarbeitende können den Plan, den sie sehen, mit dem Knopf „PDF“ drucken. Mitarbeitende sehen ihre heutige Einteilung auf dem Dashboard; ihre Seite beschreibt das Handbuch für Mitarbeitende.',
         },
       ],
     },
