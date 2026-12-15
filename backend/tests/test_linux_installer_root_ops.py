@@ -592,18 +592,33 @@ def test_quarantine_report_names_the_dir_only_when_one_was_created(script, tmp_p
     assert r.returncode == 0 and "/opt/praxiszeit/.quarantaene-AbC" in r.stdout
 
 
+def _make_entry(root, c):
+    """``"x/"`` = Ordner, sonst Datei (Elternordner werden angelegt)."""
+    target = root / c.rstrip("/")
+    if c.endswith("/"):
+        target.mkdir(parents=True, exist_ok=True)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("")
+
+
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
 @pytest.mark.parametrize("content,refused", [
     ((), False),                          # leer / neu
     (("praxiszeit-server.py",), False),   # bestehende Installation
-    (("config/",), False),
+    (("config/praxiszeit.conf",), False),  # bestehende Installation (Konfiguration)
+    (("venv/",), False),
+    # Review 1.28.0: ein fremder Ordner mit einem Unterordner namens config/
+    # ist keine Installation (wie macOS: config/praxiszeit.conf)
+    (("config/",), True),
+    (("bin/", "config/"), True),
     (("irgendwas.txt", "andere/"), True),  # fremder Ordner, z. B. /opt
 ])
 def test_install_local_refuses_a_foreign_non_empty_dir(tmp_path, content, refused):
     inst = tmp_path / "ziel"
     inst.mkdir()
     for c in content:
-        (inst / c.rstrip("/")).mkdir() if c.endswith("/") else (inst / c).write_text("")
+        _make_entry(inst, c)
     repo = tmp_path / "repo"
     repo.mkdir()
     src = (_STUBS + f"REPO_DIR={str(repo)!r}\nINSTALL_DIR={str(inst)!r}\n"
@@ -623,14 +638,18 @@ def test_install_local_refuses_a_foreign_non_empty_dir(tmp_path, content, refuse
 @pytest.mark.parametrize("content,refused", [
     ((), False),                          # leer / neu
     (("praxiszeit-server.py",), False),   # bestehende Installation
-    (("config/",), False),
+    (("config/praxiszeit.conf",), False),  # bestehende Installation (Konfiguration)
+    # Review 1.28.0: ein fremder Ordner mit einem Unterordner namens config/
+    # ist keine Installation (wie macOS: config/praxiszeit.conf)
+    (("config/",), True),
+    (("bin/", "config/"), True),
     (("irgendwas.txt", "bin/", "lib/"), True),  # fremder Ordner, z. B. /usr/local
 ])
 def test_install_sh_refuses_a_foreign_non_empty_dir(tmp_path, content, refused):
     inst = tmp_path / "ziel"
     inst.mkdir()
     for c in content:
-        (inst / c.rstrip("/")).mkdir() if c.endswith("/") else (inst / c).write_text("")
+        _make_entry(inst, c)
     src = (_STUBS + f"INSTALL_DIR={str(inst) + '/'!r}\n"
            + _fn(_INSTALL_SH, "check_install_dir")
            + 'check_install_dir\necho "weiter ${INSTALL_DIR}"\n')

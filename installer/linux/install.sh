@@ -268,7 +268,7 @@ check_install_dir() {
         exit 1
     fi
     if [ -d "${INSTALL_DIR}" ] && [ -n "$(ls -A "${INSTALL_DIR}")" ] \
-            && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config" ]; then
+            && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config/praxiszeit.conf" ]; then
         error "${INSTALL_DIR} ist nicht leer und enthaelt keine PraxisZeit-Installation."
         error "Bitte einen leeren oder neuen Ordner angeben (Standard: /opt/praxiszeit)."
         exit 1
