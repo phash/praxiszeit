@@ -2,7 +2,7 @@
 
 # So rechnet PraxisZeit
 
-**Stand:** PraxisZeit 1.27.0
+**Stand:** PraxisZeit 1.28.0
 
 Wie aus Stempelzeiten, Verträgen und Abwesenheiten Soll, Ist, Saldo und Urlaubskonto werden. Jedes Thema beginnt mit einem Satz, zeigt ein Bild und rechnet ein Beispiel vor; die Rechenbeispiele sind mit der echten Berechnung geprüft. PraxisZeit rechnet, was eingestellt und vereinbart ist; ob etwas rechtlich zulässig ist, regeln Gesetz, Arbeitsvertrag und Betriebsvereinbarung. Das Handbuch ersetzt keine Rechtsberatung.
 
@@ -18,7 +18,7 @@ Arbeitszeit rechnet PraxisZeit in Stunden, Urlaub in Tagen: Das Soll ist, was la
 | **Soll** | Die Stunden, die Sie an einem Tag oder in einem Monat laut Vertrag arbeiten müssten. |
 | **Ist** | Die angerechnete Arbeitszeit der Zeiteinträge nach Pause und nicht angerechneter Lücke, plus gutgeschriebene Abwesenheiten (Krank, Fortbildung). |
 | **Saldo** | Ist minus Soll. Positiv heißt Mehrarbeit, negativ Minusstunden. |
-| **Überstundenkonto** | Die Monatssalden, über die Monate zusammengezählt. Das Konto darf negativ sein. |
+| **Überstundenkonto** | Der Überstunden-Übertrag aus dem letzten Jahresabschluss plus die Monatssalden seither, zusammengezählt. Das Konto darf negativ sein. |
 | **Tagessoll** | Das Soll eines einzelnen Arbeitstags in Stunden. Es ist die Brücke zwischen Stunden und Urlaubstagen. |
 | **Tagesprinzip** | Urlaub zählt in Tagen: Ein freier Arbeitstag ist ein Urlaubstag, ein halber Tag 0,5. |
 | **Übertrag** | Überstundensaldo und Resturlaub, die zum Jahreswechsel ins Folgejahr gehen. |
@@ -127,7 +127,7 @@ Das `Dashboard` zeigt Ihre Zahlen bis zum Stichtag.
 ![Dashboard mit den Kacheln Monatssaldo und Überstundenkonto, die Ist minus Soll des Monats und den Stand des Kontos zeigen](img/sr-dashboard.webp)
 
 1. `Monatssaldo`: Ist minus Soll des laufenden Monats.
-2. `Überstundenkonto`: Ihr Konto, also die Monatssalden zusammengezählt.
+2. `Überstundenkonto`: Ihr Konto, also der Übertrag aus dem Vorjahr plus die Monatssalden zusammengezählt.
 
 <a id="saldo-admin"></a>
 ### Wo stelle ich als Praxisleitung den Stichtag um?
@@ -159,7 +159,9 @@ Jede Art von Abwesenheit wirkt anders auf Soll, Ist und Urlaubskonto; die Tabell
 | Sonstiges (auch unbezahlt entschuldigt) | 0,00 h | 0,00 h | ±0,00 h | 0 Tage | Soll sinkt, kein Urlaubstag; ob die Zeit bezahlt wird, regelt der Vertrag |
 | Überstundenausgleich | 8,00 h | 0,00 h | −8,00 h | 0 Tage | Soll bleibt, Ist ist 0: das Überstundenkonto sinkt |
 
-Gebucht werden bei jeder Art außer Überstundenausgleich die Stunden des Tagessolls. Krank und Fortbildung zählen nur dort als Ist, wo auch ein Soll steht: An Wochenenden und Feiertagen gibt es keine Gutschrift, an einem halben Feiertag die Hälfte. Unter den Abwesenheitsarten senkt nur der Überstundenausgleich das Überstundenkonto; im Modus mit festem Monats-Soll (siehe [Minijob](#minijob)) gelten eigene Regeln.
+Gebucht werden bei jeder Art außer Überstundenausgleich die Stunden des Tagessolls, bei einem halben Tag die Hälfte. Krank und Fortbildung zählen nur dort als Ist, wo auch ein Soll steht: An Wochenenden, Feiertagen und freien Sondertagen gibt es keine Gutschrift, an einem halben Feiertag die Hälfte und an einem verkürzten Tag höchstens das verkürzte Soll (siehe [Sondertage](#sondertage)). Unter den Abwesenheitsarten senkt nur der Überstundenausgleich das Überstundenkonto; im Modus mit festem Monats-Soll (siehe [Minijob](#minijob)) gelten eigene Regeln.
+
+Eigene Abwesenheitsgründe, die die Praxisleitung anlegt, rechnen immer wie die Art, auf der sie beruhen. „Kind krank“ rechnet wie Sonstiges (unbezahlt entschuldigt). Ist ein Grund als Kind-krank-Grund gekennzeichnet, zählt PraxisZeit seine Tage im Kalenderjahr wie Urlaubstage (ein halber Tag 0,5) und warnt, ohne zu sperren, sobald der Jahresanspruch überschritten ist (Standard 15 Tage, je Person änderbar).
 
 [Technische Details](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#6-abwesenheits-typen-matrix): die genauen Formeln und weitere Fälle.
 
@@ -177,10 +179,11 @@ Urlaub rechnet PraxisZeit in Tagen: Anspruch plus Übertrag minus genommene Tage
 | Vorschlag beim Anlegen einer Person mit 3 Arbeitstagen pro Woche (überschreibbar) | 30 × 3 ÷ 5 | 18 Tage |
 | Urlaub am 24.12. als „halber Feiertag“ | Tagesprinzip: halber Tag | 0,5 Tage |
 | Beispiel: Eintritt am 15.04., Anspruch 30 Tage | 30 × (8 + 16/30) ÷ 12, also 8 volle Monate plus 16 von 30 Tagen im April | 21,3 Tage |
+| Beispiel: Anspruch ab 01.11. von 24 auf 30 Tage erhöht | 24 × 10 ÷ 12 + 30 × 2 ÷ 12, je Abschnitt anteilig nach Monaten | 25 Tage |
 | Frist für den Resturlaub aus 2026 (Standard) | 31\. März des Folgejahres | 31\.03.2027 |
 | Teilzeit Mo–Mi, eine ganze Urlaubswoche (Mo–Fr) | nur Tage mit Soll zählen | 3 Tage |
 
-Ein Urlaubstag kostet einen Tag, egal wie lang der Tag laut Vertrag ist; ein Halbtag kostet 0,5. Wochenenden, Feiertage und Tage ohne Soll kosten nichts. 30 Tage Anspruch sind ein Beispiel für einen vertraglichen Anspruch. Die Eintritts-Rechnung ist die taggenaue Regel von PraxisZeit; gesetzliche und vertragliche Regeln können abweichen. Die Praxisleitung kann für einzelne Personen eine andere Frist hinterlegen (ein festes Datum, das für alle Jahre gilt). **Frist:** Das ist die Voreinstellung von PraxisZeit. Ob Resturlaub tatsächlich verfällt, setzt nach § 7 Abs. 3 BUrlG voraus, dass die Praxis ihre Mitarbeitenden rechtzeitig auf den drohenden Verfall hingewiesen und zum Urlaubnehmen aufgefordert hat; die Warnung in PraxisZeit ersetzt diesen Hinweis nicht.
+Ein Urlaubstag kostet einen Tag, egal wie lang der Tag laut Vertrag ist; ein Halbtag kostet 0,5. Wochenenden, Feiertage und Tage ohne Soll kosten nichts; bei Mitarbeitenden ohne Stundenzählung kostet jeder gebuchte Werktag einen Tag. 30 Tage Anspruch sind ein Beispiel für einen vertraglichen Anspruch. Die Eintritts-Rechnung ist die taggenaue Regel von PraxisZeit, beim Austritt gilt sie ebenso; gesetzliche und vertragliche Regeln können abweichen. Ändert die Praxisleitung den Anspruch über eine Arbeitszeit-Änderung ab einem Datum, zählt jeder Abschnitt des Jahres anteilig. Die Praxisleitung kann für einzelne Personen eine andere Frist hinterlegen (ein festes Datum, das für alle Jahre gilt). Ab Oktober warnt PraxisZeit, wenn vom laufenden Jahr noch mindestens ein Urlaubstag offen ist. **Frist:** Das ist die Voreinstellung von PraxisZeit. Ob Resturlaub tatsächlich verfällt, setzt nach § 7 Abs. 3 BUrlG voraus, dass die Praxis ihre Mitarbeitenden rechtzeitig auf den drohenden Verfall hingewiesen und zum Urlaubnehmen aufgefordert hat; die Warnung in PraxisZeit ersetzt diesen Hinweis nicht.
 
 <a id="urlaubskonto-dashboard"></a>
 ### Wo sehe ich meinen Resturlaub?
@@ -213,7 +216,7 @@ Betriebsferien bucht PraxisZeit für alle Teilnehmenden automatisch als Urlaub o
 | Überstundenkonto nach der Schließung | 2 Tage Überstundenausgleich × 8,00 h | −16,00 h |
 | Einstellung aus | alle 5 Tage als Urlaub | Resturlaub −2 Tage |
 
-Gebucht wird nicht an Wochenenden, Feiertagen, Tagen ohne Tagessoll, freien Sondertagen, Tagen außerhalb Ihrer Beschäftigung und Tagen, an denen schon eine andere Abwesenheit steht. Die Einstellung ist standardmäßig aus; schalten Sie sie ein, müssen die Betriebsferien einmal erneut gespeichert werden, damit die Tage neu aufgeteilt werden. Wer die Schließung als bezahlte Freistellung buchen lässt, verbraucht keinen Urlaub. Die Aufteilung gilt nur für Mitarbeitende mit Stundenzählung; alle anderen bekommen immer Urlaub.
+Wer teilnimmt, legt die Praxisleitung je Person mit dem Häkchen „Nimmt an Betriebsferien teil“ fest, unabhängig von der Rolle. Gebucht wird nicht an Wochenenden, Feiertagen, Tagen ohne Tagessoll (bei Mitarbeitenden ohne Stundenzählung zählt jeder Werktag), freien Sondertagen, Tagen außerhalb Ihrer Beschäftigung und Tagen, an denen schon eine andere Abwesenheit steht. Die Einstellung ist standardmäßig aus; schalten Sie sie ein, müssen die Betriebsferien einmal erneut gespeichert werden, damit die Tage neu aufgeteilt werden. Wer die Schließung als bezahlte Freistellung buchen lässt, verbraucht keinen Urlaub. Die Aufteilung gilt nur für Mitarbeitende mit Stundenzählung; alle anderen bekommen immer Urlaub.
 
 > **Achtung:** PraxisZeit bucht, was eingestellt ist. Ob ein Vorgriff auf künftigen Urlaub (Minus-Urlaub) oder ein Überstundenabbau zulässig ist, regeln Arbeitsvertrag und Betriebsvereinbarung; bei einseitig angeordneten Betriebsferien trägt die Praxis grundsätzlich das Vergütungsrisiko (§ 615 BGB). Im Zweifel fragen Sie eine Fachanwältin oder einen Fachanwalt für Arbeitsrecht.
 
@@ -236,7 +239,7 @@ Der 24. und 31.12. sowie frei gewählte verkürzte Tage verändern das Soll und 
 | --- | --- | --- | --- |
 | Krank am 24.12., verkürzt auf 4 Stunden | 4,00 h | 4,00 h | ±0,00 h |
 
-Bei „Verkürzt auf X Stunden“ gilt das Tagessoll als Höchstgrenze: Wer an dem Tag ohnehin weniger Soll hat, behält es, bei 3 h Tagessoll und einer Grenze von 4 Stunden bleibt es bei 3,00 h. Dieselbe Regel gilt für Tage, die Sie unter `Verkürzte Tage` in den Einstellungen eintragen, zum Beispiel Rosenmontag. Ein Feiertag geht vor, am Wochenende wirkt ein verkürzter Tag nicht. Ob ein betriebsfreier Tag auf den Urlaub angerechnet werden darf, regeln Arbeitsvertrag und Betriebsübung.
+Bei „Verkürzt auf X Stunden“ gilt das Tagessoll als Höchstgrenze: Wer an dem Tag ohnehin weniger Soll hat, behält es, bei 3 h Tagessoll und einer Grenze von 4 Stunden bleibt es bei 3,00 h. Ein Urlaubstag kostet an einem verkürzten Tag trotzdem für alle 0,5 Tage. Dieselbe Regel gilt für Tage, die Sie unter `Verkürzte Tage` in den Einstellungen eintragen, zum Beispiel Rosenmontag. Ein Feiertag geht vor, am Wochenende wirkt ein verkürzter Tag nicht. Ob ein betriebsfreier Tag auf den Urlaub angerechnet werden darf, regeln Arbeitsvertrag und Betriebsübung.
 
 > **Gut zu wissen:** Ändern Sie einen verkürzten Tag oder die Einstellung für den 24./31.12., bucht PraxisZeit die betroffenen Betriebsferien neu. In bereits abgeschlossenen Jahren erscheint nur ein Hinweis.
 
@@ -250,13 +253,14 @@ Für Minijobs mit Arbeitszeitkonto warnt PraxisZeit nur, ohne zu sperren, wenn d
 | Fall | Rechnung | Ergebnis |
 | --- | --- | --- |
 | Beispiel: 10 h pro Woche vereinbart, 66 h erfasst | Monatszeit 10 × 13 ÷ 3 = 43,33 h; Grenze 21,67 h; Plusstunden 66 − 43,33 = 22,67 h | Warnung |
+| Beispiel: festes Monats-Soll 40 h, Eintritt am 16.04. | 40 h × 15 ÷ 30 Kalendertage im April | Soll April 20,00 h |
 
 | Gültig ab | Mindestlohn |
 | --- | --- |
 | Gesetzlicher Mindestlohn ab 01.01.2026 | 13,90 € pro Stunde |
 | Gesetzlicher Mindestlohn ab 01.01.2027 | 14,60 € pro Stunde |
 
-Die vereinbarte Monatszeit ist, wenn nichts anderes hinterlegt ist, die Wochenstundenzahl mal 13 geteilt durch 3. Die Warnungen blockieren nie das Stempeln oder Buchen und gelten, sofern die Stunden zur Mindestlohnhöhe vergütet werden; PraxisZeit speichert keine Lohndaten und zeigt den Mindestlohn nur zur Information an. Mit festem Monats-Soll gilt die vereinbarte Monatszeit als Soll des Monats.
+Die vereinbarte Monatszeit ist, wenn nichts anderes hinterlegt ist, die Wochenstundenzahl mal 13 geteilt durch 3. Die Warnungen blockieren nie das Stempeln oder Buchen und gelten, sofern die Stunden zur Mindestlohnhöhe vergütet werden; PraxisZeit speichert keine Lohndaten und zeigt den Mindestlohn nur zur Information an. Mit festem Monats-Soll gilt die vereinbarte Monatszeit als Soll des Monats, bei Eintritt oder Austritt im Monat anteilig nach Kalendertagen. In diesem Modus schreiben ein Feiertag, Urlaub und bezahlte Freistellung an einem geplanten Arbeitstag die geplanten Stunden dem Ist gut; Sonstiges (unbezahlt) senkt stattdessen das Soll um die geplanten Stunden; Krank und Fortbildung zählen wie sonst als Ist. Übersteigt das Ist die vereinbarte Monatszeit, warnt PraxisZeit ebenfalls. Minijob-Einstellungen gelten immer ab dem Monatsersten.
 
 [Technische Details](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#10-minijob--milog-arbeitszeitkonto): die genauen Formeln und weitere Fälle.
 
@@ -272,6 +276,6 @@ Beispiel: Vollzeit mit 30 Tagen Anspruch, im Dezember 2025 eine Stunde Mehrarbei
 | Erster Abschluss 2025 | \+1,00 h | 26 Tage |
 | Nach nachträglicher Änderung (+1,00 h) erneut abgeschlossen | \+2,00 h | 26 Tage |
 
-Ändert sich ein abgeschlossenes Jahr nachträglich, zum Beispiel durch einen stornierten Urlaub, rechnet PraxisZeit den Übertrag nicht von selbst neu, sondern weist auf den veralteten Übertrag hin. Mit einem erneuten Jahresabschluss übernehmen Sie die neuen Werte. Der Abschluss schließt auch Mitarbeitende ohne Stundenzählung ein, für sie zählt der Resturlaub.
+Ändert sich ein abgeschlossenes Jahr nachträglich, zum Beispiel durch einen stornierten Urlaub, rechnet PraxisZeit den Übertrag nicht von selbst neu, sondern weist auf den veralteten Übertrag hin. Mit einem erneuten Jahresabschluss übernehmen Sie die neuen Werte. Wird ein Jahresabschluss gelöscht, entfernt PraxisZeit nur die Überträge, die ein Abschluss angelegt hat; von Hand eingetragene Überträge bleiben stehen, solange kein Abschluss sie überschrieben hat. Der Abschluss gilt für alle aktiven Mitarbeitenden und schließt auch Mitarbeitende ohne Stundenzählung ein, für sie zählt der Resturlaub.
 
 [Technische Details](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#11-jahresabschluss--carryover): die genauen Formeln und weitere Fälle.
