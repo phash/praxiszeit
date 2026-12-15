@@ -29,6 +29,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    CheckConstraint,
     UniqueConstraint,
     Index,
 )
@@ -104,6 +105,24 @@ class ShiftPlan(Base):
     __tablename__ = "shift_plans"
     __table_args__ = (
         UniqueConstraint("tenant_id", "name", name="uq_tenant_shift_plan_name"),
+        # #607 (Migration 079): Rhythmus ganz oder gar nicht, 2–12 Wochen,
+        # Position im Zyklus. Die Montags-Regel für den Stichtag
+        # (ck_shift_plans_rotation_monday, EXTRACT(ISODOW …)) steht nur in der
+        # Migration — SQLite kennt die Funktion nicht; der Router normiert.
+        CheckConstraint(
+            "(rotation_weeks IS NULL AND rotation_position IS NULL AND rotation_anchor_date IS NULL)"
+            " OR (rotation_weeks IS NOT NULL AND rotation_position IS NOT NULL"
+            " AND rotation_anchor_date IS NOT NULL)",
+            name="ck_shift_plans_rotation_complete",
+        ),
+        CheckConstraint(
+            "rotation_weeks IS NULL OR (rotation_weeks >= 2 AND rotation_weeks <= 12)",
+            name="ck_shift_plans_rotation_weeks",
+        ),
+        CheckConstraint(
+            "rotation_position IS NULL OR (rotation_position >= 0 AND rotation_position < rotation_weeks)",
+            name="ck_shift_plans_rotation_position",
+        ),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -121,6 +140,13 @@ class ShiftPlan(Base):
     # gelten. Default False hält das Bestandsverhalten unverändert — dort
     # entscheidet weiterhin allein "heute aktiv".
     visible_to_employees = Column(Boolean, nullable=False, default=False, server_default="false")
+    # #607: im Wechsel alle N Wochen. NULL = jede Woche. Gilt der Plan (manuell
+    # oder per Fenster), dann nur in Wochen mit
+    # ((Tag − Stichtag).days // 7) % rotation_weeks == rotation_position.
+    # Regel nur über shift_planning_service.is_plan_active_on/plan_active_filter.
+    rotation_weeks = Column(SmallInteger, nullable=True)
+    rotation_position = Column(SmallInteger, nullable=True)
+    rotation_anchor_date = Column(Date, nullable=True)  # immer ein Montag
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

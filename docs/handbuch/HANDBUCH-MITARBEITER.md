@@ -520,6 +520,8 @@ Klicken Sie in der Navigation auf `Schichtplan`.
 
 > **Gut zu wissen:** Gelten heute mehrere Pläne, z. B. einer je Standort, stehen alle untereinander. Hat die Verwaltung einen Plan für später freigegeben, wählen Sie ihn unter „Vorschau — freigegeben, gilt aber (noch) nicht heute:“. Er trägt dann den Hinweis „Dieser Plan gilt noch nicht — er ist zur Ansicht freigegeben.“ bzw. „Dieser Plan gilt nicht mehr — er ist zur Ansicht freigegeben.“
 
+> **Gut zu wissen:** **Pläne im Wechsel:** Wechseln Sie sich mit einer Kollegin wochenweise ab, steht über dem Plan zum Beispiel „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ mit Ihren nächsten Wochen. In der Woche, in der der andere Plan dran ist, steht dort „Diese Woche gilt dieser Plan nicht — er wechselt sich mit einem anderen Plan ab.“, und das Dashboard zeigt keine Einteilung aus diesem Plan.
+
 <a id="einteilung-heute"></a>
 ### Wo sehe ich meine Einteilung für heute?
 

@@ -176,3 +176,34 @@ describe('Mitarbeiteransicht Schichtplan', () => {
     expect(api.getPlan).not.toHaveBeenCalled();
   });
 });
+
+describe('Mitarbeiteransicht Schichtplan — im Wechsel (#607)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const rotation = (position: number, activeToday: boolean) => ({
+    is_active: true,
+    active_today: activeToday,
+    in_force_today: true,
+    rotation_weeks: 2,
+    rotation_position: position,
+    rotation_anchor_date: '2026-12-14',
+    rotation_label: `Im Wechsel: Woche ${position + 1} von 2 (Wochen ab …)`,
+  });
+
+  it('zeigt beide Pläne mit Vermerk, den freien mit Hinweis, den geltenden zuerst', async () => {
+    const a = summary({ id: 'pa', name: 'Do-Nachmittag A', ...rotation(0, false) });
+    const b = summary({ id: 'pb', name: 'Do-Nachmittag B', ...rotation(1, true) });
+    (api.listPlans as ReturnType<typeof vi.fn>).mockResolvedValue([a, b]);
+    (api.getPlan as ReturnType<typeof vi.fn>).mockImplementation(async (id: string) =>
+      detail(id === 'pa' ? a : b),
+    );
+
+    render(<ShiftPlanning />);
+
+    await waitFor(() => expect(screen.getAllByTestId('rotation-label')).toHaveLength(2));
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Do-Nachmittag B', 'Do-Nachmittag A']);
+    expect(screen.getByText(/Diese Woche gilt dieser Plan nicht/)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument(); // keine „Vorschau“-Auswahl
+  });
+});

@@ -1174,7 +1174,7 @@ Im Reiter `Schichtpläne` steht links die Liste der Pläne, rechts der Editor de
 
 1. Tragen Sie unter **Neuer Plan** einen Namen ein, zum Beispiel „Normalzustand“, und legen Sie den Plan mit dem Plus-Knopf an. Ein Klick auf einen Plan in der Liste öffnet ihn; ein Punkt oder Haken zeigt, ob er aktiv ist.
 2. `Aktiv schalten` macht den Plan für alle sichtbar; bei einem aktiven Plan, wie im Bild, heißt der Knopf `Deaktivieren`. **Mehrere Pläne können gleichzeitig aktiv** sein, zum Beispiel einer je Standort.
-3. `Bearbeiten` öffnet die Plan-Einstellungen mit Name, Zeitraum und Freigabe, siehe [Plan freigeben](#schicht-plan-einstellungen).
+3. `Bearbeiten` öffnet die Plan-Einstellungen mit Name, Zeitraum, Wiederholung und Freigabe, siehe [Plan freigeben](#schicht-plan-einstellungen).
 4. `PDF` erzeugt einen Aushang im Querformat mit einer Tabelle Arbeitsplatz × Wochentag, zum Aushängen am Schwarzen Brett.
 5. Der Umschalter `Woche` / `Tag` wechselt zwischen der Wochenansicht und einem einzelnen Wochentag in voller Breite; das ist beim Einrichten übersichtlich. Im Raster ziehen Sie einen Slot per Drag \& Drop auf einen anderen Tag oder eine andere Uhrzeit (15-Minuten-Raster); ein Klick auf eine freie Fläche legt einen Slot an, ein Klick auf einen Slot bearbeitet ihn.
 
@@ -1225,16 +1225,29 @@ Klicken Sie im Editor auf `Automatisch füllen`. Der Dialog besetzt die Slots mi
 
 Klicken Sie im Editor auf `Bearbeiten`. Der Dialog **Plan-Einstellungen** öffnet sich.
 
-![Dialog „Plan-Einstellungen“ mit Name, Beschreibung, dem Zeitraum für die automatische Aktivierung und dem Haken „Für Mitarbeitende sichtbar“](img/pl-schicht-plan-einstellungen.webp)
+![Dialog „Plan-Einstellungen“ mit Name, Beschreibung, dem Zeitraum für die automatische Aktivierung, der Wiederholung „jede Woche“ oder „im Wechsel“ und dem Haken „Für Mitarbeitende sichtbar“](img/pl-schicht-plan-einstellungen.webp)
 
 1. Ändern Sie bei Bedarf den **Namen** und die Beschreibung.
 2. **Automatisch aktiv im Zeitraum (optional):** Liegt das heutige Datum zwischen **von** und **bis**, gilt der Plan automatisch als aktiv, zusätzlich zum Knopf „Aktiv schalten“. Eine offene Grenze ist erlaubt.
-3. Mit dem Haken **Für Mitarbeitende sichtbar** erscheint der Plan in der Mitarbeiteransicht, auch wenn er heute noch nicht gilt, zum Beispiel um einen ab September geltenden Plan früh bekannt zu machen.
-4. Klicken Sie auf `Speichern`.
+3. **Wiederholung:** „jede Woche“ (voreingestellt) oder „im Wechsel“ — dann gilt der Plan nur in jeder zweiten, dritten … Woche, siehe [Schicht im Wechsel](#schicht-wechsel).
+4. Mit dem Haken **Für Mitarbeitende sichtbar** erscheint der Plan in der Mitarbeiteransicht, auch wenn er heute noch nicht gilt, zum Beispiel um einen ab September geltenden Plan früh bekannt zu machen.
+5. Klicken Sie auf `Speichern`.
+
+<a id="schicht-wechsel"></a>
+### Wie plane ich eine Schicht im Wechsel?
+
+Beispiel: Den Donnerstagnachmittag besetzen zwei MFA im wöchentlichen Wechsel, das ganze Jahr über. Dafür legen Sie **je Woche einen eigenen Plan** an und lassen beide dauerhaft aktiv.
+
+1. Legen Sie den Plan „Do-Nachmittag A“ an, mit dem Slot am Donnerstag und der ersten MFA. Mit `Duplizieren` entsteht „Do-Nachmittag B“; tauschen Sie dort die Person.
+2. Öffnen Sie in Plan A `Bearbeiten`, wählen Sie bei **Wiederholung** „im Wechsel“, **alle 2 Wochen**, **Woche 1 von 2** und einen **Stichtag**. Die Woche des Stichtags ist Woche 1; PraxisZeit legt ihn auf den Montag dieser Woche.
+3. In Plan B dasselbe mit **Woche 2 von 2** und **demselben Stichtag**. Die Vorschau „Nächste Wochen, in denen dieser Plan gilt“ nennt die Kalenderwochen.
+4. Schalten Sie beide Pläne mit `Aktiv schalten` aktiv. Jede Woche gilt jetzt genau einer; Mitarbeitende sehen auf dem Dashboard nur die Einteilung des Plans, der diese Woche dran ist.
+
+> **Gut zu wissen:** **Warum ein Stichtag und nicht gerade/ungerade Kalenderwoche?** Manche Jahre haben 53 Kalenderwochen, 2026 zum Beispiel. Dann wären KW 53 und KW 1 beide ungerade, und dieselbe Person wäre zweimal hintereinander dran. PraxisZeit zählt die Wochen deshalb ab dem Stichtag durch, auch über den Jahreswechsel. Im Kopf des Plans steht der Vermerk, etwa „Im Wechsel: Woche 1 von 2 (Wochen ab …)“, mit „gilt diese Woche“ oder „diese Woche nicht“; in der Planliste steht „1/2“. Die Jahresübersicht zeigt nur die Wochen des Plans. Urlaub und Feiertage verschieben den Wechsel nicht. „Automatisch füllen“ schlägt die nächste Woche des Plans als Zielwoche vor.
 
 > **Achtung:** **Falle bei befristeten Plänen:** Die Freigabe gilt in beide Richtungen. Ein befristeter Plan, zum Beispiel ein Sommerplan Juli bis August, bleibt für Mitarbeitende sichtbar, solange der Haken gesetzt ist, auch Wochen nach Ablauf; dort steht er dann mit dem Vermerk „Nicht mehr gültig“. Nehmen Sie die Freigabe selbst zurück. Ein heute aktiver Plan ist ohnehin sichtbar. Eine **Kopie** übernimmt die Freigabe nicht. Welche Pläne freigegeben sind, sehen Sie am Augen-Symbol in der Planliste und am Abzeichen „Sichtbar“ im Kopf des geöffneten Plans.
 
-> **Gut zu wissen:** **PDF-Aushang:** Gilt der gedruckte Plan gerade nicht (Vorschau oder abgelaufen), steht fett in der Kopfzeile „Vorschau — gilt derzeit nicht“ beziehungsweise „Nicht mehr gültig“, damit er am Schwarzen Brett nicht mit dem geltenden Plan verwechselt wird. Haben alle Arbeitsplätze denselben Standort, steht er einmal in der Kopfzeile, sonst hinter dem Namen jedes Arbeitsplatzes. Auch Mitarbeitende können den Plan, den sie sehen, mit dem Knopf „PDF“ drucken. Mitarbeitende sehen ihre heutige Einteilung auf dem Dashboard; ihre Seite beschreibt das Handbuch für Mitarbeitende.
+> **Gut zu wissen:** **PDF-Aushang:** Gilt der gedruckte Plan gerade nicht (Vorschau oder abgelaufen), steht fett in der Kopfzeile „Vorschau — gilt derzeit nicht“ beziehungsweise „Nicht mehr gültig“, damit er am Schwarzen Brett nicht mit dem geltenden Plan verwechselt wird. Ein Plan im Wechsel trägt stattdessen den Vermerk „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ mit den nächsten drei Wochen. Haben alle Arbeitsplätze denselben Standort, steht er einmal in der Kopfzeile, sonst hinter dem Namen jedes Arbeitsplatzes. Auch Mitarbeitende können den Plan, den sie sehen, mit dem Knopf „PDF“ drucken. Mitarbeitende sehen ihre heutige Einteilung auf dem Dashboard; ihre Seite beschreibt das Handbuch für Mitarbeitende.
 
 <a id="admin-passwort-verloren"></a>
 ## Admin-Passwort verloren

@@ -8,11 +8,16 @@ import { useToast } from '../../contexts/ToastContext';
 import { getErrorMessage } from '../../utils/errorMessage';
 import * as api from '../../api/shiftPlanning';
 import { mondayOfWeek } from './weekGridUtils';
+import { formatIsoDateDe } from '../../utils/formatters';
+import { isInRotationWeek, nextRotationWeeks, type RotationFields } from '../../utils/shiftRotation';
 
 interface Props {
   planId: string;
   // ui-03: Zahl der vorhandenen Zuweisungen im Plan (für die Rückfrage bei „neu verteilen“).
   assignmentCount?: number;
+  // #607: Rhythmus des Plans — Zielwoche vorbelegt mit seiner nächsten Woche,
+  // Hinweis, wenn eine fremde Woche gewählt wird.
+  rotation?: RotationFields;
   onGenerated: () => void;
   onClose: () => void;
 }
@@ -27,15 +32,19 @@ function thisMonday(): string {
  * Auto-Generierung (#305 M2): wählt eine Zielwoche (für Abwesenheiten/Stunden)
  * und einen Modus; ruft den Greedy-Generator und meldet das Ergebnis.
  */
-export default function GenerateDialog({ planId, assignmentCount, onGenerated, onClose }: Props) {
+export default function GenerateDialog({ planId, assignmentCount, rotation, onGenerated, onClose }: Props) {
   const titleId = useId();
   const toast = useToast();
-  const [weekDate, setWeekDate] = useState(thisMonday());
+  const [weekDate, setWeekDate] = useState(
+    () => (rotation ? nextRotationWeeks(rotation, thisMonday(), 1)[0] : undefined) ?? thisMonday(),
+  );
   const [mode, setMode] = useState<'replace' | 'fill_gaps'>('fill_gaps');
   const [submitting, setSubmitting] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
 
   const monday = weekDate ? mondayOfWeek(weekDate) : '';
+  const offWeek = !!rotation && rotation.rotation_weeks != null && !!monday && !isInRotationWeek(rotation, monday);
+  const nextOwn = offWeek && rotation ? nextRotationWeeks(rotation, monday, 1)[0] : undefined;
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +104,13 @@ export default function GenerateDialog({ planId, assignmentCount, onGenerated, o
               required
               helperText={monday ? `Woche ab Montag, ${monday}` : undefined}
             />
+            {offWeek && (
+              <p className="text-sm text-amber-700" role="note">
+                In dieser Woche gilt der Plan nicht (im Wechsel)
+                {nextOwn ? ` — seine nächste Woche beginnt am ${formatIsoDateDe(nextOwn)}` : ''}. Abwesenheiten werden für
+                die gewählte Woche geprüft.
+              </p>
+            )}
             <div>
               <span className="block text-sm font-medium text-gray-700 mb-2">Modus</span>
               <label className="flex items-center gap-2 text-sm py-1 cursor-pointer">

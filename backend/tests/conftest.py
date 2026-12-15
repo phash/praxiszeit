@@ -200,6 +200,12 @@ def late_now(monkeypatch):
 @pytest.fixture(scope="function")
 def db():
     """Create a fresh database for each test."""
+    # Der Feiertags-Cache (F-034) lebt im Prozess; Tests legen Feiertage oft
+    # direkt per ORM an (ohne invalidate). Ohne Leeren sieht ein späterer Test
+    # Feiertage aus einer längst verworfenen Datenbank (#607: Generator-Test
+    # übersprang den Slot am 02.07.2026 nur im Gesamtlauf).
+    from app.services.holiday_service import invalidate_holiday_cache
+    invalidate_holiday_cache()
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
     try:

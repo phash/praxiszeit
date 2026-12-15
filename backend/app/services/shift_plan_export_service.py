@@ -187,6 +187,10 @@ def _status_note(detail: dict, today: date) -> str:
     """
     if detail.get("active_today"):
         return ""
+    # #607: ein eingeschalteter Plan im Wechsel gilt diese Woche nur nicht —
+    # der Aushang hängt über Wochen; den Rhythmus nennt ``rotation_label``.
+    if detail.get("in_force_today") and detail.get("rotation_weeks"):
+        return ""
     until = detail.get("active_until_date")
     if until:
         try:
@@ -375,6 +379,9 @@ def generate_plan_pdf(
         f"Standort: {escape_pdf_text(header_location)}" if header_location else "",
         escape_pdf_text(detail.get("description") or ""),
         escape_pdf_text(_validity_text(detail)),
+        # #607: „Im Wechsel: Woche 1 von 2 (Wochen ab …)“ — Text aus
+        # shift_planning_service.rotation_label (über _build_plan_detail).
+        f"<b>{escape_pdf_text(detail.get('rotation_label'))}</b>" if detail.get("rotation_label") else "",
         f"Stand: {generated_on.strftime('%d.%m.%Y')}",
     ) if b]
     story.append(Paragraph(" · ".join(meta_bits), style_meta))

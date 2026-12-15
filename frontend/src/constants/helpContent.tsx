@@ -357,6 +357,24 @@ export const helpContent: Record<string, HelpEntry> = {
     ),
   },
 
+  '/admin/shift-planning': {
+    handbook: { book: 'praxisleitung', anchor: 'schichtplanung' },
+    title: 'Schichtplanung',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Wann gilt ein Plan?</h3>
+          <p className="text-sm text-gray-600">Ein Plan gilt, wenn er aktiv geschaltet ist oder das heutige Datum in seinem Zeitraum liegt (Plan-Einstellungen über „Bearbeiten"). Mehrere Pläne dürfen gleichzeitig gelten; das Dashboard zeigt jeder Person ihre Einteilungen aus allen.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Im Wechsel</h3>
+          <p className="text-sm text-gray-600">Unter „Wiederholung" gilt ein Plan nur jede 2., 3. … Woche. Für zwei MFA im Wochenwechsel: zwei Pläne, beide aktiv, gleicher Stichtag, einmal „Woche 1 von 2", einmal „Woche 2 von 2". Gezählt wird ab dem Stichtag, nicht nach gerader/ungerader Kalenderwoche – so bleibt der Wechsel auch über KW 53 gleichmäßig.</p>
+          <p className="text-sm text-gray-600 mt-2">Der Kopf des Plans zeigt „gilt diese Woche" oder „diese Woche nicht"; die Jahresübersicht zeigt nur seine Wochen.</p>
+        </section>
+      </div>
+    ),
+  },
+
   '/admin/absences': {
     handbook: { book: 'praxisleitung', anchor: 'abwesenheit-fuer-person' },
     title: 'Abwesenheiten (Admin)',

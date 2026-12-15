@@ -138,6 +138,13 @@ class PlanIn(BaseModel):
     # übrigen Feldern ein Vollersatz — ein Aufruf ohne das Feld nimmt die
     # Freigabe also zurück. Das Frontend sendet es immer mit.
     visible_to_employees: bool = False
+    # #607: im Wechsel alle N Wochen. Alle drei leer = jede Woche. Vollersatz
+    # wie oben: ein PUT ohne die Felder schaltet den Rhythmus ab — das Frontend
+    # baut die Nutzlast vom geladenen Plan (#461). Grenzen prüft
+    # ``_validate_rotation`` (422 mit deutscher Meldung), nicht Pydantic.
+    rotation_weeks: Optional[int] = None
+    rotation_position: Optional[int] = None
+    rotation_anchor_date: Optional[date] = None
 
 
 class PlanDuplicateIn(BaseModel):
@@ -547,6 +554,7 @@ def list_plans(
             "active_until_date": _iso(p.active_until_date),
             "active_today": active_today,
             "visible_to_employees": p.visible_to_employees,
+            **_rotation_fields(p, today),
             "slot_count": len(p_slots),
             "is_valid": len(understaffed) == 0,
         })
@@ -684,6 +692,7 @@ def _build_plan_detail(db: Session, tid, plan: ShiftPlan, is_admin: bool) -> dic
         "active_until_date": _iso(plan.active_until_date),
         "active_today": shift_planning_service.is_plan_active_on(plan, today_local()),
         "visible_to_employees": plan.visible_to_employees,
+        **_rotation_fields(plan, today_local()),
         "slots": slot_dicts,
         "validation": {
             "is_valid": len(understaffed_ids) == 0,
@@ -857,6 +866,25 @@ def _iso(d) -> Optional[str]:
     return d.isoformat() if d else None
 
 
+def _rotation_fields(plan: ShiftPlan, today) -> dict:
+    """#607: Rhythmus-Felder für Liste, Detail und Zusammenfassung.
+
+    ``in_force_today`` = eingeschaltet ohne Rhythmus; zusammen mit
+    ``active_today`` False heißt das "diese Woche ist die andere dran".
+    ``rotation_label`` ist der Vermerk aus EINER Quelle (Editor, MA-Ansicht, PDF).
+    """
+    return {
+        "rotation_weeks": plan.rotation_weeks,
+        "rotation_position": plan.rotation_position,
+        "rotation_anchor_date": _iso(plan.rotation_anchor_date),
+        "in_force_today": shift_planning_service.is_plan_in_force_on(plan, today),
+        "rotation_label": shift_planning_service.rotation_label(plan, today),
+        "rotation_next_weeks": [
+            m.isoformat() for m in shift_planning_service.rotation_next_weeks(plan, today)
+        ],
+    }
+
+
 def _plan_summary(plan: ShiftPlan) -> dict:
     return {
         "id": str(plan.id),
@@ -866,12 +894,37 @@ def _plan_summary(plan: ShiftPlan) -> dict:
         "active_from_date": _iso(plan.active_from_date),
         "active_until_date": _iso(plan.active_until_date),
         "visible_to_employees": plan.visible_to_employees,
+        **_rotation_fields(plan, today_local()),
     }
 
 
 def _validate_window(data: PlanIn) -> None:
     if data.active_from_date and data.active_until_date and data.active_from_date > data.active_until_date:
         raise HTTPException(status_code=400, detail="'aktiv von' darf nicht nach 'aktiv bis' liegen")
+
+
+def _validate_rotation(data: PlanIn):
+    """#607: Rhythmus prüfen und normieren → ``(weeks, position, anchor_monday)``
+    oder ``(None, None, None)``. 422 mit deutscher Meldung (wie die CHECK-Regeln
+    von Migration 079, die sonst erst beim COMMIT als 500 auffielen)."""
+    n, k, anchor = data.rotation_weeks, data.rotation_position, data.rotation_anchor_date
+    if n is None and k is None and anchor is None:
+        return None, None, None
+    if n is None or k is None or anchor is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Für den Wechsel bitte Wochenzahl, Position und Stichtag angeben",
+        )
+    lo, hi = shift_planning_service.ROTATION_MIN_WEEKS, shift_planning_service.ROTATION_MAX_WEEKS
+    if not lo <= n <= hi:
+        raise HTTPException(
+            status_code=422, detail=f"Im Wechsel: alle {lo} bis {hi} Wochen",
+        )
+    if not 0 <= k < n:
+        raise HTTPException(
+            status_code=422, detail=f"Die Woche im Wechsel muss zwischen 1 und {n} liegen",
+        )
+    return n, k, shift_planning_service.week_monday(anchor)
 
 
 @router.post("/plans", status_code=status.HTTP_201_CREATED)
@@ -891,6 +944,7 @@ def create_plan(
     if exists:
         raise HTTPException(status_code=409, detail="Ein Schichtplan mit diesem Namen existiert bereits")
     _validate_window(data)
+    rot_weeks, rot_pos, rot_anchor = _validate_rotation(data)
     plan = ShiftPlan(
         tenant_id=current_user.tenant_id,
         name=name,
@@ -899,6 +953,9 @@ def create_plan(
         active_from_date=data.active_from_date,
         active_until_date=data.active_until_date,
         visible_to_employees=data.visible_to_employees,
+        rotation_weeks=rot_weeks,
+        rotation_position=rot_pos,
+        rotation_anchor_date=rot_anchor,
         created_by=current_user.id,
     )
     db.add(plan)
@@ -918,7 +975,9 @@ def duplicate_plan(
     INAKTIVER Entwurf OHNE Aktiv-Datumsfenster und OHNE Freigabe für Mitarbeitende
     (#443 — sie soll nicht versehentlich neben dem Original aktiv werden);
     Arbeitsplätze/Einweisungen sind nicht plan-gebunden und werden daher nicht
-    kopiert. Alles tenant-scoped (F-026)."""
+    kopiert. Der Rhythmus (#607) wird unverändert übernommen — er gehört zur
+    Vorlage wie die Slots; er wirkt erst, wenn die Kopie eingeschaltet wird.
+    Alles tenant-scoped (F-026)."""
     tid = current_user.tenant_id
     src = _plan_or_404(db, tid, plan_id)
     name = data.name.strip()
@@ -942,6 +1001,9 @@ def duplicate_plan(
         # #443: Die Kopie erbt die Freigabe NICHT — sie ist ein Entwurf, genau
         # wie sie is_active und das Datumsfenster nicht erbt.
         visible_to_employees=False,
+        rotation_weeks=src.rotation_weeks,
+        rotation_position=src.rotation_position,
+        rotation_anchor_date=src.rotation_anchor_date,
         created_by=current_user.id,
     )
     db.add(new_plan)
@@ -1001,11 +1063,15 @@ def update_plan(
     if clash:
         raise HTTPException(status_code=409, detail="Ein Schichtplan mit diesem Namen existiert bereits")
     _validate_window(data)
+    rot_weeks, rot_pos, rot_anchor = _validate_rotation(data)
     plan.name = name
     plan.description = data.description
     plan.active_from_date = data.active_from_date
     plan.active_until_date = data.active_until_date
     plan.visible_to_employees = data.visible_to_employees
+    plan.rotation_weeks = rot_weeks
+    plan.rotation_position = rot_pos
+    plan.rotation_anchor_date = rot_anchor
     _commit_or_conflict(db, "Ein Schichtplan mit diesem Namen existiert bereits")
     db.refresh(plan)
     return _plan_summary(plan)

@@ -89,6 +89,33 @@ Datenverlust). Technisch: tenant-weites Setting `shift_planning_weekdays`
 - Die ausklappbare **Jahresübersicht** zeigt als Zeitstrahl, welcher Plan in welchem Zeitraum des Jahres läuft (mit „heute"-Markierung). Pfeile schalten das Jahr um; je Plan steht der Zeitraum als Text daneben, manuell aktive Pläne gelten „dauerhaft aktiv" (auch mit Fenster).
 - **Doppelbelegung und Deaktivierte (Review 2026-11-11):** Steht dieselbe Person in zeitlich überlappenden Slots desselben Tages, markiert der Editor beide Slots rot (nur Verwaltung; weiche Warnung, nichts wird blockiert). Deaktivierte Personen lassen sich nicht neu einteilen; bereits eingeteilte stehen weiter im Plan, gekennzeichnet mit „(inaktiv)".
 
+### Im Wechsel planen (#607)
+
+Ein Plan kann statt **jede Woche** auch **im Wechsel alle N Wochen** gelten (Plan-Einstellungen → „Wiederholung“). Einstellungen: **alle N Wochen** (2–12), **dieser Plan ist Woche k** (1…N) und ein **Stichtag**; die Woche des Stichtags ist Woche 1, der Server legt ihn auf den Montag dieser Woche.
+
+Regel (eine Quelle: `shift_planning_service.is_plan_active_on`, SQL-Zwilling `plan_active_filter`, Frontend-Zwilling `utils/shiftRotation.ts`): ein Plan gilt am Tag *d*, wenn er eingeschaltet ist (manuell oder Datumsfenster) **und** `((d − Stichtag).days // 7) mod N == k−1`. Vor dem Stichtag läuft der Rhythmus rückwärts weiter (abgerundete Division, nie negativer Rest — in SQL über `((x % n) + n) % n`, Paritätstests `test_shift_rotation.py` und `test_shift_rotation_pg.py`).
+
+**Beispiel:** Den Donnerstagnachmittag besetzen zwei MFA im wöchentlichen Wechsel, das ganze Jahr.
+
+| Plan | Slot | Wiederholung | Stichtag | Aktiv |
+|------|------|--------------|----------|-------|
+| Do-Nachmittag A | Do 13:00–18:00, MFA A | alle 2 Wochen, Woche 1 von 2 | 14.12.2026 | dauerhaft |
+| Do-Nachmittag B | Do 13:00–18:00, MFA B | alle 2 Wochen, Woche 2 von 2 | 14.12.2026 | dauerhaft |
+
+KW 51/2026 gilt A, KW 52 B, KW 53 A, KW 1/2027 B usw. — jede Woche genau einer. Urlaub oder Feiertage verschieben den Wechsel nicht (er ist reine Planung; der Generator lässt Abwesende wie immer aus).
+
+**Warum Stichtag statt gerade/ungerade KW?** 2026 hat 53 ISO-Wochen. KW 53 und KW 1 wären beide ungerade — dieselbe MFA wäre zweimal hintereinander dran. Der Stichtag zählt lückenlos über jeden Jahreswechsel.
+
+Wirkung:
+- **Gilt heute / Dashboard „Deine Einteilung heute“ / Generator** laufen über die beiden Helfer: ein Plan in seiner freien Woche liefert keine heutige Einteilung und belegt beim „Automatisch füllen“ eines anderen Plans niemanden.
+- **Sichtbarkeit:** Ein eingeschalteter Plan im Wechsel bleibt für Mitarbeitende auch in seiner freien Woche sichtbar (`is_plan_in_force_on`), mit dem Hinweis „Diese Woche gilt dieser Plan nicht …“ — die zweite MFA sieht ihren Plan und ihre nächsten Wochen.
+- **Vermerk** „Im Wechsel: Woche 1 von 2 (Wochen ab 14.12.2026, 28.12.2026, 11.01.2027)“ (`shift_planning_service.rotation_label`, API-Feld `rotation_label`) im Editor-Kopf (mit „gilt diese Woche“/„diese Woche nicht“), in der Mitarbeiteransicht und fett in der Kopfzeile des PDF-Aushangs. In der freien Woche druckt der Aushang **keinen** „Vorschau“-Vermerk. Die Planliste zeigt „1/2“.
+- **Jahresübersicht:** nur die Wochen des Plans (Wochenabschnitte statt durchgehendem Balken).
+- **Automatisch füllen:** Zielwoche ist mit der nächsten Woche des Plans vorbelegt; eine fremde Woche bekommt einen Hinweis.
+- **Duplizieren** übernimmt den Rhythmus unverändert (er gehört zur Vorlage; die Kopie ist ohnehin inaktiv).
+- **API:** `POST`/`PUT /plans` nehmen `rotation_weeks`, `rotation_position` (0-basiert), `rotation_anchor_date` — alle drei oder keines; `PUT` ist Vollersatz (ohne die Felder ist der Rhythmus weg). Ungültig → 422 mit deutscher Meldung. Antworten tragen zusätzlich `in_force_today`, `rotation_label`, `rotation_next_weeks`.
+- **Datenbank:** Migration 079, CHECK-Regeln (alle drei oder keines, 2 ≤ N ≤ 12, 0 ≤ k < N, Stichtag ist Montag).
+
 **Auto-Generierung (automatisch füllen):**
 - **Automatisch füllen** öffnet einen Dialog: Zielwoche (für Abwesenheiten/Stunden) + Modus (**nur Lücken auffüllen**, voreingestellt, oder **alle neu verteilen** – löscht die bestehenden Zuweisungen des Plans nach Rückfrage).
 - Der Generator besetzt die Slots greedy mit **eingewiesenen, an dem Tag nicht abwesenden** Mitarbeitenden (innerhalb ihres Beschäftigungsfensters, keine Doppelbelegung überlappender Slots – auch nicht gegenüber Einteilungen in anderen Plänen, die am Zieltag gelten; zeitlich begrenzte Abwesenheiten sperren nur die überlappenden Slots), ausgewogen nach **Auslastung** und **Überstundenkonto**. Ergebnis ist ein **Entwurf** zum Review; der Plan wird **nicht** automatisch aktiv. Nicht besetzbare Slots bleiben offen (Rückmeldung im Toast + Unterbesetzungs-Markierung). Slots an **gesetzlichen Feiertagen** und **freien Sondertagen** der Zielwoche werden übersprungen (ebenfalls im Toast gemeldet).
@@ -110,7 +137,8 @@ Datenverlust). Technisch: tenant-weites Setting `shift_planning_weekdays`
   „Sichtbarkeit").
 - **Mehrere sichtbare Pläne (#443, seit Prüfrunde 2 F-2):** Gilt heute mehr als ein Plan gleichzeitig (z. B. je ein Plan pro Standort — ausdrücklich unterstützte Konfiguration, `get_my_today` bildet serverseitig die Vereinigung über alle aktiven Pläne), werden **alle** heute geltenden Pläne untereinander angezeigt, nicht nur einer. Eine **Plan-Auswahl** (Dropdown mit Namen + „Ab TT.MM.JJJJ"/„Vorschau"/„Nicht mehr gültig") erscheint nur noch für **zusätzlich freigegebene, heute nicht geltende** Pläne und lädt ihr Detail bei Bedarf; gibt es keine solchen, entfällt die Auswahl. Ein dort gewählter Plan trägt zusätzlich den Hinweis „Dieser Plan gilt noch nicht — er ist zur Ansicht freigegeben." bzw. „Dieser Plan gilt nicht mehr — er ist zur Ansicht freigegeben." (Zeitraum bereits abgelaufen) — er ist also klar als Vorschau erkennbar und wird nicht mit einem aktuell geltenden Plan verwechselt. Das gilt seit Prüfrunde 2 (I-1) auch für den **Ausdruck** (siehe nächster Punkt) — vorher endete die Kennzeichnung am Bildschirmrand.
 - **PDF-Ausdruck (#443):** Der Knopf **„PDF"** druckt den gerade angezeigten Plan als Aushang (Querformat, Arbeitsplatz × Wochentag) — denselben, den Sie auch am Bildschirm sehen. Gilt der Plan heute noch nicht oder nicht mehr, steht das fett in der Kopfzeile des Ausdrucks („Vorschau — gilt derzeit nicht" bzw. „Nicht mehr gültig") — das Papier am Schwarzen Brett verrät also denselben Status wie der Bildschirm. Bei einheitlichem Standort steht der Standort in der Kopfzeile, bei unterschiedlichen Standorten je Arbeitsplatz hinter dessen Namen (#452).
-- **Dashboard → „Deine Einteilung heute":** Arbeitsplatz, Zeit und Plan der heutigen Einsätze — inklusive Hinweis je Einteilung, falls einer gesetzt ist (#453).
+- **Dashboard → „Deine Einteilung heute":** Arbeitsplatz, Zeit und Plan der heutigen Einsätze — inklusive Hinweis je Einteilung, falls einer gesetzt ist (#453). Pläne im Wechsel (#607) zählen nur in ihrer Woche.
+- **Pläne im Wechsel (#607):** Eingeschaltete Pläne im Wechsel stehen auch in ihrer freien Woche in der Ansicht, mit dem Vermerk „Im Wechsel: Woche k von N (Wochen ab …)“ und in der freien Woche dem Hinweis „Diese Woche gilt dieser Plan nicht — er wechselt sich mit einem anderen Plan ab.“
 
 ---
 
