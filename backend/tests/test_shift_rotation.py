@@ -323,6 +323,7 @@ def test_generator_ignores_other_plan_in_its_off_week(enabled, admin_client, db,
                           json={"target_monday": TARGET_MONDAY.isoformat(), "mode": "replace"})
     assert r.status_code == 200, r.text
     result = r.json()["generation"]
+    assert not result["skipped_slot_ids"], result
     if blocked:
         assert str(t_slot.id) in result["unfilled_slot_ids"]
     else:
