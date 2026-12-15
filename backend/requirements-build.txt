@@ -4,4 +4,6 @@
 # Build-Isolation holt pip setuptools ungeprueft (ohne Hash) von PyPI
 # (Audit 2026-11-07 S3-05). Lock: backend/requirements-build.lock
 # (bash tools/lock-requirements.sh).
-setuptools>=78.1.1,<81
+# 2026-12-15: >=84.1.0 (PYSEC-2026-3447, GHSA-xmj3-9gf7-h52w). odfpy 1.4.1 baut
+# damit unveraendert (--no-build-isolation geprueft).
+setuptools>=84.1.0,<85

@@ -12,8 +12,10 @@
 # /api/auth/login -> 200 + Token), /metrics (200, Prometheus-Text) und mehrere
 # included-Router-Endpoints (/api/dashboard, /api/absences, /api/holidays,
 # /api/admin/users) -> alle 200, kein 500.
-fastapi==0.162.*
-uvicorn[standard]==0.54.*
+# 2026-12-15 (Abhaengigkeits-Audit): 0.162 -> 0.168, uvicorn 0.54 -> 0.57,
+# wieder mit echtem Login + /metrics gegen einen laufenden Docker-Stack geprueft.
+fastapi==0.168.*
+uvicorn[standard]==0.57.*
 sqlalchemy==2.0.*
 alembic==1.20.*
 psycopg2-binary==2.9.*
@@ -34,7 +36,9 @@ python-multipart>=0.0.18,<0.1  # Floor >=0.0.18 (DoS-Fix, security-Audit M-02), 
 # gleich. Kein Verhaltenswechsel beim Seeden der public_holidays.
 # 2026-10-26: 0.101 -> 0.107, gleicher Vergleich fuer alle 16 Bundeslaender
 # und 2025-2028: 702 Eintraege, SHA256 identisch.
-holidays==0.107
+# 2026-12-15: 0.107 -> 0.110, gleicher Vergleich fuer alle 16 Bundeslaender
+# und 2025-2029: 877 Eintraege, SHA256 identisch.
+holidays==0.110
 openpyxl==3.1.*
 odfpy==1.4.*
 reportlab==4.*
