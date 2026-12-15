@@ -30,6 +30,17 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.28.0
+>
+> Die Migration `079_shift_plan_rotation` ergänzt Schichtpläne um die Wiederholung
+> „im Wechsel“ (drei neue, leere Spalten in `shift_plans`). Bestehende Pläne gelten
+> weiter jede Woche; Zeiterfassung, Soll/Ist und Urlaub bleiben unverändert. Das
+> Update geht aus 1.27.0 oder älter ohne Zwischenschritte. **Linux nativ:**
+> `install.sh` nimmt als Installationsverzeichnis nur noch einen absoluten Pfad und
+> bricht bei einem fremden, nicht leeren Ordner vor jeder Änderung ab – für ein
+> Update den Ordner der bestehenden Installation angeben (enthält
+> `praxiszeit-server.py` bzw. `config/praxiszeit.conf`).
+
 ---
 
 ## Docker

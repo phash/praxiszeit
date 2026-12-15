@@ -984,6 +984,23 @@
    }
   },
   {
+   "id": "urlaub-anspruch-wechsel",
+   "topic": "urlaubskonto",
+   "section": "8.1",
+   "row": [
+    "Beispiel: Anspruch ab 01.11. von 24 auf 30 Tage erhöht",
+    "24 × 10 ÷ 12 + 30 × 2 ÷ 12, je Abschnitt anteilig nach Monaten",
+    "25 Tage"
+   ],
+   "values": {
+    "entitlement": {
+     "v": 25,
+     "text": "25 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
    "id": "urlaub-frist",
    "topic": "urlaubskonto",
    "section": "8.1",
@@ -1343,6 +1360,10 @@
     "soll": {
      "v": 3,
      "text": "3,00 h"
+    },
+    "vacation_cost": {
+     "v": 0.5,
+     "text": "0,5 Tage"
     }
    }
   },
@@ -1374,6 +1395,23 @@
     "warning": {
      "v": "ja",
      "text": "Warnung",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "minijob-fix-eintritt",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Beispiel: festes Monats-Soll 40 h, Eintritt am 16.04.",
+    "40 h × 15 ÷ 30 Kalendertage im April",
+    "Soll April 20,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 20,
+     "text": "20,00 h",
      "col": 2
     }
    }

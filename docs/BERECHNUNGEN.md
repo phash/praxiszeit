@@ -79,7 +79,10 @@ Diese Felder am `User` steuern die gesamte Berechnung:
 > gleichmäßige Verteilung **und** individuellen Tagesplan.
 > Seit 1.20.0 trägt dieselbe Zeile auch die **Arbeitszeit-Blöcke**
 > (`working_hours_changes.blocks`); NULL heißt dort „keine Blöcke", **nie** Rückfall auf
-> `users.work_blocks`.
+> `users.work_blocks`. Seit Migration 075 stehen außerdem `vacation_days`, `track_hours`,
+> `milog_working_time_account`, `agreed_monthly_hours` und `use_fixed_monthly_target` im
+> Snapshot (§8.1, §10.4a); die Felder der Benutzerzeile sind dafür nur Rückfall vor der
+> ersten Verlaufszeile und Spiegel des heutigen Stands.
 
 ---
 
@@ -474,11 +477,13 @@ für jeden Tag d im Monat:
     überspringe, wenn Wochenende (Sa/So)
     überspringe, wenn d außerhalb [first_work_day, last_work_day]   (#193)
     überspringe, wenn d Feiertag (tenant-scoped)
-    überspringe, wenn d ein Abwesenheitstag ist, der das Soll reduziert
+    überspringe, wenn d ein GANZTÄGIGER Abwesenheitstag ist, der das Soll reduziert
+                (steht dort zusätzlich ein Zeiteintrag: F1, Soll = min(Tagessoll, gearbeitet))
     schedule = get_schedule_for_date(db, user, d)                   (#431)
     tagessoll = get_daily_target_for_date(user, d, schedule)
     tagessoll = special_day_target(d, tagessoll, cfg)               (#146, Teil B)
                 (half_day ×0,5 · free ×0 · max_hours min(t, X) · verkürzter Tag min(t, X))
+    tagessoll ×= 0,5, wenn die soll-reduzierende Abwesenheit ein Halbtag ist
     Monats-Soll += tagessoll
 ```
 
@@ -512,7 +517,7 @@ Wie jeder Abwesenheitstyp Soll, Ist und Urlaubskonto beeinflusst:
 
 > **SICK/TRAINING — „zählt als Ist" gilt nur, soweit an diesem Tag auch ein Soll steht:**
 > die Gutschrift wird mit dem Tagesgewicht multipliziert (Wochenende/Feiertag 0,
-> „halber Feiertag" 24./31.12. 0,5) — siehe §4.2. Sonst entstünden Überstunden für einen
+> „halber Feiertag" 24./31.12. 0,5, „frei" 0, verkürzter Tag `min(t, X) ÷ t`) — siehe §4.2. Sonst entstünden Überstunden für einen
 > Tag, an dem gar nicht gearbeitet worden wäre.
 >
 > **OVERTIME-Sonderregel (CLAUDE.md):** Beim Überstundenausgleich bleibt das **Soll bestehen**
@@ -721,9 +726,15 @@ budget_hours = budget_days × Tagessoll
 Nur **VACATION** belastet das Budget (PAID_LEAVE bewusst nicht). Pro Urlaubs-Abwesenheit:
 
 ```
-used_days  += hours / Tagessoll_DIESES_Tages     (Volltag → 1,0 ; Halbtag → 0,5)
+nur Tage mit Tagessoll_DIESES_Tages > 0 (laut Snapshot; ohne Stundenzählung jeder Tag):
+used_days  += (0,5 wenn half_day, sonst 1,0) × half_special_day_weight(d)
 used_hours += hours                                (nur informativ)
 ```
+
+Seit #205 zählt der Verbrauch tagebasiert über das Feld `half_day`, nicht mehr als
+`hours ÷ Tagessoll` — eine spätere Änderung des Tagessolls verschiebt ihn nicht. Nur
+Alt-Zeilen ohne Halbtags-Information (`half_day IS NULL`) rechnen weiter
+`hours ÷ Tagessoll des Tages`.
 
 > Dadurch kostet ein Urlaubstag immer **genau einen Tag seines eigenen Tagessolls** — ein
 > 10-h-Montag kostet nicht mehr als ein 4-h-Mittwoch. Beide = 1,0 Urlaubstag.
@@ -1177,7 +1188,17 @@ carryover.vacation_days  = get_vacation_account(user, jahr).remaining_days   # R
 ```
 
 Diese Werte gehen als Startwerte ins Folgejahr ein (Überstundenkonto-Start bzw. zusätzliche
-Budget-Tage). Der Jahresabschluss schließt auch Personen ohne Stundenzählung (`track_hours = false`) ein.
+Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten und schließt auch
+Personen ohne Stundenzählung (`track_hours = false`) ein.
+
+**Quelle des Übertrags (`YearCarryover.source`, Fix #7):** Der Jahresabschluss schreibt
+`source = 'year_closing'`, ein von Hand gepflegter Übertrag (`PUT /api/admin/users/{id}/carryovers/{jahr}`)
+`source = 'manual'`. Ein **erneuter** Jahresabschluss überschreibt den Übertrag jeder Person
+— auch einen von Hand gepflegten, der danach als `year_closing` gilt; der Bestätigungsdialog
+nennt vorher die Zahl der von Hand gepflegten Überträge (`manual_carryover_count`). **Löschen**
+eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
+`source = 'year_closing'`; von Hand gepflegte bleiben. Als „abgeschlossen" für die Warnung unten
+gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 
 > **Rückwirkende Änderungen an einem bereits abgeschlossenen Jahr** (z. B. Storno eines
 > genehmigten Urlaubs, Löschen einer Betriebsferien-Schließung) machen dessen Carryover

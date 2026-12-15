@@ -37,6 +37,7 @@ from app.services.holiday_service import invalidate_holiday_cache
 from app.core.minimum_wage import minimum_wage_for
 from tests.conftest import DEFAULT_TENANT_ID
 from tests.setting_helpers import set_setting
+from tests.wh_change_helpers import add_row
 from tests.work_blocks_fixtures import K_BLOCKS, block_week
 
 JSON_PATH = Path(__file__).resolve().parents[2] / "frontend" / "src" / "handbuch" / "content" / "rechenbeispiele.json"
@@ -394,6 +395,14 @@ def test_urlaub_anteilig_bei_eintritt(db, default_tenant, holidays_clean):
     check("urlaub-eintritt-15-04", budget=round(float(acct["budget_days"]), 1))
 
 
+def test_urlaub_anspruch_wechsel_im_jahr(db, default_tenant, holidays_clean):
+    """Anspruch je Vertragsabschnitt (Migration 075): 24 Tage bis Oktober, 30 Tage ab 01.11."""
+    u = _user(db, vacation=24, first_work_day=date(2020, 1, 1))
+    add_row(db, u, date(2020, 1, 1), weekly_hours=40, vacation_days=24)
+    add_row(db, u, date(2026, 11, 1), weekly_hours=40, vacation_days=30)
+    check("urlaub-anspruch-wechsel", entitlement=calculation_service.get_vacation_account(db, u, 2026)["entitlement_days"])
+
+
 def test_urlaub_frist(db, default_tenant):
     u = _user(db)
     check("urlaub-frist", deadline=f"{calculation_service.vacation_carryover_deadline(u, 2026):%d.%m.%Y}")
@@ -525,7 +534,11 @@ def test_sondertag_verkuerzt_bei_kleinem_soll(db, default_tenant, holidays_clean
     u = _user(db, weekly=15.0, days=5)  # 3 h pro Tag
     set_setting(db, "special_day_dec24_mode", "max_hours")
     set_setting(db, "special_day_dec24_max_hours", "4")
-    check("sondertag-verkuerzt-3h", soll=calculation_service.get_range_target(db, u, DEC24, DEC24))
+    soll = calculation_service.get_range_target(db, u, DEC24, DEC24)
+    # Urlaub kostet am verkürzten Tag 0,5 Tage für alle, auch wenn das Soll nicht sinkt.
+    _absence(db, u, DEC24, AbsenceType.VACATION, hours=3.0)
+    cost = calculation_service.get_vacation_account(db, u, 2025)["used_days"]
+    check("sondertag-verkuerzt-3h", soll=soll, vacation_cost=cost)
 
 
 # ---------------------------------------------------------------------------
@@ -540,6 +553,13 @@ def test_minijob_50_prozent(db, default_tenant, holidays_clean):
     check("minijob-50", agreed=agreed, cap=chk["cap"], account=chk["account_hours"], warning="ja")
     below = milog_service.milog_50_check(db, u, 2026, 3, monthly_actual=Decimal("60"))
     assert below is None
+
+
+def test_minijob_festes_monats_soll_bei_eintritt(db, default_tenant, holidays_clean):
+    """Festes Monats-Soll (#377 2b): bei Eintritt im Monat anteilig nach Kalendertagen."""
+    u = _user(db, weekly=10.0, days=5, milog_working_time_account=True, agreed_monthly_hours=40,
+              use_fixed_monthly_target=True, first_work_day=date(2026, 4, 16))
+    check("minijob-fix-eintritt", soll=calculation_service.get_monthly_target(db, u, 2026, 4))
 
 
 def test_minijob_mindestlohn():
