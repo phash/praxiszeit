@@ -93,7 +93,7 @@ refuse_package_inside_install_dir() {
     # ausgeraeumt. Nicht leer und ohne jedes Kennzeichen einer Installation ->
     # Abbruch.
     if [ -d "${INSTALL_DIR}" ] && [ -n "$(ls -A "${INSTALL_DIR}")" ] \
-            && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config" ] \
+            && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config/praxiszeit.conf" ] \
             && [ ! -e "${INSTALL_DIR}/venv" ]; then
         error "${INSTALL_DIR} ist nicht leer und keine PraxisZeit-Installation — Abbruch."
         exit 1

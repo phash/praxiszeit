@@ -13,7 +13,10 @@ Verbindliche Begriffsdefinitionen für die **Zeit- und Urlaubsrechnung**. Ziel: 
 > Wirkungsdatum historisiert — dieselbe Regel „nie das Live-Feld lesen, immer die
 > datumsaufgelöste Funktion" gilt jetzt für alle vier Größen gemeinsam.
 >
-> Seit 1.20.0 gehören auch die **Arbeitszeit-Blöcke** zu diesem Snapshot (§7).
+> Seit 1.20.0 gehören auch die **Arbeitszeit-Blöcke** zu diesem Snapshot (§7), seit
+> Migration 075 außerdem Urlaubsanspruch (`vacation_days`), Stundenzählung (`track_hours`,
+> je Tag) und die Minijob-Felder (`milog_working_time_account`, `agreed_monthly_hours`,
+> `use_fixed_monthly_target`, je Monat über `month_contract`).
 
 ---
 
@@ -27,10 +30,10 @@ Verbindliche Begriffsdefinitionen für die **Zeit- und Urlaubsrechnung**. Ziel: 
 | **Verkürzter Tag** | Stunden/Tag | Tag, an dem das Tagessoll höchstens **X Stunden** beträgt: `min(Tagessoll laut Snapshot, X)`. Entsteht durch einen Eintrag unter *Einstellungen → „Verkürzte Tage“* (z. B. Rosenmontag) oder durch den Modus „Verkürzt auf X Stunden“ für den 24./31.12. Feiertag schlägt ihn, am Wochenende wirkt er nicht; Urlaub kostet **0,5 Tage**; die Gutschrift für Krank/Fortbildung wiegt `min(t, X) ÷ t`. Kalender und Stempelkarte zeigen „verkürzter Tag (max. 4 h)“. | `special_days_service.special_day_target()` |
 | **Arbeitstag** | — (Kalendertag) | Tag mit **Tagessoll > 0** für diesen MA (kein Wochenende, kein Feiertag, kein 0-Stunden-Wochentag). | abgeleitet aus Tagessoll |
 | **Soll** | Stunden | Summe der Tagessolls über einen Zeitraum, **minus** soll-mindernder Abwesenheiten. | `get_range_target()` / `get_monthly_target()` |
-| **Ist** | Stunden | Summe `net_hours` der Zeiteinträge **plus** angerechnete Abwesenheiten (TRAINING/SICK). | `get_range_actual()` / `get_monthly_actual()` |
+| **Ist** | Stunden | Summe `net_hours` der Zeiteinträge **plus** angerechnete Abwesenheiten (TRAINING/SICK), gewichtet mit `credit_day_weight` (Wochenende/Feiertag/`free`-Sondertag 0, Halbtags-Sondertag 0,5, verkürzter Tag `min(t, X) ÷ t`). | `get_range_actual()` / `get_monthly_actual()` |
 | **net_hours** | Stunden | (Ende − Beginn) − Pause − `uncredited_minutes` (nicht angerechnete Lückenzeit, §7); `max(0, …)`. | `TimeEntry.net_hours` |
 | **Saldo** | Stunden | `Ist − Soll` über einen Zeitraum. | `(actual - target)` |
-| **Überstundenkonto** | Stunden | **Kumulativer** laufender Saldo (über Monate/Jahr). Darf negativ sein. | `get_overtime_account()` |
+| **Überstundenkonto** | Stunden | **Kumulativer** laufender Saldo: Überstunden-Übertrag des jüngsten `YearCarryover` + Monatssalden ab Januar dieses Jahres (ohne Übertrag ab dem Monat des ersten Zeiteintrags). Darf negativ sein. | `get_overtime_account()` |
 | **Urlaubsanspruch / Budget** | **Tage** | Jahresanspruch in Tagen (z. B. 30), anteilig bei Ein-/Austritt + Carryover. | `get_vacation_account()["budget_days"]` |
 | **Urlaubsanspruch (anteilig nach Vertragsabschnitten)** | **Tage** | Der Jahresanspruch steht in jeder Arbeitszeit-Änderung und gilt ab deren Datum. Wechselt er im Jahr, wird jeder Abschnitt nach Monaten anteilig gerechnet und summiert, gerundet auf 0,1 (Beispiel 24 × 10/12 + 30 × 2/12 = 25,0); bei genau einem Abschnitt bleibt es bei der bisherigen Pro-rata-Rechnung, im Ein-/Austrittsjahr auf 0,1 gerundet. Ändern nur im Dialog „Arbeitszeit anpassen…“, Feld „Urlaubsanspruch pro Jahr ab diesem Datum“. | `calculation_service.vacation_entitlement_days()` |
 | **Urlaubsverbrauch (used)** | **Tage** | Σ Urlaubstage (voller Tag = 1,0; Halbtag = 0,5). **Tagebasiert, nicht stundenbasiert.** | `get_vacation_account()["used_days"]` |
@@ -50,7 +53,8 @@ Verbindliche Begriffsdefinitionen für die **Zeit- und Urlaubsrechnung**. Ziel: 
 - Urlaub an einem **Nicht-Arbeitstag** des MA (Tagessoll = 0, z. B. Donnerstag bei
   einer Mo/Mi/Fr-Kraft) verbraucht **0 Urlaubstage** — das Überspringen ist gewollt,
   **kein** Buchungsverlust. Ein solcher Tag sollte gar nicht erst als „Urlaub"
-  erscheinen (irreführend), weil dort nicht gearbeitet wird.
+  erscheinen (irreführend), weil dort nicht gearbeitet wird. Ausnahme: ohne
+  Stundenzählung (`track_hours=False`) zählt jeder gebuchte Urlaubstag 1,0 (Halbtag 0,5).
 - **Anspruch anteilig:** `30 × Arbeitstage ÷ 5` (überschreibbar beim Anlegen),
   pro-rata bei unterjährigem Ein-/Austritt (`first_work_day`/`last_work_day`).
 - Die intern gespeicherten `hours` einer Urlaubs-Abwesenheit dienen **nur** der
@@ -63,8 +67,8 @@ Verbindliche Begriffsdefinitionen für die **Zeit- und Urlaubsrechnung**. Ziel: 
 | Typ | Soll | Ist | Urlaubskonto (Tage) | Überstundenkonto (Std) |
 |-----|------|-----|---------------------|------------------------|
 | `VACATION` (Urlaub) | reduziert (Tag zählt nicht als Soll) | — | **−1 Tag** (Halbtag −0,5) | — |
-| `SICK` (Krank, §3 EntgFG) | bleibt | **+Tagessoll** (als gearbeitet angerechnet) | — | — |
-| `TRAINING` (Fortbildung) | bleibt | **+Tagessoll** (als gearbeitet) | — | — |
+| `SICK` (Krank, §3 EntgFG) | bleibt | **+Tagessoll** (als gearbeitet angerechnet, × `credit_day_weight`) | — | — |
+| `TRAINING` (Fortbildung) | bleibt | **+Tagessoll** (als gearbeitet, × `credit_day_weight`) | — | — |
 | `OVERTIME` (Überstundenausgleich) | **bleibt**, Ist = 0 | 0 | — | **−Tagessoll** (Konto sinkt, darf ins Minus) |
 | `PAID_LEAVE` (bezahlte Freistellung, #145) | reduziert | — | — (**kein** Abzug) | — |
 | `OTHER` (unbezahlt) | reduziert | 0 | — | — |
@@ -74,7 +78,8 @@ Verbindliche Begriffsdefinitionen für die **Zeit- und Urlaubsrechnung**. Ziel: 
 > VACATION-Tag reduziert das **Urlaubskonto um 1 Tag** und **reduziert das Soll**.
 
 Eigene Abwesenheitsgründe (#312) sind nur ein Etikett über einem dieser eingebauten
-Typen (`base_behavior` → `worked`/`paid_free`/`overtime_comp`); die **Berechnung
+Typen (`base_behavior` → `worked`/`paid_free`/`overtime_comp`/`unpaid_free`, letzteres = `OTHER`,
+z. B. „Kind krank“); die **Berechnung
 folgt immer `Absence.type`**.
 
 ---
