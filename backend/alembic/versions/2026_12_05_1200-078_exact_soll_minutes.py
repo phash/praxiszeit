@@ -86,7 +86,20 @@ def _dec(value) -> Decimal:
 def derive(raw) -> list:
     """Tageswerte (Mo–Fr) aus einer Blockwoche des Blockmodells, sonst ``None``
     (kein JSON, keine fünf Tage, ein ``pause_minutes`` NULL = Altfenster 073,
-    oder kein Tag mit Blöcken)."""
+    oder kein Tag mit Blöcken).
+
+    Review 2026-12: eine strukturell kaputte Woche (Block ohne ``end``,
+    ``blocks`` als Objekt, ``HH:MM:SS``, kaputtes JSON) ergibt ``None`` wie in
+    der App (``calculation_service._parsed_blocks``) — sonst brach ``upgrade()``
+    mit KeyError/TypeError/ValueError ab und das Update blieb hängen. Reiner
+    Python-Code, kein DB-Statement im ``try``."""
+    try:
+        return _derive(raw)
+    except (KeyError, TypeError, ValueError, AttributeError):  # JSONDecodeError ⊂ ValueError
+        return None
+
+
+def _derive(raw) -> list:
     if raw is None:
         return None
     week = json.loads(raw) if isinstance(raw, str) else raw

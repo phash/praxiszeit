@@ -252,6 +252,30 @@ fi
 read -rp "Installationsverzeichnis [${INSTALL_DIR}]: " CUSTOM_DIR
 INSTALL_DIR=${CUSTOM_DIR:-$INSTALL_DIR}
 
+# Review 2026-12 (wie macOS SR-02 und install-local.sh): bin/ und app/ werden
+# unten ersetzt, alles Fremde in der Wurzel kommt in die Quarantaene. Darum nur
+# ein absoluter Pfad, nie "/" und nie ein fremder, schon belegter Ordner — ein
+# vertipptes "/usr/local" haette sonst /usr/local/bin geloescht. Vor jeder
+# weiteren Frage und jeder Aenderung.
+check_install_dir() {
+    case "${INSTALL_DIR}" in
+        /*) ;;
+        *) error "Installationsverzeichnis muss ein absoluter Pfad sein: '${INSTALL_DIR}'"; exit 1 ;;
+    esac
+    while [ "${INSTALL_DIR%/}" != "${INSTALL_DIR}" ]; do INSTALL_DIR="${INSTALL_DIR%/}"; done
+    if [ -z "${INSTALL_DIR}" ]; then
+        error "Installationsverzeichnis darf nicht / sein."
+        exit 1
+    fi
+    if [ -d "${INSTALL_DIR}" ] && [ -n "$(ls -A "${INSTALL_DIR}")" ] \
+            && [ ! -e "${INSTALL_DIR}/praxiszeit-server.py" ] && [ ! -e "${INSTALL_DIR}/config" ]; then
+        error "${INSTALL_DIR} ist nicht leer und enthaelt keine PraxisZeit-Installation."
+        error "Bitte einen leeren oder neuen Ordner angeben (Standard: /opt/praxiszeit)."
+        exit 1
+    fi
+}
+check_install_dir
+
 UPDATE_MODE=0
 if [ -f "${INSTALL_DIR}/config/praxiszeit.conf" ]; then
     UPDATE_MODE=1

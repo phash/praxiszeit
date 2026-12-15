@@ -611,3 +611,54 @@ def test_install_local_refuses_a_foreign_non_empty_dir(tmp_path, content, refuse
            + "refuse_package_inside_install_dir\necho weiter\n")
     r = _bash(src)
     assert (r.returncode != 0) == refused, r.stderr
+
+
+# --- Review 2026-12 (deps-review): fremder Zielordner bei install.sh ----------
+# install-local.sh und der macOS-Installer sperren einen nicht leeren Ordner
+# ohne PraxisZeit-Kennzeichen; install.sh fragte den Ordner frei ab und raeumte
+# danach per Quarantaene/replace_program_dir aus (ein vertipptes /usr/local
+# haette /usr/local/bin geloescht und lib/, share/ … beiseitegelegt).
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+@pytest.mark.parametrize("content,refused", [
+    ((), False),                          # leer / neu
+    (("praxiszeit-server.py",), False),   # bestehende Installation
+    (("config/",), False),
+    (("irgendwas.txt", "bin/", "lib/"), True),  # fremder Ordner, z. B. /usr/local
+])
+def test_install_sh_refuses_a_foreign_non_empty_dir(tmp_path, content, refused):
+    inst = tmp_path / "ziel"
+    inst.mkdir()
+    for c in content:
+        (inst / c.rstrip("/")).mkdir() if c.endswith("/") else (inst / c).write_text("")
+    src = (_STUBS + f"INSTALL_DIR={str(inst) + '/'!r}\n"
+           + _fn(_INSTALL_SH, "check_install_dir")
+           + 'check_install_dir\necho "weiter ${INSTALL_DIR}"\n')
+    r = _bash(src)
+    assert (r.returncode != 0) == refused, r.stderr
+    if refused:
+        assert "weiter" not in r.stdout
+        assert "keine PraxisZeit-Installation" in r.stderr
+    else:
+        # abschliessender Schraegstrich wird entfernt
+        assert r.stdout.strip() == f"weiter {inst}"
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash fehlt")
+@pytest.mark.parametrize("value", ["/", "//", "relativ/pfad", ""])
+def test_install_sh_refuses_root_and_relative_install_dirs(value):
+    src = (_STUBS + f"INSTALL_DIR={value!r}\n"
+           + _fn(_INSTALL_SH, "check_install_dir")
+           + "check_install_dir\necho weiter\n")
+    r = _bash(src)
+    assert r.returncode != 0 and "weiter" not in r.stdout, r.stdout
+
+
+def test_install_sh_checks_the_install_dir_right_after_asking_for_it():
+    lines = _logical_lines(_INSTALL_SH)
+    call = next(i for i, l in enumerate(lines) if l == "check_install_dir")
+    assert _idx(lines, 'INSTALL_DIR=${CUSTOM_DIR:-$INSTALL_DIR}') < call
+    # vor der Update-Erkennung, jeder weiteren Frage und jeder Aenderung
+    assert call < _idx(lines, "UPDATE_MODE=0")
+    assert call < _idx(lines, "useradd --system")
+    assert call < next(i for i, l in enumerate(lines) if l == "quarantine_foreign_top_level")
