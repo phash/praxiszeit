@@ -207,6 +207,15 @@ test.describe('Employee Absences', () => {
     await employeePage.reload();
     await employeePage.waitForLoadState('networkidle');
 
+    // „Meine Abwesenheiten“ listet nur das angezeigte Jahr. Ab Mitte Dezember
+    // liegt das Datum (+21 Werktage) schon im Folgejahr → dorthin blättern.
+    if (Number(dateStr.slice(0, 4)) > new Date().getFullYear()) {
+      await employeePage.locator('main').getByRole('button', { name: 'Jahr', exact: true }).click();
+      await employeePage.getByRole('button', { name: 'Nächstes Jahr' }).click();
+      await expect(employeePage.getByRole('heading', { name: `Meine Abwesenheiten (${dateStr.slice(0, 4)})` }))
+        .toBeVisible({ timeout: 10000 });
+    }
+
     // "Überstundenausgleich" in der Tabelle sehen
     const table = employeePage.locator('table');
     await expect(table.getByText('Überstundenausgleich')).toBeVisible({ timeout: 10000 });
