@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### 🐛 Behoben
+
+- **Linux-Installer: kein Ausräumen fremder Ordner mehr.** `install.sh` nimmt als Installationsverzeichnis nur noch einen absoluten Pfad, nie `/` und keinen nicht leeren Ordner ohne PraxisZeit-Installation (`praxiszeit-server.py` oder `config/`) — wie bisher schon der macOS-Installer und `install-local.sh`. Ein vertipptes `/usr/local` hätte sonst dort `bin/` ersetzt und alle übrigen Einträge in `.quarantaene-*` verschoben. Abbruch mit Meldung direkt nach der Frage, vor jeder Änderung.
+- **Update hängt nicht mehr an kaputten Arbeitszeit-Blöcken (Migration 078).** Stand in einer Verlaufszeile oder Person eine strukturell kaputte Blockwoche (Block ohne Ende, Uhrzeit mit Sekunden, `blocks` als Objekt, kaputtes JSON), brach die Migration ab und das Update auf 1.26.1 oder neuer scheiterte. Solche Zeilen bleiben jetzt unverändert, wie die Anwendung sie auch sonst als „keine Blöcke“ liest.
+
+### 🔧 Abhängigkeiten
+
+- Backend: fastapi 0.162 → 0.168, uvicorn 0.54 → 0.57, holidays 0.107 → 0.110 (Feiertage aller 16 Bundesländer 2025–2029 byte-identisch), transitiv u. a. cryptography 50 → 51, httpx 0.28 → 0.29, sqlalchemy 2.0.57 → 2.0.59, pydantic 2.14.4, python-dateutil 4.0 (nur über holidays). Build-Werkzeug setuptools 80 → 84 (PYSEC-2026-3447, GHSA-xmj3-9gf7-h52w; nur Bau von odfpy in den nativen Paketen).
+- Frontend/E2E/Werkzeuge: Patch-/Minor-Stände (u. a. vite 8.4, axios 1.22, react-router-dom 7.18.7, tailwindcss 4.3.5, typescript-eslint 8.76, @playwright/test 1.66, puppeteer 25.19). `npm audit` ohne Befund.
+
 ## [1.27.0] - 2026-12-09
 
 ### ✨ Neu
