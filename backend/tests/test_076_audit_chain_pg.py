@@ -1335,14 +1335,17 @@ def test_pr590_anonymizing_short_username_keeps_marker_links(env, username):
 # ── #595: Altzeilen nach Schluesselwechsel anerkennen ───────────────────────
 
 FOREIGN = str(uuid.UUID(int=0x7676_0000_0000_4000_8000_0000_0000_0595))
+FOREIGN2 = str(uuid.UUID(int=0x7676_0000_0000_4000_8000_0000_0000_0596))
 FOREIGN_SECRET = "f" * 64  # SECRET_KEY des alten Servers
 
 
 def _seed_075_foreign_key(conn):
-    """Wie ``_seed_075``, dazu eine v2-Zeile mit Pruefsumme (vorlaeufig ein
+    """Wie ``_seed_075``, dazu zwei v2-Zeilen mit Pruefsumme (vorlaeufig ein
     Platzhalter; die echte, unter dem alten Schluessel gebildete setzt
-    ``env_foreign_key`` nach 076). Sie ist die aelteste gehashte Zeile und legt
-    damit die feste Altbestandsgrenze fest; die ungehashte Altzeile liegt davor."""
+    ``env_foreign_key`` nach 076). Die erste ist die aelteste gehashte Zeile und
+    legt damit die feste Altbestandsgrenze fest; die ungehashte Altzeile liegt
+    davor, die zweite gehashte dahinter — wie bei jeder echten Installation
+    (Kundenfall 2026-12-15: 69 Zeilen, nur die aelteste galt als anerkennbar)."""
     _seed_075(conn)
     conn.execute(text("UPDATE time_entry_audit_logs SET created_at = '2025-12-01 08:00+00' "
                       "WHERE id = :i"), {"i": LEGACY})
@@ -1352,8 +1355,11 @@ def _seed_075_foreign_key(conn):
         "new_end_time, new_note, row_hash, created_at) VALUES "
         "(:id, :t, :e, :u, :a, 'update', 'manual', '2026-03-02', '08:00', '16:00', "
         "'2026-03-02', '08:00', '17:00', 'vom alten Server', 'platzhalter', "
-        "'2026-01-05 09:00+00')"),
-        {"id": FOREIGN, "t": TENANT, "e": ENTRY, "u": EMP, "a": ADM})
+        "'2026-01-05 09:00+00'), "
+        "(:id2, :t, :e, :u, :a, 'update', 'manual', '2026-03-02', '08:00', '17:00', "
+        "'2026-03-02', '08:00', '17:30', 'vom alten Server, einen Tag spaeter', 'platzhalter', "
+        "'2026-01-06 09:00+00')"),
+        {"id": FOREIGN, "id2": FOREIGN2, "t": TENANT, "e": ENTRY, "u": EMP, "a": ADM})
 
 
 @pytest.fixture
@@ -1370,14 +1376,15 @@ def env_foreign_key(monkeypatch):
         s = sessionmaker(bind=engine)()
         try:
             s.execute(text("SET app.is_superadmin = 'true'"))
-            row = s.get(TimeEntryAuditLog, uuid.UUID(FOREIGN))
-            assert row.hash_version is None and row.entry_ref == uuid.UUID(ENTRY)
-            current = settings.SECRET_KEY
-            monkeypatch.setattr(settings, "SECRET_KEY", FOREIGN_SECRET)
-            foreign_hash = audit_integrity.compute_row_hash(row)
-            monkeypatch.setattr(settings, "SECRET_KEY", current)
-            s.execute(text("UPDATE time_entry_audit_logs SET row_hash = :h WHERE id = :i"),
-                      {"h": foreign_hash, "i": FOREIGN})
+            for row_id in (FOREIGN, FOREIGN2):
+                row = s.get(TimeEntryAuditLog, uuid.UUID(row_id))
+                assert row.hash_version is None and row.entry_ref == uuid.UUID(ENTRY)
+                current = settings.SECRET_KEY
+                monkeypatch.setattr(settings, "SECRET_KEY", FOREIGN_SECRET)
+                foreign_hash = audit_integrity.compute_row_hash(row)
+                monkeypatch.setattr(settings, "SECRET_KEY", current)
+                s.execute(text("UPDATE time_entry_audit_logs SET row_hash = :h WHERE id = :i"),
+                          {"h": foreign_hash, "i": row_id})
             s.commit()
         finally:
             s.close()
@@ -1391,10 +1398,11 @@ def _accept_foreign_key_rows(s, reason="Serverumzug geprüft"):
     audit_chain_service.seal_chain(s, tid)
     s.commit()
     before = audit_chain_service.verify_tenant(s, tid)
-    assert before["tampered"] == 1, before
+    assert before["tampered"] == 2, before
     assert before["key_change_suspected"] is True
     assert before["legacy_key_changed"] == 0
-    assert [r.id for r in audit_chain_service.legacy_key_candidates(s, tid)] == [uuid.UUID(FOREIGN)]
+    assert [r.id for r in audit_chain_service.legacy_key_candidates(s, tid)] == [
+        uuid.UUID(FOREIGN), uuid.UUID(FOREIGN2)]
     result = audit_chain_service.accept_legacy_key_rows(
         s, tid, changed_by=uuid.UUID(ADM), reason=reason)
     return result
@@ -1412,7 +1420,7 @@ def test_595_accept_legacy_key_as_app_role(env_foreign_key):
         tid = uuid.UUID(TENANT)
         result = _accept_foreign_key_rows(s)
         assert result["intact"], result
-        assert result["legacy_key_changed"] == 1
+        assert result["legacy_key_changed"] == 2
         assert result["head_ok"]
         assert result["legacy_unhashed"] == 1  # die ungehashte Altzeile vor der Grenze
 
@@ -1426,7 +1434,7 @@ def test_595_accept_legacy_key_as_app_role(env_foreign_key):
 
         s.expire_all()
         again = audit_chain_service.verify_tenant(s, tid)
-        assert again["intact"] and again["legacy_key_changed"] == 1
+        assert again["intact"] and again["legacy_key_changed"] == 2
         assert audit_chain_service.legacy_key_candidates(s, tid) == []
         with pytest.raises(ValueError):
             audit_chain_service.accept_legacy_key_rows(
@@ -1454,7 +1462,7 @@ def test_595_anonymizing_accepting_admin_keeps_fingerprints(env_foreign_key):
         s.commit()
         result = audit_chain_service.accept_legacy_key_rows(
             s, tid, changed_by=b_id, reason="Serverumzug geprüft durch b595_verwaltung")
-        assert result["intact"] and result["legacy_key_changed"] == 1, result
+        assert result["intact"] and result["legacy_key_changed"] == 2, result
 
         def _marker():
             s.expire_all()
@@ -1482,7 +1490,7 @@ def test_595_anonymizing_accepting_admin_keeps_fingerprints(env_foreign_key):
         assert audit_chain_service.parse_key_change_note(after.new_note) == before_pairs
         verified = audit_chain_service.check_tenant(s, tid, actor="t", record_failure=False)
         assert verified["intact"], verified
-        assert verified["legacy_key_changed"] == 1
+        assert verified["legacy_key_changed"] == 2
         assert audit_chain_service.legacy_key_candidates(s, tid) == []
     finally:
         s.close()
