@@ -584,10 +584,18 @@ def _key_change_bound(db: Session, tenant_id) -> str | None:
 
 def _legacy_key_eligible(row, legacy_cutoff: str | None, key_change_bound: str | None) -> bool:
     """#595: kann diese v2-Zeile nach einem Schluesselwechsel anerkannt werden?
-    Nur Altbestand mit Pruefsumme (vor der festen 076-Grenze), dessen
-    Kettenglied mit dem AKTUELLEN Schluessel stimmt und der aelter ist als jede
-    unter dem aktuellen Schluessel stimmende v2-Zeile (``_key_change_bound``).
-    Prueft bewusst NICHT ``verify_row`` (das scheitert ja gerade)."""
+    Nur Altbestand mit Pruefsumme, dessen Kettenglied mit dem AKTUELLEN
+    Schluessel stimmt und der aelter ist als jede unter dem aktuellen Schluessel
+    stimmende v2-Zeile (``_key_change_bound``). Prueft bewusst NICHT
+    ``verify_row`` (das scheitert ja gerade).
+
+    Die feste Grenze aus Migration 076 (``audit_legacy_cutoff``) ist der
+    Zeitpunkt der AELTESTEN gehashten Zeile, nicht der Migration: jede echte
+    v2-Zeile mit Pruefsumme liegt auf oder HINTER ihr; eine aeltere hat ihre
+    Pruefsumme nachtraeglich bekommen. Nach oben begrenzt die Datenbank selbst:
+    ``pz_audit_guard`` lehnt seit 076 jede neue Zeile ohne ``hash_version`` ab,
+    ``pz_audit_set_notes`` aendert sie nie. (Bis 1.28.0 stand hier ``<=`` —
+    anerkennbar war damit nur die aelteste Zeile, Kundenfall 2026-12-15.)"""
     if row.hash_version is not None or not row.row_hash:
         return False
     if _is_legacy_entry_row(row):
@@ -599,7 +607,7 @@ def _legacy_key_eligible(row, legacy_cutoff: str | None, key_change_bound: str |
     stamp = audit_integrity.canonical_timestamp(row.created_at)
     if key_change_bound is not None and stamp >= key_change_bound:
         return False
-    return stamp <= legacy_cutoff
+    return stamp >= legacy_cutoff
 
 
 def _accepted_fingerprints(db: Session, tenant_id) -> dict[str, set[str]]:

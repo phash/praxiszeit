@@ -6,7 +6,7 @@ Kette (nach 076, aktueller Schluessel) stimmt. Die Pruefung soll das erkennen
 (``key_change_suspected``) und Zeilen, die ueber einen gehashten Vermerk mit
 ihrem Fingerabdruck anerkannt wurden, getrennt zaehlen (``legacy_key_changed``).
 """
-from datetime import date, datetime, time, timezone
+from datetime import timedelta, date, datetime, time, timezone
 
 from app.config import settings
 from app.core import audit_integrity
@@ -20,7 +20,9 @@ from tests.conftest import DEFAULT_TENANT_ID
 
 T = DEFAULT_TENANT_ID
 OLD = datetime(2026, 1, 1, tzinfo=timezone.utc)
-CUTOFF = datetime(2026, 2, 1, tzinfo=timezone.utc)
+# Feste Altbestandsgrenze aus Migration 076 = aelteste GEHASHTE Zeile des
+# Mandanten. Jede v2-Zeile mit Pruefsumme liegt also auf oder HINTER ihr.
+CUTOFF = datetime(2025, 12, 1, tzinfo=timezone.utc)
 FOREIGN_KEY = "f" * 64
 
 
@@ -45,14 +47,14 @@ def _set_legacy_cutoff(db, when):
     db.commit()
 
 
-def _foreign_key_v2(db, row, monkeypatch):
+def _foreign_key_v2(db, row, monkeypatch, when=OLD):
     """Wie ``_make_legacy_v2`` (test_audit_evidence_537), aber die v2-Pruefsumme
     unter einem ANDEREN Schluessel (alter Server)."""
     row.hash_version = None
     row.entry_ref = row.time_entry_id
     row.changed_by_ref = row.changed_by
     row.change_request_ref = row.change_request_id
-    row.created_at = OLD
+    row.created_at = when
     current = settings.SECRET_KEY
     monkeypatch.setattr(settings, "SECRET_KEY", FOREIGN_KEY)
     row.row_hash = audit_integrity.compute_row_hash(row)
@@ -226,9 +228,11 @@ def test_v3_row_never_eligible(db, test_user, test_admin):
     assert r["key_change_suspected"] is False
 
 
-def test_row_newer_than_cutoff_never_eligible(db, test_user, test_admin, monkeypatch):
+def test_hashed_row_older_than_cutoff_never_eligible(db, test_user, test_admin, monkeypatch):
+    """Vor der Grenze gab es keine Pruefsummen: eine v2-Zeile MIT Pruefsumme,
+    die aelter ist, hat ihre Pruefsumme nachtraeglich bekommen."""
     row = _legacy_row(db, test_user, test_admin, monkeypatch,
-                      cutoff=datetime(2025, 12, 1, tzinfo=timezone.utc))
+                      cutoff=datetime(2026, 2, 1, tzinfo=timezone.utc))
     assert not audit_chain_service._legacy_key_eligible(row, _cutoff(db), None)
     _marker(db, test_admin, [(str(row.id), audit_integrity.v2_fingerprint(row))])
     _seal(db)
@@ -488,8 +492,7 @@ def _v2_current_key(db, row, when):
 def test_time_bound_excludes_rows_newer_than_a_verifying_v2_row(db, test_user, test_admin, monkeypatch):
     """Echter Schluesselwechsel: jede scheiternde v2-Zeile ist AELTER als jede
     v2-Zeile, die unter dem aktuellen Schluessel stimmt. Eine scheiternde Zeile
-    hinter einer stimmenden ist veraendert, nie anerkennbar — auch vor der
-    076-Grenze."""
+    hinter einer stimmenden ist veraendert, nie anerkennbar."""
     older = _audit(db, test_user, test_admin, time_entry_id=_entry(db, test_user).id)
     _foreign_key_v2(db, older, monkeypatch)  # 2026-01-01, alter Schluessel
     good = _audit(db, test_user, test_admin,
@@ -566,3 +569,24 @@ def test_accept_with_broken_chain_end_is_409(admin_client, db, test_user, test_a
     assert r.json()["detail"] == (
         "Das Kettenende fehlt oder stimmt nicht. Bitte zuerst das Kettenende neu setzen.")
     assert _markers(db) == []
+
+
+def test_rows_behind_the_oldest_hashed_row_are_eligible(db, test_user, test_admin, monkeypatch):
+    """Kundenfall 2026-12-15 (69 Zeilen, keine Schaltflaeche): Migration 076
+    legt die Grenze auf die AELTESTE gehashte Zeile. Alle weiteren Altzeilen
+    liegen dahinter und muessen ebenso anerkennbar sein."""
+    rows = []
+    for i in range(3):
+        row = _audit(db, test_user, test_admin,
+                     time_entry_id=_entry(db, test_user, date(2026, 1, 6 + i)).id)
+        _foreign_key_v2(db, row, monkeypatch, when=OLD + timedelta(days=i))
+        rows.append(row)
+    _set_legacy_cutoff(db, min(r.created_at for r in rows))  # wie LEGACY_CUTOFF_SQL
+    _seal(db)
+
+    cutoff = _cutoff(db)
+    assert all(audit_chain_service._legacy_key_eligible(r, cutoff, None) for r in rows)
+    result = _verify(db)
+    assert result["tampered"] == 3
+    assert result["key_change_suspected"] is True
+    assert [c.id for c in audit_chain_service.legacy_key_candidates(db, T)] == [r.id for r in rows]
