@@ -310,6 +310,7 @@ cd frontend && npm test                                          # Vitest Utils-
 - `cd` in einem Bash-Aufruf **persistiert** → bei git `git -C <pfad>` oder cwd zurücksetzen.
 - `docker compose cp <host-file> <svc>:<container-path>` löst Host-Pfade **relativ zum cwd** auf und braucht den **Service-Namen** (`backend:`, nicht `praxiszeit-backend-1:` — kopiert sonst still nichts). Aus fremdem cwd (z. B. `e2e/` → `lstat e2e/backend/...: no such file`): `docker cp <host-abs-path> praxiszeit-backend-1:/app/<path>`. Verzeichnis: `docker compose cp backend/app backend:/app/` (→ `/app/app`).
 - **`build-release.sh` läuft auf testbox** über `tb-run` (dort `dotnet-sdk-10.0` + `wine-binfmt`); CachyTop hat zu wenig RAM, das lokale DOSWin braucht Manuels `sudo`.
+- **`/buildrelease` als `claude -p` auf testbox:** Auftrag nach Muster `testbox:~/work/pz-release-<v>-auftrag.md`, Skripte des letzten Laufs in `~/work/rel<v>/`; danach das Staging `~/claude/pzweb/releases/version_<v>/` nach CachyTop holen und auf testbox löschen.
 - **Update-Tests:** das GH-Release trägt nur setup.exe/docker/macOS — `linux-x64` und `windows-x64.zip` der Vorversion aus `../pzweb/releases/version_<v>/` (gegen deren SHA256SUMS prüfen).
 - **`.bat`-Exitcodes:** `%errorlevel%` in einem `( … )`-Block ersetzt cmd schon beim Einlesen, und `if errorlevel N` heißt „≥ N“ → direkt nach dem Aufruf `set "RC=%errorlevel%"`, dann `if "%RC%"=="2" goto …`.
 - **Fish-Shell:** mehrzeilige `while`/`for … end` scheitern → Einzeiler oder `Monitor`/`run_in_background`.
