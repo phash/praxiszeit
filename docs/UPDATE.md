@@ -30,6 +30,15 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.28.1
+>
+> Korrekturversion ohne Migration (Datenbank bleibt auf `079`). Behoben:
+> „Altzeilen anerkennen…“ in der Prüfung des Änderungsprotokolls erscheint jetzt
+> für alle betroffenen Altzeilen, nicht nur bei genau einer (relevant nach einem
+> Serverumzug oder einer Neuinstallation mit einer Sicherung von vor 1.23.0 ohne
+> den alten Schlüssel). Das Update geht aus 1.28.0 oder älter ohne
+> Zwischenschritte; für ältere Ausgangsversionen gelten die Hinweise unten.
+
 > ### Update auf 1.28.0
 >
 > Die Migration `079_shift_plan_rotation` ergänzt Schichtpläne um die Wiederholung

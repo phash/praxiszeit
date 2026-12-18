@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.28.1] - 2026-12-18
+
 ### 🐛 Behoben
 
 - **„Altzeilen anerkennen…“ erschien nur bei genau einer betroffenen Zeile (#595).** Nach einem Serverumzug oder einer Neuinstallation ohne den alten Schlüssel meldete die Prüfung des Änderungsprotokolls z. B. „69 veränderte Zeile(n)“, bot die Anerkennung aber nicht an: Als anerkennbar galt nur, was nicht jünger war als die feste Altbestandsgrenze aus Migration 076 — und die liegt auf der ältesten Zeile mit Prüfsumme. Jetzt sind alle Altzeilen ab dieser Grenze anerkennbar; die übrigen Bedingungen (Verkettung in Ordnung, keine jüngere stimmende Altzeile, Grund und Passwort) gelten unverändert. Keine Migration, an den Daten ändert sich nichts.

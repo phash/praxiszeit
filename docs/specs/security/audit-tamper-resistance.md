@@ -26,7 +26,16 @@ als Altbestand; das App-Konto durfte Zeilen ändern und löschen. v2:
 ein Superuser kann Trigger abschalten (erkannt wird die Änderung, nicht
 verhindert); Abschneiden der Kette plus Rückspielen eines älteren gesiegelten
 Kettenendes ist nicht erkennbar; Altbestand eines vor 076 gelöschten Eintrags
-bleibt unprüfbar (`legacy_entry_deleted`).
+bleibt unprüfbar (`legacy_entry_deleted`). Bei v2-Altzeilen (vor 076) bindet
+weder die Prüfsumme noch das Kettenglied `created_at` oder das Vorhandensein
+von `row_hash`: wer an `pz_audit_guard` vorbei schreiben kann (Eigentümerin,
+Superuser), kann eine Altzeile ändern, ihre Prüfsumme leeren und sie vor
+`audit_legacy_cutoff` datieren — sie zählt dann als ungehashter Altbestand.
+Aus demselben Grund halten die Zeitgrenzen der Anerkennung nach
+Schlüsselwechsel (#595, `_legacy_key_eligible`) nur gegen die App-Rolle; gegen
+einen direkten DB-Schreiber bleibt nur die bewusste Anerkennung (Passwort,
+Grund, Vermerk). Schließen ließe sich das nur über eine bei 076 festgehaltene
+Liste der ungehashten Altzeilen (Folgeaufgabe, Review 1.28.1).
 
 ## Umgesetzt (v1) — was wirklich shipped
 

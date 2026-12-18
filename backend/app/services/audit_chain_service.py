@@ -592,9 +592,13 @@ def _legacy_key_eligible(row, legacy_cutoff: str | None, key_change_bound: str |
     Die feste Grenze aus Migration 076 (``audit_legacy_cutoff``) ist der
     Zeitpunkt der AELTESTEN gehashten Zeile, nicht der Migration: jede echte
     v2-Zeile mit Pruefsumme liegt auf oder HINTER ihr; eine aeltere hat ihre
-    Pruefsumme nachtraeglich bekommen. Nach oben begrenzt die Datenbank selbst:
-    ``pz_audit_guard`` lehnt seit 076 jede neue Zeile ohne ``hash_version`` ab,
-    ``pz_audit_set_notes`` aendert sie nie. (Bis 1.28.0 stand hier ``<=`` —
+    Pruefsumme nachtraeglich bekommen. Nach oben begrenzt ``_key_change_bound``;
+    neue v2-Zeilen gibt es nicht (``pz_audit_guard`` lehnt seit 076 jede Zeile
+    ohne ``hash_version`` ab). Beide Zeitgrenzen vergleichen ``created_at``, das
+    bei v2 weder Pruefsumme noch Kettenglied binden — sie halten gegen die
+    App-Rolle, nicht gegen einen direkten DB-Schreiber (Grenzen:
+    docs/specs/security/audit-tamper-resistance.md); dort bleibt die bewusste
+    Anerkennung mit Passwort, Grund und Vermerk. (Bis 1.28.0 stand hier ``<=`` —
     anerkennbar war damit nur die aelteste Zeile, Kundenfall 2026-12-15.)"""
     if row.hash_version is not None or not row.row_hash:
         return False
