@@ -1157,4 +1157,16 @@ describe('Neuanlage: „Gleichmäßig" braucht 5 Arbeitstage', () => {
     expect(screen.queryByText(EVEN_SCHEDULE_DAYS_HINT)).toBeNull();
     expect(formSaveButton()).toBeEnabled();
   });
+
+  // Release-Review 1.28.2: festes Monats-Soll ist keine Ausnahme (Server: 400).
+  it('sperrt auch mit fester Monatsarbeitszeit', () => {
+    renderForm();
+    fireEvent.click(screen.getByLabelText(/Arbeitszeitkonto \(§ 2 Abs\. 2 MiLoG\)/));
+    fireEvent.change(screen.getByLabelText(/Vereinbarte Monatsarbeitszeit/), { target: { value: '43' } });
+    fireEvent.click(screen.getByLabelText(/Feste Monatsarbeitszeit/));
+    expect(screen.getByLabelText(/Feste Monatsarbeitszeit/)).toBeChecked();
+    fireEvent.change(screen.getByLabelText('Arbeitstage pro Woche'), { target: { value: '2' } });
+    expect(screen.getByText(EVEN_SCHEDULE_DAYS_HINT)).toBeInTheDocument();
+    expect(formSaveButton()).toBeDisabled();
+  });
 });

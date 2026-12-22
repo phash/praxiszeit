@@ -2,7 +2,7 @@
 
 # Handbuch für die Praxisleitung
 
-**Stand:** PraxisZeit 1.28.1
+**Stand:** PraxisZeit 1.28.2
 
 So richten Sie PraxisZeit ein, behalten Ihr Team im Blick, pflegen Verträge und Arbeitszeiten und entscheiden über Anträge. Jede Aufgabe beginnt mit einer Frage – suchen Sie sich die passende heraus.
 
@@ -200,7 +200,7 @@ Scrollen Sie im Formular nach unten.
 5. **Arbeitszeit:** `Gleichmäßig` (nicht bei weniger als 5 Arbeitstagen pro Woche), `Nach Tagen` (Stunden je Wochentag) oder `Nach Arbeitsblöcken` (Zeiten je Wochentag).
 6. Klicken Sie auf `Speichern`.
 
-> **Achtung:** **Weniger als 5 Arbeitstage pro Woche:** `Gleichmäßig` geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie `Nach Tagen` oder `Nach Arbeitsblöcken` – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. Ausgenommen sind Mitarbeitende ohne Stundenzählung, Verträge mit 0 Wochenstunden und das feste Monats-Soll. Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über `Arbeitszeit anpassen…` um.
+> **Achtung:** **Weniger als 5 Arbeitstage pro Woche:** `Gleichmäßig` geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie `Nach Tagen` oder `Nach Arbeitsblöcken` – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. Ausgenommen sind Mitarbeitende ohne Stundenzählung und Verträge mit 0 Wochenstunden; auch mit festem Monats-Soll gilt die Regel. Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über `Arbeitszeit anpassen…` um.
 
 > **Achtung:** **Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt.
 

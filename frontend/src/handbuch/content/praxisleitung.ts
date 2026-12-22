@@ -1478,7 +1478,7 @@ export const praxisleitung: Handbook = {
           tone: 'warn',
           text:
             '**Weniger als 5 Arbeitstage pro Woche:** [[Gleichmäßig]] geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie [[Nach Tagen]] oder [[Nach Arbeitsblöcken]] – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. ' +
-            'Ausgenommen sind Mitarbeitende ohne Stundenzählung, Verträge mit 0 Wochenstunden und das feste Monats-Soll. ' +
+            'Ausgenommen sind Mitarbeitende ohne Stundenzählung und Verträge mit 0 Wochenstunden; auch mit festem Monats-Soll gilt die Regel. ' +
             'Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über [[Arbeitszeit anpassen…]] um.',
         },
         {

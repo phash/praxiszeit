@@ -4,8 +4,8 @@
 # unnoticed. Bumping (also for Debian security updates of the same tag) is a
 # deliberate change of BOTH stages below:
 #   docker buildx imagetools inspect python:3.12.16-slim-bookworm | sed -n 's/^Digest: *//p'
-# Digest as of 2026-11-07:
-#   sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+# Digest as of 2026-12-22 (Debian-Sicherheitsupdates, Upstream-Build 2026-12-19):
+#   sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 #
 # F-038: Multi-stage build.
 #
@@ -20,7 +20,7 @@
 # postgresql-client. It was only needed at build time for compiling
 # psycopg2 from source (not done since we use -binary).
 
-FROM python:3.12.16-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS builder
+FROM python:3.12.16-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS builder
 
 WORKDIR /build
 
@@ -38,7 +38,7 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
 
 # ─────────────────────────────────────────────────────────────────────────
-FROM python:3.12.16-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS runtime
+FROM python:3.12.16-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS runtime
 
 WORKDIR /app
 
