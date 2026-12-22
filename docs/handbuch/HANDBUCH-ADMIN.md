@@ -178,7 +178,7 @@ Für das Recht auf Löschung gibt es zwei Stufen. Sie lösen den Konflikt zwisch
 
 Klicken Sie in der Benutzerverwaltung auf `Neue:r Mitarbeiter:in`. Über der Liste erscheint das Formular.
 
-![Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 4 Arbeitstagen und der Urlaubs-Empfehlung 24 Tage](img/pl-neu-anlegen.webp)
+![Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 5 Arbeitstagen und der Urlaubs-Empfehlung 30 Tage](img/pl-neu-anlegen.webp)
 
 1. **Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.
 2. **Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.

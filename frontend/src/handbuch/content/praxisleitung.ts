@@ -205,9 +205,8 @@ const shots: ShotDef[] = [
       { fill: { label: 'Vorname', within: 'main' }, value: 'Lena' },
       { fill: { label: 'Nachname', within: 'main' }, value: 'Wagner' },
       { fill: { css: '#f-weekly-hours' }, value: '30' },
-      { fill: { css: '#f-work-days' }, value: '4' },
-      // „Gleichmäßig“ geht mit weniger als 5 Arbeitstagen nicht (Hinweis, Speichern gesperrt).
-      { click: { label: 'Nach Tagen', within: 'main' } },
+      // 5 Tage: „Gleichmäßig“ geht mit weniger nicht (Hinweis, Speichern gesperrt).
+      { fill: { css: '#f-work-days' }, value: '5' },
     ],
     // #578: ab dem oberen Rand des Hauptbereichs, damit die feste Kopfleiste
     // („Neue:n Benutzer:in anlegen“ mit Speichern/Abbrechen) ganz im Bild ist.
@@ -219,7 +218,7 @@ const shots: ShotDef[] = [
       { n: 4, id: 'arbeitstage', locator: { css: '#f-work-days' }, badge: 'top' },
       { n: 5, id: 'urlaub', locator: { css: "main >> text=Empfehlung: >> xpath=.." }, badge: 'right' },
     ],
-    alt: 'Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 4 Arbeitstagen und der Urlaubs-Empfehlung 24 Tage',
+    alt: 'Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 5 Arbeitstagen und der Urlaubs-Empfehlung 30 Tage',
   },
   {
     id: 'pl-neu-anlegen-optionen',
