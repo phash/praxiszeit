@@ -35,7 +35,7 @@ Die Reihenfolge aus dem Schnellstart – einmal durchgehen, danach läuft die Ze
 1. **Eigenes Passwort ändern:** `Profil` → `Passwort ändern`.
 2. **Einstellungen:** Bundesland für die Feiertage, Genehmigungspflicht für Urlaub, Sondertage 24./31.12. und die Willkommens-Tour für neue Mitarbeitende.
 3. **Team anlegen:** je Person ein Konto mit Wochenstunden, Arbeitstagen und Urlaubsanspruch, siehe [Neue Person anlegen](#mitarbeiter-anlegen).
-4. **Arbeitszeit hinterlegen:** gleichmäßig, nach Tagen oder als Arbeitszeit-Blöcke, siehe [Arbeitszeit-Blöcke hinterlegen](#bloecke-hinterlegen).
+4. **Arbeitszeit hinterlegen:** gleichmäßig (nicht bei weniger als 5 Arbeitstagen), nach Tagen oder als Arbeitszeit-Blöcke, siehe [Arbeitszeit-Blöcke hinterlegen](#bloecke-hinterlegen).
 5. **Erste Zeiterfassung prüfen:** Die Mitarbeitenden melden sich an und stempeln; im `Admin-Dashboard` sehen Sie Stunden, Salden und fehlende Buchungen.
 
 <a id="bundesland-einstellen"></a>
@@ -72,7 +72,7 @@ Auf Ihrem eigenen `Dashboard` steht oben ein gelber Kasten, sobald im Team etwas
 <a id="team-monatsuebersicht"></a>
 ### Wie steht mein Team in diesem Monat?
 
-Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt alle aktiven Mitarbeitenden.
+Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt alle aktiven, nicht ausgeblendeten Mitarbeitenden, dazu Ausgeschiedene mit Einträgen in diesem Monat.
 
 ![Admin-Dashboard, Monatsübersicht Oktober: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank](/help/img/pl-admin-dashboard.webp)
 
@@ -84,6 +84,12 @@ Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt 
 
 > **Gut zu wissen:** **Ist** ist die angerechnete Zeit – bei Arbeitszeit-Blöcken nach der Kappung – samt Gutschrift für Krankheit und Fortbildung. Die Einstellung „bis heute“ gilt nur für die Live-Übersichten. Datei-Exporte, Monatsjournal und Jahresabschluss rechnen immer den vollen Monat bzw. das volle Jahr. Mehr dazu: [So rechnet PraxisZeit: Monatssoll und Saldo „bis heute“](SO-RECHNET-PRAXISZEIT.md#monatssaldo).
 
+| Außerdem auf dem Admin-Dashboard | Bedeutung |
+| --- | --- |
+| **Ø Saldo** | Durchschnitt der Salden des gewählten Monats oder der Woche. Personen ohne Stundenzählung zählen nie mit, nach § 18 ArbZG ausgenommene nur mit dem Haken `Leitende MA einrechnen` (er erscheint nur, wenn es solche Personen gibt). |
+| `Krankheitstage anzeigen` | Ohne den Haken steht bei „Krank“ ein Strich. Mit dem Haken zeigen Monats- und Jahresübersicht die Krankheitstage; jeder Abruf wird protokolliert (Art. 9 DSGVO). |
+| Hinweis „Neue Version … verfügbar“ | erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link `Zur Downloadseite`. Unter macOS und Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach. |
+
 <a id="mitarbeiter-details-ansehen"></a>
 ### Wie sehe ich die Einträge einer Person?
 
@@ -92,7 +98,7 @@ Klicken Sie im Admin-Dashboard am Ende der Zeile auf den Pfeil.
 ![Detailansicht von Maria Hoffmann im Admin-Dashboard mit Benutzerinformationen, Soll, Ist, Saldo und der Liste ihrer Zeiteinträge](/help/img/pl-mitarbeiter-details.webp)
 
 1. Oben stehen Benutzerinformationen sowie Soll, Ist, Saldo und Überstunden kum. des gewählten Monats.
-2. `Neuer Eintrag` legt für die Person einen Zeiteintrag oder eine Abwesenheit an.
+2. `Neuer Eintrag` legt für die Person einen Zeiteintrag oder eine Abwesenheit an (Krank, Fortbildung, Überstundenausgleich oder Sonstiges). Urlaub tragen Sie unter `Abwesenheiten` ein.
 3. In der Liste der Zeiteinträge bearbeiten (Stift) oder löschen (Papierkorb) Sie einzelne Einträge. Ist Zeit nicht angerechnet, steht hier auch `Anerkennen`.
 
 <a id="arbeitszeiten-im-team"></a>
@@ -104,7 +110,7 @@ Klicken Sie in der Navigation auf `Arbeitszeiten im Team`. Je Person stehen die 
 
 1. **Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.
 2. `Alle` oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.
-3. **Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt die Namen.
+3. **Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.
 4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.
 
 > **Gut zu wissen:** Steht bei einer Person „ab … neu“, ist für sie eine spätere Änderung hinterlegt; die neuen Zeiten stehen im Tooltip. Wer am gewählten Tag außerhalb seines Beschäftigungszeitraums liegt, wird nicht aufgeführt.
@@ -118,7 +124,7 @@ Ja, als Entwurf. Gespeichert wird immer über den Dialog „Arbeitszeit \& Woche
 
 1. Schalten Sie rechts oben den Schieber `Bearbeiten` ein. Vorher lässt sich nichts verschieben.
 2. Einen Block **ziehen** verschiebt ihn; am linken oder rechten Rand ziehen ändert Beginn bzw. Ende, im 15-Minuten-Raster. Geänderte Zeilen sind gelb hinterlegt; `Verwerfen` stellt den gespeicherten Stand wieder her.
-3. `Ändern…` unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort `Änderung speichern…`: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“.
+3. `Ändern…` unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort `Änderung speichern…`: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“ – liegt er in der Vergangenheit, der heutige Tag.
 
 > **Gut zu wissen:** Per Tastatur: Block anwählen, Pfeiltasten verschieben um 15 Minuten, mit Umschalt ändert sich das Ende. Feinere Zeiten (5-Minuten-Raster), weitere Blöcke und die Pause innerhalb der Blöcke stellen Sie im Dialog ein. Solange Änderungen offen sind, ist „Stand am“ gesperrt.
 
@@ -136,7 +142,7 @@ Klicken Sie in der Navigation auf `Benutzerverwaltung`.
 
 1. Oben rechts: `Inaktive anzeigen` bzw. `Ausgeblendete anzeigen` blendet deaktivierte bzw. ausgeblendete Konten ein; `Neue:r Mitarbeiter:in` öffnet das Anlegeformular.
 2. **Urlaubskonto:** Budget, genommen und übrig in Tagen, mit Ampelbalken.
-3. **Überstunden (JTD):** der Überstundensaldo seit Jahresbeginn. Bei Mitarbeitenden ohne Stundenzählung steht hier „—“.
+3. **Überstunden (JTD):** der Überstundensaldo seit Jahresbeginn einschließlich Übertrag aus dem Vorjahr. Bei Mitarbeitenden ohne Stundenzählung steht hier „—“.
 
 <a id="benutzer-aktionen"></a>
 ### Welche Aktionen gibt es je Person?
@@ -152,7 +158,7 @@ Die Symbole stehen rechts in der Spalte **Aktionen**; ist das Fenster schmal, sc
 
 > **Gut zu wissen:** Weitere Symbole: **Passwort setzen**, **Vorjahresübernahme**, **Ausblenden** und **Als diese:n Mitarbeiter:in ansehen (nur Lesen)**. Diese Ansicht zeigt PraxisZeit aus Sicht der Person, ändern lässt sich dort nichts; ein Banner führt mit `Zurück zu Admin` zurück. Jede solche Sitzung wird protokolliert, Gesundheitsdaten erscheinen dort nur als „Abwesend“.
 
-> **Gut zu wissen:** **Mit Ihrem Passwort bestätigen:** Wer ein fremdes Passwort setzt oder Admin-Rechte vergibt, kann das Konto übernehmen. Deshalb fragt PraxisZeit dabei nach **Ihrem eigenen** Passwort (Feld `Ihr Passwort`): bei **Passwort setzen**, beim Anlegen eines Kontos mit der Rolle **Administrator**, wenn Sie eine Person zum Administrator machen und wenn Sie ein deaktiviertes Administrator-Konto **reaktivieren**. Auch **2FA zurücksetzen** fragt nach Ihrem Passwort. Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; melden Sie sich danach neu an.
+> **Gut zu wissen:** **Mit Ihrem Passwort bestätigen:** Wer ein fremdes Passwort setzt oder Admin-Rechte vergibt, kann das Konto übernehmen. Deshalb fragt PraxisZeit dabei nach **Ihrem eigenen** Passwort (Feld `Ihr Passwort`): bei **Passwort setzen**, beim Anlegen eines Kontos mit der Rolle **Administrator**, wenn Sie eine Person zum Administrator machen und wenn Sie ein deaktiviertes Administrator-Konto **reaktivieren**. Auch **Zwei-Faktor zurücksetzen** (Symbol nur bei Konten mit aktiver Zwei-Faktor-Anmeldung) fragt nach Ihrem Passwort. Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; neu anmelden können Sie sich erst nach 15 Minuten.
 
 > **Achtung:** **Nicht löschen, deaktivieren:** Arbeitszeitaufzeichnungen sind mindestens 2 Jahre aufzubewahren (§ 16 ArbZG). Das letzte aktive Admin-Konto lässt sich weder deaktivieren noch herabstufen – ernennen Sie vorher eine weitere Person zum Admin. Wenn eine Person ihr Recht auf Löschung geltend macht, gehen Sie wie unten beschrieben vor.
 
@@ -163,7 +169,7 @@ Für das Recht auf Löschung gibt es zwei Stufen. Sie lösen den Konflikt zwisch
 
 1. **Deaktivieren** Sie die Person in der Aktionsspalte. Damit beginnt eine **Sperrfrist von 14 Tagen**; in der Liste zeigt ein Schloss mit der Zahl der Resttage, wie lange die Anonymisierung noch gesperrt ist.
 2. Blenden Sie über `Inaktive anzeigen` die deaktivierten Konten ein. Nach der Sperrfrist erscheint das Symbol **Anonymisieren**. Es entfernt Name, Benutzername, E-Mail und weitere persönliche Angaben und leert die Notizen zu Abwesenheiten und Anträgen; **Zeiteinträge und Abwesenheiten bleiben** für die Aufbewahrungspflicht erhalten, Saldo und Urlaubskonto der vergangenen Jahre ändern sich nicht.
-3. **Endgültig löschen** (Papierkorb-Symbol) gibt es erst für das anonymisierte Konto, und nur wenn die jüngste aufbewahrungspflichtige Aufzeichnung **mindestens 730 Tage** alt ist. Es entfernt die Person samt Zeiteinträgen, Abwesenheiten und Anträgen unwiderruflich; vorher blockiert PraxisZeit mit einem Hinweis auf die Frist. Für Personen, die selbst die **Verwaltung** geführt haben, gilt mehr: Ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) bleiben 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung belegt, und wer selbst Personen endgültig gelöscht oder das Kettenende neu gesetzt hat, kann **nie** endgültig gelöscht werden – die Vermerke dazu müssen im Änderungsprotokoll bleiben. Das anonymisierte Konto genügt dann dem Recht auf Löschung.
+3. **Endgültig löschen** (Papierkorb-Symbol) gibt es erst für das anonymisierte Konto, und nur wenn die jüngste aufbewahrungspflichtige Aufzeichnung **mindestens 730 Tage** alt ist. Es entfernt die Person samt Zeiteinträgen, Abwesenheiten und Anträgen unwiderruflich; vorher blockiert PraxisZeit mit einem Hinweis auf die Frist. Für Personen, die selbst die **Verwaltung** geführt haben, gilt mehr: Ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) bleiben 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung belegt, und wer selbst Personen endgültig gelöscht, das Kettenende neu gesetzt oder Altzeilen nach einem Schlüsselwechsel anerkannt hat, kann **nie** endgültig gelöscht werden – die Vermerke dazu müssen im Änderungsprotokoll bleiben. Das anonymisierte Konto genügt dann dem Recht auf Löschung.
 
 > **Gut zu wissen:** Beide Vorgänge lassen sich nicht rückgängig machen und stehen im Änderungsprotokoll (Rechenschaftspflicht nach Art. 5 Abs. 2 DSGVO).
 
@@ -174,10 +180,10 @@ Klicken Sie in der Benutzerverwaltung auf `Neue:r Mitarbeiter:in`. Über der Lis
 
 ![Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 4 Arbeitstagen und der Urlaubs-Empfehlung 24 Tage](/help/img/pl-neu-anlegen.webp)
 
-1. **Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu optional E-Mail, Vor- und Nachname.
+1. **Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.
 2. **Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.
 3. **Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).
-4. **Arbeitstage pro Woche** (1–7).
+4. **Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten `Nach Tagen` oder `Nach Arbeitsblöcken`, siehe [Weitere Felder](#mitarbeiter-optionen).
 5. **Urlaubstage:** Jahresanspruch in Tagen. Der Vorschlag rechnet 30 × Arbeitstage ÷ 5 – bei 4 Tagen also 24; `Übernehmen` trägt ihn ein, Sie können ihn überschreiben.
 
 <a id="mitarbeiter-optionen"></a>
@@ -191,8 +197,10 @@ Scrollen Sie im Formular nach unten.
 2. **ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte):** nur für Personen, die tatsächlich unter § 18 ArbZG fallen. Darunter: **Nachtarbeitnehmer** (§ 6 ArbZG).
 3. **Nimmt an Betriebsferien teil:** Die Person bekommt bei Betriebsferien automatisch die Abwesenheiten – unabhängig von der Rolle. Für reine Verwaltungskonten abwählbar.
 4. **Erster / Letzter Arbeitstag:** Soll wird nur innerhalb dieses Zeitraums berechnet, der Urlaubsanspruch im Ein- und Austrittsjahr anteilig.
-5. **Arbeitszeit:** `Gleichmäßig`, `Nach Tagen` (Stunden je Wochentag) oder `Nach Arbeitsblöcken` (Zeiten je Wochentag).
+5. **Arbeitszeit:** `Gleichmäßig` (nicht bei weniger als 5 Arbeitstagen pro Woche), `Nach Tagen` (Stunden je Wochentag) oder `Nach Arbeitsblöcken` (Zeiten je Wochentag).
 6. Klicken Sie auf `Speichern`.
+
+> **Achtung:** **Weniger als 5 Arbeitstage pro Woche:** `Gleichmäßig` geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie `Nach Tagen` oder `Nach Arbeitsblöcken` – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. Ausgenommen sind Mitarbeitende ohne Stundenzählung, Verträge mit 0 Wochenstunden und das feste Monats-Soll. Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über `Arbeitszeit anpassen…` um.
 
 > **Achtung:** **Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt.
 
@@ -203,7 +211,7 @@ Scrollen Sie im Formular nach unten.
 
 Klicken Sie in der Aktionsspalte auf **Bearbeiten**. Alles, was das Soll oder den Urlaub bestimmt, gilt ab einem Datum und wird deshalb nicht hier geändert.
 
-![Formular „Benutzer bearbeiten“ von Petra Schulz: Wochenstunden als Anzeige mit dem Knopf „Arbeitszeit anpassen…“ und darunter „Urlaub und Abrechnung“](/help/img/pl-bearbeiten.webp)
+![Formular „Bearbeiten: Petra Schulz“: Wochenstunden als Anzeige mit dem Knopf „Arbeitszeit anpassen…“ und darunter „Urlaub und Abrechnung“](/help/img/pl-bearbeiten.webp)
 
 1. **Wochenstunden** und Arbeitstage stehen nur als Anzeige da – immer die heute gültigen Werte.
 2. `Arbeitszeit anpassen…` öffnet den Dialog „Arbeitszeit \& Wochenstunden“; dort ändern Sie mit Wirkungsdatum.
@@ -218,7 +226,7 @@ Klicken Sie auf `Arbeitszeit anpassen…` oder in der Benutzerliste auf das Uhr-
 ![Dialog „Arbeitszeit & Wochenstunden“ von Petra Schulz: Gültig ab, Urlaubsanspruch 18 Tage und der Verlauf mit zwei Zeilen (16 und 18 Tage/Jahr)](/help/img/pl-vertragsverlauf.webp)
 
 1. **Gültig ab:** ab wann die neue Regelung gilt.
-2. Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, schlägt der Dialog einen neuen Anspruch vor (`Vorschlag übernehmen (N)`).
+2. Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an. Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und `Vorschlag übernehmen (N)` steht daneben.
 3. Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf `Speichern`. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.
 4. **Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.
 
@@ -249,7 +257,7 @@ Klicken Sie auf `Arbeitszeit anpassen…` oder in der Benutzerliste auf das Uhr-
 
 > **Achtung:** **Werktag ohne Block = 0 Stunden:** Hat eine Person Blöcke, aber an einem Werktag keinen, wird dort gestempelte Zeit gespeichert, aber nicht angerechnet – erst wenn Sie den Eintrag anerkennen oder den Antrag „Anrechnung beantragen“ mit `Genehmigen und anerkennen` annehmen. Ein aus früheren Versionen übernommenes Arbeitszeit-Fenster ist davon nicht betroffen: Ein Tag ohne Fenster wird dort weiter nicht gekappt. An Wochenenden, Feiertagen und als „frei“ eingestellten Sondertagen wird nichts gekappt. Mitarbeitende ohne Stundenzählung und anerkannte Einträge sind ausgenommen; bei § 18-befreiten Personen wird trotzdem gekappt.
 
-> **Gut zu wissen:** **Anderer Modus beendet die Blöcke:** Speichern Sie mit `Gleichmäßig` oder `Nach Tagen`, enden die Arbeitszeit-Blöcke mit dieser Änderung; ab dem Gültig-ab-Datum wird nicht mehr gekappt. Bei **fester Monatsarbeitszeit** (Minijob) steht im Dialog „geplant“ statt „Tagessoll“ bzw. „Wochensoll“ – die Werte sind geplante Anwesenheit, kein Soll. Das Bearbeiten-Formular zeigt dagegen immer den heute gültigen Stand, auch nach dem Wirkungsdatum einer zukunftsdatierten Änderung.
+> **Gut zu wissen:** **Anderer Modus beendet die Blöcke:** Speichern Sie mit `Gleichmäßig` oder `Nach Tagen`, enden die Arbeitszeit-Blöcke mit dieser Änderung; ab dem Gültig-ab-Datum wird nicht mehr gekappt. `Gleichmäßig` geht nicht bei weniger als 5 Arbeitstagen pro Woche, siehe [Weitere Felder](#mitarbeiter-optionen). Bei **fester Monatsarbeitszeit** (Minijob) steht im Dialog „geplant“ statt „Tagessoll“ bzw. „Wochensoll“ – die Werte sind geplante Anwesenheit, kein Soll. Das Bearbeiten-Formular zeigt dagegen immer den heute gültigen Stand, auch nach dem Wirkungsdatum einer zukunftsdatierten Änderung.
 
 > **Gut zu wissen:** **Arbeitszeit-Fenster (Altbestand, nur Kappung):** Das Update auf 1.20.0 hat jedes bis dahin hinterlegte Soll-Arbeitszeit-Fenster als einen Block je Tag übernommen. Es kappt weiter, ändert das Soll aber nicht. Im Dialog steht es als `Arbeitszeit-Fenster (Altbestand, nur Kappung)` mit `In Arbeitszeit-Blöcke umwandeln` (Zeiten vorbefüllt; Sie tragen die Pause ein und passen Zeiten außerhalb des 5-Minuten-Rasters an, z. B. 07:37 oder 23:59; nur bei aktiver Stundenzählung) und `Fenster entfernen` (ab dem Gültig-ab-Datum wird nicht mehr gekappt). Eine Änderung in den Modi Gleichmäßig oder Nach Tagen übernimmt ein Altfenster, solange Sie es nicht entfernen – für Altfenster gilt also nicht, dass der Moduswechsel die Blöcke beendet (siehe vorheriger Tipp). Bis Version 1.19.2 wurde außerdem ein Feiertag auf einem Werktag wie ein normaler Arbeitstag gekappt; solche Einträge bleiben, wie sie sind. Öffnen Sie einen im Admin-Dashboard oder Monatsjournal und speichern ihn unverändert, wird er mit der tatsächlich gestempelten Zeit neu berechnet.
 
@@ -266,7 +274,7 @@ Liegt „Gültig ab“ in der Vergangenheit, rechnet PraxisZeit die erfassten Ze
 2. **Ab heute … wirksam** (Standard): Die Änderung gilt ab dem frühesten Tag, an dem nichts verloren geht – meist heute, morgen, wenn die Person heute schon gestempelt hat oder eingestempelt ist. Vergangene Einträge bleiben unverändert; ein Grund ist nicht nötig.
 3. **Rückwirkend ab … mit Neuberechnung:** nur mit Grund, Begründung und Bestätigung.
 4. **Grund:** „Arbeitszeit war falsch hinterlegt (Fehlerkorrektur)“, „Mit der beschäftigten Person vereinbart“ oder „Sonstiges“.
-5. **Begründung:** 10 bis 400 Zeichen. Danach bestätigen Sie den Haken zum gewählten Grund. Grund, Begründung und Notiz speichert PraxisZeit zusammen im Notizfeld der Änderung, höchstens 500 Zeichen; zu lang → „Notiz und Begründung zusammen höchstens 500 Zeichen.“, Speichern bleibt gesperrt – PraxisZeit kürzt nie.
+5. **Begründung:** 10 bis 400 Zeichen. Danach bestätigen Sie den Haken zum gewählten Grund (bei „Sonstiges“ sind es zwei). Grund, Begründung und Notiz speichert PraxisZeit zusammen im Notizfeld der Änderung, höchstens 500 Zeichen; zu lang → „Notiz und Begründung zusammen höchstens 500 Zeichen.“, Speichern bleibt gesperrt – PraxisZeit kürzt nie.
 
 <a id="vertrag-ab-eintritt"></a>
 ### Die Arbeitszeit gilt erst ab heute – wie korrigiere ich sie ab dem ersten Arbeitstag?
@@ -360,7 +368,7 @@ Klicken Sie in der Navigation auf `Anträge`. Die Seite heißt „Abwesenheitsan
 
 ![Seite „Abwesenheitsanträge“: Schalter für die Genehmigungspflicht und der offene Urlaubsantrag von Thomas Bauer über 5 Arbeitstage](/help/img/pl-urlaubsantraege.webp)
 
-1. **Abwesenheitsanträge genehmigungspflichtig:** Ist der Schalter an, landen Urlaubsanträge hier als „Offen“. Aus, buchen die Mitarbeitenden direkt. Krankmeldungen brauchen nie eine Freigabe.
+1. **Abwesenheitsanträge genehmigungspflichtig:** Ist der Schalter an, landen Urlaub, Fortbildung, Überstundenausgleich und Sonstiges hier als „Offen“. Aus, buchen die Mitarbeitenden direkt. Krankmeldungen und eigene Gründe brauchen nie eine Freigabe.
 2. Mit `Offen`, `Genehmigt`, `Abgelehnt` und `Alle` filtern Sie die Anträge.
 3. **Arbeitstage** auf der Karte: was der Antrag nach der Genehmigung tatsächlich kostet – nur Tage, an denen die Person laut ihrem Arbeitsplan arbeitet; Wochenenden, Feiertage und freie Sondertage zählen nicht, ein halber Tag 0,5.
 4. `Genehmigen` trägt die Abwesenheiten für diese Arbeitstage ein und zieht sie vom Urlaubskonto ab.
@@ -436,12 +444,12 @@ Klicken Sie in der Navigation unter Administration auf `Abwesenheiten`. Die Seit
 2. Mehrere Tage? Setzen Sie den Haken bei `Zeitraum (mehrere Tage)`. Für einen einzelnen Tag gibt es `Halber Tag (zählt als 0,5 Tag)` – nicht bei Krank und Überstundenausgleich.
 3. Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**. Anders als die Mitarbeitenden tragen Sie auch vergangene Tage direkt ein.
 4. **Typ:** Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Bezahlte Freistellung (kein Urlaubsabzug), Sonstiges – oder unter „Eigene Gründe“ ein Grund Ihrer Praxis.
-5. **Stunden:** Das Feld bleibt ausgegraut, solange es nichts einzutragen gibt – gebucht wird immer das Tagessoll des Tages laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich (auch als eigener Grund „Überstundenabbau“) ist das Feld frei: Der eingetragene Wert geht vom Überstundenkonto ab – bei Personen mit Tagesplan bucht das System stattdessen das Tagessoll des Tages.
+5. **Stunden:** Das Feld bleibt ausgegraut, solange es nichts einzutragen gibt – gebucht wird immer das Tagessoll des Tages laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich (auch als eigener Grund „Überstundenabbau“) ist das Feld frei: Der eingetragene Wert wird an der Abwesenheit gespeichert, bei Personen mit Tagesplan stattdessen das Tagessoll des Tages. Das Überstundenkonto sinkt in jedem Fall um das Tagessoll, nicht um den eingetragenen Wert.
 6. Klicken Sie auf `Speichern`.
 
 > **Achtung:** **Nur an Arbeitstagen:** Wochenenden, Feiertage, als „frei“ eingestellte Sondertage und Tage ohne geplante Arbeitszeit (freie Wochentage, 0 Wochenstunden etwa in der Elternzeit) bleiben ausgenommen; bei Mitarbeitenden ohne Stundenzählung zählt jeder Werktag. Zeiteinträge der eingetragenen Tage werden ersetzt, Einträge an ausgenommenen Tagen bleiben stehen. Liegt im Zeitraum kein einziger Tag mit geplanter Arbeitszeit, lehnt PraxisZeit die Buchung ab. **Halbtage:** Auch ohne Stundenzählung zählt ein halber freier Tag (Option „Halber Tag“) **0,5 Urlaubstage**.
 
-> **Gut zu wissen:** **Löschen:** Ohne gewählte Person klappt ein Klick auf den Namen die Abwesenheiten auf; der Papierkorb (`Löschen`) löscht eine Abwesenheit. Mitarbeitende beantragen die Löschung einer vergangenen Abwesenheit mit `Löschung beantragen` – der Antrag kommt als **Löschung** unter `Änderungsanträge` zu Ihnen. Betriebsferien-Tage ändert nur die Verwaltung.
+> **Gut zu wissen:** **Löschen:** Ohne gewählte Person klappt ein Klick auf den Namen die Abwesenheiten auf; der Papierkorb (`Löschen`) löscht eine Abwesenheit. Mitarbeitende beantragen die Löschung einer vergangenen Abwesenheit mit `Löschung beantragen` – der Antrag kommt als **Löschung** unter `Änderungsanträge` zu Ihnen. Gelöscht wird nur dieser eine Tag; ein zugehöriger genehmigter Antrag bleibt „Genehmigt“. Lag der Tag in Betriebsferien, etwa eine Krankmeldung, bucht PraxisZeit dort wieder den Betriebsferien-Tag. Betriebsferien-Tage ändert nur die Verwaltung.
 
 <a id="betriebsferien-anlegen"></a>
 ### Wie lege ich Betriebsferien an?
@@ -634,6 +642,7 @@ Klicken Sie auf `Einstellungen` und scrollen Sie zum Abschnitt **Pflicht-Pause-A
 | § 5: weniger als 11 Stunden Ruhezeit | Warnung beim Einstempeln |
 | § 6: Nachtarbeitnehmer über 8 Stunden | Warnung |
 | Arbeit an Sonn- und Feiertagen | Warnung; ohne Ausnahmegrund nach § 10 ArbZG fordert PraxisZeit ihn an (Feld auch beim Ausstempeln) |
+| Dienst über Mitternacht | nicht unterstützt: Ein Eintrag endet spätestens um 23:59 am selben Tag, geprüft wird je Kalendertag |
 
 <a id="gruende-kind-krank-minijob"></a>
 ## Eigene Abwesenheitsgründe, Kind krank, Minijob
@@ -730,7 +739,7 @@ Für Minijobber:innen auf **Arbeitszeitkonto** (§ 2 Abs. 2 MiLoG, „sonstige f
 | Eigene Feiertage | regionale Feiertage wie Schützenfest | [Regionalen Feiertag anlegen](#eigene-feiertage) |
 | Sondertage (24./31.12.) | Modus je Tag: Arbeitstag, Halbtag, Frei, Verkürzt | [Sondertage](#sondertage-einstellen) |
 | Verkürzte Tage | einzelne Tage mit Höchststunden | [Verkürzte Tage](#verkuerzte-tage) |
-| Urlaubsgenehmigung | Genehmigungspflicht für Urlaub | [Urlaubsgenehmigung](#urlaubsgenehmigung) |
+| Urlaubsgenehmigung | Genehmigungspflicht für Urlaub, Fortbildung, Überstundenausgleich und Sonstiges | [Urlaubsgenehmigung](#urlaubsgenehmigung) |
 | Pflicht-Pause-Ausnahme | Ausnahme bei fehlender Pause erlauben | [Pflicht-Pause-Ausnahme](#pflicht-pause-ausnahme) |
 | Onboarding / Willkommens-Tour | Tour beim ersten Login | [Tour und Schichtplanung](#tour-schichtplanung) |
 | Schichtplanung | Planungswerkzeug ein- oder ausschalten | [Tour und Schichtplanung](#tour-schichtplanung), [Wochentage](#schicht-wochentage) |
@@ -764,7 +773,7 @@ Im Bereich **Urlaubsgenehmigung** unter `Einstellungen`.
 
 ![Einstellungen, Bereich „Urlaubsgenehmigung“: Schalter „Genehmigung erforderlich“ mit Erklärtext und dem Knopf „Speichern“](/help/img/pl-urlaubsgenehmigung.webp)
 
-1. Schalten Sie `Genehmigung erforderlich` an oder aus. **Aus** (Standard): Mitarbeitende buchen Urlaub direkt. **An:** Urlaubsanträge landen als „Offen“ unter `Anträge` bei Ihnen.
+1. Schalten Sie `Genehmigung erforderlich` an oder aus. **Aus** (Standard): Mitarbeitende buchen direkt. **An:** Urlaub, Fortbildung, Überstundenausgleich und Sonstiges landen als „Offen“ unter `Anträge` bei Ihnen; Krank und eigene Gründe werden weiter direkt gebucht.
 2. Klicken Sie auf `Speichern`.
 
 > **Gut zu wissen:** Denselben Schalter finden Sie oben auf der Seite „Abwesenheitsanträge“, siehe [Urlaubsantrag genehmigen](#urlaubsantrag-genehmigen).
@@ -925,6 +934,7 @@ Die Vorschau zeigt alle gefundenen Einträge mit Datum, Von, Bis, Pause und Nett
 | eine Zeile, die sich mit einem vorhandenen Eintrag oder einer früheren Zeile des Tages überschneidet | „Wird übersprungen — die Zeile überschneidet sich mit dem Eintrag 08:00–12:00 (Zeiteinträge einer Person dürfen sich nicht überschneiden).“ |
 | Zeilen vor dem ersten oder nach dem letzten Arbeitstag der Person | „Wird übersprungen — Datum liegt nach dem letzten Arbeitstag (25.09.2026).“ |
 | Zeilen mit einem Datum nach heute | „Wird übersprungen — Datum liegt in der Zukunft.“ |
+| Zeilen, deren Ende nicht nach dem Beginn liegt (z. B. ein Dienst über Mitternacht) | nichts – die Vorschau markiert sie nicht, erst das Ergebnis nennt sie |
 
 > **Gut zu wissen:** **Die Pause rechnet der Import je Tag:** Mehrere Zeilen desselben Tages (z. B. ein geteilter Dienst) und dort schon vorhandene Einträge zählen zusammen; ein Abstand von mindestens 15 Minuten zwischen zwei Einträgen deckt die Pausenpflicht ab. Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages. Reicht das nicht, übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.
 
@@ -965,12 +975,13 @@ Klicken Sie in der Navigation auf `Änderungsprotokoll`. Die Tabelle zeigt die �
 | --- | --- |
 | Zeiteinträge | Erstellen, Ändern, Löschen, Ausstempeln – auch Einträge, die Mitarbeitende selbst am selben Tag anlegen |
 | Abwesenheiten | neue Abwesenheiten, Stornierungen |
-| Anträge | Korrekturanträge stellen, genehmigen, ablehnen |
+| Anträge | die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst |
 | Arbeitszeit-Änderungen und Anerkennungen | je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“ |
 | Pflicht-Pause-Ausnahmen | die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“) |
 | Überträge und Jahresabschluss | manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses |
 | Einstellungen, Feiertage, verkürzte Tage | jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“) |
 | Benutzerangaben mit Wirkung auf Auswertungen | „Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“) |
+| Lesen und Exportieren | zum Beispiel „Gesundheitsdaten gelesen“, „Gesundheitsdaten exportiert“, „Änderungsprotokoll gelesen“ oder „Eigene Daten exportiert“ |
 
 > **Gut zu wissen:** **Tatsächliche Stempel:** Weichen die angerechnete und die gestempelte Zeit eines Eintrags voneinander ab, nennt die Zeile beide, zum Beispiel „07:45 - 16:15“ und darunter „gestempelt 06:00 - 18:00“. Das gilt auch beim Löschen.
 
@@ -990,7 +1001,7 @@ Auf der Seite `Änderungsprotokoll` steht unter der Tabelle (ganz nach unten scr
 | --- | --- |
 | **in Ordnung** | Keine Zeile verändert, keine entfernt. Ältere Zeilen ohne prüfbare Prüfsumme (Altbestand) werden nur gezählt. |
 | **Abweichung gefunden** | Zeilen wurden außerhalb von PraxisZeit verändert oder entfernt, zum Beispiel direkt in der Datenbank. Der Vorgang steht zusätzlich unter „Konto-Vorgänge“ und im Fehler-Monitoring. Bewahren Sie die Datensicherungen auf und informieren Sie den Support. |
-| **Kettenende fehlt** oder **ungültig** | Der versiegelte Abschluss der Kette ist weg oder verändert. PraxisZeit legt ihn **nicht** von selbst neu an. Bis zur Klärung sind das endgültige Löschen von Personen und das automatische Entfernen nach der Aufbewahrungsfrist gesperrt. Erst wenn die Ursache geklärt ist (zum Beispiel eine Datensicherung geprüft), setzen Sie ihn mit `Kettenende neu setzen…` und einem **Grund** (mindestens 10 Zeichen) neu. Das Neusetzen steht danach dauerhaft im Protokoll. |
+| **Kettenende fehlt** oder **ungültig** | Der versiegelte Abschluss der Kette ist weg oder verändert. PraxisZeit legt ihn **nicht** von selbst neu an. Bis zur Klärung sind das endgültige Löschen von Personen und das automatische Entfernen nach der Aufbewahrungsfrist gesperrt. Erst wenn die Ursache geklärt ist (zum Beispiel eine Datensicherung geprüft), setzen Sie ihn mit `Kettenende neu setzen…` und einem **Grund** (mindestens 10 Zeichen) neu. Das Neusetzen steht danach dauerhaft im Protokoll; wer es ausgelöst hat, lässt sich später nur noch anonymisieren, nicht endgültig löschen. |
 | **Altzeilen nach Schlüsselwechsel** | Alle veränderten Zeilen stammen aus der Zeit vor der Umstellung des Protokolls (vor Version 1.23.0) und sind älter als jede noch prüfbare Zeile aus dieser Zeit, die Kette ist sonst in Ordnung. Das passt zu einer Neuinstallation, auf der eine alte Sicherung ohne den alten Schlüssel eingespielt wurde; die Karte erklärt das. Nur bei diesem Befund erscheint `Altzeilen anerkennen…`; meldet die Prüfung zusätzlich fehlende Glieder oder ein ungültiges Kettenende, fehlt die Schaltfläche, dann wenden Sie sich an den Support. Liegt der alte Schlüssel noch vor, legen Sie ihn zurück und spielen die Sicherung danach erneut ein (nur Zurücklegen reicht nicht: die Kette ist inzwischen mit dem neuen Schlüssel versiegelt). Ist er verloren, klicken Sie nach Klärung auf `Altzeilen anerkennen…`, geben einen **Grund** (mindestens 10 Zeichen) und **Ihr Passwort** ein und bestätigen mit `Anerkennen`. Die Echtheit dieser Zeilen ist danach nicht mehr belegbar; der Vorgang steht dauerhaft im Protokoll und unter „Konto-Vorgänge“, und Ihr Konto lässt sich danach nur noch anonymisieren, nicht endgültig löschen. Das Ergebnis nennt die Zeilen als „Altzeilen nach Schlüsselwechsel anerkannt“. Wird eine anerkannte Zeile später verändert, meldet die Prüfung sie wieder – auch nach dem Anonymisieren einer Person, deren Name in einer Notiz der Zeile steht. Dann können Sie sie erneut anerkennen. |
 
 > **Achtung:** **Der Schlüssel SECRET\_KEY gehört zur Prüfung:** Die Prüfsummen hängen am geheimen Schlüssel des Servers. Geht er verloren (zum Beispiel bei einer Neuinstallation ohne den alten Schlüssel), lassen sich die Prüfsummen nicht mehr prüfen. Bewahren Sie ihn getrennt von den Sicherungen auf. Zurücklegen des alten Schlüssels und erneutes Einspielen der Sicherung ist immer der erste Ausweg; nur für Zeilen aus der Zeit vor Version 1.23.0 gibt es zusätzlich `Altzeilen anerkennen…` (siehe Tabelle).
@@ -1008,12 +1019,13 @@ Die Liste **Konto-Vorgänge** steht ganz unten auf der Seite `Änderungsprotokol
 
 | In den Konto-Vorgängen stehen | Hinweis |
 | --- | --- |
-| Konten angelegt (mit Rolle), Benutzernamen geändert, Konten deaktiviert oder reaktiviert, Rolle gewechselt | Admin ↔ Mitarbeitende |
+| Konten angelegt (mit Rolle), Benutzernamen geändert, Konten deaktiviert oder reaktiviert, ausgeblendet oder wieder sichtbar geschaltet, Rolle gewechselt | Admin ↔ Mitarbeitende |
 | fremdes Passwort durch die Verwaltung gesetzt | Das eigene Passwort ändern Sie unter **Profil → Passwort ändern**, nicht über die Benutzerverwaltung. |
 | Zwei-Faktor im Profil ein- oder abgeschaltet, durch die Verwaltung zurückgesetzt, falsche Zwei-Faktor-Codes | Nach 10 falschen Codes in einer Stunde ist die Anmeldung des Kontos für eine Stunde gesperrt. |
 | Abmeldung nach 5 falschen Passworteingaben in einer offenen Sitzung | zum Beispiel beim Passwort ändern oder beim Herunterladen einer Sicherung |
 | Anmeldung vorübergehend gesperrt (zu viele Fehlversuche) | nach 5 falschen Anmeldungen von einer Adresse oder 50 insgesamt in 15 Minuten; ein Eintrag je Sperre mit dem betroffenen Konto. Häufen sich Sperren eines Kontos, setzen Sie das Passwort der Person zurück. |
 | Datenbank-Sicherungen erstellt, heruntergeladen, gelöscht, Einstellungen geändert | Die geplante tägliche Sicherung steht nicht darin. |
+| Änderungsprotokoll: Prüfung fehlgeschlagen, Kettenende neu gesetzt, Altzeilen nach Schlüsselwechsel anerkannt | Siehe [Protokoll prüfen](#protokoll-pruefen). |
 | Notfall-Vorgänge auf dem Server (Passwort-Reset, Zwei-Faktor abschalten, Reaktivieren) | Siehe das letzte Kapitel dieses Handbuchs. |
 
 > **Gut zu wissen:** **Einzelne fehlgeschlagene Anmeldungen stehen hier nicht,** nur die Sperre danach. Sie stehen mit Uhrzeit und Adresse (ip=…) im Protokoll des Servers (AUTH login\_failed …), nicht im Änderungsprotokoll. Leerzeichen vor oder nach dem Benutzernamen ignoriert die Anmeldung.
@@ -1063,7 +1075,7 @@ Fehler und Vorschläge melden Sie über `Hilfe` → `Fehler melden / Feedback`. 
 4. Klicken Sie auf `Vorschau`. Was dort steht, wird genau so übertragen. Prüfen Sie den Text; mit `Zurück` entfernen Sie das Häkchen oder ändern die Beschreibung. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**
 5. Klicken Sie auf `Senden`. Sie erhalten eine **Nummer** der Meldung und den Link `Bekannte Probleme ansehen` (Anmeldung auf praxiszeit.mr-development.de). Scheitert das Senden („Senden fehlgeschlagen – als Datei speichern?“), speichern Sie die Meldung mit `Als Datei speichern` und schicken die Datei per E-Mail an den Support. Ihre Eingaben bleiben dabei erhalten, und der Knopf `Senden` heißt nach einem Fehlschlag `Erneut senden`. Ohne eingerichteten Meldeschlüssel (älterer Meldeweg) wird die freiwillige Rückmelde-E-Mail nicht übertragen.
 
-> **Gut zu wissen:** **Installation und Update unter Windows:** Scheitert der Einrichtungs-Assistent, zeigt seine letzte Seite eine Vorschau der Meldung mit dem bereinigten Setup-Protokoll sowie `An Entwickler schicken` und `Als Datei speichern`. Enthält Ihr Einrichtungs-Assistent keinen Meldeschlüssel, fehlt der Knopf `An Entwickler schicken`; die Seite zeigt dann den Hinweis, die Meldung als Datei zu speichern und an projekt@phash.de zu senden. **Firewall:** Zum Senden muss der Server ausgehend **report.mr-development.de** auf Port 443 erreichen; ersatzweise und für Updates **praxiszeit.mr-development.de** auf Port 443.
+> **Gut zu wissen:** **Installation und Update unter Windows:** Scheitert der Einrichtungs-Assistent, zeigt seine letzte Seite eine Vorschau der Meldung mit dem bereinigten Setup-Protokoll sowie `An Entwickler schicken` und `Als Datei speichern`. Enthält Ihr Einrichtungs-Assistent keinen Meldeschlüssel, fehlt der Knopf `An Entwickler schicken`; die Seite zeigt dann den Hinweis, die Meldung als Datei zu speichern und an projekt@phash.de zu senden. **Firewall:** Zum Senden muss der Server ausgehend **report.mr-development.de** auf Port 443 erreichen; ersatzweise **praxiszeit.mr-development.de** auf Port 443; für Updates **updates.mr-development.de** auf Port 443.
 
 <a id="datensicherung"></a>
 ## Datensicherung
@@ -1087,17 +1099,17 @@ Klicken Sie in der Navigation auf `Datensicherung`. Eine Sicherung ist ein kompr
 
 > **Achtung:** **Hinweisband auf allen Seiten:** Ist die letzte Datensicherung fehlgeschlagen, sehen Admins oben auf jeder Seite „Die letzte Datensicherung ist fehlgeschlagen …“ mit dem Fehler und dem Link „Zur Datensicherung“. Wird planmäßig gesichert (Zeitplan auf dieser Seite eingeschaltet oder native Installation) und ist die neueste Sicherung älter als 36 Stunden, lautet der Hinweis „Die letzte Datensicherung ist älter als 36 Stunden …“. Sichern Sie dann mit `Jetzt sichern` und prüfen Sie Speicherplatz und Zeitplan; danach verschwindet das Band. Während „Ansicht als Mitarbeiter“ erscheint es nicht.
 
-> **Gut zu wissen:** **Wo die Sicherungen liegen:** Docker im Volume praxiszeit\_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die \*geplante\* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe, macOS: täglich 03:00 über launchd). Den Zeitplan auf dieser Seite nutzt nur die Docker-Variante; „Jetzt sichern“ und die Liste funktionieren überall. Nativ gelten Aufbewahrung und Speicherort dieser Seite für „Jetzt sichern“ und die Liste: Jedes „Jetzt sichern“ löscht ältere Sicherungen im Sicherungsordner, auch die des Timers, und ein gesetzter Speicherort blendet die Timer-Sicherungen in data/backups aus der Liste aus. Die Aufbewahrungsdauer der nativen Timer selbst steht in config/praxiszeit.conf (retention\_days, Standard 31 Tage). Nativ bleibt die Sicherung vor einem Update (Name mit „preupdate“) länger: die drei jüngsten löscht die Aufbewahrung nie. Eine zweite Kopie jeder nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror\_dir im Abschnitt \[backup\] der Datei config/praxiszeit.conf ein.
+> **Gut zu wissen:** **Wo die Sicherungen liegen:** Docker im Volume praxiszeit\_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die \*geplante\* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe, macOS: täglich 03:00 über launchd). Den Zeitplan auf dieser Seite nutzt nur die Docker-Variante; „Jetzt sichern“ und die Liste funktionieren überall. Nativ gelten Aufbewahrung und Speicherort dieser Seite für „Jetzt sichern“ und die Liste: Jedes „Jetzt sichern“ löscht ältere Sicherungen im Sicherungsordner, auch die des Timers, und ein gesetzter Speicherort blendet die Timer-Sicherungen in data/backups aus der Liste aus. Die Aufbewahrungsdauer der nativen Timer selbst steht in config/praxiszeit.conf (retention\_days, Standard 31 Tage). Unter Windows legt der Update-Assistent vor jedem Update eine Sicherung an (Name mit „preupdate“); die drei jüngsten davon löscht die Aufbewahrung nie. Unter Linux und macOS sichern Sie vor einem Update selbst. Eine zweite Kopie jeder geplanten nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror\_dir im Abschnitt \[backup\] der Datei config/praxiszeit.conf ein; `Jetzt sichern` kopiert nicht dorthin.
 
 > **Gut zu wissen:** **Herunterladen und Löschen:** In der Liste lädt das Symbol „Herunterladen“ die Datei auf Ihren PC; vorher fragt PraxisZeit nach **Ihrem Passwort** (Dialog „Sicherung herunterladen“), weil die Datei die gesamte Datenbank mit allen Gesundheitsdaten enthält. Das Symbol „Löschen“ entfernt eine Sicherung nach Rückfrage endgültig. Erstellen, Herunterladen, Löschen und geänderte Einstellungen stehen unter „Konto-Vorgänge“, siehe [Konto-Vorgänge](#konto-vorgaenge).
 
 > **Achtung:** **Sicherungen sind nicht verschlüsselt:** Sie enthalten die ganze Datenbank einschließlich Krankheitstagen. Legen Sie eine Kopie außer Haus nur verschlüsselt ab, zum Beispiel als 7-Zip-Archiv mit AES-256 oder auf einem BitLocker-USB-Stick, und löschen Sie heruntergeladene Dateien danach aus dem Download-Ordner. Spielen Sie nur eigene Sicherungen ein.
 
-> **Achtung:** **Speicherort:** PraxisZeit lehnt Netzwerkpfade (\\\\Server\\Freigabe), Netzlaufwerke, für alle Konten lesbare Ordner, Systemordner und Laufwerkswurzeln ab, unter Windows auch alles unter C:\\Users, C:\\ProgramData und C:\\Program Files. Tragen Sie unter Windows am besten einen **neuen** Ordnernamen ein: PraxisZeit legt ihn an und gibt ihm die Rechte „nur SYSTEM und Administratoren“. Die Rechte eines bestehenden Ordners ändert PraxisZeit nicht; ist er für andere Konten zugänglich, erscheint ein Hinweis.
+> **Achtung:** **Speicherort:** PraxisZeit lehnt Netzwerkpfade (\\\\Server\\Freigabe), Laufwerkswurzeln und die eigenen Programmordner ab, unter Windows auch Netzlaufwerke, Systemordner und alles unter C:\\Users, C:\\ProgramData und C:\\Program Files. Der übergeordnete Ordner muss schon existieren. Tragen Sie unter Windows am besten einen **neuen** Ordnernamen ein: PraxisZeit legt ihn an und gibt ihm die Rechte „nur SYSTEM und Administratoren“. Die Rechte eines bestehenden Ordners ändert PraxisZeit nicht; ist er für andere Konten zugänglich, lehnt PraxisZeit ihn ab und bittet um einen neuen Ordnernamen.
 
 > **Achtung:** **Den Schlüssel SECRET\_KEY mitsichern:** Für einen neuen Rechner reicht die Datenbanksicherung nicht. Der Schlüssel (Linux und macOS: Eintrag secret\_key in config/praxiszeit.conf; Windows: Datei config/.secret-key; Docker: SECRET\_KEY in der .env) verschlüsselt die Zwei-Faktor-Geheimnisse und bildet die Prüfsummen des Änderungsprotokolls. Bewahren Sie ihn einmalig, verschlüsselt und **getrennt** von den Sicherungen auf, zum Beispiel im Passwort-Safe der Praxis. Ohne ihn müssen alle die Zwei-Faktor-Anmeldung neu einrichten.
 
-**Wiederherstellen:** Die Oberfläche kann Sicherungen erstellen, laden und löschen, aber nicht einspielen. Das Einspielen geschieht auf dem Server mit einem Kommando. Eingespielt wird nur eine Sicherung mit passender **Signatur**: PraxisZeit signiert jede Sicherung mit dem SECRET\_KEY der Installation. Eine Sicherung einer älteren Version oder vom alten Rechner geht nur mit dem Zusatz --force-unverified, und nur, wenn sie sicher aus der eigenen Praxis stammt. Bei der nativen Installation bricht das Einspielen ab, wenn die Sicherung von einer **neueren** Version stammt oder das Einspielen scheitert; die bisherige Datenbank bleibt dann unverändert.
+**Wiederherstellen:** Die Oberfläche kann Sicherungen erstellen, laden und löschen, aber nicht einspielen. Das Einspielen geschieht auf dem Server mit einem Kommando. Eingespielt wird nur eine Sicherung mit passender **Signatur**: PraxisZeit signiert jede Sicherung mit dem SECRET\_KEY der Installation. Eine Sicherung von vor Version 1.23.0 oder von einer Installation mit anderem SECRET\_KEY geht nur mit dem Zusatz --force-unverified, und nur, wenn sie sicher aus der eigenen Praxis stammt. Bei der nativen Installation bricht das Einspielen ab, wenn die Sicherung von einer **neueren** Version stammt oder das Einspielen scheitert; die bisherige Datenbank bleibt dann unverändert.
 
 | Installation | Befehl zum Einspielen |
 | --- | --- |
@@ -1110,7 +1122,7 @@ Klicken Sie in der Navigation auf `Datensicherung`. Eine Sicherung ist ein kompr
 | macOS nativ, 3. Dienst starten | sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist |
 | Windows nativ (Eingabeaufforderung als Administrator im Installationsordner) | restore-backup.bat data\\backups\\\<datei\>.sql.gz |
 
-> **Gut zu wissen:** **Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux und macOS muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. Alle Kommandozeilen-Varianten, auch das Sichern ohne Oberfläche, stehen in docs/BACKUP.md.
+> **Gut zu wissen:** **Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux und macOS muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. **Docker:** Sicherungen aus der Oberfläche liegen im Volume, nicht im Ordner backups/. Laden Sie die Datei vorher herunter und legen Sie sie dort ab. Alle Kommandozeilen-Varianten, auch das Sichern ohne Oberfläche, stehen in docs/BACKUP.md.
 
 <a id="schichtplanung"></a>
 ## Schichtplanung
@@ -1172,8 +1184,8 @@ Im Reiter `Schichtpläne` steht links die Liste der Pläne, rechts der Editor de
 
 ![Schichtplanung, Plan „Wochenplan Praxis“: Werkzeugleiste mit Deaktivieren, Slot, Automatisch füllen, Bearbeiten, PDF und Duplizieren, darunter das Wochenraster](/help/img/pl-schicht-editor.webp)
 
-1. Tragen Sie unter **Neuer Plan** einen Namen ein, zum Beispiel „Normalzustand“, und legen Sie den Plan mit dem Plus-Knopf an. Ein Klick auf einen Plan in der Liste öffnet ihn; ein Punkt oder Haken zeigt, ob er aktiv ist.
-2. `Aktiv schalten` macht den Plan für alle sichtbar; bei einem aktiven Plan, wie im Bild, heißt der Knopf `Deaktivieren`. **Mehrere Pläne können gleichzeitig aktiv** sein, zum Beispiel einer je Standort.
+1. Tragen Sie unter **Neuer Plan** einen Namen ein, zum Beispiel „Normalzustand“, und legen Sie den Plan mit dem Plus-Knopf an. Ein Klick auf einen Plan in der Liste öffnet ihn; der Punkt davor zeigt, ob er gilt (grün: aktiv, grüner Ring: im Wechsel, diese Woche nicht, grau: inaktiv). Der Haken oder das gelbe Warndreieck dahinter zeigt, ob alle Slots ausreichend besetzt sind.
+2. `Aktiv schalten` macht den Plan für alle sichtbar; bei einem aktiven Plan, wie im Bild, heißt der Knopf `Deaktivieren`, bei einem Plan, der schon über seinen Zeitraum gilt, `Dauerhaft aktiv schalten`. **Mehrere Pläne können gleichzeitig aktiv** sein, zum Beispiel einer je Standort.
 3. `Bearbeiten` öffnet die Plan-Einstellungen mit Name, Zeitraum, Wiederholung und Freigabe, siehe [Plan freigeben](#schicht-plan-einstellungen).
 4. `PDF` erzeugt einen Aushang im Querformat mit einer Tabelle Arbeitsplatz × Wochentag, zum Aushängen am Schwarzen Brett.
 5. Der Umschalter `Woche` / `Tag` wechselt zwischen der Wochenansicht und einem einzelnen Wochentag in voller Breite; das ist beim Einrichten übersichtlich. Im Raster ziehen Sie einen Slot per Drag \& Drop auf einen anderen Tag oder eine andere Uhrzeit (15-Minuten-Raster); ein Klick auf eine freie Fläche legt einen Slot an, ein Klick auf einen Slot bearbeitet ihn.
@@ -1187,7 +1199,7 @@ Im Reiter `Schichtpläne` steht links die Liste der Pläne, rechts der Editor de
 | `Duplizieren` | kopiert den Plan als Entwurf, siehe den Tipp darunter |
 | Papierkorb („Plan löschen“) | löscht den Plan samt Slots und Zuweisungen nach Rückfrage |
 
-> **Gut zu wissen:** **Duplizieren** kopiert einen Plan mit allen Slots und Zuweisungen. Die Kopie ist ein **inaktiver Entwurf** ohne Zeitraum und ohne Freigabe für Mitarbeitende; so leiten Sie Varianten wie „Sommer“ oder „Schulferien“ aus einem Bestandsplan ab. Arbeitsplätze und Einweisungen gehören keinem Plan und werden nicht mitkopiert.
+> **Gut zu wissen:** **Duplizieren** kopiert einen Plan mit allen Slots und Zuweisungen. Die Kopie ist ein **inaktiver Entwurf** ohne Zeitraum und ohne Freigabe für Mitarbeitende; eine eingestellte **Wiederholung** wird mit Woche und Stichtag mitkopiert. So leiten Sie Varianten wie „Sommer“ oder „Schulferien“ aus einem Bestandsplan ab. Arbeitsplätze und Einweisungen gehören keinem Plan und werden nicht mitkopiert.
 
 <a id="schicht-slot"></a>
 ### Wie lege ich einen Zeitslot an?
@@ -1218,7 +1230,7 @@ Klicken Sie im Editor auf `Automatisch füllen`. Der Dialog besetzt die Slots mi
 2. Wählen Sie den **Modus**: „Nur Lücken auffüllen (vorhandene behalten)“ (voreingestellt) oder „Alle Zuweisungen neu verteilen“. Das Neuverteilen löscht die bestehenden Zuweisungen des Plans und fragt vorher nach.
 3. Klicken Sie auf `Generieren`. Das Ergebnis ist ein **Entwurf** zum Prüfen; der Plan wird dabei **nicht** aktiviert.
 
-> **Gut zu wissen:** Der Generator liest Abwesenheiten, Wochenstunden und Überstundenkonto nur und verändert daran nichts. Er setzt niemanden ein, der an dem Tag abwesend oder außerhalb seines Beschäftigungsfensters ist, und keine Person auf zwei überlappende Slots. Slots, die sich nicht besetzen lassen, bleiben offen; eine Meldung und die Unterbesetzungs-Markierung sagen es Ihnen.
+> **Gut zu wissen:** Der Generator liest Abwesenheiten, Wochenstunden und Überstundenkonto nur und verändert daran nichts. Er setzt niemanden ein, der an dem Tag ganztägig abwesend oder außerhalb seines Beschäftigungsfensters ist, und keine Person auf zwei überlappende Slots. Eine Abwesenheit mit Uhrzeit sperrt nur überlappende Slots, ein halber Tag ohne Uhrzeit sperrt nicht. Slots an Feiertagen und freien Sondertagen überspringt er. Andere Slots, die sich nicht besetzen lassen, bleiben offen; eine Meldung sagt es Ihnen, bei einer Mindestbesetzung auch die Unterbesetzungs-Markierung.
 
 <a id="schicht-plan-einstellungen"></a>
 ### Wie gebe ich einen Plan für Mitarbeitende frei?
@@ -1240,7 +1252,7 @@ Beispiel: Den Donnerstagnachmittag besetzen zwei MFA im wöchentlichen Wechsel, 
 
 1. Legen Sie den Plan „Do-Nachmittag A“ an, mit dem Slot am Donnerstag und der ersten MFA. Mit `Duplizieren` entsteht „Do-Nachmittag B“; tauschen Sie dort die Person.
 2. Öffnen Sie in Plan A `Bearbeiten`, wählen Sie bei **Wiederholung** „im Wechsel“, **alle 2 Wochen**, **Woche 1 von 2** und einen **Stichtag**. Die Woche des Stichtags ist Woche 1; PraxisZeit legt ihn auf den Montag dieser Woche.
-3. In Plan B dasselbe mit **Woche 2 von 2** und **demselben Stichtag**. Die Vorschau „Nächste Wochen, in denen dieser Plan gilt“ nennt die Kalenderwochen.
+3. In Plan B dasselbe mit **Woche 2 von 2** und **demselben Stichtag**. Haben Sie Plan A erst nach dem Einstellen der Wiederholung dupliziert, steht in Plan B noch Woche 1: Stellen Sie sie um. Die Vorschau „Nächste Wochen, in denen dieser Plan gilt“ nennt die Kalenderwochen.
 4. Schalten Sie beide Pläne mit `Aktiv schalten` aktiv. Jede Woche gilt jetzt genau einer; Mitarbeitende sehen auf dem Dashboard nur die Einteilung des Plans, der diese Woche dran ist.
 
 > **Gut zu wissen:** **Warum ein Stichtag und nicht gerade/ungerade Kalenderwoche?** Manche Jahre haben 53 Kalenderwochen, 2026 zum Beispiel. Dann wären KW 53 und KW 1 beide ungerade, und dieselbe Person wäre zweimal hintereinander dran. PraxisZeit zählt die Wochen deshalb ab dem Stichtag durch, auch über den Jahreswechsel. Im Kopf des Plans steht der Vermerk, etwa „Im Wechsel: Woche 1 von 2 (Wochen ab …)“, mit „gilt diese Woche“ oder „diese Woche nicht“; in der Planliste steht „1/2“. Die Jahresübersicht zeigt nur die Wochen des Plans. Urlaub und Feiertage verschieben den Wechsel nicht. „Automatisch füllen“ schlägt die nächste Woche des Plans als Zielwoche vor.
