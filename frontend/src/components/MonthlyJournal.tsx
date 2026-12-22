@@ -22,7 +22,7 @@ import ChangeRequestForm from './ChangeRequestForm';
 import AbsenceDeleteRequestDialog from './AbsenceDeleteRequestDialog';
 import type { AbsenceToDelete } from './AbsenceDeleteRequestDialog';
 import { editableEnd, stampNoteProps } from '../utils/workBlocks';
-import { mayDeleteAbsenceByDate, todayBerlin } from '../utils/absenceRules';
+import { mayBookAbsenceDirectly, mayDeleteAbsenceByDate, todayBerlin } from '../utils/absenceRules';
 import { myReasons } from '../api/absenceReasons';
 import type { AbsenceReason } from '../api/absenceReasons';
 
@@ -409,11 +409,12 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       breakMinutes: String(entry?.break_minutes ?? 0),
       // FE-1: `type` trägt bei eigenem Grund dessen Namen — Grundtyp nehmen.
       entryType: hasAbsence ? ((absence.base_type ?? absence.type) as EditState['entryType']) : 'work',
-      // Antrag der Mitarbeitenden: Tagessoll statt fester 8 h (gebucht wird ohnehin
-      // das Tagessoll; der Wert steht aber im Antrag).
+      // Antrag der Mitarbeitenden: Tagessoll statt fester 8 h, auch wenn es 0 ist.
+      // Der Wert steht im Antrag; beim Überstundenausgleich mit gleichmäßigem
+      // Vertrag bucht die Genehmigung genau ihn, sonst das Tagessoll.
       absenceHours: hasAbsence
         ? String(absence.hours)
-        : !isAdminView && day.target_hours > 0 ? String(day.target_hours) : '8',
+        : isAdminView ? '8' : String(day.target_hours),
       reasonId: hasAbsence ? absence.reason_id ?? null : null, // #312
       sundayReason: entry?.sunday_exception_reason ?? '', // #485
     });
@@ -769,7 +770,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   // Direktweg antwortet dort 409 PAST_DAY_ABSENCE_DETAIL). Bestehende Tage
   // bearbeiten sie wie bisher — ein CREATE-Antrag liefe dort in einen Konflikt.
   function mayRequestAbsence(day: JournalDay): boolean {
-    return !isAdminView && isPastDay(day.date)
+    return !mayBookAbsenceDirectly(isAdminView, day.date, todayBerlin())
       && day.time_entries.length === 0 && day.absences.length === 0;
   }
 
@@ -1077,6 +1078,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               value={editState.reasonId ? `reason:${editState.reasonId}` : editState.entryType}
                               onChange={(e) => {
                                 const v = e.target.value;
+                                // Eine §4-Rückfrage gilt nur der Arbeitszeit, nicht der neu gewählten Art.
+                                setBreakWaiverMsg(null);
+                                setBreakWaiverReason('');
                                 if (v.startsWith('reason:')) {
                                   // a custom reason is always an absence — force the absence path
                                   setEditState(s => ({ ...s, reasonId: v.slice('reason:'.length), entryType: s.entryType === 'work' ? 'other' : s.entryType }));

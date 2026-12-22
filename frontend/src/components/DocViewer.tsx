@@ -63,7 +63,7 @@ export function CheatsheetMitarbeiter() {
               <li>Speichern</li>
             </ol>
             <p className="text-sm text-gray-500 mt-1">Mobil: <strong>+</strong>-Button oben rechts auf der Seite</p>
-            <p className="text-sm text-gray-500 mt-1"><strong>Vergangener Tag</strong> (z. B. Stempeln vergessen): Button <strong>Antrag</strong> (links neben <strong>+ Neuer Eintrag</strong>) oder im Journal <strong>+</strong> in der Zeile des Tages → Art wählen (Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder eigener Grund; nicht Urlaub) → Änderungsantrag mit Begründung.</p>
+            <p className="text-sm text-gray-500 mt-1"><strong>Vergangener Tag</strong> (z. B. Stempeln vergessen): Arbeitszeit über den Button <strong>Antrag</strong> (links neben <strong>+ Neuer Eintrag</strong>) oder im Journal über <strong>+</strong> in der Zeile des Tages. Eine vergessene Abwesenheit nur im Journal: <strong>+</strong> an einem Tag ohne Eintrag → Art wählen (Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder eigener Grund; nicht Urlaub, an Wochenenden und Feiertagen nur Arbeit). Beides wird ein Änderungsantrag mit Begründung.</p>
             <p className="text-sm text-gray-500 mt-1"><strong>Monatsübersicht herunterladen:</strong> Tab <strong>Journal</strong> → neben „Herunterladen:“ <strong>PDF</strong>, <strong>Excel</strong> oder <strong>ODS</strong> (voller Monat, wie der Export der Praxisleitung).</p>
           </div>
           <div>

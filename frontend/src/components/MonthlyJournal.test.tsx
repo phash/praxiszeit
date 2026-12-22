@@ -1096,6 +1096,41 @@ describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 20
     }));
   });
 
+  it('Tag ohne Soll: Antrag trägt 0 statt 8 Stunden', async () => {
+    mockJournal([{ ...emptyDay, target_hours: 0 }]);
+    postMock.mockResolvedValue({ data: {} });
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    fireEvent.change(screen.getByLabelText('Art des Eintrags'), { target: { value: 'overtime' } });
+    fireEvent.click(screen.getByTitle('Speichern'));
+    fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'Ausgleich' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/',
+      expect.objectContaining({ proposed_absence_type: 'overtime', proposed_absence_hours: 0 })));
+  });
+
+  it('Wechsel von Arbeit auf Krank verwirft die §4-Rückfrage', async () => {
+    mockJournal([emptyDay]);
+    postMock.mockReset();
+    postMock.mockRejectedValueOnce({ response: { status: 400, data: { detail:
+      'Bei mehr als 6 Stunden Arbeitszeit ist eine Pause von mindestens 30 Minuten erforderlich (ArbZG §4).' } } });
+    postMock.mockResolvedValue({ data: {} });
+    const { container } = render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    const [von, bis] = Array.from(container.querySelectorAll('input[type="time"]'));
+    fireEvent.change(von, { target: { value: '08:00' } });
+    fireEvent.change(bis, { target: { value: '15:00' } });
+    fireEvent.click(screen.getByTitle('Speichern'));
+    fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'Vergessen' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    expect(await screen.findByText(/begründen Sie dies unten/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Art des Eintrags'), { target: { value: 'sick' } });
+    expect(screen.queryByText(/begründen Sie dies unten/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    await waitFor(() => expect(postMock).toHaveBeenLastCalledWith('/change-requests/',
+      expect.objectContaining({ entry_kind: 'absence', proposed_absence_type: 'sick' })));
+  });
+
   it('am Wochenende nur „Arbeit"', async () => {
     mockJournal([{ ...emptyDay, date: '2026-06-06', weekday: 'Sa', type: 'weekend' as const, target_hours: 0 }]);
     render(<MonthlyJournal userId="u1" isAdminView={false} />);

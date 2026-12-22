@@ -376,8 +376,7 @@ def _even_schedule_warning(schedule: "calculation_service.Schedule") -> Optional
 
     return (
         f"„Gleichmäßig“ mit {text(hours)} h auf {days} {'Arbeitstag' if days == 1 else 'Arbeitstage'}: "
-        f"gerechnet werden {text(daily)} h an jedem Werktag, also {text(daily * 5)} h pro Woche. "
-        "Bitte über „Arbeitszeit anpassen…“ auf „Nach Tagen“ oder „Nach Arbeitsblöcken“ umstellen."
+        f"gerechnet werden {text(daily)} h an jedem Werktag, also {text(daily * 5)} h pro Woche."
     )
 
 

@@ -530,6 +530,11 @@ export default function Users() {
               fünf Werktagen, das Soll ist höher als die Wochenstunden. Stellen Sie über „Bearbeiten“ und
               „Arbeitszeit anpassen…“ auf „Nach Tagen“ oder „Nach Arbeitsblöcken“ um.
             </p>
+            <ul className="mt-2 list-disc pl-5">
+              {affected.map((u) => (
+                <li key={u.id}>{`${u.first_name} ${u.last_name}: ${evenScheduleInfo[u.id]}`}</li>
+              ))}
+            </ul>
           </div>
         );
       })()}
@@ -953,6 +958,9 @@ user.id !== currentUserId ? (
                           <Badge variant="default" size="sm">
                             <span className="flex items-center gap-1"><EyeOff size={10} /> Ausgeblendet</span>
                           </Badge>
+                        )}
+                        {evenScheduleInfo[user.id] && (
+                          <Badge variant="warning" size="sm">Tagessoll prüfen</Badge>
                         )}
                       </div>
                     </div>

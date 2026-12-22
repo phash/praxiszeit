@@ -647,6 +647,8 @@ describe('Bestehende „Gleichmäßig"-Verträge mit weniger als 5 Arbeitstagen'
     renderPage();
     expect(await screen.findByText('Tagessoll prüfen: Jane Doe')).toBeInTheDocument();
     expect(screen.getByTitle('20 h auf 4 Arbeitstage')).toHaveTextContent('Tagessoll prüfen');
+    expect(screen.getByText('Jane Doe: 20 h auf 4 Arbeitstage')).toBeInTheDocument();
+    expect(screen.getAllByText('Tagessoll prüfen')).toHaveLength(2); // Tabelle + mobile Karte
   });
 
   it('zeigt ohne betroffene Person nichts', async () => {
