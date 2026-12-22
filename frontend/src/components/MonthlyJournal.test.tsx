@@ -1104,9 +1104,10 @@ describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 20
   });
 
   it('Tag mit Zeiteintrag: keine Auswahl der Art (kein kollidierender CREATE-Antrag)', async () => {
-    mockJournal([{ ...validDay, date: '2026-06-03' }]);
+    mockJournal([{ ...validDay, date: '2026-06-03', weekday: 'Mi', type: 'work' as const,
+      time_entries: [{ id: 'e1', start_time: '08:00', end_time: '12:00', break_minutes: 0, net_hours: 4 }] }]);
     render(<MonthlyJournal userId="u1" isAdminView={false} />);
-    fireEvent.click((await screen.findAllByTitle(/ bearbeiten$/))[0]);
+    fireEvent.click(await screen.findByTitle('08:00–12:00 bearbeiten'));
     expect(screen.queryByLabelText('Art des Eintrags')).toBeNull();
   });
 });
