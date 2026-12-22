@@ -1,16 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [1.28.2] - 2026-12-22
 
 ### 🐛 Behoben
 
 - **Mitarbeitende können eine vergessene Abwesenheit beantragen („gestern krank“).** App und Handbuch schickten sie dafür ins Monatsjournal, dort ließ sich über „+“ aber nur Arbeitszeit beantragen. An einem vergangenen Tag ohne Eintrag wählen sie jetzt die Art: Krank, Fortbildung, Überstundenausgleich, Sonstiges oder einen eigenen Grund. Es entsteht ein Änderungsantrag über den ganzen Tag. Urlaub bleibt ausgenommen, an Wochenenden und Feiertagen gibt es wie bisher nur „Arbeit“.
-- **„Gleichmäßig“ mit weniger als 5 Arbeitstagen wird abgelehnt.** Dieser Modus setzt das Tagessoll (Wochenstunden ÷ Arbeitstage) an allen fünf Werktagen an: 20 h an 4 Tagen ergaben 25 h Wochensoll, das Überstundenkonto lief ins Minus und eine Urlaubswoche kostete 5 Tage. Beim Anlegen und bei „Arbeitszeit anpassen…“ verlangt PraxisZeit jetzt „Nach Tagen“ oder „Nach Arbeitsblöcken“ (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden). **Bestehende Verträge rechnen unverändert weiter**, kein Saldo ändert sich von selbst; die Benutzerverwaltung nennt die betroffenen Personen und kennzeichnet sie mit „Tagessoll prüfen“. Keine Migration.
+- **„Gleichmäßig“ mit weniger als 5 Arbeitstagen wird abgelehnt.** Dieser Modus setzt das Tagessoll (Wochenstunden ÷ Arbeitstage) an allen fünf Werktagen an: 20 h an 4 Tagen ergaben 25 h Wochensoll, das Überstundenkonto lief ins Minus und eine Urlaubswoche kostete 5 Tage. Beim Anlegen und bei „Arbeitszeit anpassen…“ verlangt PraxisZeit jetzt „Nach Tagen“ oder „Nach Arbeitsblöcken“ (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden; ein festes Monats-Soll ist keine Ausnahme, weil Feiertage, Urlaub und Fehltage dort ebenfalls über das Tagessoll jedes Werktags zählen). **Bestehende Verträge rechnen unverändert weiter**, kein Saldo ändert sich von selbst; die Benutzerverwaltung nennt die betroffenen Personen und kennzeichnet sie mit „Tagessoll prüfen“. Keine Migration.
 
 ### ✨ Verbessert
 
 - Kontexthilfe („?“) auch für Schichtplan der Mitarbeitenden, Anträge, Import, Datensicherung und das Monatsjournal einer Person.
 - Unter der Stempeluhr steht „Seit dem Einstempeln“ statt „Arbeitszeit heute“ (die Uhr zählt nur den laufenden Eintrag). Der Hinweis in „Berichte“ nennt das eingestellte Bundesland statt „Bayerische Feiertage“; das Änderungsprotokoll zeigt für alle Quellen eine Beschriftung.
+
+### 🔒 Sicherheit
+
+- Docker: Backend-Basis-Image `python:3.12.16-slim-bookworm` auf den Upstream-Stand vom 19.12.2026 gehoben (18 Debian-Sicherheitsupdates, u. a. glibc, util-linux, pam, zlib).
 
 ### 📖 Dokumentation
 

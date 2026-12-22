@@ -30,6 +30,17 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.28.2
+>
+> Korrekturversion ohne Migration (Datenbank bleibt auf `079`). Mitarbeitende
+> können im Monatsjournal an einem vergangenen Tag ohne Eintrag eine vergessene
+> Abwesenheit beantragen (Krank, Fortbildung, Überstundenausgleich, Sonstiges,
+> eigene Gründe). „Gleichmäßig“ lässt sich mit weniger als 5 Arbeitstagen pro
+> Woche nicht mehr neu speichern. **Bestehende Verträge rechnen unverändert
+> weiter**; die Benutzerverwaltung kennzeichnet sie mit **„Tagessoll prüfen“** –
+> diese Personen nach dem Update auf „Nach Tagen“ oder „Nach Arbeitsblöcken“
+> umstellen. Das Update geht aus 1.28.1 oder älter ohne Zwischenschritte.
+
 > ### Update auf 1.28.1
 >
 > Korrekturversion ohne Migration (Datenbank bleibt auf `079`). Behoben:
