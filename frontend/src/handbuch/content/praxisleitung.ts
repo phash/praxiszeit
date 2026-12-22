@@ -199,14 +199,16 @@ const shots: ShotDef[] = [
     route: '/admin/users',
     prepare: [
       { click: { role: 'button', name: 'Neue:r Mitarbeiter:in', exact: true } },
+      // Zuerst, weil es nach unten scrollt: „Gleichmäßig“ geht mit weniger als 5 Arbeitstagen nicht.
+      { click: { label: 'Nach Tagen', within: 'main' } },
       { fill: { label: 'Benutzername *', within: 'main' }, value: 'lena' },
       { fill: { label: 'E-Mail (optional)', within: 'main' }, value: 'lena.wagner@praxis-lindenplatz.example' },
       { fill: { label: 'Passwort *', within: 'main' }, value: 'Willkommen2026!' },
       { fill: { label: 'Vorname', within: 'main' }, value: 'Lena' },
       { fill: { label: 'Nachname', within: 'main' }, value: 'Wagner' },
       { fill: { css: '#f-weekly-hours' }, value: '30' },
-      // 5 Tage: „Gleichmäßig“ geht mit weniger nicht (Hinweis, Speichern gesperrt).
-      { fill: { css: '#f-work-days' }, value: '5' },
+      { fill: { css: '#f-work-days' }, value: '4' },
+      { scrollTo: { role: 'heading', name: 'Benutzerverwaltung', exact: true } },
     ],
     // #578: ab dem oberen Rand des Hauptbereichs, damit die feste Kopfleiste
     // („Neue:n Benutzer:in anlegen“ mit Speichern/Abbrechen) ganz im Bild ist.
@@ -218,7 +220,7 @@ const shots: ShotDef[] = [
       { n: 4, id: 'arbeitstage', locator: { css: '#f-work-days' }, badge: 'top' },
       { n: 5, id: 'urlaub', locator: { css: "main >> text=Empfehlung: >> xpath=.." }, badge: 'right' },
     ],
-    alt: 'Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 5 Arbeitstagen und der Urlaubs-Empfehlung 30 Tage',
+    alt: 'Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 4 Arbeitstagen und der Urlaubs-Empfehlung 24 Tage',
   },
   {
     id: 'pl-neu-anlegen-optionen',
