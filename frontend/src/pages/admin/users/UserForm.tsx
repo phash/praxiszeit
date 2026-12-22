@@ -233,7 +233,7 @@ export default function UserForm({
   const createDerived = deriveTargets(createBlocks);
   // Zwilling von calculation_service.even_schedule_overcounts (Server: 400).
   const createEvenDaysError = !editUser && !createBlocksActive && !formData.use_daily_schedule
-    && formData.track_hours && !formData.use_fixed_monthly_target
+    && formData.track_hours
     && formData.weekly_hours > 0 && formData.work_days_per_week < 5;
   const createBlocksError = createBlocksActive ? validateWeekBlocks(createBlocks) : null;
 

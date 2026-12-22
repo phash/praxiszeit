@@ -104,8 +104,9 @@ Tagessoll = weekly_hours / work_days_per_week
 > ⚠️ Der Divisor ist `work_days_per_week`, **nicht** fix 5 — das Ergebnis gilt aber an **jedem**
 > Werktag Mo–Fr. Welche Tage frei sind, weiß dieser Modus nicht: 24 h auf 3 Tage ergeben 8 h an
 > allen fünf Werktagen, also **40 h Wochen-Soll statt 24 h**. Neu speichern lässt sich
-> „Gleichmäßig" deshalb nicht bei weniger als 5 Arbeitstagen (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden,
-> festes Monats-Soll); bei weniger Tagen „Nach Tagen" (§3.2) oder „Nach Arbeitsblöcken" (§3.3).
+> „Gleichmäßig" deshalb nicht bei weniger als 5 Arbeitstagen (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden;
+> ein festes Monats-Soll ist keine Ausnahme, weil Feiertage, Urlaub und Fehltage dort über das Tagessoll
+> jedes Werktags zählen, §10); bei weniger Tagen „Nach Tagen" (§3.2) oder „Nach Arbeitsblöcken" (§3.3).
 > Bestandsverträge rechnen unverändert und werden der Verwaltung gekennzeichnet (TZ-B in §14).
 
 ### 3.2 Individueller Tagesplan (`use_daily_schedule = true`)

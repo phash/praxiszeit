@@ -1320,13 +1320,15 @@ def even_schedule_overcounts(schedule) -> bool:
 
     Die Rechnung selbst bleibt bewusst unverändert (sonst verschöben sich Salden
     still); neue Verträge lehnt ``admin_users`` ab, bestehende meldet die
-    Benutzerübersicht. Ohne Stundenzählung, ohne Wochenstunden und mit festem
-    Monats-Soll entsteht kein falsches Soll. ``schedule`` = jedes Objekt mit den
-    Vertragsfeldern (``Schedule``, normalisierte Eingabe, ``UserCreate``)."""
+    Benutzerübersicht. Ohne Stundenzählung und ohne Wochenstunden entsteht kein
+    falsches Soll. Ein festes Monats-Soll ist KEINE Ausnahme (Release-Review
+    1.28.2): Feiertage, Urlaub und Fehltage rechnen dort über das Tagessoll an
+    jedem Werktag (``_fixed_planned_hours``), eine Urlaubswoche kostet 5 Tage.
+    ``schedule`` = jedes Objekt mit den Vertragsfeldern (``Schedule``,
+    normalisierte Eingabe, ``UserCreate``)."""
     return bool(
         schedule.track_hours
         and not schedule.use_daily_schedule
-        and not schedule.use_fixed_monthly_target
         and (schedule.weekly_hours or 0) > 0
         and 0 < schedule.work_days_per_week < 5
     )

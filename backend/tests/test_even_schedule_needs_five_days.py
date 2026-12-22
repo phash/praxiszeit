@@ -87,3 +87,28 @@ def test_overview_names_existing_cases(db, test_user, client):
     _legacy(db, test_user)
     warning = _overview_row(client, test_user)["even_schedule_warning"]
     assert "20 h" in warning and "25 h" in warning and "4 Arbeitstage" in warning
+
+
+_FIXED = {"milog_working_time_account": True, "agreed_monthly_hours": 43, "use_fixed_monthly_target": True}
+
+
+def test_fixed_monthly_target_is_no_exception(db, test_user, client):
+    """Release-Review 1.28.2: auch mit festem Monats-Soll rechnen Feiertage,
+    Urlaub und Fehltage über das Tagessoll an JEDEM Werktag (``_fixed_planned_hours``)
+    — eine Urlaubswoche kostete 5 statt 2 Tage. Deshalb keine Ausnahme."""
+    body = {"effective_from": "2026-11-01", "weekly_hours": 10, "work_days_per_week": 2, **_FIXED}
+    r = client.post(url(test_user), json=body)
+    assert r.status_code == 400 and r.json()["detail"] == EVEN_SCHEDULE_DAYS_DETAIL
+    p = client.post(url(test_user) + "/preview", json=body)
+    assert p.status_code == 200 and p.json()["blocked_reason"] == EVEN_SCHEDULE_DAYS_DETAIL
+    r = client.post("/api/admin/users", json=_new_user(weekly_hours=10, work_days_per_week=2, **_FIXED))
+    assert r.status_code == 400 and r.json()["detail"] == EVEN_SCHEDULE_DAYS_DETAIL
+
+
+def test_overview_names_existing_fixed_target_cases(db, test_user, client):
+    _legacy(db, test_user, hours=10, days=2)
+    test_user.milog_working_time_account, test_user.agreed_monthly_hours = True, 43
+    test_user.use_fixed_monthly_target = True
+    db.commit()
+    warning = _overview_row(client, test_user)["even_schedule_warning"]
+    assert warning is not None and "2 Arbeitstage" in warning
