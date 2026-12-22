@@ -633,3 +633,26 @@ describe('EXT-01 (Review-Nachzug): Reaktivieren eines Admin-Kontos fragt das eig
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/admin/users/u9/reactivate'));
   });
 });
+
+describe('Bestehende „Gleichmäßig"-Verträge mit weniger als 5 Arbeitstagen', () => {
+  const overviewRow = (warning: string | null) => ({
+    user_id: 'u1', track_hours: true, vacation: { remaining_days: 10, budget_days: 24 },
+    overtime: { overtime: 0 }, even_schedule_warning: warning,
+  });
+  const load = (warning: string | null) => getMock.mockImplementation((url: string) =>
+    Promise.resolve({ data: String(url).includes('users-overview') ? [overviewRow(warning)] : [makeUser()] }));
+
+  it('nennt die Person und kennzeichnet die Zeile', async () => {
+    load('20 h auf 4 Arbeitstage');
+    renderPage();
+    expect(await screen.findByText('Tagessoll prüfen: Jane Doe')).toBeInTheDocument();
+    expect(screen.getByTitle('20 h auf 4 Arbeitstage')).toHaveTextContent('Tagessoll prüfen');
+  });
+
+  it('zeigt ohne betroffene Person nichts', async () => {
+    load(null);
+    renderPage();
+    await screen.findAllByText(/Doe/);
+    expect(screen.queryByText(/Tagessoll prüfen/)).toBeNull();
+  });
+});

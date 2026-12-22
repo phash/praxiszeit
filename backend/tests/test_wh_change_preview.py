@@ -40,11 +40,11 @@ def client(db, test_admin):
     test_app.dependency_overrides.clear()
 
 
-def _req(user_id, eff, hours=20.0):
+def _req(user_id, eff, hours=20.0, **extra):
     """Spec 11.1: die Vorschau ist POST mit JSON-Body (dieselbe Body-Verarbeitung
     wie beim Speichern)."""
     return {"url": f"/api/admin/users/{user_id}/working-hours-changes/preview",
-            "json": {"effective_from": eff.isoformat(), "weekly_hours": hours}}
+            "json": {"effective_from": eff.isoformat(), "weekly_hours": hours, **extra}}
 
 
 def _absence(db, user, d, typ=AbsenceType.VACATION, hours=8.0):
@@ -224,12 +224,12 @@ class TestBlockedReasons:
         """#431: Der Tagesplan-Zweig ist weg — seit Task 5 nimmt der POST solche
         Änderungen an, die Vorschau darf sie also nicht mehr als aussichtslos
         melden. Hier zusätzlich der Modus-WECHSEL Tagesplan → gleichmäßig:
-        20 h auf 3 Arbeitstage = 6:40 h an jedem Wochentag (#592: 6,666667,
-        bis 1.26 auf 6,67 gerundet)."""
-        body = client.post(**_req(day_plan_user.id, _last_monday(), hours=20.0)).json()
+        20,2 h auf 5 Arbeitstage = 4,04 h an jedem Wochentag. (Mit weniger als 5
+        Arbeitstagen gesperrt, s. ``test_even_schedule_needs_five_days.py``.)"""
+        body = client.post(**_req(day_plan_user.id, _last_monday(), hours=20.2, work_days_per_week=5)).json()
         assert body["blocked_reason"] is None
         assert body["day_targets_current"] == [8.0, 5.0, 4.0, 0.0, 0.0]
-        assert body["day_targets_new"] == [6.666667] * 5
+        assert body["day_targets_new"] == [4.04] * 5
 
     def test_empty_day_plan_is_blocked(self, client, day_plan_user):
         """Tagesplan-Modus ohne einen einzigen Wochentag: der POST lehnte das mit

@@ -1072,6 +1072,45 @@ describe('<MonthlyJournal /> Löschung einer vergangenen Abwesenheit beantragen 
   });
 });
 
+describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 2026-12-22)', () => {
+  const emptyDay = {
+    ...validDay, date: '2026-06-03', weekday: 'Mi', type: 'empty' as const,
+    time_entries: [], absences: [], target_hours: 5,
+  };
+
+  it('leerer vergangener Tag: „Krank" wählbar, Antrag trägt das Tagessoll', async () => {
+    mockJournal([emptyDay]);
+    postMock.mockResolvedValue({ data: {} });
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    const select = screen.getByLabelText('Art des Eintrags');
+    expect(within(select).queryByText('Urlaub')).toBeNull();
+    fireEvent.change(select, { target: { value: 'sick' } });
+    expect(screen.queryByPlaceholderText('Stunden')).toBeNull();
+    fireEvent.click(screen.getByTitle('Speichern'));
+    fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'War krank' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', {
+      request_type: 'create', entry_kind: 'absence', reason: 'War krank', proposed_date: '2026-06-03',
+      proposed_absence_type: 'sick', proposed_absence_hours: 5, reason_id: null,
+    }));
+  });
+
+  it('am Wochenende nur „Arbeit"', async () => {
+    mockJournal([{ ...emptyDay, date: '2026-06-06', weekday: 'Sa', type: 'weekend' as const, target_hours: 0 }]);
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    expect(within(screen.getByLabelText('Art des Eintrags')).queryByText('Krank')).toBeNull();
+  });
+
+  it('Tag mit Zeiteintrag: keine Auswahl der Art (kein kollidierender CREATE-Antrag)', async () => {
+    mockJournal([{ ...validDay, date: '2026-06-03' }]);
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click((await screen.findAllByTitle(/ bearbeiten$/))[0]);
+    expect(screen.queryByLabelText('Art des Eintrags')).toBeNull();
+  });
+});
+
 // FE-1 (Release-Review 1.24.0): Bearbeiten einer Abwesenheit mit eigenem Grund.
 // `type` traegt dort den Grund-NAMEN — vorher ging der in den Re-POST
 // (422), nachdem die Abwesenheit schon geloescht war.

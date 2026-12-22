@@ -24,6 +24,11 @@ import type { WeekBlocks } from '../../../types/workBlocks';
 
 // Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
 // `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
+// Wortgleich mit EVEN_SCHEDULE_DAYS_DETAIL (backend/app/routers/admin_users.py).
+export const EVEN_SCHEDULE_DAYS_HINT =
+  '„Gleichmäßig“ verteilt die Wochenstunden auf alle fünf Werktage und geht nicht mit weniger als ' +
+  '5 Arbeitstagen pro Woche. Bitte „Nach Tagen“ oder „Nach Arbeitsblöcken“ wählen.';
+
 const ADMIN_STEPUP_REQUIRED_DETAIL = 'Bitte zur Bestätigung Ihr eigenes Passwort eingeben (Feld „Ihr Passwort“).';
 
 interface UserFormProps {
@@ -226,6 +231,10 @@ export default function UserForm({
   // ausgeblendet und der Payload trägt keine Blöcke.
   const createBlocksActive = !editUser && blocksMode && formData.track_hours;
   const createDerived = deriveTargets(createBlocks);
+  // Zwilling von calculation_service.even_schedule_overcounts (Server: 400).
+  const createEvenDaysError = !editUser && !createBlocksActive && !formData.use_daily_schedule
+    && formData.track_hours && !formData.use_fixed_monthly_target
+    && formData.weekly_hours > 0 && formData.work_days_per_week < 5;
   const createBlocksError = createBlocksActive ? validateWeekBlocks(createBlocks) : null;
 
   // Gesamtreview 1.20 (Fund 25, Nachzug): beim Bearbeiten gilt für ALLE
@@ -295,7 +304,7 @@ export default function UserForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (createBlocksError) return;
+    if (createBlocksError || createEvenDaysError) return;
     if (needsAdminStepUp) {
       setAdminStepUpOpen(true);
       return;
@@ -503,7 +512,7 @@ export default function UserForm({
           type="submit"
           form="user-form"
           aria-label="Speichern"
-          disabled={submitting || !!createBlocksError}
+          disabled={submitting || !!createBlocksError || createEvenDaysError}
           className="shrink-0 bg-primary hover:bg-primary-dark text-white px-3 py-2 sm:px-4 rounded-lg flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Save size={18} aria-hidden="true" />
@@ -1072,6 +1081,9 @@ export default function UserForm({
                       Feiertage/Fehltage korrekt gutgeschrieben werden (das Monats-Soll selbst bleibt fest).
                     </p>
                   )}
+                  {createEvenDaysError && (
+                    <p role="alert" className="text-sm text-amber-700 mb-2">{EVEN_SCHEDULE_DAYS_HINT}</p>
+                  )}
                   {!createBlocksActive && formData.use_daily_schedule && (
                     <div className="grid grid-cols-5 gap-2">
                       {(['Mo', 'Di', 'Mi', 'Do', 'Fr'] as const).map((day, idx) => {
@@ -1155,7 +1167,7 @@ export default function UserForm({
           <div className="md:col-span-2">
             <button
               type="submit"
-              disabled={submitting || !!createBlocksError}
+              disabled={submitting || !!createBlocksError || createEvenDaysError}
               className="w-full bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg flex items-center justify-center space-x-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save size={18} />

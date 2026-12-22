@@ -121,6 +121,8 @@ class AdminUserOverview(BaseModel):
     child_sick_used: float = 0.0   # #376 §45 SGB V: verbrauchte Kind-krank-Tage im Jahr
     child_sick_cap: int = 15       # #376: persönlicher Cap (MA-Feld → Tenant-Default → 15)
     milog_warnings: List[str] = [] # #377 §2 Abs.2 MiLoG (leer wenn Flag aus / nichts überschritten)
+    # „Gleichmäßig“ mit < 5 Arbeitstagen: heute gültiges Soll liegt über dem Vertrag (None = kein Fall)
+    even_schedule_warning: Optional[str] = None
 
 
 class WeeklyHoursChangeInPeriod(BaseModel):

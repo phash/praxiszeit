@@ -70,6 +70,8 @@ export default function Users() {
   const [vacationInfo, setVacationInfo] = useState<Record<string, VacationInfo>>({});
   const [overtimeInfo, setOvertimeInfo] = useState<Record<string, OvertimeInfo>>({}); // #194
   const [milogInfo, setMilogInfo] = useState<Record<string, string[]>>({}); // #377 §2 Abs.2 MiLoG
+  // „Gleichmäßig“ mit < 5 Arbeitstagen: Soll liegt über dem Vertrag
+  const [evenScheduleInfo, setEvenScheduleInfo] = useState<Record<string, string>>({});
   const [childSickInfo, setChildSickInfo] = useState<Record<string, { used: number; cap: number }>>({}); // #376 Kind krank §45 SGB V
   const [loading, setLoading] = useState(true);
   // user-06: Zustand des Sammelabrufs /admin/users-overview
@@ -126,11 +128,13 @@ export default function Users() {
         const vMap: Record<string, VacationInfo> = {};
         const oMap: Record<string, OvertimeInfo> = {};
         const mMap: Record<string, string[]> = {};
+        const esMap: Record<string, string> = {};
         const csMap: Record<string, { used: number; cap: number }> = {};
         overview.data.forEach((row: {
           user_id: string; track_hours: boolean;
           vacation: VacationInfo; overtime: { overtime: number };
           milog_warnings?: string[]; // #377
+          even_schedule_warning?: string | null;
           child_sick_used?: number; child_sick_cap?: number; // #376
         }) => {
           vMap[row.user_id] = row.vacation;
@@ -138,11 +142,13 @@ export default function Users() {
           // here and wedge the whole overview into "Lädt…" forever.
           oMap[row.user_id] = { overtime: row.overtime?.overtime ?? 0, track_hours: row.track_hours };
           mMap[row.user_id] = row.milog_warnings ?? []; // #377
+          if (row.even_schedule_warning) esMap[row.user_id] = row.even_schedule_warning;
           csMap[row.user_id] = { used: row.child_sick_used ?? 0, cap: row.child_sick_cap ?? 0 }; // #376
         });
         setVacationInfo(vMap);
         setOvertimeInfo(oMap);
         setMilogInfo(mMap);
+        setEvenScheduleInfo(esMap);
         setChildSickInfo(csMap);
         setOverviewStatus('ok');
       } catch {
@@ -511,6 +517,23 @@ export default function Users() {
         </div>
       </div>
 
+      {(() => {
+        const affected = users.filter((u) => evenScheduleInfo[u.id]);
+        if (affected.length === 0) return null;
+        return (
+          <div role="status" className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+            <p className="font-medium">
+              Tagessoll prüfen: {affected.map((u) => `${u.first_name} ${u.last_name}`).join(', ')}
+            </p>
+            <p className="mt-1">
+              Der Vertrag steht auf „Gleichmäßig“ mit weniger als 5 Arbeitstagen. Das Tagessoll gilt dann an allen
+              fünf Werktagen, das Soll ist höher als die Wochenstunden. Stellen Sie über „Bearbeiten“ und
+              „Arbeitszeit anpassen…“ auf „Nach Tagen“ oder „Nach Arbeitsblöcken“ um.
+            </p>
+          </div>
+        );
+      })()}
+
       {/* User Form */}
       {showForm && (
         <div ref={formRef}>
@@ -734,6 +757,11 @@ export default function Users() {
                           title={milogInfo[user.id].map(stripWarningCode).join('\n')}
                         >
                           <Badge variant="warning">MiLoG</Badge>
+                        </span>
+                      )}
+                      {evenScheduleInfo[user.id] && (
+                        <span className="ml-2 inline-block" title={evenScheduleInfo[user.id]}>
+                          <Badge variant="warning">Tagessoll prüfen</Badge>
                         </span>
                       )}
                       {/* #376 Kind krank §45 SGB V: Jahresverbrauch je MA */}

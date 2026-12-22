@@ -312,6 +312,10 @@ MINIJOB_MONTH_START_DETAIL = "Änderungen an Minijob-Einstellungen gelten immer 
 FIXED_TARGET_AGREED_DETAIL = "Fester Monats-Soll braucht eine vereinbarte Monatsarbeitszeit (> 0)."
 FIXED_TARGET_TRACK_HOURS_DETAIL = "Fester Monats-Soll setzt Stundenzählung (track_hours) voraus."
 FIXED_TARGET_MILOG_DETAIL = "Fester Monats-Soll setzt das MiLoG-Arbeitszeitkonto voraus."
+EVEN_SCHEDULE_DAYS_DETAIL = (
+    "„Gleichmäßig“ verteilt die Wochenstunden auf alle fünf Werktage und geht nicht mit weniger als "
+    "5 Arbeitstagen pro Woche. Bitte „Nach Tagen“ oder „Nach Arbeitsblöcken“ wählen."
+)
 _MINIJOB_FIELDS = ("milog_working_time_account", "agreed_monthly_hours", "use_fixed_monthly_target")
 
 
@@ -351,9 +355,36 @@ def _starts_history(db: Session, user: User, tenant_id, effective_from: date) ->
     return coverage is None or coverage >= effective_from
 
 
+def _same_even_schedule(norm: _NormalisedSchedule, current: "calculation_service.Schedule") -> bool:
+    """Bleiben Wochenstunden und Arbeitstage eines gleichmäßigen Vertrags gleich?"""
+    return (calculation_service.even_schedule_overcounts(current)
+            and Decimal(str(norm.weekly_hours)) == Decimal(str(current.weekly_hours))
+            and int(norm.work_days_per_week) == int(current.work_days_per_week))
+
+
+def _even_schedule_warning(schedule: "calculation_service.Schedule") -> Optional[str]:
+    """Hinweis der Benutzerübersicht für einen bestehenden Vertrag, dessen Soll
+    über den Wochenstunden liegt (``even_schedule_overcounts``)."""
+    if not calculation_service.even_schedule_overcounts(schedule):
+        return None
+    hours = Decimal(str(schedule.weekly_hours))
+    days = int(schedule.work_days_per_week)
+    daily = hours / days
+
+    def text(value) -> str:
+        return f"{float(value):.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+    return (
+        f"„Gleichmäßig“ mit {text(hours)} h auf {days} {'Arbeitstag' if days == 1 else 'Arbeitstage'}: "
+        f"gerechnet werden {text(daily)} h an jedem Werktag, also {text(daily * 5)} h pro Woche. "
+        "Bitte über „Arbeitszeit anpassen…“ auf „Nach Tagen“ oder „Nach Arbeitsblöcken“ umstellen."
+    )
+
+
 def _contract_rule_error(
     db: Session, user: User, tenant_id,
     norm: _NormalisedSchedule, current: "calculation_service.Schedule", effective_from: date,
+    is_reset: bool = False,
 ) -> Optional[Tuple[int, str]]:
     """Teil A: Regeln an den Vertragsfeldern einer neuen Verlaufszeile —
     gemeinsam für Anlegen (HTTPException) und Vorschau (``blocked_reason``).
@@ -367,6 +398,10 @@ def _contract_rule_error(
        (F005, ``_minijob_switch_error``).
     2. Fester Monats-Soll wird auf dem ZUSAMMENGEFÜHRTEN Snapshot geprüft
        (gesendete Felder + geerbte), nicht nur auf dem Body: ``(400, Text)``.
+    3. „Gleichmäßig“ mit weniger als 5 Arbeitstagen ergibt ein zu hohes Soll
+       (``even_schedule_overcounts``) → ``(400, EVEN_SCHEDULE_DAYS_DETAIL)``.
+       Ausgenommen: das Soll bleibt, wie es ist (nur Urlaub o. ä. ändert sich),
+       und die Rücksetzung auf den vorherigen Stand (``is_reset``).
 
     ``None`` = keine Verletzung."""
     minijob_changed = _minijob_key(norm) != _minijob_key(current)
@@ -383,6 +418,9 @@ def _contract_rule_error(
             return 400, FIXED_TARGET_TRACK_HOURS_DETAIL
         if norm.milog_working_time_account is not True:
             return 400, FIXED_TARGET_MILOG_DETAIL
+    if (not is_reset and calculation_service.even_schedule_overcounts(norm)
+            and not _same_even_schedule(norm, current)):
+        return 400, EVEN_SCHEDULE_DAYS_DETAIL
     return None
 
 
@@ -821,6 +859,8 @@ def users_overview(
                 if u.child_sick_days_per_year is not None else _cs_default
             ),  # #376
             milog_warnings=_milog_w,  # #377
+            even_schedule_warning=_even_schedule_warning(
+                calculation_service.get_schedule_for_date(db, u, today, wh_changes=_uwh)),
         ))
     return result
 
@@ -1455,6 +1495,8 @@ def create_user(
     user_data = _parse_user_create_body(user_data)
     if user_data.legacy_window_fields_sent:
         raise HTTPException(status_code=400, detail=LEGACY_WINDOW_FIELDS_DETAIL)
+    if calculation_service.even_schedule_overcounts(user_data):
+        raise HTTPException(status_code=400, detail=EVEN_SCHEDULE_DAYS_DETAIL)
     # EXT-01: ein zweites Admin-Konto ist der bequemste dauerhafte Zugang —
     # nur mit Passwort-Rueckfrage, vor jedem Lesen/Schreiben.
     if user_data.role == UserRole.ADMIN:
@@ -2439,7 +2481,7 @@ def create_working_hours_change(
     current = calculation_service.get_schedule_for_date(db, user, change_data.effective_from)
     norm = _normalise_schedule_input(change_data, user, current)
     rule_error = _contract_rule_error(db, user, current_user.tenant_id, norm, current,
-                                      change_data.effective_from)
+                                      change_data.effective_from, is_reset=reset is not None)
     if rule_error:
         raise HTTPException(status_code=rule_error[0], detail=rule_error[1])
     if reset_schedule is not None and not _reset_matches(change_data, norm, reset_schedule):
@@ -2760,7 +2802,8 @@ def preview_working_hours_change(
     if norm is not None and input_error is None:
         # Teil A: dieselben Regeln wie beim Anlegen, hier als ``blocked_reason``.
         rule_error = _contract_rule_error(db, user, current_user.tenant_id, norm, current_schedule,
-                                          effective_from)
+                                          effective_from,
+                                          is_reset=change_data.reset_of_change_id is not None)
         if rule_error:
             input_error = rule_error[1]
     if change_data is not None and input_error is None and change_data.reset_of_change_id is not None:
