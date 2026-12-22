@@ -31,4 +31,17 @@ describe('AUDIT_SOURCE_LABELS (Spec 2026-10-08, 10.3)', () => {
   it('kennt die Benutzerverwaltung', () => {
     expect(AUDIT_SOURCE_LABELS.user_admin).toBe('Benutzerverwaltung');
   });
+
+  // Doku-Prüfung 1.28.1: diese Quellen erschienen als technischer Schlüssel
+  it.each([
+    ['absence_creation', 'Abwesenheit gebucht'],
+    ['absence_request_approval', 'Abwesenheitsantrag genehmigt'],
+    ['vacation_request_edit', 'Abwesenheitsantrag bearbeitet'],
+    ['vacation_refund', 'Urlaub zurückerstattet'],
+    ['company_closure', 'Betriebsferien'],
+    ['self_service', 'Eigenes Profil'],
+    ['self_data_export', 'Datenauskunft'],
+  ])('kennt %s', (source, label) => {
+    expect(AUDIT_SOURCE_LABELS[source]).toBe(label);
+  });
 });

@@ -389,7 +389,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
         <div className={`text-[40px] font-bold tabular-nums leading-none mb-1 ${isClockedIn ? 'text-text-primary' : 'text-text-secondary'}`}>
           {isClockedIn ? formatTimer(elapsed) : '00:00:00'}
         </div>
-        <p className="text-sm text-text-secondary mb-6">Arbeitszeit heute</p>
+        <p className="text-sm text-text-secondary mb-6">Seit dem Einstempeln</p>
 
         {/* Info Pills */}
         <div className="flex justify-center gap-3 mb-6">

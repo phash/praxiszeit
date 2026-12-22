@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { matchPath } from 'react-router-dom';
 import type { HandbookId } from '../handbuch/types';
 
 interface HelpEntry {
@@ -57,7 +58,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <ol className="space-y-1 text-sm text-gray-600 list-decimal list-inside">
             <li>Klicken Sie auf <span className="font-medium">„+ Neuer Eintrag"</span> (Mitarbeitende: nur für heute; einen vergangenen Tag beantragen Sie über <span className="font-medium">„Antrag"</span>)</li>
             <li>„Von" und „Bis" eintragen (sind Arbeitszeit-Blöcke für Sie hinterlegt, sind die Felder daraus vorbelegt)</li>
-            <li>Pause in Minuten eingeben – Pflicht bei mehr als 6 Stunden (siehe unten); eine Lücke zwischen Ihren Arbeitszeit-Blöcken zählt als Pause. Ohne Pause schlägt das Formular 30 Min. vor („30 Min. Pause eintragen" oder „Keine Pause gemacht – ohne Pause speichern")</li>
+            <li>Pause in Minuten eingeben – Pflicht bei mehr als 6 Stunden (siehe unten); eine Lücke zwischen Ihren Arbeitszeit-Blöcken zählt als Pause. Fehlt die Pflichtpause, lässt sich der Eintrag nicht speichern: Pause ergänzen oder, wenn Ihre Praxis es erlaubt, „Pflicht-Pause war nicht möglich" ankreuzen und begründen</li>
             <li>Optional: Notiz hinzufügen</li>
             <li>Auf <span className="font-medium">„Speichern"</span> klicken</li>
           </ol>
@@ -65,7 +66,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">ArbZG-Pflichtpausen (§4)</h3>
           <div className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
-            <p className="text-amber-800">⚠️ <span className="font-medium">6–9 Stunden Arbeit</span> → mind. 30 Min. Pause</p>
+            <p className="text-amber-800">⚠️ <span className="font-medium">Über 6 bis 9 Stunden Arbeit</span> → mind. 30 Min. Pause</p>
             <p className="text-amber-800">⚠️ <span className="font-medium">Über 9 Stunden Arbeit</span> → mind. 45 Min. Pause</p>
             <p className="text-amber-800">Begründung „Pflicht-Pause war nicht möglich": mindestens 10 Zeichen</p>
           </div>
@@ -77,8 +78,8 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Tagesgrenze (§3 ArbZG)</h3>
           <div className="text-sm space-y-1">
-            <p className="text-gray-600">🟡 <span className="font-medium">Warnung</span> ab 8 Std. Nettoarbeitszeit</p>
-            <p className="text-gray-600">🔴 <span className="font-medium">Gesperrt</span> ab 10 Std. Nettoarbeitszeit</p>
+            <p className="text-gray-600">🟡 <span className="font-medium">Warnung</span> über 8 Std. Nettoarbeitszeit</p>
+            <p className="text-gray-600">🔴 <span className="font-medium">Gesperrt</span> ist das Eintragen über 10 Std. Nettoarbeitszeit; Ausstempeln geht, mit Warnung</p>
           </div>
         </section>
         <section>
@@ -117,7 +118,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>Optional: Notiz</li>
             <li>Speichern</li>
           </ol>
-          <p className="text-sm text-gray-600 mt-2">Vergangene Tage nur per Antrag: Zeiterfassung → Journal, über das „+" (Eintrag anlegen) in der Zeile des Tages.</p>
+          <p className="text-sm text-gray-600 mt-2">Vergangene Tage nur per Antrag: Zeiterfassung → Journal, über das „+" (Eintrag anlegen) in der Zeile des Tages. Dort wählen Sie die Art: Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund. Urlaub für vergangene Tage trägt die Verwaltung ein.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Abwesenheitstypen</h3>
@@ -130,8 +131,8 @@ export const helpContent: Record<string, HelpEntry> = {
           </ul>
         </section>
         <section>
-          <h3 className="font-semibold text-gray-800 mb-2">Urlaubsantrag</h3>
-          <p className="text-sm text-gray-600">Verlangt Ihre Praxis eine Genehmigung, wird aus dem Eintrag ein Antrag. Stand, Bearbeiten und Zurückziehen finden Sie im Reiter „Meine Anträge".</p>
+          <h3 className="font-semibold text-gray-800 mb-2">Antrag statt Eintrag</h3>
+          <p className="text-sm text-gray-600">Verlangt Ihre Praxis eine Genehmigung, werden Urlaub, Fortbildung, Überstundenausgleich und Sonstiges zu Anträgen; Krank und eigene Gründe werden direkt eingetragen. Stand, Bearbeiten und Zurückziehen finden Sie im Reiter „Meine Anträge".</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Eintrag löschen</h3>
@@ -140,6 +141,32 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Zeiträume</h3>
           <p className="text-sm text-gray-600">Bei Zeiträumen werden Wochenenden, Feiertage und Ihre freien Tage laut Arbeitsplan automatisch ausgeschlossen. Nur Ihre Arbeitstage werden eingetragen – an freien Tagen erfasste Arbeitszeit bleibt stehen.</p>
+        </section>
+      </div>
+    ),
+  },
+
+  '/shift-planning': {
+    handbook: { book: 'mitarbeitende', anchor: 'schichtplan' },
+    title: 'Schichtplan',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Was Sie hier sehen</h3>
+          <p className="text-sm text-gray-600">Jeder Plan, der heute gilt, steht als eigenes Wochenraster untereinander. Ein „»" im Raster ist ein Hinweis zur Einteilung.</p>
+          <p className="text-sm text-gray-600 mt-2">Freigegebene Pläne, die noch nicht gelten, können Sie als Vorschau ansehen.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Pläne im Wechsel</h3>
+          <p className="text-sm text-gray-600">Steht am Plan „Im Wechsel: Woche 1 von 2", gilt er nur in dieser Woche des Wechsels. In den anderen Wochen bleibt er sichtbar, mit dem Hinweis „Diese Woche gilt dieser Plan nicht".</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Drucken</h3>
+          <p className="text-sm text-gray-600">Der Knopf „PDF" lädt den Plan als Aushang herunter.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Ihre Einteilung heute</h3>
+          <p className="text-sm text-gray-600">Das Dashboard zeigt sie in der Karte „Deine Einteilung heute". Der Schichtplan ist reine Planung und ändert weder Ihre Arbeitszeiten noch Ihr Überstundenkonto.</p>
         </section>
       </div>
     ),
@@ -225,6 +252,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Arbeitszeit ändern</h3>
           <p className="text-sm text-gray-600">Benutzer bearbeiten → <span className="font-medium">„Arbeitszeit anpassen…"</span> → Gültig ab + Modus (Gleichmäßig / Nach Tagen / Nach Arbeitsblöcken) → Auswirkung prüfen → Speichern. Rückwirkende Verkürzungen nur mit Grund und Bestätigung; historische Salden bleiben korrekt. Löschen nur an der jüngsten Zeile des Verlaufs.</p>
+          <p className="text-sm text-gray-600">„Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden, festes Monats-Soll). Bestehende Verträge rechnen unverändert weiter; in der Liste steht dort „Tagessoll prüfen".</p>
           <p className="text-sm text-gray-600">Im Abschnitt „Urlaub und Abrechnung" des Dialogs stehen „Urlaubsanspruch pro Jahr ab diesem Datum" (Vorschlag über „Vorschlag übernehmen (N)"), Stundenzählung und Minijob-Einstellungen; Minijob-Änderungen gelten immer ab dem Monatsersten.</p>
         </section>
         <section>
@@ -236,6 +264,28 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">ArbZG-Ausnahme (§18)</h3>
           <p className="text-sm text-gray-600">Für leitende Angestellte kann die Checkbox „ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte)" aktiviert werden – alle Tages- und Wochengrenzwarnungen werden dann deaktiviert. Das ist unabhängig von „Stundenzählung aktiv".</p>
+        </section>
+      </div>
+    ),
+  },
+
+  '/admin/users/:userId/journal': {
+    handbook: { book: 'praxisleitung', anchor: 'benutzer-aktionen' },
+    title: 'Monatsjournal',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Was Sie hier sehen</h3>
+          <p className="text-sm text-gray-600">Jeden Tag des Monats mit Zeiteinträgen und Abwesenheiten der Person, dazu Soll, Ist und Saldo.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Eintragen und ändern</h3>
+          <p className="text-sm text-gray-600">Über „+" legen Sie einen Eintrag an, der Stift ändert ihn; beides wirkt sofort und nur bis einschließlich heute. Zur Wahl stehen Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges und eigene Gründe, an Wochenenden und Feiertagen nur Arbeit. Urlaub tragen Sie unter „Abwesenheiten" ein.</p>
+          <p className="text-sm text-gray-600 mt-2">Mitarbeitende stellen für vergangene Tage im eigenen Journal über „+" einen Änderungsantrag. Er erscheint unter „Änderungsanträge".</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Nicht angerechnete Zeit</h3>
+          <p className="text-sm text-gray-600">„Anerkennen" rechnet die ganze gestempelte Zeit eines Eintrags an. Für mehrere Einträge: „Auswählen" ankreuzen oder „Alle nicht angerechneten auswählen", dann „Ausgewählte anerkennen". Das lässt sich nicht zurücknehmen.</p>
         </section>
       </div>
     ),
@@ -401,6 +451,74 @@ export const helpContent: Record<string, HelpEntry> = {
     ),
   },
 
+  '/admin/vacation-approvals': {
+    handbook: { book: 'praxisleitung', anchor: 'urlaubsantrag-genehmigen' },
+    title: 'Abwesenheitsanträge',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Genehmigungspflicht</h3>
+          <p className="text-sm text-gray-600">Ist der Schalter „Abwesenheitsanträge genehmigungspflichtig" an, werden Urlaub, Fortbildung, Überstundenausgleich und Sonstiges zu Anträgen. Krank und eigene Gründe werden direkt gebucht, ebenso alles, was Admins eintragen. Aus (Standard): alles wird direkt gebucht.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Antrag entscheiden</h3>
+          <p className="text-sm text-gray-600">„Arbeitstage" auf der Karte ist das, was die Genehmigung kostet: ohne Wochenenden, Feiertage und freie Tage laut Arbeitsplan, ein halber Tag zählt 0,5. Steht dort 0, lehnt PraxisZeit die Genehmigung ab.</p>
+          <p className="text-sm text-gray-600 mt-2">„Genehmigen" trägt die Abwesenheiten ein und ersetzt vorhandene Zeiteinträge dieser Tage. „Bearbeiten" ändert den Antrag vorher. „Ablehnen" fragt nach einem Grund (optional), den die Person unter „Meine Anträge" sieht.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Genehmigten Urlaub zurücknehmen</h3>
+          <p className="text-sm text-gray-600">Filter „Genehmigt" → „Urlaub stornieren". Das geht nur, solange der Urlaub noch nicht begonnen hat; die Abwesenheitstage werden entfernt.</p>
+        </section>
+      </div>
+    ),
+  },
+
+  '/admin/import': {
+    handbook: { book: 'praxisleitung', anchor: 'import' },
+    title: 'XLS-Import',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Wofür</h3>
+          <p className="text-sm text-gray-600">Übernimmt frühere Zeiteinträge aus einer TimeRec-Datei (.xls, höchstens 5 MB) für eine Person. Abwesenheiten werden nicht importiert.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Ablauf</h3>
+          <p className="text-sm text-gray-600">Person und Datei wählen → „Datei analysieren →" → Vorschau prüfen → „Import bestätigen →". Gespeichert wird erst mit der Bestätigung.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Vorschau lesen</h3>
+          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen.</p>
+        </section>
+      </div>
+    ),
+  },
+
+  '/admin/backups': {
+    handbook: { book: 'praxisleitung', anchor: 'datensicherung' },
+    title: 'Datensicherung',
+    content: (
+      <div className="space-y-4">
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Sofort sichern</h3>
+          <p className="text-sm text-gray-600">„Jetzt sichern" erstellt eine vollständige Sicherung der Datenbank und löscht Sicherungen, die älter als die eingestellte Aufbewahrung sind.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Automatisch sichern</h3>
+          <p className="text-sm text-gray-600">Bei einer Docker-Installation schalten Sie die tägliche Sicherung hier ein; sie läuft um HH:30. Eine native Installation sichert über den Zeitplan des Betriebssystems, die Uhrzeit hier wirkt dort nicht. Ist die letzte Sicherung älter als 36 Stunden, erscheint ein Hinweis.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Herunterladen</h3>
+          <p className="text-sm text-gray-600">Der Download verlangt Ihr eigenes Passwort und wird protokolliert. Die Datei enthält alle Daten einschließlich Gesundheitsdaten und ist nicht verschlüsselt: Bewahren Sie sie geschützt auf.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Wiederherstellen</h3>
+          <p className="text-sm text-gray-600">Eine Sicherung wird nicht hier eingespielt, sondern auf dem Server. Den Weg beschreibt das Handbuch.</p>
+        </section>
+      </div>
+    ),
+  },
+
   '/admin/settings': {
     handbook: { book: 'praxisleitung', anchor: 'einstellungen' },
     title: 'Einstellungen',
@@ -413,6 +531,18 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Verkürzte Tage</h3>
           <p className="text-sm text-gray-600">Einzelne Tage (z. B. Rosenmontag) mit Bezeichnung und „Höchstens (Stunden)" (0,25–12). Der 24. und 31.12. laufen nur über die Sondertage-Einstellung. Mitarbeitende sehen „verkürzter Tag (max. 4 h)" im Kalender und auf der Stempelkarte.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Willkommens-Tour</h3>
+          <p className="text-sm text-gray-600">„Willkommens-Tour anzeigen" (Standard: an) zeigt neuen Mitarbeitenden und Admins beim ersten Login eine kurze Tour. Wer sie schon gesehen hat, sieht sie nicht erneut.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Gesetzlicher Mindestlohn</h3>
+          <p className="text-sm text-gray-600">Reine Anzeige des aktuellen und des nächsten Werts, hier gibt es nichts einzustellen. Ein Minijob-Arbeitszeitkonto aktivieren Sie bei der Person: beim Anlegen im Formular, später über „Arbeitszeit anpassen…" zum Monatsersten.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Farben</h3>
+          <p className="text-sm text-gray-600">Eine Farbe je Anwesenheits- und Abwesenheitstyp für Kalender, Übersichten und Zeiterfassung. Der Kreis „Aa" zeigt, ob die Schrift auf der Farbe lesbar bleibt.</p>
         </section>
       </div>
     ),
@@ -428,12 +558,12 @@ export const helpContent: Record<string, HelpEntry> = {
           <p className="text-sm text-gray-600">Automatisch erfasste Anwendungsfehler (Backend-Exceptions) mit Zeitstempel, Stacktrace und SHA256-Deduplizierung.</p>
         </section>
         <section>
-          <h3 className="font-semibold text-gray-800 mb-2">GitHub-Integration</h3>
-          <p className="text-sm text-gray-600">Fehler können direkt als GitHub Issue gemeldet werden. Dazu muss ein GitHub-Token in den Einstellungen hinterlegt sein.</p>
+          <h3 className="font-semibold text-gray-800 mb-2">Auf GitHub melden</h3>
+          <p className="text-sm text-gray-600">„Issue auf GitHub erstellen" im aufgeklappten Eintrag öffnet ein vorbereitetes Issue im Browser (GitHub-Konto nötig). Prüfen Sie den Text vorher auf personenbezogene Daten, denn Issues sind öffentlich. Die Adresse des Issues können Sie danach am Eintrag speichern.</p>
         </section>
         <section>
-          <h3 className="font-semibold text-gray-800 mb-2">Fehler auflösen</h3>
-          <p className="text-sm text-gray-600">Nach Behebung eines Fehlers auf „Auflösen" klicken – der Eintrag wird als erledigt markiert und taucht nicht mehr in der offenen Liste auf.</p>
+          <h3 className="font-semibold text-gray-800 mb-2">Fehler abschließen</h3>
+          <p className="text-sm text-gray-600">Nach Behebung eines Fehlers auf das Häkchen „Als behoben markieren" klicken – der Eintrag steht danach unter „Behoben".</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">An Entwickler schicken</h3>
@@ -473,3 +603,9 @@ export const getFallbackHelp = (): HelpEntry => ({
     </div>
   ),
 });
+
+/** Hilfe zu einem Pfad: erst der exakte Schlüssel, dann Schlüssel mit Parameter (`:userId`), sonst die allgemeine Hilfe. */
+export const getHelpForPath = (pathname: string): HelpEntry => {
+  const pattern = Object.keys(helpContent).find((key) => key.includes(':') && matchPath(key, pathname));
+  return helpContent[pathname] ?? (pattern ? helpContent[pattern] : getFallbackHelp());
+};

@@ -1317,9 +1317,9 @@ export default function Reports() {
         <h3 className="font-semibold text-gray-900 mb-3">Hinweise</h3>
         <ul className="text-sm text-gray-700 space-y-2">
           <li>• Die Excel-Dateien können direkt an die Lohnbuchhaltung weitergeleitet werden</li>
-          <li>• Alle Berechnungen basieren auf den tatsächlichen Arbeitstagen (Mo-Fr minus Feiertage und Abwesenheiten)</li>
-          <li>• Bayerische Feiertage werden automatisch berücksichtigt</li>
-          <li>• Abwesenheiten reduzieren das Soll entsprechend</li>
+          <li>• Alle Berechnungen basieren auf den tatsächlichen Arbeitstagen (Mo–Fr ohne Feiertage)</li>
+          <li>• Die Feiertage des eingestellten Bundeslands werden automatisch berücksichtigt</li>
+          <li>• Urlaub, bezahlte Freistellung und Sonstiges senken das Soll; Krank und Fortbildung werden dem Ist gutgeschrieben; Überstundenausgleich lässt das Soll stehen und baut das Überstundenkonto ab</li>
           <li>• Historische Stundenänderungen werden korrekt berücksichtigt</li>
           <li>• <strong>§16 ArbZG:</strong> Exportierte Berichte und Zeitaufzeichnungen sind mindestens <strong>2 Jahre aufzubewahren</strong></li>
           <li>• Gesetzestext: <a href="https://www.gesetze-im-internet.de/arbzg/" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline hover:text-blue-800">Arbeitszeitgesetz (ArbZG) auf gesetze-im-internet.de</a></li>

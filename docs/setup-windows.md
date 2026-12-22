@@ -527,7 +527,7 @@ Backup-Verzeichnis zusätzlich auf NAS / USB-Festplatte / verschlüsselten Cloud
 
 ### Updates einspielen
 
-**Empfohlen — Update-Wizard im Browser:** Als Admin einloggen → **Einstellungen → Updates** → „Nach Updates suchen" → „Update installieren". Der Dienst startet automatisch neu; danach im Browser einen **Hard-Refresh** (`Strg + F5`) ausführen.
+**Empfohlen — Update-Assistent:** GUI-Installer `praxiszeit-<neu>-setup-windows-x64.exe` starten (Modus „Update") oder das neue ZIP in einen eigenen Ordner entpacken und dort `update-wizard.bat` als Administrator ausführen. Details: [UPDATE.md](UPDATE.md). Danach im Browser einen **Hard-Refresh** (`Strg + F5`) ausführen.
 
 **Manuelles Update mit neuem ZIP:**
 
@@ -558,7 +558,7 @@ net start PraxisZeit
 
 Anschließend im Browser einen **Hard-Refresh** (`Strg + F5`) erzwingen, sonst lädt das alte Frontend-Bundle aus dem Service-Worker-Cache.
 
-> **Wann das manuelle Update?** Wenn der eingebaute Wizard fehlschlägt (z. B. ohne Internet-Anbindung), beim Sprung über mehrere Versionen, oder wenn man bewusst auf eine bestimmte Version festlegen will.
+> **Wann das manuelle Update?** Nur wenn der Update-Assistent fehlschlägt.
 
 ---
 

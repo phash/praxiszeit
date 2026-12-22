@@ -118,14 +118,16 @@ export const soRechnet: Handbook = {
           rows: [
             ['Vollzeit, gleichmäßig', '40 h ÷ 5 Tage', '8,00 h'],
             ['Teilzeit, gleichmäßig', '25 h ÷ 5 Tage', '5,00 h'],
-            ['Teilzeit an 3 Tagen', '24 h ÷ 3 Tage', '8,00 h'],
+            ['Älterer Vertrag: gleichmäßig an 3 Tagen', '24 h ÷ 3 Tage', '8,00 h'],
             ['Individueller Tagesplan', 'Mo, Di, Mi je 8 h; Do, Fr 0 h', 'Mo bis Mi 8,00 h · Do und Fr 0,00 h'],
             ['Arbeitszeit-Blöcke', '08:00–12:00 und 15:00–18:00, Pause 30 min (7:00 h − 30 min)', '6,50 h'],
             ['Arbeitszeit-Block', '08:00–12:05, keine Pause (4:05 h)', '4,08 h'],
           ],
         },
         { kind: 'prose', text:
-            'Am Wochenende ist das Tagessoll immer 0. Geteilt wird durch die Zahl der Arbeitstage Ihres Vertrags, nicht fest durch 5: 24 Stunden an 3 Tagen ergeben 8 Stunden pro Tag, nicht 4,8. Bei Arbeitszeit-Blöcken ergibt sich das Tagessoll aus der Summe der Blöcke minus der Pause innerhalb der Blöcke.' },
+            'Am Wochenende ist das Tagessoll immer 0. „Gleichmäßig“ teilt die Wochenstunden durch die Arbeitstage und gilt an jedem Werktag von Montag bis Freitag. Deshalb geht es nicht bei weniger als 5 Arbeitstagen pro Woche; ausgenommen sind Verträge ohne Stundenzählung, mit 0 Wochenstunden oder mit festem Monats-Soll. Bei weniger Arbeitstagen hinterlegt die Praxisleitung die Stunden nach Tagen oder nach Arbeitsblöcken, dann haben freie Wochentage kein Soll. Bei Arbeitszeit-Blöcken ergibt sich das Tagessoll aus der Summe der Blöcke minus der Pause innerhalb der Blöcke.' },
+        { kind: 'tip', tone: 'warn', text:
+            '**Ältere Verträge mit „Gleichmäßig“ und weniger als 5 Arbeitstagen** rechnen unverändert weiter: 24 Stunden an 3 Tagen ergeben 8 Stunden Soll an jedem Werktag, also 40 statt 24 Stunden in der Woche. Das Soll ist zu hoch, und eine Urlaubswoche kostet 5 statt 3 Tage. PraxisZeit kennzeichnet solche Verträge in der Benutzerverwaltung; die Praxisleitung stellt sie auf „Nach Tagen“ oder „Nach Arbeitsblöcken“ um.' },
         { kind: 'tip', tone: 'info', text:
             'Jeder Tag rechnet mit dem Vertrag, der an diesem Tag galt. Gilt eine Änderung erst ab einem späteren Datum, bleiben frühere Tage unverändert. Tragen Sie sie rückwirkend ein, rechnet PraxisZeit gebuchte Abwesenheiten und Kappungen ab dem Wirkungsdatum neu; Tage davor bleiben unverändert.' },
         { kind: 'prose', text:
@@ -264,7 +266,7 @@ export const soRechnet: Handbook = {
           ],
         },
         { kind: 'prose', text:
-            'Gebucht werden bei jeder Art außer Überstundenausgleich die Stunden des Tagessolls, bei einem halben Tag die Hälfte. Krank und Fortbildung zählen nur dort als Ist, wo auch ein Soll steht: An Wochenenden, Feiertagen und freien Sondertagen gibt es keine Gutschrift, an einem halben Feiertag die Hälfte und an einem verkürzten Tag höchstens das verkürzte Soll (siehe [Sondertage](#sondertage)). Unter den Abwesenheitsarten senkt nur der Überstundenausgleich das Überstundenkonto; im Modus mit festem Monats-Soll (siehe [Minijob](#minijob)) gelten eigene Regeln.' },
+            'Gebucht werden bei jeder Art außer Überstundenausgleich die Stunden des Tagessolls, bei einem halben Tag die Hälfte. Beim Überstundenausgleich ändern die eingetragenen Stunden das Konto nicht, es sinkt um das Tagessoll. Krank und Fortbildung zählen nur dort als Ist, wo auch ein Soll steht: An Wochenenden, Feiertagen und freien Sondertagen gibt es keine Gutschrift, an einem halben Feiertag die Hälfte und an einem verkürzten Tag höchstens das verkürzte Soll (siehe [Sondertage](#sondertage)). Unter den Abwesenheitsarten senkt nur der Überstundenausgleich das Überstundenkonto; im Modus mit festem Monats-Soll (siehe [Minijob](#minijob)) gelten eigene Regeln.' },
         { kind: 'prose', text:
             'Eigene Abwesenheitsgründe, die die Praxisleitung anlegt, rechnen immer wie die Art, auf der sie beruhen. „Kind krank“ rechnet wie Sonstiges (unbezahlt entschuldigt). Ist ein Grund als Kind-krank-Grund gekennzeichnet, zählt PraxisZeit seine Tage im Kalenderjahr wie Urlaubstage (ein halber Tag 0,5) und warnt, ohne zu sperren, sobald der Jahresanspruch überschritten ist (Standard 15 Tage, je Person änderbar).' },
         { kind: 'prose', text:
@@ -290,7 +292,7 @@ export const soRechnet: Handbook = {
             ['Beispiel: Eintritt am 15.04., Anspruch 30 Tage', '30 × (8 + 16/30) ÷ 12, also 8 volle Monate plus 16 von 30 Tagen im April', '21,3 Tage'],
             ['Beispiel: Anspruch ab 01.11. von 24 auf 30 Tage erhöht', '24 × 10 ÷ 12 + 30 × 2 ÷ 12, je Abschnitt anteilig nach Monaten', '25 Tage'],
             ['Frist für den Resturlaub aus 2026 (Standard)', '31. März des Folgejahres', '31.03.2027'],
-            ['Teilzeit Mo–Mi, eine ganze Urlaubswoche (Mo–Fr)', 'nur Tage mit Soll zählen', '3 Tage'],
+            ['Teilzeit Mo–Mi mit Stunden nach Tagen, eine ganze Urlaubswoche (Mo–Fr)', 'nur Tage mit Soll zählen', '3 Tage'],
           ],
         },
         { kind: 'prose', text:

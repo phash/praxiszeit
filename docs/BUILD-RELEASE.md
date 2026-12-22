@@ -76,7 +76,7 @@ dotnet publish src/PraxisZeit.Setup \
 - `src/PraxisZeit.Setup.Core/` — Plattform-Services (Orchestrator, Pip, Alembic, Config, Backup, DB)
 - `tests/PraxisZeit.Setup.Core.Tests/` — Core-Unit-Tests
 **Tracking-Issues:** [#79](https://github.com/phash/praxiszeit/issues/79) (Wizard-Pages) · [#80](https://github.com/phash/praxiszeit/issues/80) (Core Services) · [#81](https://github.com/phash/praxiszeit/issues/81) (Build Pipeline) · [#88](https://github.com/phash/praxiszeit/issues/88) (Meta)
-**Config-Datei `C:\praxiszeit\config\praxiszeit.conf` NIEMALS mit Notepad editieren** — schreibt UTF-8 BOM, Python liest die erste Zeile als `﻿KEY=...` und bricht ab (F-053). VS Code oder `notepad++` mit UTF-8-ohne-BOM verwenden.
+**Config-Datei `C:\PraxisZeit\config\praxiszeit.conf` als UTF-8 ohne BOM speichern** (VS Code, Notepad++). Eine von Notepad gesetzte BOM entfernt `praxiszeit-server.py::load_config` beim Lesen und meldet eine Warnung; andere Kodierungen und TOML-Fehler verhindern den Start (Meldung in `logs\praxiszeit.log`).
 
 ## pzweb-Integration (ab 1.5.0)
 

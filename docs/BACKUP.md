@@ -216,7 +216,8 @@ dann prüft die Wiederherstellung auch die Signatur der alten Sicherungen.
 > muss dafür **nicht** gestoppt werden (Online-Dump, Plain-SQL `pg_dump` + gzip).
 > Standard-Aufbewahrung: **31 Tage** (`retention_days` in `praxiszeit.conf` → für
 > §16 auf z. B. `730` (= 2 Jahre) erhöhen, oder zusätzlich Jahresarchive extern
-> ablegen). Zusätzlich lässt sich jede Sicherung auf ein
+> ablegen). Zusätzlich lässt sich jede geplante oder per Kommandozeile
+> erstellte Sicherung (nicht „Jetzt sichern“ in der Oberfläche) auf ein
 > [zweites Ziel](#zweites-sicherungsziel-nativ-mirror_dir) spiegeln.
 >
 > **Docker:** Ab 1.9.0 kann der Admin in **Datensicherung** eine tägliche
@@ -360,8 +361,10 @@ Warnung im Protokoll (`logs/praxiszeit.log`) — die Sicherung gilt trotzdem.
 ### Zweites Sicherungsziel (nativ, `mirror_dir`)
 
 Alle Sicherungen liegen sonst auf derselben Platte wie die Datenbank. Mit
-`mirror_dir` kopiert PraxisZeit jede Sicherung zusätzlich in einen zweiten
-Ordner, etwa auf eine zweite Platte oder ein Netzlaufwerk:
+`mirror_dir` kopiert PraxisZeit jede geplante oder per Kommandozeile
+(`praxiszeit-server.py backup`) erstellte Sicherung zusätzlich in einen zweiten
+Ordner, etwa auf eine zweite Platte oder ein Netzlaufwerk. „Jetzt sichern“ in
+der Oberfläche kopiert nicht mit:
 
 ```toml
 [backup]

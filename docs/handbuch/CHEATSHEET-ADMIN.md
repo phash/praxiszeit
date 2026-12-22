@@ -7,7 +7,7 @@
 
 **Mitarbeiter-Bereich:** Dashboard · Zeiterfassung · Abwesenheiten · Profil
 
-**Administration:** Admin-Dashboard · Benutzerverwaltung · Arbeitszeiten im Team · Änderungsanträge · Berichte · Abwesenheiten · Änderungsprotokoll · Fehler-Monitoring · Anträge · Import · Einstellungen
+**Administration:** Admin-Dashboard · Benutzerverwaltung · Arbeitszeiten im Team · Änderungsanträge · Berichte · Abwesenheiten · Änderungsprotokoll · Fehler-Monitoring · Anträge · Import · Einstellungen · Schichtplanung (wenn eingeschaltet) · Datensicherung
 
 > **Neu hier?** Der **Schnellstart** (Button unten links in der Seitenleiste) führt in wenigen Minuten durch die Ersteinrichtung der Praxis.
 
@@ -20,7 +20,7 @@
 - Benutzername (Login-Name), Passwort (mind. 10 Zeichen)
 - Vorname / Nachname, E-Mail (optional)
 - Wochenstunden, Arbeitstage/Woche, Urlaubstage
-- **Arbeitszeit** (nur bei Stundenzählung): **„Gleichmäßig"** (Wochenstunden + Arbeitstage), **„Nach Tagen"** (Stunden je Wochentag) oder **„Nach Arbeitsblöcken"** (Blöcke je Wochentag, Wochenstunden + Arbeitstage werden abgeleitet – s. u.)
+- **Arbeitszeit** (nur bei Stundenzählung): **„Gleichmäßig"** (Wochenstunden + Arbeitstage), **„Nach Tagen"** (Stunden je Wochentag) oder **„Nach Arbeitsblöcken"** (Blöcke je Wochentag, Wochenstunden + Arbeitstage werden abgeleitet – s. u.). „Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden, festes Monats-Soll)
 - Rolle: Mitarbeiter:in oder Admin (Admin anlegen oder zum Admin machen: mit **Ihrem** Passwort bestätigen)
 - Optional: **Stundenzählung aktiv** (s. u.), **ArbZG-Prüfungen aussetzen (§18)** (separate Checkbox – s. u.), Nachtarbeitnehmer (§6), **Nimmt an Betriebsferien teil** (Standard an), Erster/Letzter Arbeitstag (Soll nur in diesem Zeitraum), Abteilung/Bereich, **Kalenderfarbe**, Anfangssaldo Überstunden
 
@@ -53,7 +53,7 @@ Je MA und Wochentag (Mo–Fr) bis zu **3 Blöcke** „von–bis" + **„Pause in
 - **Kein Block → keine Kappung:** Wochenende, Feiertage, „freie" Sondertage („halber Feiertag" und verkürzter Tag behalten die Blöcke); MA ohne Stundenzählung; **anerkannte** Einträge. §18-MA werden trotzdem gekappt. Greift an allen Schreibwegen (Stempeln, manuell, Admin-Korrektur, Antrag, XLS-Import). Feiertag/Bundesland/Sondertag **nachträglich** geändert → bestehende Einträge dieser Tage werden nur genannt, nicht neu berechnet: öffnen + unverändert speichern (fehlt dann die gesetzliche Pause, z. B. bei über die Blocklücke durchgestempeltem Dienst: Pause ergänzen).
 - **Auto-Close** (vergessenes Ausstempeln, 23:59) prüft §3/§4 (Vermerk in der Notiz, Hinweis an MA, Dashboard-Karte „Automatisch geschlossene Einträge – Ende fehlt") und rechnet nur bis zum letzten Block + Puffer an („automatisch geschlossen"), an einem Werktag ohne Block 0 h; bis 23:59 nur, wo nichts gekappt wird (keine Blöcke hinterlegt, Wochenende/Feiertag, ohne Stundenzählung); tatsächliches Ende nachtragen (MA per Änderungsantrag) – auch ein echtes Ende 23:59 ist eintragbar (wird gekappt wie jedes Ende, bis 23:59 angerechnet erst nach „Anerkennen").
 - **Pausen:** Lücke ab 15 Min. (nach Abzug des Puffers) zählt für §4 als Pause; Pause eingetragen **und** über die Lücke durchgestempelt → beides abgezogen (Hinweis „Pause in der Lücke wird zusätzlich abgezogen: …").
-- **Sichtbar:** Zusatzzeile am Eintrag („… 2:30 h zwischen den Blöcken nicht angerechnet"), Journal-Summe „Anwesenheit nicht angerechnet", Export-Spalte „Nicht angerechnet (Min)" (letzte Spalte).
+- **Sichtbar:** Zusatzzeile am Eintrag („… 2:30 h zwischen den Blöcken nicht angerechnet"), Journal-Summe „Anwesenheit nicht angerechnet", Export-Spalte „Nicht angerechnet (Min)".
 - **Anerkennen** (Admin-Dashboard-Detail, Monatsjournal): ganze gestempelte Zeit zählt, dauerhaft (keine Rücknahme), protokolliert („Anrechnung anerkannt"); offener Eintrag erst nach dem Ausstempeln, automatisch geschlossener erst mit tatsächlichem Ende. MA beantragen das per **„Anrechnung beantragen"**.
 - **Mehrere anerkennen** (Monatsjournal): Häkchen **„Auswählen"** je Eintrag oder **„Alle nicht angerechneten auswählen"** → **„Ausgewählte anerkennen (n)"** → bestätigen; alle oder keiner (Meldung nennt den Tag); offene und automatisch geschlossene Einträge ohne Häkchen.
 - **Vertrag ab erstem Arbeitstag:** Gilt die Arbeitszeit erst ab heute, bietet der Dialog **„Ab {erster Arbeitstag} übernehmen"** an; Einträge, die dadurch Zeit verlieren (z. B. Aushilfe an einem „Tag ohne Block"), beim Speichern gleich mit anerkennen (**„Speichern und N Einträge anerkennen"**, keine Rücknahme).
@@ -63,6 +63,7 @@ Je MA und Wochentag (Mo–Fr) bis zu **3 Blöcke** „von–bis" + **„Pause in
 ### Arbeitszeit ändern (Wochenstunden, Tagesplan, Blöcke)
 **Benutzer öffnen** → Button **„Arbeitszeit anpassen…"** (oder Uhr-Symbol in der Benutzerliste) → Dialog **„Arbeitszeit & Wochenstunden"** → **„Gültig ab"** → Modus **„Gleichmäßig"** / **„Nach Tagen"** / **„Nach Arbeitsblöcken"** (live je Tag „Gesamtzeit · Pause · Tagessoll" + Wochensumme; Blöcke nur bei Stundenzählung) → optional Notiz → Auswirkung prüfen → Speichern
 → Gilt für **alle** MA: Wochenstunden, Tagesstunden, Modus, Arbeitstage und Blöcke sind im Bearbeiten-Formular nur Anzeige (Bereich „Arbeitszeit heute") des heute gültigen Stands, mit Blöcken Modus „Nach Arbeitsblöcken"; beim **Anlegen** normale Felder bzw. Block-Editor
+→ **„Tagessoll prüfen"** in der Benutzerliste: bestehender Vertrag „Gleichmäßig" mit weniger als 5 Arbeitstagen. Er rechnet unverändert weiter; bei der nächsten Änderung „Nach Tagen" oder „Nach Arbeitsblöcken" wählen
 → **Auswirkung** vor dem Speichern: Tagessoll je Wochentag alt → neu, Einträge je Monat alt → neu, übersprungene (mit Grund), Abwesenheiten, Δ Soll / Δ angerechnet / Überstundenkonto / Urlaubsverbrauch; Haken „Ich habe die Auswirkungen geprüft und möchte speichern" Pflicht, sobald Einträge, Abwesenheiten, Überstundenkonto oder Urlaubsverbrauch betroffen sind (rückwirkend immer)
 → **Rückwirkend:** Einträge an geänderten Wochentagen werden ab Rohstempel mit dem aktuellen Puffer **neu gekappt** (ohne Rohstempel „nicht erweiterbar"), danach Abwesenheits-Stunden aufs neue Tagessoll – auch bei Zukunftsdatum (Urlaubs**tage** bleiben); offene Einträge vergangener Tage werden vorher geschlossen; abgeschlossenes Jahr wird nur gemeldet
 → **Verkürzung** (Eintrag verliert Zeit **oder** Überstundenkonto sinkt – auch durch höheres Soll – **oder** Misch-Tag-Gutschrift sinkt stärker als das Tagessoll – der Kasten nennt den Tag; wird der Eintrag dieses Misch-Tags in „Einträge, die Zeit verlieren“ anerkannt, entfällt das): Standard **„Ab heute (…) wirksam – vergangene Einträge bleiben unverändert"** (verliert kein Eintrag: „… – vergangene Tage bleiben unverändert"; verliert schon der heutige Tag: „Ab TT.MM.JJJJ wirksam – …" = ab morgen); **rückwirkend** nur mit Grund („Arbeitszeit war falsch hinterlegt (Fehlerkorrektur)" / „Mit der beschäftigten Person vereinbart" / „Sonstiges"), Begründung (10–400 Zeichen) + Haken; Protokoll-Kürzel „[Erfassungsfehler korrigiert]" / „[Einvernehmlich vereinbart]" / „[Sonstiges]". Grund, Begründung und Notiz teilen sich das Notizfeld („Notiz und Begründung zusammen höchstens 500 Zeichen."). Falsche **Stempel** am Zeiteintrag korrigieren, nicht über die Arbeitszeit. Reicht sie in ein **abgeschlossenes Jahr**: nur Hinweis, speichern mit Grund, danach Jahresabschluss erneut ausführen (seit 1.21.1)
@@ -93,9 +94,9 @@ Benutzerliste → Aktionsspalte → **„Deaktivieren"** (Person mit X); das **l
 |--------|-----------|
 | **Soll/Ist** | Stunden des gewählten Monats |
 | **Saldo** | Differenz in H:MM |
-| **Übersto. Kum.** | Kumulierter Jahressaldo |
-| **Urlaub** | Verbleibende Tage (Ampel) |
-| **Krank** | Kranktage im Monat |
+| **Überstd. kum.** | Stand des Überstundenkontos (alle Monate, einschließlich Übertrag) |
+| **Urlaub (Tage)** | Genommene Urlaubstage; der Resturlaub mit Ampel steht in der Jahresübersicht darunter |
+| **Krank (Tage)** | Kranktage im Monat – nur mit Haken „Krankheitstage anzeigen" (Art. 9 DSGVO, wird protokolliert) |
 
 Klick auf Pfeil → Detailansicht des Mitarbeiters
 
@@ -125,8 +126,8 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 **Anträge** (Admin-Navigation, Seite: „Abwesenheitsanträge")
 
 **Toggle oben:** Genehmigungspflicht ein-/ausschalten
-- **Aus** (Standard): Mitarbeiter buchen Urlaub direkt
-- **Ein**: Urlaub landet als „Offen" zur Genehmigung
+- **Aus** (Standard): Mitarbeiter buchen Abwesenheiten direkt
+- **Ein**: Urlaub, Fortbildung, Überstundenausgleich und Sonstiges landen als „Offen" zur Genehmigung; Krank und eigene Gründe werden direkt gebucht, ebenso alles, was Admins eintragen
 
 **Arbeitstage** auf der Karte = was die Genehmigung kostet: nur Arbeitstage laut Tagesplan zum jeweiligen Datum (4-Tage-Woche, Mi frei: Mo–Fr = 4), ohne Wochenende/Feiertag/„frei"-Sondertag; Halbtag, „halber Feiertag" und verkürzter Tag je 0,5
 **Genehmigen:** Grüner Button → Abwesenheiten werden automatisch eingetragen (nur an Arbeitstagen; Zeiteinträge an freien Tagen bleiben stehen). Karte zeigt **0** → Genehmigung nicht möglich (z. B. „0 Stunden geplant"), Antrag bleibt offen
@@ -147,8 +148,8 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 
 ## Betriebsferien
 
-**Abwesenheiten → Tab Betriebsferien → Neue Betriebsferien**
-- Bezeichnung + Von–Bis + **Verrechnung** → Speichern
+**Abwesenheiten → Tab Betriebsferien → „Betriebsferien erstellen"**
+- Bezeichnung + Von–Bis + **Verrechnung** → **„Betriebsferien erstellen & Urlaub eintragen"**
 - → Alle MA **mit „Nimmt an Betriebsferien teil"** (Standard) erhalten automatisch Einträge an ihren **Arbeitstagen** – rollenunabhängig (auch Admins, die MA sind)
 - **Nicht gebucht:** Wochenende, Feiertage, freie Wochentage (Teilzeit), Zeiträume mit 0 Wochenstunden (z. B. Elternzeit; ältere Einträge dort entfernt erneutes Speichern der Betriebsferien), „Frei"-Sondertage (24./31.12.), außerhalb des Beschäftigungszeitraums (Eintritt/Austritt), Tage mit vorhandener Abwesenheit – fällt sie später weg, wird der Schließtag nachgebucht (außer bei Arbeitszeit am Tag)
 - **Verrechnung:** *Als Urlaub werten* (**Standard**, zieht 1 Urlaubstag je Tag, an einem Halbtags-Sondertag 24./31.12. nur 0,5, #394) **oder** *Bezahlte Freistellung* (kein Urlaubsabzug, saldoneutral)
@@ -262,7 +263,7 @@ Begründung: **mindestens 10 Zeichen** (überall).
 
 ## Abwesenheits-Änderungsanträge
 
-- MA können Urlaub/Fortbildung per Änderungsantrag beantragen
+- MA wählen im Journal in der Zeile eines vergangenen Tages über **+** die Art: Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund → Änderungsantrag. **Urlaub** für vergangene Tage trägt die Verwaltung ein
 - Krankmeldung per Antrag **möglich** (nur vergangene Tage) — Genehmigung **ersetzt die Zeiteinträge des Tages**
 - Genehmigung → Abwesenheit wird automatisch erstellt
 - DSGVO: Kranktage im Kalender für Nicht-Admins als „abwesend" maskiert
@@ -365,7 +366,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 - **„Protokollauszug anhängen (bereinigt)"** (voreingestellt): letzte Fehler-Monitoring-Einträge, nativ zusätzlich Server-Protokoll. Unkenntlich gemacht: Namen in Protokollzeilen, Notizen und Begründungen aus Zeiteinträgen, E-Mail- und IP-Adressen, Kennwörter und Schlüssel.
 - **„Vorschau"** = genau das, was gesendet wird. Ohne Internet oder bei „Senden fehlgeschlagen – als Datei speichern?" → **„Als Datei speichern"**, Datei an den Support.
 - Windows-Einrichtungs-Assistent: bei Fehlschlag **„An Entwickler schicken"** (nur mit eingebautem Meldeschlüssel) / **„Als Datei speichern"** auf der letzten Seite; ohne Schlüssel Hinweis auf projekt@phash.de.
-- **Firewall ausgehend:** `report.mr-development.de:443`, ersatzweise und für Updates `praxiszeit.mr-development.de:443`. Meldeschlüssel: `[feedback] report_key` (nativ) bzw. `FEEDBACK_REPORT_KEY` (Docker); leer = bisheriger Meldeweg.
+- **Firewall ausgehend:** `report.mr-development.de:443`, ersatzweise `praxiszeit.mr-development.de:443`; für Updates `updates.mr-development.de:443`. Meldeschlüssel: `[feedback] report_key` (nativ) bzw. `FEEDBACK_REPORT_KEY` (Docker); leer = bisheriger Meldeweg.
 
 ---
 

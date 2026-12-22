@@ -34,7 +34,7 @@
 1. **Benutzername** + **Passwort** (Startpasswort, Mitarbeiter ändert es selbst)
 2. **Vor- / Nachname**, optional E-Mail
 3. **Wochenstunden** (z. B. 40 für Vollzeit, 20 für Teilzeit)
-4. **Arbeitstage** bzw. – bei ungleichmäßiger Verteilung – **Tagesplan** (Stunden je Wochentag) oder **Arbeitszeit-Blöcke** (Modus „Nach Arbeitsblöcken")
+4. **Arbeitstage** bzw. – bei ungleichmäßiger Verteilung – **Tagesplan** (Stunden je Wochentag) oder **Arbeitszeit-Blöcke** (Modus „Nach Arbeitsblöcken"); „Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche
 5. **Urlaubsanspruch** (Tage/Jahr)
 6. **Speichern**
 
@@ -59,16 +59,16 @@
 | Aufgabe | Wo |
 |---------|-----|
 | **Korrekturanträge** prüfen/freigeben | Admin → Änderungsanträge |
-| **Urlaubsanträge** genehmigen | Admin → Urlaubsanträge (bei aktiver Genehmigungspflicht) |
+| **Urlaubsanträge** genehmigen | Admin → Anträge (bei aktiver Genehmigungspflicht) |
 | **Berichte & Excel-Export** | Admin → Berichte (Monat/Jahr, ArbZG-Reports) |
-| **Betriebsferien** | Einstellungen → Betriebsferien (gilt für teilnehmende MA) |
+| **Betriebsferien** | Admin → Abwesenheiten → Tab Betriebsferien (gilt für teilnehmende MA) |
 
 ---
 
 ## 5. Pflichten nicht vergessen (§16 ArbZG)
 
 - **Zeitaufzeichnungen 2 Jahre aufbewahren** – sorgen Sie für **Backups** (Docker: DB-Dump; nativ: tägliches Backup läuft automatisch).
-- Über **10 h** Nettoarbeitszeit ist gesperrt, ab **8 h** kommt eine Warnung; Pflichtpausen ab 6 h / 9 h.
+- Über **10 h** Nettoarbeitszeit ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über **8 h** kommt eine Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.).
 
 ---
 

@@ -1459,7 +1459,7 @@ group_dsgvo_art17() {
 
 # Problem melden (mrd-report-1, #557): die zitierten Beschriftungen stehen im
 # Code, beide Handbücher und beide Kurzanleitungen nennen „Problem melden",
-# die Installationsanleitungen den ausgehenden Port des Meldewegs.
+# die Installationsanleitungen die ausgehenden Ziele (Meldeweg, Ersatzhost, Updates).
 group_report() {
   need_code "An Entwickler schicken"
   need_code "Als Datei speichern"
@@ -1472,6 +1472,8 @@ group_report() {
   done
   for f in docs/INSTALLATION.md docs/INSTALL-NATIVE.md docs/INSTALL-DOCKER.md; do
     need "$f" "report.mr-development.de:443"
+    need "$f" "praxiszeit.mr-development.de:443"
+    need "$f" "updates.mr-development.de:443"
   done
   need docs/NATIVE-BETRIEB.md "report_key"
   need docs/INSTALL-DOCKER.md "FEEDBACK_REPORT_KEY"
