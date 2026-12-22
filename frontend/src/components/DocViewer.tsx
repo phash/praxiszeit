@@ -63,7 +63,7 @@ export function CheatsheetMitarbeiter() {
               <li>Speichern</li>
             </ol>
             <p className="text-sm text-gray-500 mt-1">Mobil: <strong>+</strong>-Button oben rechts auf der Seite</p>
-            <p className="text-sm text-gray-500 mt-1"><strong>Vergangener Tag</strong> (z. B. Stempeln vergessen): Button <strong>Antrag</strong> (links neben <strong>+ Neuer Eintrag</strong>) oder im Journal <strong>+</strong> in der Zeile des Tages → Änderungsantrag mit Begründung.</p>
+            <p className="text-sm text-gray-500 mt-1"><strong>Vergangener Tag</strong> (z. B. Stempeln vergessen): Button <strong>Antrag</strong> (links neben <strong>+ Neuer Eintrag</strong>) oder im Journal <strong>+</strong> in der Zeile des Tages → Art wählen (Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder eigener Grund; nicht Urlaub) → Änderungsantrag mit Begründung.</p>
             <p className="text-sm text-gray-500 mt-1"><strong>Monatsübersicht herunterladen:</strong> Tab <strong>Journal</strong> → neben „Herunterladen:“ <strong>PDF</strong>, <strong>Excel</strong> oder <strong>ODS</strong> (voller Monat, wie der Export der Praxisleitung).</p>
           </div>
           <div>
@@ -139,10 +139,10 @@ export function CheatsheetMitarbeiter() {
             <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">+ Abwesenheit eintragen</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Formular öffnen, Typ wählen</td></tr>
             <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 text-gray-600">Einzeltag</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Nur Startdatum</td></tr>
             <tr><td className="px-3 py-2 border border-gray-200 text-gray-600">Zeitraum</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Checkbox „Zeitraum" + Enddatum</td></tr>
-            <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 text-gray-600">Eintrag löschen</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Kalender-Eintrag anklicken → Löschen</td></tr>
+            <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 text-gray-600">Eintrag löschen</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Liste „Meine Abwesenheiten" unter dem Kalender → Löschen</td></tr>
           </tbody>
         </table>
-        <p className="text-sm text-gray-500">Bei Urlaubsgenehmigungspflicht: Tab <strong>„Meine Anträge"</strong> zeigt Status</p>
+        <p className="text-sm text-gray-500">Bei Genehmigungspflicht werden Urlaub, Fortbildung, Überstundenausgleich und Sonstiges zu Anträgen; Tab <strong>„Meine Anträge"</strong> zeigt den Status</p>
       </section>
 
       {/* Dashboard */}
@@ -156,9 +156,9 @@ export function CheatsheetMitarbeiter() {
             </tr>
           </thead>
           <tbody>
-            <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">Tagessaldo</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Heute: Ist aller Einträge des Tages (z. B. Vormittag + Nachmittag) vs. Tagessoll (grün = eingestempelt)</td></tr>
+            <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">Stempelkarte</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Smartphone: „x von y h heute" – alle Einträge des Tages (z. B. Vormittag + Nachmittag) gegen das Tagessoll. Computer und große Uhr: Zeit seit dem Einstempeln</td></tr>
             <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">Monatssaldo</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Über-/Unterstunden diesen Monat (H:MM)</td></tr>
-            <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">Überstunden</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Kumulierter Jahressaldo</td></tr>
+            <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">Überstunden</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Stand des Überstundenkontos (alle Monate, einschließlich Übertrag)</td></tr>
             <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">Urlaub</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Verbleibende Urlaubstage</td></tr>
           </tbody>
         </table>
@@ -191,7 +191,7 @@ export function CheatsheetAdmin() {
       <section>
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-3">🔐 Login & Navigation</h3>
         <p className="text-sm text-gray-600">Mitarbeiter-Bereich: Dashboard · Zeiterfassung · Abwesenheiten · Profil</p>
-        <p className="text-sm text-gray-600 mt-1">Administration: Admin-Dashboard · Benutzerverwaltung · Arbeitszeiten im Team · Änderungsanträge · Berichte · Abwesenheiten · Änderungsprotokoll · Fehler-Monitoring · Urlaubsanträge · Import · Einstellungen</p>
+        <p className="text-sm text-gray-600 mt-1">Administration: Admin-Dashboard · Benutzerverwaltung · Arbeitszeiten im Team · Änderungsanträge · Berichte · Abwesenheiten · Änderungsprotokoll · Fehler-Monitoring · Anträge · Import · Einstellungen · Schichtplanung (wenn eingeschaltet) · Datensicherung</p>
       </section>
 
       {/* Benutzerverwaltung */}
@@ -218,7 +218,7 @@ export function CheatsheetAdmin() {
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700 mb-1">Arbeitszeit ändern</p>
-            <p className="text-sm text-gray-600">Benutzer bearbeiten → Button „Arbeitszeit anpassen…" (oder Uhr-Symbol in der Liste) → Dialog „Arbeitszeit &amp; Wochenstunden": „Gültig ab" + „Gleichmäßig", „Nach Tagen" oder „Nach Arbeitsblöcken" (bis zu 3 Blöcke je Wochentag + Pause innerhalb der Blöcke; Tagessoll = Σ Blöcke − Pause; nur bei Stundenzählung) + optional Notiz. Im Formular nur Anzeige (Bereich „Arbeitszeit heute"), beim Anlegen normale Felder bzw. Block-Editor. Verlauf „Ab … bis …".</p>
+            <p className="text-sm text-gray-600">Benutzer bearbeiten → Button „Arbeitszeit anpassen…" (oder Uhr-Symbol in der Liste) → Dialog „Arbeitszeit &amp; Wochenstunden": „Gültig ab" + „Gleichmäßig", „Nach Tagen" oder „Nach Arbeitsblöcken" (bis zu 3 Blöcke je Wochentag + Pause innerhalb der Blöcke; Tagessoll = Σ Blöcke − Pause; nur bei Stundenzählung) + optional Notiz. Im Formular nur Anzeige (Bereich „Arbeitszeit heute"), beim Anlegen normale Felder bzw. Block-Editor. Verlauf „Ab … bis …". „Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden, festes Monats-Soll); bestehende Verträge rechnen unverändert und tragen in der Benutzerliste „Tagessoll prüfen".</p>
             <p className="text-sm text-gray-600">Vorab die Auswirkung prüfen (Einträge je Monat alt → neu, Abwesenheiten, Δ Soll / Δ angerechnet / Überstundenkonto / Urlaubsverbrauch; Haken Pflicht, sobald etwas betroffen ist). Rückwirkend werden Einträge an geänderten Wochentagen ab Rohstempel mit dem aktuellen Puffer neu gekappt, danach Abwesenheits-Stunden aufs neue Tagessoll (Urlaubstage bleiben); offene Einträge vergangener Tage werden vorher geschlossen.</p>
             <p className="text-sm text-gray-600">Abschnitt „Urlaub und Abrechnung": „Urlaubsanspruch pro Jahr ab diesem Datum", Stundenzählung, Minijob-Einstellungen (nur zum Monatsersten). Vorschlag über „Vorschlag übernehmen (N)".</p>
             <p className="text-sm text-amber-700">⚠️ Verkürzung (Eintrag verliert Zeit, Konto sinkt – auch durch höheres Soll – oder Misch-Tag-Gutschrift sinkt stärker als das Tagessoll): Standard „Ab heute"; rückwirkend nur mit Grund, Begründung und Haken (Grund, Begründung und Notiz zusammen höchstens 500 Zeichen); reicht sie in ein abgeschlossenes Jahr, danach den Jahresabschluss erneut ausführen. Falsche Stempel am Zeiteintrag korrigieren, nicht über die Arbeitszeit.</p>
@@ -272,7 +272,7 @@ export function CheatsheetAdmin() {
       {/* Betriebsferien */}
       <section>
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-3">📅 Betriebsferien</h3>
-        <p className="text-sm text-gray-600">Abwesenheiten → Neue Betriebsferien → Bezeichnung + Von–Bis → Speichern</p>
+        <p className="text-sm text-gray-600">Abwesenheiten → Tab Betriebsferien → „Betriebsferien erstellen" → Bezeichnung + Von–Bis → „Betriebsferien erstellen &amp; Urlaub eintragen"</p>
         <p className="text-sm text-gray-500 mt-1">Alle MA mit „Nimmt an Betriebsferien teil" (Standard) erhalten automatisch Einträge – rollenunabhängig. Die <strong>Verrechnung</strong> wählen Sie beim Anlegen: „Als Urlaub werten" (Standard – 1 Urlaubstag je Schließ-Arbeitstag) oder „Bezahlte Freistellung" (saldoneutral, kostet keinen Urlaub). Nachträglich Berechtigte: Option setzen – Einträge werden automatisch für laufende und künftige Betriebsferien nachgetragen.</p>
         <p className="text-sm text-gray-500 mt-1">Sind die (urlaubszählenden) Betriebsferien länger als das Resturlaub-Budget, lässt sich unter <strong>Einstellungen → „Betriebsferien &amp; Urlaub"</strong> die Option „Überzählige Betriebsferien als Überstundenabbau" aktivieren: erst Urlaub, dann Überstunden (Konto darf ins Minus) – statt Minus-Urlaub. Global, Standard aus.</p>
       </section>
@@ -346,7 +346,7 @@ export function SchnellstartAdmin() {
 
       <section>
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-2">4. Pflichten (§16 ArbZG)</h3>
-        <p className="text-sm text-gray-600">Zeitaufzeichnungen <strong>2 Jahre aufbewahren</strong> → Backups sichern. Über 10 h netto gesperrt, ab 8 h Warnung; Pflichtpausen ab 6 h / 9 h.</p>
+        <p className="text-sm text-gray-600">Zeitaufzeichnungen <strong>2 Jahre aufbewahren</strong> → Backups sichern. Über 10 h netto ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über 8 h Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.).</p>
       </section>
     </div>
   );

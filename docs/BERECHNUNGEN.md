@@ -101,8 +101,12 @@ Tagessoll = weekly_hours / work_days_per_week
 | 20 | 2 | **10,00 h** |
 | 24 | 3 | **8,00 h** |
 
-> ⚠️ Der Divisor ist `work_days_per_week`, **nicht** fix 5. Ein 3-Tage-MA mit 24 h hat
-> 8 h/Tag, nicht 4,8 h.
+> ⚠️ Der Divisor ist `work_days_per_week`, **nicht** fix 5 — das Ergebnis gilt aber an **jedem**
+> Werktag Mo–Fr. Welche Tage frei sind, weiß dieser Modus nicht: 24 h auf 3 Tage ergeben 8 h an
+> allen fünf Werktagen, also **40 h Wochen-Soll statt 24 h**. Neu speichern lässt sich
+> „Gleichmäßig" deshalb nicht bei weniger als 5 Arbeitstagen (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden,
+> festes Monats-Soll); bei weniger Tagen „Nach Tagen" (§3.2) oder „Nach Arbeitsblöcken" (§3.3).
+> Bestandsverträge rechnen unverändert und werden der Verwaltung gekennzeichnet (TZ-B in §14).
 
 ### 3.2 Individueller Tagesplan (`use_daily_schedule = true`)
 
@@ -513,7 +517,7 @@ Wie jeder Abwesenheitstyp Soll, Ist und Urlaubskonto beeinflusst:
 | **TRAINING** (Fortbildung) | ❌ nein | ✅ ja | Tagessoll des Tages | ❌ nein | saldo-neutral (zählt als gearbeitet) |
 | **PAID_LEAVE** (bezahlte Freistellung) | ✅ ja | ❌ nein | Tagessoll des Tages | ❌ **nein** | saldo-neutral wie OTHER, aber **kein** Urlaubsverbrauch |
 | **OTHER** (sonstige, inkl. unbezahlt entschuldigt) | ✅ ja | ❌ nein | Tagessoll des Tages | ❌ nein | saldo-neutral, aber **unbezahlt** (Lohn gekürzt) |
-| **OVERTIME** (Überstundenausgleich) | ❌ **nein** | ❌ nein (Ist = 0) | **explizite** Stunden | ❌ nein | **Soll bleibt, Ist = 0 h → Überstundenkonto sinkt** um die geplanten Stunden |
+| **OVERTIME** (Überstundenausgleich) | ❌ **nein** | ❌ nein (Ist = 0) | **explizite** Stunden (ohne Wirkung aufs Konto) | ❌ nein | **Soll bleibt, Ist = 0 h → Überstundenkonto sinkt** um das Tagessoll |
 
 > **SICK/TRAINING — „zählt als Ist" gilt nur, soweit an diesem Tag auch ein Soll steht:**
 > die Gutschrift wird mit dem Tagesgewicht multipliziert (Wochenende/Feiertag 0,
@@ -525,7 +529,8 @@ Wie jeder Abwesenheitstyp Soll, Ist und Urlaubskonto beeinflusst:
 > **nicht** reduziert.
 >
 > **Buchung der `hours`:** Bei Voll-Tag-Typen wird `hours` = **Tagessoll des konkreten Tages**
-> gebucht (nicht der 8-h-Client-Default). Nur OVERTIME behält die explizit eingegebenen Stunden.
+> gebucht (nicht der 8-h-Client-Default). Nur OVERTIME behält die explizit eingegebenen Stunden
+> (im Tagesplan-Modus auch dort das Tagessoll) — das Konto liest sie nicht, es sinkt um das Tagessoll.
 > Halbtag (`half_day`): `hours` = 0,5 × Tagessoll.
 
 ### 6.1 Eigene Abwesenheitsgründe (`AbsenceReason`, #312) — Calc bleibt eingefroren
@@ -798,8 +803,9 @@ konfigurierte Sondertage (24./31.12., AC-11), an denen die Person laut dem **zum
 aufgelösten** Vertrags-Snapshot (#431) ein Tagessoll > 0 hat. Wochenenden, Feiertage, `free`-
 Sondertage und Null-Soll-Tage zählen nicht — auch nicht ein Zeitraum, in dem die Wochenstunden
 auf 0 gesetzt sind (z. B. Elternzeit). Ausnahme: ohne Stundenzählung (`track_hours=False`,
-#191) zählt jeder dieser Werktage. Ein 3-Tage-Teilzeit-MA, der „eine
-ganze Woche" Urlaub nimmt, verbraucht so nur **3** Urlaubstage. Der Faktor
+#191) zählt jeder dieser Werktage. Ein 3-Tage-Teilzeit-MA mit Tagesplan
+oder Blöcken, der „eine ganze Woche" Urlaub nimmt, verbraucht so nur **3** Urlaubstage (im
+Bestandsmodus „Gleichmäßig" dagegen 5, TZ-B in §14). Der Faktor
 `half_special_day_weight(d)` ist **derselbe zentrale Helper** wie in §8.2/§12.2: ein Antragstag,
 der auf einen als „Halbtag" konfigurierten 24./31.12. fällt, trägt nur **0,5** statt 1,0 zum
 Bedarf bei (Vollzeit-Woche mit 24.12.-Halbtag → `1,0 + 1,0 + 0,5 = 2,5`).
@@ -1357,6 +1363,9 @@ Ist des Tages                  = 0,00 h   (OVERTIME zählt nicht als Ist)
 → Überstundenkonto sinkt       um 8,00 h
 ```
 
+Maßgeblich ist das Tagessoll, nicht das gebuchte `hours`: auch mit 4,00 h gebucht sinkt das Konto
+um 8,00 h.
+
 ### Beispiel 13.4 – Urlaubskonto Vollzeit
 
 ```
@@ -1398,13 +1407,15 @@ remaining   = 26,0 Tage / 104,00 h
 > Lehre: Auch ein 5-Tage-Teilzeitler hat **30 Urlaubstage** Anspruch — Teilzeit über die
 > Stundenzahl/Tag, nicht über weniger Tage.
 
-### TZ-B: 24 h / 3 Tage (Mo–Mi, gleichmäßig)
+### TZ-B: 24 h / 3 Tage (Mo–Mi)
+
+**So wird es hinterlegt: Tagesplan 8/8/8/0/0** (`use_daily_schedule = true`)
 
 | Feld | Wert |
 |---|---|
 | `weekly_hours` | 24 |
 | `work_days_per_week` | 3 |
-| **Tagessoll** | 24 / 3 = **8,00 h** |
+| **Tagessoll** | Mo–Mi **8,00 h**, Do/Fr **0 h** |
 | `vacation_days` (30×3/5) | 18 |
 
 ```
@@ -1420,6 +1431,17 @@ remaining          = 18 − 3 = 15,0 Tage
 
 > Lehre: Der Budget-Check ist **tagebasiert über buchbare Arbeitstage**. Eine Urlaubswoche
 > kostet einen 3-Tage-MA nur 3 Tage, nicht 5.
+
+**Bestandsvertrag: derselbe Vertrag „Gleichmäßig"** (`use_daily_schedule = false`, §3.1)
+
+```
+Tagessoll          = 24 / 3 = 8,00 h an JEDEM Werktag Mo–Fr
+Wochen-Soll        = 5 × 8,00 = 40,00 h      (Vertrag: 24 h → 16 h je Woche zu viel)
+Urlaubswoche Mo–Fr = 5 × 1,0 = 5,0 Tage      (statt 3)
+```
+
+> Neu speichern lässt sich diese Kombination nicht mehr. Bestand rechnet unverändert weiter und
+> wird der Verwaltung gekennzeichnet; die Umstellung läuft über „Arbeitszeit anpassen…".
 
 ### TZ-C: Ungleichmäßiger Tagesplan (`use_daily_schedule = true`)
 
@@ -1516,7 +1538,9 @@ Verlaufszeile dasselbe Altfenster trägt.
 > `Tagessoll = weekly_hours ÷ work_days_per_week` (§3.1). Verlassen Sie sich beim Prüfen
 > einer Änderung deshalb **nicht** auf die Wochenstundenzahl allein, sondern lesen Sie den
 > vollständigen Änderungstext bzw. die Tagessoll-Vorschau im Dialog („Arbeitszeit
-> anpassen…", Zeile „Tagessoll je Wochentag", Mo–Fr alt → neu).
+> anpassen…", Zeile „Tagessoll je Wochentag", Mo–Fr alt → neu). Neu speichern lässt sich
+> „Gleichmäßig" mit weniger als 5 Arbeitstagen nur noch in den Ausnahmen aus §3.1; der Zusatz
+> betrifft damit vor allem den Bestand.
 
 **Rückrechnung bereits gebuchter Abwesenheiten.** `calculation_service.retarget_absence_hours(db, user, start, end)`
 zieht die **gespeicherten `hours`** bereits gebuchter `Absence`-Zeilen im Wirkungsbereich

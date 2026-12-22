@@ -112,8 +112,8 @@ Das initiale Admin-Passwort **nach dem ersten Login** in der Benutzerverwaltung
 | grafana | unter `/grafana/` | Dashboards (Passwort = `GRAFANA_ADMIN_PASSWORD`) |
 
 **Ausgehend** (optional, nur für „Problem melden“ und Updates): HTTPS zu
-`report.mr-development.de:443` (Meldungen), ersatzweise und für Updates
-`praxiszeit.mr-development.de:443`. Ohne diese Freigabe lässt sich eine Meldung
+`report.mr-development.de:443` (Meldungen), ersatzweise
+`praxiszeit.mr-development.de:443`; für Updates `updates.mr-development.de:443`. Ohne diese Freigabe lässt sich eine Meldung
 nur „Als Datei speichern“. Nach einer Änderung an `.env`:
 `docker compose up -d backend`.
 

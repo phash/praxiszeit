@@ -1082,8 +1082,8 @@ const saveYearEndProjection = async () => {
           <HandbookHint hintId="settings-vacation-approval" />
         </div>
         <p className="text-sm text-gray-500 mb-4">
-          Wenn aktiviert, müssen Urlaubsanträge von einem Admin genehmigt werden, bevor sie wirksam
-          werden.
+          Wenn aktiviert, müssen Urlaub, Fortbildung, Überstundenausgleich und Sonstiges von einem Admin
+          genehmigt werden, bevor sie wirksam werden. Krank und eigene Gründe werden direkt gebucht.
         </p>
         <div className="flex items-center justify-between max-w-sm">
           <label htmlFor="approval-toggle" className="text-sm font-medium text-gray-700">
@@ -1612,7 +1612,8 @@ const saveYearEndProjection = async () => {
         )}
         <p className="text-xs text-gray-400 mt-2">
           Gesetzlich fixiert (§ 1 MiLoG). Relevant u. a. für Minijob-Arbeitszeitkonten
-          (§ 2 Abs. 2 MiLoG) — pro Mitarbeiter:in im Benutzerformular aktivierbar.
+          (§ 2 Abs. 2 MiLoG) — je Person aktivierbar: beim Anlegen im Formular, später über
+          „Arbeitszeit anpassen…“ zum Monatsersten.
         </p>
       </div>
 

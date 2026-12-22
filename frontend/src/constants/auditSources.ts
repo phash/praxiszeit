@@ -31,4 +31,12 @@ export const AUDIT_SOURCE_LABELS: Record<string, string> = {
   user_admin: 'Benutzerverwaltung',
   audit_key_change: 'Schlüsselwechsel',
   audit_reanchor: 'Kettenende',
+  // Doku-Prüfung 1.28.1: bisher erschien hier der technische Schlüssel.
+  absence_creation: 'Abwesenheit gebucht',
+  absence_request_approval: 'Abwesenheitsantrag genehmigt',
+  vacation_request_edit: 'Abwesenheitsantrag bearbeitet',
+  vacation_refund: 'Urlaub zurückerstattet',
+  company_closure: 'Betriebsferien',
+  self_service: 'Eigenes Profil',
+  self_data_export: 'Datenauskunft',
 };

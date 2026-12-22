@@ -251,8 +251,9 @@ const HINTS = {
     anchor: 'urlaubsgenehmigung',
     title: 'Urlaub direkt oder per Antrag',
     text:
-      'Aus (Standard) buchen Mitarbeitende Urlaub direkt. ' +
-      'An landen Urlaubsanträge als „Offen“ unter Anträge bei Ihnen.',
+      'Aus (Standard) buchen Mitarbeitende Abwesenheiten direkt. ' +
+      'An werden Urlaub, Fortbildung, Überstundenausgleich und Sonstiges zu Anträgen, die als „Offen“ unter Anträge bei Ihnen landen. ' +
+      'Krank und eigene Gründe werden weiterhin direkt gebucht.',
   },
   'settings-break-exception': {
     book: 'praxisleitung',

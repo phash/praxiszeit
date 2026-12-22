@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### 🐛 Behoben
+
+- **Mitarbeitende können eine vergessene Abwesenheit beantragen („gestern krank“).** App und Handbuch schickten sie dafür ins Monatsjournal, dort ließ sich über „+“ aber nur Arbeitszeit beantragen. An einem vergangenen Tag ohne Eintrag wählen sie jetzt die Art: Krank, Fortbildung, Überstundenausgleich, Sonstiges oder einen eigenen Grund. Es entsteht ein Änderungsantrag über den ganzen Tag. Urlaub bleibt ausgenommen, an Wochenenden und Feiertagen gibt es wie bisher nur „Arbeit“.
+- **„Gleichmäßig“ mit weniger als 5 Arbeitstagen wird abgelehnt.** Dieser Modus setzt das Tagessoll (Wochenstunden ÷ Arbeitstage) an allen fünf Werktagen an: 20 h an 4 Tagen ergaben 25 h Wochensoll, das Überstundenkonto lief ins Minus und eine Urlaubswoche kostete 5 Tage. Beim Anlegen und bei „Arbeitszeit anpassen…“ verlangt PraxisZeit jetzt „Nach Tagen“ oder „Nach Arbeitsblöcken“ (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden, festes Monats-Soll). **Bestehende Verträge rechnen unverändert weiter**, kein Saldo ändert sich von selbst; die Benutzerverwaltung nennt die betroffenen Personen und kennzeichnet sie mit „Tagessoll prüfen“. Keine Migration.
+
+### ✨ Verbessert
+
+- Kontexthilfe („?“) auch für Schichtplan der Mitarbeitenden, Anträge, Import, Datensicherung und das Monatsjournal einer Person.
+- Unter der Stempeluhr steht „Seit dem Einstempeln“ statt „Arbeitszeit heute“ (die Uhr zählt nur den laufenden Eintrag). Der Hinweis in „Berichte“ nennt das eingestellte Bundesland statt „Bayerische Feiertage“; das Änderungsprotokoll zeigt für alle Quellen eine Beschriftung.
+
+### 📖 Dokumentation
+
+- Handbücher, Kurzanleitungen, Kontexthilfe und Installationsdoku vollständig mit dem Programm abgeglichen, u. a. Überstundenausgleich (das Konto sinkt immer um das Tagessoll), Genehmigungspflicht (auch Fortbildung, Überstundenausgleich, Sonstiges), Krank im Urlaub, keine Dienste über Mitternacht, Update-Server in der Firewall-Freigabe (`updates.mr-development.de:443`).
+
 ## [1.28.1] - 2026-12-18
 
 ### 🐛 Behoben

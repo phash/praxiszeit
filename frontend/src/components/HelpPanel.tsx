@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { X, HelpCircle, ExternalLink, Bug, BookOpen } from 'lucide-react';
-import { helpContent, getFallbackHelp } from '../constants/helpContent';
+import { getHelpForPath } from '../constants/helpContent';
 import FeedbackDialog from './FeedbackDialog';
 
 interface HelpPanelProps {
@@ -15,7 +15,7 @@ export default function HelpPanel({ isOpen, onClose }: HelpPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [showFeedback, setShowFeedback] = useState(false);
 
-  const entry = helpContent[location.pathname] ?? getFallbackHelp();
+  const entry = getHelpForPath(location.pathname);
 
   // Focus close button when panel opens; auth-10: Fokus beim Schließen an den Auslöser zurückgeben
   useEffect(() => {

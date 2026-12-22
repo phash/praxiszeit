@@ -63,12 +63,12 @@ journalctl -u praxiszeit -f          # Live-Logs
    - Installiert PostgreSQL (silent, kein GUI)
    - Prueft die mitgelieferten Python-Abhaengigkeiten (kein Internet noetig)
 
-3. config\praxiszeit.conf.example nach config\praxiszeit.conf kopieren
-   - Praxis-Name, Admin-Email, Admin-Passwort anpassen
+3. config\praxiszeit.conf anpassen (setup.bat hat sie aus der Vorlage angelegt)
+   - Praxis-Name, Bundesland, Admin-Email, Admin-Passwort
 
 4. install-service.bat als Administrator ausfuehren
    - Registriert Windows-Dienst "PraxisZeit"
-   - Oeffnet Firewall-Port
+   - Oeffnet Port 443 in der Firewall (anderer Port: Regel selbst anlegen)
 
 5. net start PraxisZeit
 ```
@@ -104,7 +104,10 @@ tar xzf ../praxiszeit-X.Y.Z-macos-arm64.tar.gz
 sudo ./install.sh
 ```
 
-Der Installer fragt interaktiv nach Praxis-Name, Admin-Zugangsdaten und Port.
+Der Installer fragt interaktiv nach Praxis-Name, Admin-E-Mail, Admin-Passwort und
+Port (Vorgabe 8443, ohne HTTPS). Der Admin-Benutzername ist `admin`. Das Bundesland
+fragt er nicht ab (Vorgabe Bayern) — nach der ersten Anmeldung unter „Einstellungen“
+umstellen. Waehrend der Installation ist Internetzugang noetig (Python-Abhaengigkeiten).
 PostgreSQL ist im Paket **gebuendelt** (theseus-rs 18) und wird beim ersten Start
 automatisch initialisiert — eine separate PostgreSQL-Installation (Homebrew /
 Postgres.app) ist **nicht** noetig.
@@ -258,8 +261,8 @@ Vollstaendiges Beispiel: `config/praxiszeit.conf.example`
 Aenderung wirkt nach Neustart des Dienstes.
 
 **Firewall ausgehend:** HTTPS zu
-`report.mr-development.de:443` (Meldungen), ersatzweise und fuer Updates
-`praxiszeit.mr-development.de:443`. Ohne diese Freigabe laesst sich eine Meldung
+`report.mr-development.de:443` (Meldungen), ersatzweise
+`praxiszeit.mr-development.de:443`; fuer Updates `updates.mr-development.de:443`. Ohne diese Freigabe laesst sich eine Meldung
 in PraxisZeit nur „Als Datei speichern".
 
 ---
