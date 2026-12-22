@@ -1072,6 +1072,81 @@ describe('<MonthlyJournal /> Löschung einer vergangenen Abwesenheit beantragen 
   });
 });
 
+describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 2026-12-22)', () => {
+  const emptyDay = {
+    ...validDay, date: '2026-06-03', weekday: 'Mi', type: 'empty' as const,
+    time_entries: [], absences: [], target_hours: 5,
+  };
+
+  it('leerer vergangener Tag: „Krank" wählbar, Antrag trägt das Tagessoll', async () => {
+    mockJournal([emptyDay]);
+    postMock.mockResolvedValue({ data: {} });
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    const select = screen.getByLabelText('Art des Eintrags');
+    expect(within(select).queryByText('Urlaub')).toBeNull();
+    fireEvent.change(select, { target: { value: 'sick' } });
+    expect(screen.queryByPlaceholderText('Stunden')).toBeNull();
+    fireEvent.click(screen.getByTitle('Speichern'));
+    fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'War krank' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', {
+      request_type: 'create', entry_kind: 'absence', reason: 'War krank', proposed_date: '2026-06-03',
+      proposed_absence_type: 'sick', proposed_absence_hours: 5, reason_id: null,
+    }));
+  });
+
+  it('Tag ohne Soll: Antrag trägt 0 statt 8 Stunden', async () => {
+    mockJournal([{ ...emptyDay, target_hours: 0 }]);
+    postMock.mockResolvedValue({ data: {} });
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    fireEvent.change(screen.getByLabelText('Art des Eintrags'), { target: { value: 'overtime' } });
+    fireEvent.click(screen.getByTitle('Speichern'));
+    fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'Ausgleich' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/',
+      expect.objectContaining({ proposed_absence_type: 'overtime', proposed_absence_hours: 0 })));
+  });
+
+  it('Wechsel von Arbeit auf Krank verwirft die §4-Rückfrage', async () => {
+    mockJournal([emptyDay]);
+    postMock.mockReset();
+    postMock.mockRejectedValueOnce({ response: { status: 400, data: { detail:
+      'Bei mehr als 6 Stunden Arbeitszeit ist eine Pause von mindestens 30 Minuten erforderlich (ArbZG §4).' } } });
+    postMock.mockResolvedValue({ data: {} });
+    const { container } = render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    const [von, bis] = Array.from(container.querySelectorAll('input[type="time"]'));
+    fireEvent.change(von, { target: { value: '08:00' } });
+    fireEvent.change(bis, { target: { value: '15:00' } });
+    fireEvent.click(screen.getByTitle('Speichern'));
+    fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'Vergessen' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    expect(await screen.findByText(/begründen Sie dies unten/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Art des Eintrags'), { target: { value: 'sick' } });
+    expect(screen.queryByText(/begründen Sie dies unten/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    await waitFor(() => expect(postMock).toHaveBeenLastCalledWith('/change-requests/',
+      expect.objectContaining({ entry_kind: 'absence', proposed_absence_type: 'sick' })));
+  });
+
+  it('am Wochenende nur „Arbeit"', async () => {
+    mockJournal([{ ...emptyDay, date: '2026-06-06', weekday: 'Sa', type: 'weekend' as const, target_hours: 0 }]);
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    expect(within(screen.getByLabelText('Art des Eintrags')).queryByText('Krank')).toBeNull();
+  });
+
+  it('Tag mit Zeiteintrag: keine Auswahl der Art (kein kollidierender CREATE-Antrag)', async () => {
+    mockJournal([{ ...validDay, date: '2026-06-03', weekday: 'Mi', type: 'work' as const,
+      time_entries: [{ id: 'e1', start_time: '08:00', end_time: '12:00', break_minutes: 0, net_hours: 4 }] }]);
+    render(<MonthlyJournal userId="u1" isAdminView={false} />);
+    fireEvent.click(await screen.findByTitle('08:00–12:00 bearbeiten'));
+    expect(screen.queryByLabelText('Art des Eintrags')).toBeNull();
+  });
+});
+
 // FE-1 (Release-Review 1.24.0): Bearbeiten einer Abwesenheit mit eigenem Grund.
 // `type` traegt dort den Grund-NAMEN — vorher ging der in den Re-POST
 // (422), nachdem die Abwesenheit schon geloescht war.

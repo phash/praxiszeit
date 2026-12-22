@@ -293,7 +293,7 @@ export default function AdminAbsences() {
       title: 'Abwesenheit löschen',
       // abw-09: Folgen für genehmigte Anträge und Betriebsferien vorab nennen
       message: 'Möchten Sie diese Abwesenheit wirklich löschen? Es wird nur dieser eine Tag gelöscht. '
-        + 'Ein zugehöriger genehmigter Urlaubsantrag bleibt „Genehmigt“; ein gelöschter Betriebsferien-Tag wird automatisch neu gebucht.',
+        + 'Ein zugehöriger genehmigter Urlaubsantrag bleibt „Genehmigt“; ein gelöschter Betriebsferien-Tag wird nicht neu gebucht. Liegt eine andere Abwesenheit in den Betriebsferien, wird der Betriebsferien-Tag nach dem Löschen wieder gebucht.',
       confirmLabel: 'Löschen',
       variant: 'danger',
       onConfirm: async () => {
@@ -710,7 +710,7 @@ export default function AdminAbsences() {
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   {hoursEditable
-                    ? 'Stunden, die vom Überstundenkonto abgebaut werden – bei Tagesplan wird das Tagessoll des Tages gebucht'
+                    ? 'Wird an der Abwesenheit gespeichert – bei Tagesplan das Tagessoll des Tages. Das Überstundenkonto sinkt immer um das Tagessoll.'
                     : showHalfDay && formData.half_day
                     ? 'Halber Tag: 0,5 × Tagessoll wird automatisch gebucht'
                     : 'Es wird das Tagessoll laut Vertrag gebucht'}

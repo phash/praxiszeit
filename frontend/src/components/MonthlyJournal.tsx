@@ -22,7 +22,7 @@ import ChangeRequestForm from './ChangeRequestForm';
 import AbsenceDeleteRequestDialog from './AbsenceDeleteRequestDialog';
 import type { AbsenceToDelete } from './AbsenceDeleteRequestDialog';
 import { editableEnd, stampNoteProps } from '../utils/workBlocks';
-import { mayDeleteAbsenceByDate, todayBerlin } from '../utils/absenceRules';
+import { mayBookAbsenceDirectly, mayDeleteAbsenceByDate, todayBerlin } from '../utils/absenceRules';
 import { myReasons } from '../api/absenceReasons';
 import type { AbsenceReason } from '../api/absenceReasons';
 
@@ -409,7 +409,12 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       breakMinutes: String(entry?.break_minutes ?? 0),
       // FE-1: `type` trägt bei eigenem Grund dessen Namen — Grundtyp nehmen.
       entryType: hasAbsence ? ((absence.base_type ?? absence.type) as EditState['entryType']) : 'work',
-      absenceHours: hasAbsence ? String(absence.hours) : '8',
+      // Antrag der Mitarbeitenden: Tagessoll statt fester 8 h, auch wenn es 0 ist.
+      // Der Wert steht im Antrag; beim Überstundenausgleich mit gleichmäßigem
+      // Vertrag bucht die Genehmigung genau ihn, sonst das Tagessoll.
+      absenceHours: hasAbsence
+        ? String(absence.hours)
+        : isAdminView ? '8' : String(day.target_hours),
       reasonId: hasAbsence ? absence.reason_id ?? null : null, // #312
       sundayReason: entry?.sunday_exception_reason ?? '', // #485
     });
@@ -760,6 +765,15 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
     return !a.closure_day && !mayDeleteAbsenceByDate(false, day.date, todayBerlin());
   }
 
+  // Eine vergessene Abwesenheit („gestern krank") melden Mitarbeitende an einem
+  // vergangenen Tag OHNE Eintrag und Abwesenheit per Änderungsantrag (der
+  // Direktweg antwortet dort 409 PAST_DAY_ABSENCE_DETAIL). Bestehende Tage
+  // bearbeiten sie wie bisher — ein CREATE-Antrag liefe dort in einen Konflikt.
+  function mayRequestAbsence(day: JournalDay): boolean {
+    return !mayBookAbsenceDirectly(isAdminView, day.date, todayBerlin())
+      && day.time_entries.length === 0 && day.absences.length === 0;
+  }
+
   function employeeDeletableAbsences(day: JournalDay): AbsenceItem[] {
     return day.absences.filter((a) => mayRequestAbsenceDeletion(day, a));
   }
@@ -1058,11 +1072,15 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           {dateObj ? format(dateObj, 'EEE', { locale: de }) : ''}
                         </td>
                         <td className={`px-3 py-2 ${TYPE_COLORS[day.type]}`}>
-                          {editingDate === day.date && isAdminView ? (
+                          {editingDate === day.date && (isAdminView || mayRequestAbsence(day)) ? (
                             <select
+                              aria-label="Art des Eintrags"
                               value={editState.reasonId ? `reason:${editState.reasonId}` : editState.entryType}
                               onChange={(e) => {
                                 const v = e.target.value;
+                                // Eine §4-Rückfrage gilt nur der Arbeitszeit, nicht der neu gewählten Art.
+                                setBreakWaiverMsg(null);
+                                setBreakWaiverReason('');
                                 if (v.startsWith('reason:')) {
                                   // a custom reason is always an absence — force the absence path
                                   setEditState(s => ({ ...s, reasonId: v.slice('reason:'.length), entryType: s.entryType === 'work' ? 'other' : s.entryType }));
@@ -1124,6 +1142,8 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                   className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
                                 />
                               </div>
+                            ) : mayRequestAbsence(day) ? (
+                              <span className="text-gray-500">ganzer Tag</span>
                             ) : (
                               <input
                                 type="number"

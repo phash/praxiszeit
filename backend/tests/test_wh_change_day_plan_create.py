@@ -279,13 +279,14 @@ class TestBaselineRow:
 
     def test_baseline_row_when_only_the_mode_changes(self, client, db, day_plan_user):
         """Der Vergleich muss den VOLLEN Snapshot sehen, nicht nur die
-        Wochenstunden: hier bleiben 17 h/Woche gleich, aber der Modus kippt."""
+        Wochenstunden: hier bleiben 17 h/Woche gleich, aber der Modus kippt
+        (auf 5 Arbeitstage — „Gleichmäßig“ geht nicht mit weniger)."""
         r = client.post(
             _url(day_plan_user.id),
             json={
                 "effective_from": str(today_local()),
                 "use_daily_schedule": False,
-                "weekly_hours": 17.0, "work_days_per_week": 3,
+                "weekly_hours": 17.0, "work_days_per_week": 5,
             },
         )
         assert r.status_code == 201, r.text

@@ -144,7 +144,7 @@ describe('<AbsenceCalendarPage /> Stundenfeld im Formular', () => {
     const hours = await openForm();
     fireEvent.change(screen.getByDisplayValue('Urlaub'), { target: { value: 'overtime' } });
     expect(hours).not.toBeDisabled();
-    expect(screen.getByText(/bei Tagesplan wird das Tagessoll des Tages gebucht/)).toBeInTheDocument();
+    expect(screen.getByText(/Das Überstundenkonto sinkt immer um das Tagessoll/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Halber Tag/)).toBeNull();
     fireEvent.change(hours, { target: { value: '3.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));

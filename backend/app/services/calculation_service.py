@@ -1313,6 +1313,25 @@ def get_daily_target_for_date(user: User, target_date: date, schedule: Schedule)
     return (Decimal(str(schedule.weekly_hours)) / work_days).quantize(SOLL_SCALE)
 
 
+def even_schedule_overcounts(schedule) -> bool:
+    """„Gleichmäßig“ mit weniger als 5 Arbeitstagen: das Tagessoll
+    (Wochenstunden ÷ Arbeitstage) gilt an JEDEM Werktag Mo–Fr, das Wochensoll
+    liegt dadurch über dem Vertrag (20 h an 4 Tagen → 25 h).
+
+    Die Rechnung selbst bleibt bewusst unverändert (sonst verschöben sich Salden
+    still); neue Verträge lehnt ``admin_users`` ab, bestehende meldet die
+    Benutzerübersicht. Ohne Stundenzählung, ohne Wochenstunden und mit festem
+    Monats-Soll entsteht kein falsches Soll. ``schedule`` = jedes Objekt mit den
+    Vertragsfeldern (``Schedule``, normalisierte Eingabe, ``UserCreate``)."""
+    return bool(
+        schedule.track_hours
+        and not schedule.use_daily_schedule
+        and not schedule.use_fixed_monthly_target
+        and (schedule.weekly_hours or 0) > 0
+        and 0 < schedule.work_days_per_week < 5
+    )
+
+
 def is_vacation_billable_day(
     db: Session,
     user: User,

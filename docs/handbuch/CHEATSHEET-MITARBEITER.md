@@ -121,22 +121,22 @@ Zurückziehen: Button **Zurückziehen** bei offenen Anträgen
 
 | Schritt | Aktion |
 |---------|--------|
-| Typ wählen | Urlaub / Krank / Fortbildung / Sonstiges |
+| Typ wählen | Urlaub / Krank / Fortbildung / Überstundenausgleich / Sonstiges |
 | Einzeltag | Nur Startdatum |
 | Zeitraum | Checkbox „Zeitraum" + Enddatum |
 | Speichern | Wochenenden/Feiertage werden übersprungen |
 
 > **Eigene Gründe:** Richtet Ihre Praxis weitere Gründe ein (z. B. „Schule"), erscheinen sie bei „Typ wählen" unter **„Eigene Gründe"**.
 
-**Vergangener Tag:** nur per Antrag (Journal → **+** (Eintrag anlegen) in der Zeile des Tages) – *„Für vergangene Tage bitte einen Änderungsantrag stellen."*
+**Vergangener Tag:** nur per Antrag: Journal → **+** (Eintrag anlegen) in der Zeile des Tages → Art wählen (Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder eigener Grund; Urlaub trägt die Verwaltung ein) – *„Für vergangene Tage bitte einen Änderungsantrag stellen."*
 
-**Löschen:** Kalender-Eintrag anklicken → Löschen-Symbol (nur ab heute und nur selbst eingetragene; vergangene Tage: **„Löschung beantragen"** mit Begründung, auch im Journal am Papierkorb der Abwesenheit)
+**Löschen:** Liste **„Meine Abwesenheiten"** unter dem Kalender → **Löschen** (nur ab heute und nur selbst eingetragene; vergangene Tage: **„Löschung beantragen"** mit Begründung, auch im Journal am Papierkorb der Abwesenheit)
 
 ### Sondertage 24./31.12.
 Hat Ihre Praxis Heiligabend / Silvester als frei oder halben Tag eingestellt, sind diese im Kalender markiert (z. B. „Heiligabend (frei)" / „Silvester (½ Tag)") – wie ein Feiertag. **„verkürzter Tag (max. 4 h)"** = Soll an dem Tag höchstens so viele Stunden; Urlaub kostet einen halben Tag.
 
-### Bei aktiver Urlaubsgenehmigungspflicht
-- Urlaub-Speichern → **Antrag** (kein direkter Eintrag)
+### Bei aktiver Genehmigungspflicht
+- Urlaub, Fortbildung, Überstundenausgleich und Sonstiges → **Antrag** (kein direkter Eintrag); Krank und eigene Gründe werden direkt eingetragen
 - Tab **„Meine Anträge"** zeigt Status
 - Offene Anträge können zurückgezogen werden
 
@@ -150,9 +150,9 @@ Hat Ihre Praxis Heiligabend / Silvester als frei oder halben Tag eingestellt, si
 
 | Karte | Bedeutung |
 |-------|----------|
-| **Tagessaldo** | Heute: Ist-Zeit aller Einträge des Tages (z. B. Vormittag + Nachmittag) vs. Tagessoll (grün = eingestempelt) |
+| **Stempelkarte** | Smartphone: „x von y h heute" – alle Einträge des Tages (z. B. Vormittag + Nachmittag) gegen das Tagessoll. Computer und große Uhr: Zeit seit dem Einstempeln |
 | **Monatssaldo** | Über-/Unterstunden diesen Monat (H:MM) |
-| **Überstunden** | Kumulierter Jahressaldo |
+| **Überstunden** | Stand des Überstundenkontos (alle Monate, einschließlich Übertrag) |
 | **Urlaub** | Verbleibende Urlaubstage |
 
 **Grüner Saldo (+)** = Überstunden · **Roter Saldo (–)** = Fehlstunden
@@ -166,7 +166,7 @@ Hat Ihre Praxis Heiligabend / Silvester als frei oder halben Tag eingestellt, si
 ## Ohne Stundenzählung
 
 Für manche Mitarbeitende führt die Praxis **keine Stundenzählung**:
-- Kein Soll/Ist, keine Überstunden, kein Stempel-Button → Kacheln Tagessaldo / Monatssaldo / Überstunden fehlen.
+- Kein Soll/Ist, keine Überstunden, kein Stempel-Button → Stempelkarte, Monatssaldo und Überstunden fehlen.
 - **Urlaub & Krank werden trotzdem geführt** – tagebasiert (1 freier Arbeitstag = 1 Tag). Urlaubskonto bleibt sichtbar.
 - Das ist eine bewusste Einstellung Ihrer Praxis, **kein Fehler**.
 

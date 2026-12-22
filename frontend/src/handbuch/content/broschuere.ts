@@ -7,7 +7,7 @@ import type { BroschuereShot } from '../types';
 export const BROSCHUERE_SHOTS: BroschuereShot[] = [
   {
     section: 'stempeln',
-    caption: 'Die Stempeluhr auf dem Smartphone: Arbeitszeit des Tages auf einen Blick, Ausstempeln mit einem Tipp.',
+    caption: 'Die Stempeluhr auf dem Smartphone: die Zeit seit dem Einstempeln auf einen Blick, Ausstempeln mit einem Tipp.',
     shot: {
       id: 'br-stempeln',
       persona: 'sarah',
@@ -15,15 +15,15 @@ export const BROSCHUERE_SHOTS: BroschuereShot[] = [
       route: '/',
       prepare: [
         { click: { role: 'button', name: 'Eingestempelt – Stempeluhr öffnen', exact: true } },
-        { waitFor: { text: 'Arbeitszeit heute', within: 'dialog' } },
+        { waitFor: { text: 'Seit dem Einstempeln', within: 'dialog' } },
       ],
       // Ausschnitt um das Blatt der Stempeluhr: die abgedunkelte Seite dahinter bleibt draußen.
       crop: { around: ['zeit', 'ausstempeln'], pad: 70 },
       markers: [
-        { n: 1, id: 'zeit', locator: { text: 'Arbeitszeit heute', within: 'dialog' }, badge: 'right' },
+        { n: 1, id: 'zeit', locator: { text: 'Seit dem Einstempeln', within: 'dialog' }, badge: 'right' },
         { n: 2, id: 'ausstempeln', locator: { role: 'button', name: 'Ausstempeln', exact: true, within: 'dialog' }, badge: 'right' },
       ],
-      alt: 'Stempeluhr auf dem Smartphone mit der Arbeitszeit des heutigen Tages und dem Knopf „Ausstempeln“ für laufenden Eintrag',
+      alt: 'Stempeluhr auf dem Smartphone mit der Zeit seit dem Einstempeln und dem Knopf „Ausstempeln“ für den laufenden Eintrag',
     },
   },
   {

@@ -413,11 +413,11 @@ const shots: ShotDef[] = [
     route: '/',
     prepare: [
       { click: { role: 'button', name: 'Eingestempelt – Stempeluhr öffnen', exact: true } },
-      { waitFor: { text: 'Arbeitszeit heute', within: 'dialog' } },
+      { waitFor: { text: 'Seit dem Einstempeln', within: 'dialog' } },
     ],
     crop: 'full',
     markers: [
-      { n: 1, id: 'uhr', locator: { text: 'Arbeitszeit heute', within: 'dialog' }, badge: 'left' },
+      { n: 1, id: 'uhr', locator: { text: 'Seit dem Einstempeln', within: 'dialog' }, badge: 'left' },
       { n: 2, id: 'ausstempeln', locator: { role: 'button', name: 'Ausstempeln', exact: true, within: 'dialog' }, badge: 'top' },
     ],
     alt: 'Geöffnete Stempeluhr auf dem Smartphone mit laufender Arbeitszeit, Start 07:45, Pause und dem roten Knopf „Ausstempeln“',
@@ -687,9 +687,9 @@ export const mitarbeitende: Handbook = {
           title: 'Was zeigt mir das Dashboard?',
           shot: 'ma-dashboard',
           steps: [
-            { n: 1, text: '**Stempelkarte:** ob Sie eingestempelt sind, seit wann und wie lange Sie heute schon arbeiten.' },
+            { n: 1, text: '**Stempelkarte:** ob Sie eingestempelt sind, seit wann und wie viel Zeit seit dem Einstempeln vergangen ist.' },
             { n: 2, text: '**Monatssaldo:** Soll und Ist des laufenden Monats. Das Soll zählt nur bis zum letzten abgeschlossenen Arbeitstag – heute zählt mit, sobald Sie ausgestempelt haben.' },
-            { n: 3, text: '**Überstundenkonto:** Ihr kumulierter Saldo über alle Monate.' },
+            { n: 3, text: '**Überstundenkonto:** Ihr kumulierter Saldo über alle Monate. Ist künftiger Überstundenausgleich gebucht, steht darunter „Voraussichtl. Überstunden zum Jahresende“ – sofern Ihre Praxis die Anzeige nicht abgeschaltet hat. Bei Minijobs kann ein gelber Hinweis zum Arbeitszeitkonto dazukommen; er sperrt nichts.' },
             { n: 4, text: '**Urlaubskonto:** Budget, genommene und verbleibende Urlaubstage.' },
             { n: 5, text: '**Urlaubscountdown:** Tage bis zu Ihrem nächsten Urlaub oder zur nächsten Praxisschließung, an der Sie teilnehmen – das frühere Datum zählt.' },
           ],
@@ -740,10 +740,10 @@ export const mitarbeitende: Handbook = {
           kind: 'task',
           id: 'jahresuebersicht-team',
           title: 'Wo sehe ich mein Jahr und die Abwesenheiten im Team?',
-          intro: 'Klicken Sie unter der Tabelle auf [[Details anzeigen (Jahresübersicht & Team-Kalender)]].',
+          intro: 'Klicken Sie unter der Tabelle auf [[Details anzeigen (Jahresübersicht & Team-Kalender)]]. Ohne Stundenzählung heißt der Knopf [[Details anzeigen (Team-Kalender)]].',
           shot: 'ma-jahresuebersicht',
           steps: [
-            { n: 1, text: '**Stunden 01.01. bis heute:** Soll, Ist und Überstunden seit Jahresbeginn.' },
+            { n: 1, text: '**Stunden 01.01. bis heute:** Soll, Ist und Überstunden seit Jahresbeginn, dazu „Übertrag Vorjahr“, wenn es einen gibt.' },
             { n: 2, text: '**Abwesenheiten:** Ihre Tage im laufenden Jahr nach Art – Urlaub, Krank, Fortbildung, Überstundenausgleich, Sonstiges, Bez. Freistellung. Gezählt wird nach Tagen (halber Tag = 0,5), nicht nach Stunden.' },
             { n: 3, text: '**Geplante Abwesenheiten im Team:** wer in den nächsten 3 Monaten fehlt.' },
           ],
@@ -752,7 +752,7 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Keine Stundenzählung für Sie?** Dann fehlen die Stempelkarte mit der Tagesanzeige („x von y h heute“), ' +
+            '**Keine Stundenzählung für Sie?** Dann fehlen die Stempelkarte (auf dem Handy mit der Anzeige „x von y h heute“), ' +
             'Monatssaldo und Überstundenkonto – das ist so eingestellt und kein Fehler. Ihr Urlaubskonto wird trotzdem geführt.',
         },
         {
@@ -785,8 +785,20 @@ export const mitarbeitende: Handbook = {
           shot: 'ma-einstempeln',
           steps: [
             { n: 1, text: 'Steht dort [[Nicht eingestempelt]], läuft gerade keine Uhr.' },
-            { n: 2, text: 'Klicken Sie auf [[Einstempeln]]. Die Uhr läuft und zeigt Ihre heutige Arbeitszeit.' },
+            { n: 2, text: 'Klicken Sie auf [[Einstempeln]]. Die Uhr läuft und zeigt die Zeit seit dem Einstempeln – ohne Pausenabzug und ohne frühere Einträge des Tages.' },
           ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Nicht über Mitternacht:** Jeder Zeiteintrag gehört zu einem Kalendertag, das Ende ist spätestens 23:59. Arbeiten Sie über Mitternacht, tragen Sie zwei Einträge ein: einen bis 23:59 und einen ab 00:00 am Folgetag. Für den vergangenen Tag geht das per [Antrag](#vergangenen-tag-nachtragen).',
         },
         {
           kind: 'task',
@@ -807,24 +819,25 @@ export const mitarbeitende: Handbook = {
             '**Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden ' +
             'mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. ' +
             'Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), ' +
-            'sofern Ihre Praxis diese Ausnahme erlaubt.',
+            'sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: ' +
+            'Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.',
         },
         {
           kind: 'tip',
           tone: 'info',
           text:
             '**Vergessen auszustempeln?** PraxisZeit schließt einen offenen Eintrag eines früheren Tages automatisch. ' +
-            'Die Stempelkarte bietet dann [[Arbeitsende per Antrag nachtragen]] an – tragen Sie dort Ihr tatsächliches Ende ein.',
+            'Die Stempelkarte bietet dann [[Arbeitsende per Antrag nachtragen]] an – tragen Sie dort Ihr tatsächliches Ende ein. **Bis** ist leer und Pflicht, eine Begründung ist schon eingetragen.',
         },
         {
           kind: 'tip',
           tone: 'info',
           text:
             '**Automatisch geschlossen:** Das 23:59, das PraxisZeit dabei setzt, ist kein Stempel; angerechnet wird nur bis zum Ende Ihres letzten Blocks plus Puffer. ' +
-            'Im Antrag steht zunächst das angerechnete Ende (z. B. 18:15) – ersetzen Sie es durch Ihr tatsächliches. Auch ein tatsächliches Ende um **23:59**, z. B. nach einem Notdienst, können Sie eintragen: ' +
+            'Stellen Sie den Änderungsantrag stattdessen aus der Liste der Einträge, steht dort zunächst das angerechnete Ende (z. B. 18:15) – ersetzen Sie es durch Ihr tatsächliches. Auch ein tatsächliches Ende um **23:59**, z. B. nach einem Notdienst, können Sie eintragen: ' +
             'Es gilt dann als echter Stempel und wird wie jedes Ende an Ihren Blöcken gekürzt; bis 23:59 angerechnet wird es, wenn die Verwaltung den Eintrag anerkennt. ' +
             '**Ausnahmen:** Hat das automatische Schließen bei Ihnen nichts gekappt (keine Arbeitszeit-Blöcke, Wochenende oder Feiertag, keine Stundenzählung), steht als Ende schon 23:59; ein erneut gespeichertes 23:59 lässt sich dann nicht vom automatischen Wert unterscheiden, und die Kennzeichnung bleibt. An einem Werktag ohne Block zählt der automatisch geschlossene Eintrag 0 h. ' +
-            'Ebenso bleibt die Kennzeichnung, wenn Sie genau das angerechnete Ende (z. B. 18:15) eintragen – dann fehlt weiter das tatsächliche Ende. ' +
+            'Ebenso bleibt die Kennzeichnung, wenn Sie genau das angerechnete Ende (z. B. 18:15) eintragen – dann fehlt weiter das tatsächliche Ende. Über die Stempelkarte und bei [[Anrechnung beantragen]] lehnt das Formular ein solches unverändertes Ende gleich ab. ' +
             'Anerkennen kann die Verwaltung einen solchen Eintrag erst, wenn das tatsächliche Ende eingetragen ist.',
         },
         {
@@ -838,6 +851,7 @@ export const mitarbeitende: Handbook = {
             { n: 2, text: 'Mit den Pfeilen neben dem Monatsnamen blättern Sie zwischen den Monaten.' },
             { n: 3, text: '**Netto** ist die angerechnete Arbeitszeit nach Abzug der Pause.' },
             { n: 4, text: 'Unter **Aktionen** bearbeiten (Stift) oder löschen (Papierkorb) Sie heutige Einträge selbst. Ältere Einträge sind gesperrt (Schloss); für sie stellen Sie einen Änderungs- oder Löschantrag.' },
+            { text: 'Kennzeichen in der Liste: „So/FT“ für Arbeit an Sonn- und Feiertagen, „Nacht“ für mehr als 2 Stunden Arbeit zwischen 23 und 6 Uhr.' },
           ],
         },
         {
@@ -860,7 +874,7 @@ export const mitarbeitende: Handbook = {
           tone: 'info',
           text:
             'Einträge desselben Tages dürfen sich nicht überschneiden; aneinanderstoßende Zeiten wie 08:00–12:00 und 12:00–13:00 sind erlaubt. ' +
-            'Ist ein Eintrag länger als 6 Stunden und ohne Pause, schlägt das Formular eine Pause vor.',
+            'Fehlt die Pflicht-Pause, speichert das Formular nicht und nennt die Regel. Tragen Sie die Pause ein – oder setzen Sie, wenn Ihre Praxis das erlaubt, den Haken bei [[Pflicht-Pause war nicht möglich]] und begründen Sie es.',
         },
         {
           kind: 'task',
@@ -881,7 +895,7 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Im **Journal** geht es auch über das **+** in der Zeile des Tages. Fehlt an einem vergangenen Werktag ein Eintrag, ' +
+            'Im **Journal** geht es auch über das **+** in der Zeile des Tages; dort wählen Sie die Art, z. B. Arbeit oder Krank. Fehlt an einem vergangenen Werktag ein Eintrag, ' +
             'zeigt das Dashboard oben den roten Kasten „Buchung fehlt“ mit dem Tag und dem Link [[Zur Zeiterfassung →]].',
         },
         {
@@ -949,7 +963,7 @@ export const mitarbeitende: Handbook = {
           scene: 'urlaub',
           text:
             'Urlaub, Krankheit, Fortbildung: Abwesenheiten tragen Sie unter **Abwesenheiten** ein. ' +
-            'Verlangt Ihre Praxis eine Genehmigung, wird aus dem Urlaub ein Antrag an die Verwaltung.',
+            'Verlangt Ihre Praxis eine Genehmigung, geht die Buchung als Antrag an die Verwaltung – außer bei Krank und eigenen Gründen der Praxis.',
         },
         {
           kind: 'task',
@@ -960,7 +974,7 @@ export const mitarbeitende: Handbook = {
             'je Person ein Kreis mit ihrem Kürzel – der Ring ist die Farbe der Person, die Mitte die Art der Abwesenheit.',
           shot: 'ma-kalender',
           steps: [
-            { text: 'Mit [[Monat]] und [[Jahr]] wechseln Sie die Ansicht.' },
+            { text: 'Mit [[Monat]] und [[Jahr]] wechseln Sie die Ansicht. Hat Ihre Praxis Abteilungen, filtert das Feld „Alle Abteilungen“ den Kalender.' },
             { n: 1, text: 'Mit den Pfeilen neben dem Monatsnamen blättern Sie weiter. Die **Legende** unter dem Kalender erklärt die Farben.' },
           ],
         },
@@ -1013,8 +1027,8 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: 'Mehrere Tage? Setzen Sie den Haken bei [[Zeitraum (mehrere Tage)]]. Wochenenden, Feiertage und Ihre freien Tage werden ausgelassen.' },
             { n: 2, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**.' },
             { n: 3, text: 'Wählen Sie den **Typ**: Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Sonstiges – oder einen eigenen Grund Ihrer Praxis.' },
-            { text: 'Das Feld **Stunden** bleibt ausgegraut: Gebucht wird Ihr Tagessoll laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich können Sie es ausfüllen.' },
-            { n: 4, text: 'Klicken Sie auf [[Speichern]]. Urlaubstage gehen automatisch von Ihrem Budget ab – verlangt Ihre Praxis eine Genehmigung, erst nachdem die Verwaltung den Antrag genehmigt hat.' },
+            { text: 'Das Feld **Stunden** bleibt ausgegraut: Gebucht wird Ihr Tagessoll laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich füllen Sie es aus.' },
+            { n: 4, text: 'Klicken Sie auf [[Speichern]]. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.' },
           ],
         },
         {
@@ -1022,14 +1036,21 @@ export const mitarbeitende: Handbook = {
           tone: 'info',
           text:
             '**Stunden** sind bei allen Arten außer **Überstundenausgleich** gesperrt – gebucht wird Ihr Tagessoll. Beim Überstundenausgleich ' +
-            'zählt der eingetragene Wert und wird von Ihrem Überstundenkonto abgezogen; haben Sie einen Tagesplan, bucht das System stattdessen das Tagessoll des Tages.',
+            'tragen Sie einen Wert über 0 ein. Für Ihr Überstundenkonto zählt trotzdem immer der ganze Tag: Es sinkt um das Tagessoll, auch wenn Sie weniger Stunden eintragen.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Krank im Urlaub:** Melden Sie sich für Tage krank, an denen schon Urlaub gebucht ist, fragt der Dialog „Krankmeldung im Urlaub“ nach. Mit [[Urlaub zurückerstatten]] werden die Tage als Krank gebucht, und Sie bekommen die Urlaubstage zurück. Liegt der Tag in der Vergangenheit, wenden Sie sich an die Verwaltung.',
         },
         {
           kind: 'tip',
           tone: 'warn',
           text:
             '**Vergangene Tage nur per Antrag:** Liegt das Datum in der Vergangenheit, ist [[Speichern]] gesperrt. ' +
-            'Stellen Sie den Antrag in Zeiterfassung → [[Journal]] über das **+** in der Zeile des Tages und wählen Sie dort die Art, z. B. Krank für gestern. Das **+** steht an vergangenen Tagen ohne Eintrag und ohne Abwesenheit.',
+            'Stellen Sie den Antrag in Zeiterfassung → [[Journal]] über das **+** in der Zeile des Tages: Wählen Sie die Art – Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund Ihrer Praxis –, geben Sie eine Begründung ein und klicken Sie auf [[Absenden]]. Daraus wird ein Änderungsantrag. ' +
+            'Stunden brauchen Sie bei einer Abwesenheit nicht einzutragen, gebucht wird das Tagessoll. Urlaub geht dort nicht; an Wochenenden und Feiertagen gibt es nur Arbeit. Das **+** steht an vergangenen Tagen ohne Eintrag und ohne Abwesenheit.',
         },
         {
           kind: 'tip',
@@ -1055,11 +1076,11 @@ export const mitarbeitende: Handbook = {
           id: 'urlaubsantrag-status',
           title: 'Wie stelle ich einen Urlaubsantrag, und wo sehe ich, ob er genehmigt ist?',
           intro:
-            'Verlangt Ihre Praxis eine Genehmigung für Urlaub, tragen Sie ihn wie oben ein. Nach [[Speichern]] erscheint ' +
-            '„Urlaubsantrag gestellt“, und die Seite wechselt zum Tab [[Meine Anträge]].',
+            'Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach [[Speichern]] erscheint ' +
+            '„Antrag gestellt – wartet auf Genehmigung“, und die Seite wechselt zum Tab [[Meine Anträge]]. Ohne Genehmigungspflicht gibt es diesen Tab nicht.',
           shot: 'ma-meine-antraege',
           steps: [
-            { n: 1, text: 'Unter [[Meine Anträge]] stehen alle Ihre Urlaubsanträge.' },
+            { n: 1, text: 'Unter [[Meine Anträge]] stehen alle Ihre Anträge: Urlaub, Fortbildung, Überstundenausgleich und Sonstiges.' },
             { n: 2, text: 'Jeder Antrag steht als Karte mit seinem Status – **Offen**, **Genehmigt**, **Abgelehnt** (mit Ablehnungsgrund) oder **Zurückgezogen** – und dem Datum, an dem er gestellt wurde.' },
             { n: 3, text: 'Neben dem Zeitraum steht, wie viele Tage der Antrag kostet. Es zählen nur Ihre Arbeitstage; ein halber Tag zählt 0,5.' },
           ],
@@ -1068,8 +1089,8 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Zurückziehen oder stornieren:** Unter [[Meine Anträge]] steht neben einem offenen Antrag das Löschen-Symbol [[Antrag zurückziehen]], ' +
-            'neben einem genehmigten Urlaub, der noch nicht begonnen hat, [[Urlaub stornieren]]. Bestätigen Sie jeweils im Dialog.',
+            '**Ändern, zurückziehen oder stornieren:** Einen offenen Antrag ändern Sie mit dem Stift [[Antrag bearbeiten]]. Unter [[Meine Anträge]] steht neben einem offenen Antrag das Löschen-Symbol [[Antrag zurückziehen]], ' +
+            'neben einem genehmigten Antrag, der noch nicht begonnen hat, [[Urlaub stornieren]] (der Knopf heißt bei jeder Art so). Bestätigen Sie jeweils im Dialog.',
         },
         {
           kind: 'task',
@@ -1094,14 +1115,15 @@ export const mitarbeitende: Handbook = {
           tone: 'warn',
           text:
             '**Betriebsferien-Tage** ändert nur die Verwaltung – dort steht kein Knopf. Genehmigten Urlaub, der noch nicht begonnen hat, nehmen Sie mit [[Urlaub stornieren]] unter [[Meine Anträge]] zurück. ' +
-            'Ebenfalls nicht selbst löschen können Sie Urlaub bei eingeschalteter Genehmigungspflicht, Abwesenheiten, die die Verwaltung für Sie eingetragen hat, und Tage eines abgeschlossenen Jahres – wenden Sie sich dann an Ihre Verwaltung.',
+            'Ebenfalls nicht selbst löschen können Sie Urlaub bei eingeschalteter Genehmigungspflicht, andere Abwesenheiten aus einem genehmigten Antrag (auch dafür: [[Urlaub stornieren]]), Abwesenheiten, die die Verwaltung für Sie eingetragen hat, und Tage eines abgeschlossenen Jahres – wenden Sie sich dann an Ihre Verwaltung.',
         },
         {
           kind: 'tip',
           tone: 'info',
           text:
             '**So zählt Urlaub:** Ein freier Arbeitstag ist genau 1 Urlaubstag – egal, wie viele Stunden Sie an dem Tag arbeiten würden. ' +
-            'Eine freie Woche kostet so viele Tage, wie Sie Arbeitstage pro Woche haben. **Betriebsferien** trägt PraxisZeit automatisch für Sie ein. ' +
+            'Eine freie Woche kostet so viele Tage, wie sie Tage mit Tagessoll hat: Arbeiten Sie Montag bis Mittwoch, sind es 3. ' +
+            'Kostet sie bei Ihnen 5 Tage, obwohl Sie an weniger Tagen arbeiten, ist Ihre Arbeitszeit noch gleichmäßig auf alle Werktage hinterlegt – sprechen Sie die Verwaltung an. Ohne Stundenzählung zählt immer jeder Werktag. **Betriebsferien** trägt PraxisZeit automatisch für Sie ein. ' +
             'Mehr dazu: [So rechnet PraxisZeit: Urlaubskonto](handbuch:so-rechnet#urlaubskonto) und [So rechnet PraxisZeit: Betriebsferien](handbuch:so-rechnet#betriebsferien).',
         },
       ],
@@ -1229,7 +1251,7 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Urlaubsanträge** stehen nicht hier, sondern unter Abwesenheiten → [[Meine Anträge]] – ' +
+            '**Anträge auf Urlaub und andere künftige Abwesenheiten** stehen nicht hier, sondern unter Abwesenheiten → [[Meine Anträge]] – ' +
             'siehe [Urlaubsantrag und Status](#urlaubsantrag-status).',
         },
       ],
@@ -1256,6 +1278,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: 'Oben rechts öffnet das **Menü** (drei Striche) die ganze Navigation – auch Hilfe, Handbuch und Abmelden.' },
             { n: 2, text: 'Der runde **Stempel-Knopf** in der Mitte der unteren Leiste öffnet die Stempeluhr. Grün mit Uhr heißt: Sie sind eingestempelt.' },
             { n: 3, text: 'Die **untere Leiste**: [[Home]] (Dashboard), [[Journal]] (Zeiterfassung, Tab Journal), [[Abwes.]] (Abwesenheiten) und [[Profil]].' },
+            { text: 'Das Dashboard zeigt auf dem Handy außerdem „x von y h heute“ (angerechnete Zeit und Tagessoll) und die Karte **Letzte Einträge**; [[Alle anzeigen →]] öffnet die Zeiterfassung.' },
           ],
         },
         {
@@ -1265,7 +1288,7 @@ export const mitarbeitende: Handbook = {
           intro: 'Tippen Sie auf den runden Stempel-Knopf. Von unten fährt die Stempeluhr herein.',
           shot: 'ma-handy-stempeluhr',
           steps: [
-            { n: 1, text: 'Die große Uhr zeigt Ihre **Arbeitszeit heute**, darunter **Start** und **Pause**.' },
+            { n: 1, text: 'Die große Uhr zeigt die Zeit **Seit dem Einstempeln**, darunter **Start** und **Pause**.' },
             { n: 2, text: 'Tippen Sie auf [[Einstempeln]] bzw. [[Ausstempeln]]. Beim Ausstempeln erscheint das Feld **Pause (Minuten)** – tragen Sie Ihre Pause ein und tippen Sie auf [[Jetzt ausstempeln]].' },
             { text: '[[Abbrechen]] schließt das Pausenfeld, das **X** oben rechts die Stempeluhr.' },
           ],
@@ -1514,6 +1537,7 @@ export const mitarbeitende: Handbook = {
             { text: '**Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.' },
             { text: '**Zu kurze Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.' },
             { text: '**Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.' },
+            { text: '**Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende (§ 5 ArbZG): Warnung beim Einstempeln, gesperrt wird nichts.' },
           ],
         },
         {
@@ -1553,7 +1577,7 @@ export const mitarbeitende: Handbook = {
           id: 'faq-ueberstundenausgleich',
           title: 'Was passiert bei „Überstundenausgleich“?',
           steps: [
-            { text: 'Sie bauen Überstunden ab. Ihr Soll für den Tag bleibt, der Tag zählt mit 0 Ist-Stunden; die Stunden, die Sie eintragen, gehen von Ihrem Überstundenkonto ab. Urlaub wird nicht abgezogen.' },
+            { text: 'Sie bauen Überstunden ab. Ihr Soll für den Tag bleibt, der Tag zählt mit 0 Ist-Stunden: Ihr Überstundenkonto sinkt um das Tagessoll, unabhängig von den eingetragenen Stunden. Urlaub wird nicht abgezogen.' },
           ],
         },
         {
@@ -1609,7 +1633,7 @@ export const mitarbeitende: Handbook = {
           intro: 'Klicken Sie unten links in der Seitenleiste auf [[Hilfe]] und dann unten in der Hilfe auf [[Fehler melden / Feedback]]. Es öffnet sich das Fenster **Problem melden**.',
           steps: [
             { text: 'Wählen Sie die Art: **Fehler**, wenn etwas nicht so funktioniert wie erwartet, oder **Feedback** für Vorschläge und Wünsche.' },
-            { text: 'Geben Sie einen **Titel** und eine **Beschreibung** ein: Was haben Sie getan, was ist passiert, was hätten Sie erwartet? Ein Bildschirmfoto und eine Rückmelde-E-Mail sind freiwillig. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**' },
+            { text: 'Geben Sie einen **Titel** und eine **Beschreibung** ein: Was haben Sie getan, was ist passiert, was hätten Sie erwartet? Wählen Sie den **Schweregrad** (Niedrig bis Kritisch). Ein Bildschirmfoto und eine Rückmelde-E-Mail sind freiwillig. **Bitte keine Namen von Mitarbeitenden oder Notizen aus Zeiteinträgen eintragen.**' },
             { n: 1, text: 'Klicken Sie auf [[Vorschau]]. Sie sehen genau den Text, der übertragen wird; PraxisZeit hat ihn vorher bereinigt (zum Beispiel E-Mail-Adressen unkenntlich gemacht). Mit [[Zurück]] ändern Sie Ihre Angaben.' },
             { n: 2, text: 'Klicken Sie auf [[Senden]]. Nach dem Senden zeigt PraxisZeit eine **Nummer** der Meldung. Notieren Sie sie, wenn Sie später nachfragen möchten. Der Link [[Bekannte Probleme ansehen]] zeigt bereits gemeldete Probleme; die Seite verlangt eine Anmeldung auf praxiszeit.mr-development.de.' },
             { text: '**Ohne Internet oder wenn das Senden scheitert** („Senden fehlgeschlagen – als Datei speichern?“): Klicken Sie auf [[Als Datei speichern]] und geben Sie die Datei Ihrer Verwaltung. Ihre Eingaben bleiben im Fenster erhalten; der Knopf heißt nach einem Fehlschlag [[Erneut senden]], falls das Netz wieder da ist. Hat Ihre Praxis keinen Meldeschlüssel eingerichtet (älterer Meldeweg), wird die freiwillige Rückmelde-E-Mail nicht übertragen.' },

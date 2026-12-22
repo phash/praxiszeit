@@ -174,7 +174,7 @@ describe('<AdminAbsences /> Stundenfeld im Formular', () => {
   it('Hinweis beim Überstundenausgleich nennt den Tagesplan-Fall', async () => {
     await openForm();
     fireEvent.change(screen.getByDisplayValue('Urlaub'), { target: { value: 'overtime' } });
-    expect(screen.getByText(/bei Tagesplan wird das Tagessoll des Tages gebucht/)).toBeInTheDocument();
+    expect(screen.getByText(/bei Tagesplan das Tagessoll des Tages\. Das Überstundenkonto sinkt immer um das Tagessoll/)).toBeInTheDocument();
   });
 });
 

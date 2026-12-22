@@ -41,7 +41,7 @@ PraxisZeit ist eine **Arbeitszeiterfassung speziell für Arzt- und Therapie-Prax
 |---|---|---|
 | Praxis-Server ohne IT-Erfahrung | ✅ empfohlen | — |
 | Vorhandener Linux-Server mit Docker-Wissen | — | ✅ empfohlen |
-| Updates per Wizard im Browser | ✅ | — |
+| Update-Hinweis im Admin-Dashboard | ✅ (Windows, Linux) | — |
 | Mehrere Instanzen parallel | — | ✅ |
 | Windows als Server | ✅ einzige Option | — |
 | macOS als Server | ✅ Native | — |
@@ -92,34 +92,30 @@ Es gibt drei Wege zum Installations-Paket — die Wahl hängt von der Plattform 
 
 | Plattform | Bezug | Empfehlung |
 |---|---|---|
-| **Windows x64** | Shop (`…-windows-x64.zip`) | Download über praxiszeit.mr-development.de |
+| **Windows x64** | Shop (`…-setup-windows-x64.exe` oder `…-windows-x64.zip`) | Download über praxiszeit.mr-development.de |
 | **Linux x64** | Shop (`…-linux-x64.tar.gz`) | Download über praxiszeit.mr-development.de **ODER** Docker (Variante C) |
 | **macOS x64 / arm64** | Shop (`…-macos-x64.tar.gz` / `…-macos-arm64.tar.gz`) | Download über praxiszeit.mr-development.de |
 | **Docker** | Docker-Bundle (`…-docker.tar.gz`) oder Quellcode | siehe Variante C, Kapitel 6 |
 
 > **Hinweis:** Releases werden zentral über den Shop **praxiszeit.mr-development.de**
-> ausgeliefert (alle vier Plattformen). Ein Eigen-Build aus dem `master`-Branch ist
+> ausgeliefert (alle Plattformen). Ein Eigen-Build aus dem `master`-Branch ist
 > weiterhin via `tools/build-release.sh` möglich (siehe 3.4).
 
-### 3.2 Windows: Direkter Download aus GitHub-Releases
+### 3.2 Windows: GUI-Installer oder ZIP
 
-```powershell
-# Per Browser:
-https://github.com/phash/praxiszeit/releases/latest
-
-# Oder per gh CLI:
-gh release download --repo phash/praxiszeit --pattern 'praxiszeit-*-windows-x64.zip' --pattern 'praxiszeit-*-SHA256SUMS.txt'
-```
+Der GUI-Installer `praxiszeit-<VERSION>-setup-windows-x64.exe` liegt im Shop und bei den
+[GitHub-Releases](https://github.com/phash/praxiszeit/releases/latest), das ZIP-Archiv
+`praxiszeit-<VERSION>-windows-x64.zip` nur im Shop.
 
 Prüfsumme verifizieren (PowerShell):
 ```powershell
-Get-FileHash praxiszeit-1.3.6-windows-x64.zip -Algorithm SHA256
-# Vergleichen mit Inhalt von praxiszeit-1.3.6-SHA256SUMS.txt
+Get-FileHash praxiszeit-<VERSION>-windows-x64.zip -Algorithm SHA256
+# Vergleichen mit dem Wert unter der Download-Schaltfläche im Shop
 ```
 
-### 3.3 Linux/macOS: Repository klonen
+### 3.3 Linux/macOS: Paket aus dem Shop
 
-Da aktuell keine Linux-/macOS-Releases auf GitHub liegen, ist der **Build-from-Source** der einzige Weg für die Native-Installation. Wer den Aufwand vermeiden möchte, nutzt die **Docker-Variante** (Kapitel 6) — sie braucht kein Native-Paket.
+Das Linux-Paket liegt nur im Shop, die macOS-Pakete zusätzlich bei den GitHub-Releases. Ein Eigen-Build (3.4) ist nicht nötig.
 
 ### 3.4 Selber bauen (Linux/macOS oder neuere Versionen als Release)
 
@@ -151,11 +147,12 @@ Voraussetzungen für den Eigen-Build:
 
 ### 4.1 Paket entpacken und Installer starten
 
-Voraussetzung: das `praxiszeit-<VERSION>-linux-x64.tar.gz` aus Kapitel 3.4 (selber gebaut) liegt vor.
+Voraussetzung: das `praxiszeit-<VERSION>-linux-x64.tar.gz` aus dem Shop (oder selbst gebaut, Kapitel 3.4) liegt vor. Es entpackt **ohne** eigenen Ordner:
 
 ```bash
-tar xzf praxiszeit-1.4.4-linux-x64.tar.gz   # <VERSION> entsprechend anpassen
-cd praxiszeit
+mkdir -p praxiszeit-<VERSION>
+tar xzf praxiszeit-<VERSION>-linux-x64.tar.gz -C praxiszeit-<VERSION>
+cd praxiszeit-<VERSION>
 sudo ./install.sh
 ```
 
@@ -224,13 +221,13 @@ hostname -I
 
 ## 5. Variante B: Native Installation (Windows)
 
-> Ab Version 1.4.0 ist alternativ ein grafischer **Setup-Wizard (Avalonia)** in `installer/setup/` verfügbar. Die folgende Anleitung beschreibt den klassischen Batch-Installer, der von Praxis-Servern aus der `.zip` direkt nutzbar ist.
+> Ab Version 1.4.0 ist alternativ ein grafischer **Setup-Wizard** verfügbar (`praxiszeit-<VERSION>-setup-windows-x64.exe`, eigener Download). Die folgende Anleitung beschreibt den klassischen Batch-Installer, der von Praxis-Servern aus der `.zip` direkt nutzbar ist.
 
 ### 5.1 Paket herunterladen und entpacken
 
-1. Aktuellste `praxiszeit-<VERSION>-windows-x64.zip` von <https://github.com/phash/praxiszeit/releases/latest> herunterladen (Stand 23.05.2026: v1.3.6)
+1. Aktuellste `praxiszeit-<VERSION>-windows-x64.zip` aus dem Shop (<https://praxiszeit.mr-development.de/download>) herunterladen
 2. **Rechtsklick** auf die ZIP → **Eigenschaften** → Häkchen bei **„Zulassen"** setzen (entfernt SmartScreen-Blockade)
-3. Entpacken nach `C:\PraxisZeit\` (NICHT `C:\Program Files\` — dort verweigert UAC Schreibzugriffe an die Daten-Subdirs)
+3. Entpacken nach `C:\PraxisZeit\` (neuer oder leerer Ordner; NICHT `C:\Program Files\` — dort verweigert UAC Schreibzugriffe an die Daten-Subdirs)
 
 ### 5.2 `setup.bat` als Administrator ausführen
 
@@ -246,16 +243,14 @@ Das Script läuft **nicht-interaktiv** und erledigt automatisch:
 1. **PostgreSQL-Erkennung:** Sucht in Registry + `%ProgramFiles%\PostgreSQL\{14..18}` nach bestehender Installation
    - Major ≥ 16 vorhanden → wird per `mklink /J` ins Bundle-Verzeichnis verlinkt
    - Sonst: still installiert PostgreSQL 18.7 aus dem EDB-Installer mit zufälligem 32-Zeichen-Initialpasswort (wird sofort danach durch ein `secrets.token_hex(32)`-generiertes Passwort ersetzt)
-2. **Python-Setup:** Bootstrap von `pip`, Installation aller Abhängigkeiten aus `requirements.txt`
+2. **Python-Prüfung:** Kontrolliert, ob die mitgelieferten Abhängigkeiten vollständig sind (nichts wird aus dem Internet geladen)
 3. **Konfigurationsdatei:** Kopiert `config\praxiszeit.conf.example` nach `config\praxiszeit.conf` (falls nicht vorhanden)
 
 ### 5.3 Konfiguration anpassen
 
-> **⚠️ Niemals mit Notepad speichern, wenn UTF-8-BOM aktiv ist** — das bricht das TOML-Parsing. **VS Code** oder **Notepad++** mit Kodierung „UTF-8 ohne BOM" verwenden.
+> Als **UTF-8 ohne BOM** speichern (z. B. mit **VS Code** oder **Notepad++**). Eine von Notepad gesetzte BOM entfernt PraxisZeit beim Lesen und meldet eine Warnung; eine andere Kodierung oder ein TOML-Fehler verhindert den Start.
 
-```cmd
-notepad++ config\praxiszeit.conf
-```
+`C:\PraxisZeit\config\praxiszeit.conf` in einem **als Administrator** gestarteten Editor öffnen (normale Konten dürfen die Datei nicht lesen).
 
 Mindestens folgende Werte anpassen:
 
@@ -292,9 +287,9 @@ Browser öffnen: `https://localhost:443` oder `https://<server-ip>:443` (bzw. oh
 
 ### 5.5 Windows-Spezifika beachten
 
-- **Firewall:** `install-service.bat` öffnet automatisch den konfigurierten Port. Bei späterer Port-Änderung manuell freigeben: `netsh advfirewall firewall add rule name="PraxisZeit" dir=in action=allow protocol=TCP localport=8080`
+- **Firewall:** `install-service.bat` öffnet Port 443. Einen anderen Port manuell freigeben: `netsh advfirewall firewall add rule name="PraxisZeit 8443" dir=in action=allow protocol=TCP localport=8443`
 - **Autostart:** Der Dienst startet beim Booten automatisch (`Startup type: Automatic`)
-- **Updates:** Über den integrierten Update-Wizard im Browser (Admin → Updates) oder durch erneutes Ausführen von `setup.bat` mit neuem Paket
+- **Updates:** `update-wizard.bat` aus dem neuen ZIP (in einen eigenen Ordner entpacken) oder der neue GUI-Installer, siehe Abschnitt 10
 - **Deinstallation:** `uninstall-service.bat` (Datenbank bleibt erhalten); für komplette Entfernung inkl. Daten anschließend `uninstall.bat`
 
 ---
@@ -459,7 +454,7 @@ key_file = "config/license.key"       # optional, Ed25519-signiert
 
 [updates]
 check_enabled = true
-server_url = "https://updates.praxiszeit.de"
+server_url = "https://updates.mr-development.de"
 check_interval_hours = 12
 
 [backup]
@@ -659,29 +654,24 @@ wiederholen, z. B. `bash restore.sh backups/<datei>.sql.gz --force-unverified`
 
 ### 10.1 Native (alle Plattformen)
 
-**Variante 1 — Update-Wizard im Browser** (empfohlen):
-1. Im Browser einloggen als Admin
-2. Menü → **Einstellungen → Updates**
-3. „Nach Updates suchen" → falls verfügbar: „Update installieren"
-4. Dienst startet automatisch neu, **Browser-Hard-Refresh** (`Strg + F5`) nicht vergessen
+Im Browser lässt sich ein Update nicht einspielen; das Admin-Dashboard zeigt unter Windows und Linux nur einen Hinweis auf eine neue Version.
 
-**Variante 2 — Neues Paket manuell:**
+**Linux** (macOS: Paket `…-macos-arm64` bzw. `…-macos-x64`, sonst gleich) — neues Paket außerhalb des Installationsverzeichnisses entpacken und den Installer erneut ausführen:
 ```bash
-# Linux (NEW_VERSION = die neue Versionsnummer)
-NEW_VERSION=1.4.5
-sudo systemctl stop praxiszeit
-tar xzf praxiszeit-${NEW_VERSION}-linux-x64.tar.gz \
-  -C /opt/praxiszeit --strip-components=1 \
-  --exclude='config' --exclude='data'
-sudo systemctl start praxiszeit
-
-# Windows (in cmd als Administrator)
-net stop PraxisZeit
-:: ZIP entpacken über C:\PraxisZeit\ — config\ und data\ NICHT überschreiben
-net start PraxisZeit
+NEW_VERSION=<neue Versionsnummer>
+mkdir -p "praxiszeit-${NEW_VERSION}"
+tar xzf "praxiszeit-${NEW_VERSION}-linux-x64.tar.gz" -C "praxiszeit-${NEW_VERSION}"
+cd "praxiszeit-${NEW_VERSION}"
+sudo ./install.sh      # erkennt die Installation, hält den Dienst an und startet ihn wieder
 ```
 
-> **Wichtig:** `config/` und `data/` dürfen nie überschrieben werden — sonst gehen Stammdaten, Backups und der `SECRET_KEY` verloren. Der `--exclude`-Schalter im `tar`-Befehl bzw. selektives Entpacken sind Pflicht.
+**Windows** (Eingabeaufforderung als Administrator) — neues ZIP in einen eigenen Ordner entpacken, nicht nach `C:\PraxisZeit\`, und dort starten:
+```cmd
+update-wizard.bat
+```
+Alternativ den neuen GUI-Installer `praxiszeit-<neu>-setup-windows-x64.exe` starten.
+
+> **Wichtig:** `config/` und `data/` nie löschen oder von Hand überschreiben — dort liegen Stammdaten, Backups und der Schlüssel. Installer und Update-Wizard behalten beide Ordner.
 
 ### 10.2 Docker
 
@@ -735,7 +725,7 @@ DB-Migrationen laufen automatisch beim Backend-Start (über den Superuser via `D
 | Login schlägt mit „kein Cookie" fehl | Ohne SSL | `COOKIE_SECURE=false` in `.env` setzen (Docker) bzw. `cookie_secure = false` in `praxiszeit.conf` (Native) |
 | Migration schlägt fehl | `journalctl -u praxiszeit -n 100` | Datenbank-Verbindung prüfen, ggf. Backup zurückspielen |
 | Frontend zeigt alte Version nach Update | Browser-Cache | Hard-Refresh `Strg + F5`, Cache leeren |
-| `praxiszeit.conf` wird nicht gelesen | Windows | Notepad hat UTF-8-BOM geschrieben — mit VS Code/Notepad++ als „UTF-8 ohne BOM" neu speichern |
+| Dienst startet nach einer Änderung an `praxiszeit.conf` nicht | Native: `logs/praxiszeit.log` zeigt „TOML-Syntax-Fehler“ oder „ist nicht valides UTF-8“ | Schreibfehler beheben, als „UTF-8 ohne BOM“ speichern, Dienst neu starten |
 | `setup.bat` will PG neu installieren obwohl schon vorhanden | Windows | Existierende PG-Installation muss Major-Version ≥ 16 sein |
 | Excel-Export hat falschen Praxis-Header | Docker | `PRACTICE_NAME` / `PRACTICE_ADDRESS` in `.env` setzen und `docker compose up -d` |
 

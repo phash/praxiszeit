@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ToastProvider } from '../../../contexts/ToastContext';
 import { useSystemStore } from '../../../stores/systemStore';
-import UserForm from './UserForm';
+import UserForm, { EVEN_SCHEDULE_DAYS_HINT } from './UserForm';
 
 // Exposed mocks so #383 tests can configure the /carryovers fetch and assert on
 // the PUT. Defaults keep the existing tests' carryover-useEffect a no-op.
@@ -1143,5 +1143,18 @@ describe('Task 7: feste Leiste „wen bearbeite ich“', () => {
     const bottomCall = putMock.mock.calls.find((c) => c[0] === '/admin/users/u-ps');
     expect(bottomCall).toBeDefined();
     expect(bottomCall![1]).toEqual(topCall![1]);
+  });
+});
+
+// Doku-Prüfung 2026-12-22: „Gleichmäßig“ mit < 5 Arbeitstagen ergibt ein zu hohes Soll.
+describe('Neuanlage: „Gleichmäßig" braucht 5 Arbeitstage', () => {
+  it('sperrt das Speichern mit Hinweis und gibt es mit „Nach Tagen" wieder frei', () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText('Arbeitstage pro Woche'), { target: { value: '4' } });
+    expect(screen.getByText(EVEN_SCHEDULE_DAYS_HINT)).toBeInTheDocument();
+    expect(formSaveButton()).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('Nach Tagen'));
+    expect(screen.queryByText(EVEN_SCHEDULE_DAYS_HINT)).toBeNull();
+    expect(formSaveButton()).toBeEnabled();
   });
 });

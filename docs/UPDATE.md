@@ -371,10 +371,14 @@ sudo launchctl list | grep de.praxiszeit
 ### Windows
 
 ```bat
-:: Als Administrator. Neues praxiszeit-<neu>-windows-x64.zip entpacken, dann:
+:: Als Administrator. Neues praxiszeit-<neu>-windows-x64.zip in einen eigenen Ordner
+:: entpacken (nicht in den Installationsordner), dann dort:
 update-wizard.bat
-:: oder setup.exe aus dem Paket (Modus "Update" bzw. "Reparieren")
 ```
+
+Alternativ den GUI-Installer `praxiszeit-<neu>-setup-windows-x64.exe` starten (Modus
+„Update“ bzw. „Reparieren“). Er ist ein eigener Download und liegt nicht im ZIP; unten
+heißt er kurz `setup.exe`.
 
 Der Update-Wizard (`installer/windows/update-wizard.ps1`) arbeitet in dieser
 Reihenfolge:
@@ -447,7 +451,10 @@ Details + Stolperfallen: [NATIVE-WINDOWS-PITFALLS.md](NATIVE-WINDOWS-PITFALLS.md
 ### Update-Hinweis in der App
 
 Als Admin sehen Sie im Dashboard ein **Update-Banner**, sobald eine neue Version
-verfügbar ist (Abgleich gegen `updates.mr-development.de`, signiertes Manifest).
+verfügbar ist (Abgleich gegen `updates.mr-development.de`, signiertes Manifest) —
+bei nativen Installationen unter Windows und Linux. Unter macOS und mit Docker ist
+kein Update-Server eingerichtet, dort erscheint kein Banner: auf der Download-Seite
+nachsehen.
 Das Banner informiert nur — eingespielt wird das Update über die oben
 beschriebenen Schritte.
 

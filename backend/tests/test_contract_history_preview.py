@@ -129,10 +129,10 @@ def test_summary_row_names_changed_contract_terms(db, test_user, client):
 
 def test_hours_only_change_summary_text_unchanged(db, test_user, client):
     _customer(db, test_user)
-    r = client.post(url(test_user), json=body("2026-11-01", weekly_hours=38, work_days_per_week=4))
+    r = client.post(url(test_user), json=body("2026-11-01", weekly_hours=38))
     assert r.status_code == 201, r.text
     note = summary_row(db, test_user).new_note
-    assert note.endswith("Vertrag: 40,0 h/Woche (gleichmäßig, 4 Tage) → 38,0 h/Woche (gleichmäßig, 4 Tage)")
+    assert note.endswith("Vertrag: 40,0 h/Woche (gleichmäßig, 4 Tage) → 38,0 h/Woche (gleichmäßig, 5 Tage)")
     assert " · Urlaub" not in note
 
 

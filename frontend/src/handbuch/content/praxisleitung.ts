@@ -199,6 +199,8 @@ const shots: ShotDef[] = [
     route: '/admin/users',
     prepare: [
       { click: { role: 'button', name: 'Neue:r Mitarbeiter:in', exact: true } },
+      // Zuerst, weil es nach unten scrollt: „Gleichmäßig“ geht mit weniger als 5 Arbeitstagen nicht.
+      { click: { label: 'Nach Tagen', within: 'main' } },
       { fill: { label: 'Benutzername *', within: 'main' }, value: 'lena' },
       { fill: { label: 'E-Mail (optional)', within: 'main' }, value: 'lena.wagner@praxis-lindenplatz.example' },
       { fill: { label: 'Passwort *', within: 'main' }, value: 'Willkommen2026!' },
@@ -206,6 +208,7 @@ const shots: ShotDef[] = [
       { fill: { label: 'Nachname', within: 'main' }, value: 'Wagner' },
       { fill: { css: '#f-weekly-hours' }, value: '30' },
       { fill: { css: '#f-work-days' }, value: '4' },
+      { scrollTo: { role: 'heading', name: 'Benutzerverwaltung', exact: true } },
     ],
     // #578: ab dem oberen Rand des Hauptbereichs, damit die feste Kopfleiste
     // („Neue:n Benutzer:in anlegen“ mit Speichern/Abbrechen) ganz im Bild ist.
@@ -251,7 +254,7 @@ const shots: ShotDef[] = [
       { n: 1, id: 'anpassen', locator: { role: 'button', name: 'Arbeitszeit anpassen…', exact: true }, badge: 'top' },
       { n: 2, id: 'vertrag', locator: { css: '#f-contract-terms' }, badge: 'top' },
     ],
-    alt: 'Formular „Benutzer bearbeiten“ von Petra Schulz: Wochenstunden als Anzeige mit dem Knopf „Arbeitszeit anpassen…“ und darunter „Urlaub und Abrechnung“',
+    alt: 'Formular „Bearbeiten: Petra Schulz“: Wochenstunden als Anzeige mit dem Knopf „Arbeitszeit anpassen…“ und darunter „Urlaub und Abrechnung“',
   },
   {
     id: 'pl-vertragsverlauf',
@@ -1211,7 +1214,7 @@ export const praxisleitung: Handbook = {
             { n: 1, text: '**Eigenes Passwort ändern:** [[Profil]] → [[Passwort ändern]].' },
             { n: 2, text: '**Einstellungen:** Bundesland für die Feiertage, Genehmigungspflicht für Urlaub, Sondertage 24./31.12. und die Willkommens-Tour für neue Mitarbeitende.' },
             { n: 3, text: '**Team anlegen:** je Person ein Konto mit Wochenstunden, Arbeitstagen und Urlaubsanspruch, siehe [Neue Person anlegen](#mitarbeiter-anlegen).' },
-            { n: 4, text: '**Arbeitszeit hinterlegen:** gleichmäßig, nach Tagen oder als Arbeitszeit-Blöcke, siehe [Arbeitszeit-Blöcke hinterlegen](#bloecke-hinterlegen).' },
+            { n: 4, text: '**Arbeitszeit hinterlegen:** gleichmäßig (nicht bei weniger als 5 Arbeitstagen), nach Tagen oder als Arbeitszeit-Blöcke, siehe [Arbeitszeit-Blöcke hinterlegen](#bloecke-hinterlegen).' },
             { n: 5, text: '**Erste Zeiterfassung prüfen:** Die Mitarbeitenden melden sich an und stempeln; im [[Admin-Dashboard]] sehen Sie Stunden, Salden und fehlende Buchungen.' },
           ],
         },
@@ -1281,7 +1284,7 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'team-monatsuebersicht',
           title: 'Wie steht mein Team in diesem Monat?',
-          intro: 'Klicken Sie in der Navigation auf [[Admin-Dashboard]]. Die Monatsübersicht zeigt alle aktiven Mitarbeitenden.',
+          intro: 'Klicken Sie in der Navigation auf [[Admin-Dashboard]]. Die Monatsübersicht zeigt alle aktiven, nicht ausgeblendeten Mitarbeitenden, dazu Ausgeschiedene mit Einträgen in diesem Monat.',
           shot: 'pl-admin-dashboard',
           steps: [
             { n: 1, text: 'Mit [[Monat]] und [[Woche]] schalten Sie zwischen Monats- und Wochenansicht um. Ihre Wahl merkt sich der Browser.' },
@@ -1300,6 +1303,15 @@ export const praxisleitung: Handbook = {
             'Mehr dazu: [So rechnet PraxisZeit: Monatssoll und Saldo „bis heute“](handbuch:so-rechnet#monatssaldo).',
         },
         {
+          kind: 'table',
+          head: ['Außerdem auf dem Admin-Dashboard', 'Bedeutung'],
+          rows: [
+            ['**Ø Saldo**', 'Durchschnitt der Salden des gewählten Monats oder der Woche. Personen ohne Stundenzählung zählen nie mit, nach § 18 ArbZG ausgenommene nur mit dem Haken [[Leitende MA einrechnen]] (er erscheint nur, wenn es solche Personen gibt).'],
+            ['[[Krankheitstage anzeigen]]', 'Ohne den Haken steht bei „Krank“ ein Strich. Mit dem Haken zeigen Monats- und Jahresübersicht die Krankheitstage; jeder Abruf wird protokolliert (Art. 9 DSGVO).'],
+            ['Hinweis „Neue Version … verfügbar“', 'erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link [[Zur Downloadseite]]. Unter macOS und Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach.'],
+          ],
+        },
+        {
           kind: 'task',
           id: 'mitarbeiter-details-ansehen',
           title: 'Wie sehe ich die Einträge einer Person?',
@@ -1307,7 +1319,7 @@ export const praxisleitung: Handbook = {
           shot: 'pl-mitarbeiter-details',
           steps: [
             { n: 1, text: 'Oben stehen Benutzerinformationen sowie Soll, Ist, Saldo und Überstunden kum. des gewählten Monats.' },
-            { n: 2, text: '[[Neuer Eintrag]] legt für die Person einen Zeiteintrag oder eine Abwesenheit an.' },
+            { n: 2, text: '[[Neuer Eintrag]] legt für die Person einen Zeiteintrag oder eine Abwesenheit an (Krank, Fortbildung, Überstundenausgleich oder Sonstiges). Urlaub tragen Sie unter [[Abwesenheiten]] ein.' },
             { n: 3, text: 'In der Liste der Zeiteinträge bearbeiten (Stift) oder löschen (Papierkorb) Sie einzelne Einträge. Ist Zeit nicht angerechnet, steht hier auch [[Anerkennen]].' },
           ],
         },
@@ -1320,7 +1332,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: '**Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.' },
             { n: 2, text: '[[Alle]] oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.' },
-            { n: 3, text: '**Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt die Namen.' },
+            { n: 3, text: '**Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.' },
             { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.' },
           ],
         },
@@ -1340,7 +1352,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Schalten Sie rechts oben den Schieber [[Bearbeiten]] ein. Vorher lässt sich nichts verschieben.' },
             { n: 2, text: 'Einen Block **ziehen** verschiebt ihn; am linken oder rechten Rand ziehen ändert Beginn bzw. Ende, im 15-Minuten-Raster. Geänderte Zeilen sind gelb hinterlegt; [[Verwerfen]] stellt den gespeicherten Stand wieder her.' },
-            { text: '[[Ändern…]] unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort [[Änderung speichern…]]: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“.' },
+            { text: '[[Ändern…]] unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort [[Änderung speichern…]]: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“ – liegt er in der Vergangenheit, der heutige Tag.' },
           ],
         },
         {
@@ -1374,7 +1386,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Oben rechts: [[Inaktive anzeigen]] bzw. [[Ausgeblendete anzeigen]] blendet deaktivierte bzw. ausgeblendete Konten ein; [[Neue:r Mitarbeiter:in]] öffnet das Anlegeformular.' },
             { n: 2, text: '**Urlaubskonto:** Budget, genommen und übrig in Tagen, mit Ampelbalken.' },
-            { n: 3, text: '**Überstunden (JTD):** der Überstundensaldo seit Jahresbeginn. Bei Mitarbeitenden ohne Stundenzählung steht hier „—“.' },
+            { n: 3, text: '**Überstunden (JTD):** der Überstundensaldo seit Jahresbeginn einschließlich Übertrag aus dem Vorjahr. Bei Mitarbeitenden ohne Stundenzählung steht hier „—“.' },
           ],
         },
         {
@@ -1403,7 +1415,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Mit Ihrem Passwort bestätigen:** Wer ein fremdes Passwort setzt oder Admin-Rechte vergibt, kann das Konto übernehmen. Deshalb fragt PraxisZeit dabei nach **Ihrem eigenen** Passwort (Feld [[Ihr Passwort]]): bei **Passwort setzen**, beim Anlegen eines Kontos mit der Rolle **Administrator**, wenn Sie eine Person zum Administrator machen und wenn Sie ein deaktiviertes Administrator-Konto **reaktivieren**. ' +
-            'Auch **2FA zurücksetzen** fragt nach Ihrem Passwort. Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; melden Sie sich danach neu an.',
+            'Auch **Zwei-Faktor zurücksetzen** (Symbol nur bei Konten mit aktiver Zwei-Faktor-Anmeldung) fragt nach Ihrem Passwort. Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; neu anmelden können Sie sich erst nach 15 Minuten.',
         },
         {
           kind: 'tip',
@@ -1423,7 +1435,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: '**Deaktivieren** Sie die Person in der Aktionsspalte. Damit beginnt eine **Sperrfrist von 14 Tagen**; in der Liste zeigt ein Schloss mit der Zahl der Resttage, wie lange die Anonymisierung noch gesperrt ist.' },
             { n: 2, text: 'Blenden Sie über [[Inaktive anzeigen]] die deaktivierten Konten ein. Nach der Sperrfrist erscheint das Symbol **Anonymisieren**. Es entfernt Name, Benutzername, E-Mail und weitere persönliche Angaben und leert die Notizen zu Abwesenheiten und Anträgen; **Zeiteinträge und Abwesenheiten bleiben** für die Aufbewahrungspflicht erhalten, Saldo und Urlaubskonto der vergangenen Jahre ändern sich nicht.' },
-            { n: 3, text: '**Endgültig löschen** (Papierkorb-Symbol) gibt es erst für das anonymisierte Konto, und nur wenn die jüngste aufbewahrungspflichtige Aufzeichnung **mindestens 730 Tage** alt ist. Es entfernt die Person samt Zeiteinträgen, Abwesenheiten und Anträgen unwiderruflich; vorher blockiert PraxisZeit mit einem Hinweis auf die Frist. Für Personen, die selbst die **Verwaltung** geführt haben, gilt mehr: Ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) bleiben 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung belegt, und wer selbst Personen endgültig gelöscht oder das Kettenende neu gesetzt hat, kann **nie** endgültig gelöscht werden – die Vermerke dazu müssen im Änderungsprotokoll bleiben. Das anonymisierte Konto genügt dann dem Recht auf Löschung.' },
+            { n: 3, text: '**Endgültig löschen** (Papierkorb-Symbol) gibt es erst für das anonymisierte Konto, und nur wenn die jüngste aufbewahrungspflichtige Aufzeichnung **mindestens 730 Tage** alt ist. Es entfernt die Person samt Zeiteinträgen, Abwesenheiten und Anträgen unwiderruflich; vorher blockiert PraxisZeit mit einem Hinweis auf die Frist. Für Personen, die selbst die **Verwaltung** geführt haben, gilt mehr: Ihre Vorgänge (Einstellungen, Feiertage, Betriebsferien, Zugriffe auf Gesundheitsdaten) bleiben 730 Tage ab dem jüngsten Vorgang bzw. der Deaktivierung belegt, und wer selbst Personen endgültig gelöscht, das Kettenende neu gesetzt oder Altzeilen nach einem Schlüsselwechsel anerkannt hat, kann **nie** endgültig gelöscht werden – die Vermerke dazu müssen im Änderungsprotokoll bleiben. Das anonymisierte Konto genügt dann dem Recht auf Löschung.' },
           ],
         },
         {
@@ -1439,10 +1451,10 @@ export const praxisleitung: Handbook = {
           intro: 'Klicken Sie in der Benutzerverwaltung auf [[Neue:r Mitarbeiter:in]]. Über der Liste erscheint das Formular.',
           shot: 'pl-neu-anlegen',
           steps: [
-            { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu optional E-Mail, Vor- und Nachname.' },
+            { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.' },
             { n: 2, text: '**Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.' },
             { n: 3, text: '**Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).' },
-            { n: 4, text: '**Arbeitstage pro Woche** (1–7).' },
+            { n: 4, text: '**Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten [[Nach Tagen]] oder [[Nach Arbeitsblöcken]], siehe [Weitere Felder](#mitarbeiter-optionen).' },
             { n: 5, text: '**Urlaubstage:** Jahresanspruch in Tagen. Der Vorschlag rechnet 30 × Arbeitstage ÷ 5 – bei 4 Tagen also 24; [[Übernehmen]] trägt ihn ein, Sie können ihn überschreiben.' },
           ],
         },
@@ -1457,9 +1469,17 @@ export const praxisleitung: Handbook = {
             { text: '**ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte):** nur für Personen, die tatsächlich unter § 18 ArbZG fallen. Darunter: **Nachtarbeitnehmer** (§ 6 ArbZG).' },
             { text: '**Nimmt an Betriebsferien teil:** Die Person bekommt bei Betriebsferien automatisch die Abwesenheiten – unabhängig von der Rolle. Für reine Verwaltungskonten abwählbar.' },
             { n: 1, text: '**Erster / Letzter Arbeitstag:** Soll wird nur innerhalb dieses Zeitraums berechnet, der Urlaubsanspruch im Ein- und Austrittsjahr anteilig.' },
-            { n: 2, text: '**Arbeitszeit:** [[Gleichmäßig]], [[Nach Tagen]] (Stunden je Wochentag) oder [[Nach Arbeitsblöcken]] (Zeiten je Wochentag).' },
+            { n: 2, text: '**Arbeitszeit:** [[Gleichmäßig]] (nicht bei weniger als 5 Arbeitstagen pro Woche), [[Nach Tagen]] (Stunden je Wochentag) oder [[Nach Arbeitsblöcken]] (Zeiten je Wochentag).' },
             { n: 3, text: 'Klicken Sie auf [[Speichern]].' },
           ],
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Weniger als 5 Arbeitstage pro Woche:** [[Gleichmäßig]] geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie [[Nach Tagen]] oder [[Nach Arbeitsblöcken]] – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. ' +
+            'Ausgenommen sind Mitarbeitende ohne Stundenzählung, Verträge mit 0 Wochenstunden und das feste Monats-Soll. ' +
+            'Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über [[Arbeitszeit anpassen…]] um.',
         },
         {
           kind: 'tip',
@@ -1498,7 +1518,7 @@ export const praxisleitung: Handbook = {
           shot: 'pl-vertragsverlauf',
           steps: [
             { text: '**Gültig ab:** ab wann die neue Regelung gilt.' },
-            { n: 1, text: 'Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, schlägt der Dialog einen neuen Anspruch vor ([[Vorschlag übernehmen (N)]]).' },
+            { n: 1, text: 'Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an. Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und [[Vorschlag übernehmen (N)]] steht daneben.' },
             { n: 2, text: 'Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf [[Speichern]]. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.' },
             { n: 3, text: '**Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.' },
           ],
@@ -1570,7 +1590,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Anderer Modus beendet die Blöcke:** Speichern Sie mit [[Gleichmäßig]] oder [[Nach Tagen]], enden die Arbeitszeit-Blöcke mit dieser Änderung; ab dem Gültig-ab-Datum wird nicht mehr gekappt. ' +
+            '**Anderer Modus beendet die Blöcke:** Speichern Sie mit [[Gleichmäßig]] oder [[Nach Tagen]], enden die Arbeitszeit-Blöcke mit dieser Änderung; ab dem Gültig-ab-Datum wird nicht mehr gekappt. [[Gleichmäßig]] geht nicht bei weniger als 5 Arbeitstagen pro Woche, siehe [Weitere Felder](#mitarbeiter-optionen). ' +
             'Bei **fester Monatsarbeitszeit** (Minijob) steht im Dialog „geplant“ statt „Tagessoll“ bzw. „Wochensoll“ – die Werte sind geplante Anwesenheit, kein Soll. ' +
             'Das Bearbeiten-Formular zeigt dagegen immer den heute gültigen Stand, auch nach dem Wirkungsdatum einer zukunftsdatierten Änderung.',
         },
@@ -1604,7 +1624,7 @@ export const praxisleitung: Handbook = {
             { n: 2, text: '**Ab heute … wirksam** (Standard): Die Änderung gilt ab dem frühesten Tag, an dem nichts verloren geht – meist heute, morgen, wenn die Person heute schon gestempelt hat oder eingestempelt ist. Vergangene Einträge bleiben unverändert; ein Grund ist nicht nötig.' },
             { n: 3, text: '**Rückwirkend ab … mit Neuberechnung:** nur mit Grund, Begründung und Bestätigung.' },
             { n: 4, text: '**Grund:** „Arbeitszeit war falsch hinterlegt (Fehlerkorrektur)“, „Mit der beschäftigten Person vereinbart“ oder „Sonstiges“.' },
-            { n: 5, text: '**Begründung:** 10 bis 400 Zeichen. Danach bestätigen Sie den Haken zum gewählten Grund. Grund, Begründung und Notiz speichert PraxisZeit zusammen im Notizfeld der Änderung, höchstens 500 Zeichen; zu lang → „Notiz und Begründung zusammen höchstens 500 Zeichen.“, Speichern bleibt gesperrt – PraxisZeit kürzt nie.' },
+            { n: 5, text: '**Begründung:** 10 bis 400 Zeichen. Danach bestätigen Sie den Haken zum gewählten Grund (bei „Sonstiges“ sind es zwei). Grund, Begründung und Notiz speichert PraxisZeit zusammen im Notizfeld der Änderung, höchstens 500 Zeichen; zu lang → „Notiz und Begründung zusammen höchstens 500 Zeichen.“, Speichern bleibt gesperrt – PraxisZeit kürzt nie.' },
           ],
         },
         {
@@ -1815,7 +1835,7 @@ export const praxisleitung: Handbook = {
           intro: 'Klicken Sie in der Navigation auf [[Anträge]]. Die Seite heißt „Abwesenheitsanträge“.',
           shot: 'pl-urlaubsantraege',
           steps: [
-            { n: 1, text: '**Abwesenheitsanträge genehmigungspflichtig:** Ist der Schalter an, landen Urlaubsanträge hier als „Offen“. Aus, buchen die Mitarbeitenden direkt. Krankmeldungen brauchen nie eine Freigabe.' },
+            { n: 1, text: '**Abwesenheitsanträge genehmigungspflichtig:** Ist der Schalter an, landen Urlaub, Fortbildung, Überstundenausgleich und Sonstiges hier als „Offen“. Aus, buchen die Mitarbeitenden direkt. Krankmeldungen und eigene Gründe brauchen nie eine Freigabe.' },
             { text: 'Mit [[Offen]], [[Genehmigt]], [[Abgelehnt]] und [[Alle]] filtern Sie die Anträge.' },
             { text: '**Arbeitstage** auf der Karte: was der Antrag nach der Genehmigung tatsächlich kostet – nur Tage, an denen die Person laut ihrem Arbeitsplan arbeitet; Wochenenden, Feiertage und freie Sondertage zählen nicht, ein halber Tag 0,5.' },
             { n: 2, text: '[[Genehmigen]] trägt die Abwesenheiten für diese Arbeitstage ein und zieht sie vom Urlaubskonto ab.' },
@@ -1936,7 +1956,7 @@ export const praxisleitung: Handbook = {
             { n: 2, text: 'Mehrere Tage? Setzen Sie den Haken bei [[Zeitraum (mehrere Tage)]]. Für einen einzelnen Tag gibt es [[Halber Tag (zählt als 0,5 Tag)]] – nicht bei Krank und Überstundenausgleich.' },
             { n: 3, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**. Anders als die Mitarbeitenden tragen Sie auch vergangene Tage direkt ein.' },
             { n: 4, text: '**Typ:** Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Bezahlte Freistellung (kein Urlaubsabzug), Sonstiges – oder unter „Eigene Gründe“ ein Grund Ihrer Praxis.' },
-            { text: '**Stunden:** Das Feld bleibt ausgegraut, solange es nichts einzutragen gibt – gebucht wird immer das Tagessoll des Tages laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich (auch als eigener Grund „Überstundenabbau“) ist das Feld frei: Der eingetragene Wert geht vom Überstundenkonto ab – bei Personen mit Tagesplan bucht das System stattdessen das Tagessoll des Tages.' },
+            { text: '**Stunden:** Das Feld bleibt ausgegraut, solange es nichts einzutragen gibt – gebucht wird immer das Tagessoll des Tages laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich (auch als eigener Grund „Überstundenabbau“) ist das Feld frei: Der eingetragene Wert wird an der Abwesenheit gespeichert, bei Personen mit Tagesplan stattdessen das Tagessoll des Tages. Das Überstundenkonto sinkt in jedem Fall um das Tagessoll, nicht um den eingetragenen Wert.' },
             { n: 5, text: 'Klicken Sie auf [[Speichern]].' },
           ],
         },
@@ -1955,6 +1975,7 @@ export const praxisleitung: Handbook = {
           text:
             '**Löschen:** Ohne gewählte Person klappt ein Klick auf den Namen die Abwesenheiten auf; der Papierkorb ([[Löschen]]) löscht eine Abwesenheit. ' +
             'Mitarbeitende beantragen die Löschung einer vergangenen Abwesenheit mit [[Löschung beantragen]] – der Antrag kommt als **Löschung** unter [[Änderungsanträge]] zu Ihnen. ' +
+            'Gelöscht wird nur dieser eine Tag; ein zugehöriger genehmigter Antrag bleibt „Genehmigt“. Lag der Tag in Betriebsferien, etwa eine Krankmeldung, bucht PraxisZeit dort wieder den Betriebsferien-Tag. ' +
             'Betriebsferien-Tage ändert nur die Verwaltung.',
         },
         {
@@ -2297,6 +2318,7 @@ export const praxisleitung: Handbook = {
             ['§ 5: weniger als 11 Stunden Ruhezeit', 'Warnung beim Einstempeln'],
             ['§ 6: Nachtarbeitnehmer über 8 Stunden', 'Warnung'],
             ['Arbeit an Sonn- und Feiertagen', 'Warnung; ohne Ausnahmegrund nach § 10 ArbZG fordert PraxisZeit ihn an (Feld auch beim Ausstempeln)'],
+            ['Dienst über Mitternacht', 'nicht unterstützt: Ein Eintrag endet spätestens um 23:59 am selben Tag, geprüft wird je Kalendertag'],
           ],
         },
       ],
@@ -2476,7 +2498,7 @@ export const praxisleitung: Handbook = {
             ['Eigene Feiertage', 'regionale Feiertage wie Schützenfest', '[Regionalen Feiertag anlegen](#eigene-feiertage)'],
             ['Sondertage (24./31.12.)', 'Modus je Tag: Arbeitstag, Halbtag, Frei, Verkürzt', '[Sondertage](#sondertage-einstellen)'],
             ['Verkürzte Tage', 'einzelne Tage mit Höchststunden', '[Verkürzte Tage](#verkuerzte-tage)'],
-            ['Urlaubsgenehmigung', 'Genehmigungspflicht für Urlaub', '[Urlaubsgenehmigung](#urlaubsgenehmigung)'],
+            ['Urlaubsgenehmigung', 'Genehmigungspflicht für Urlaub, Fortbildung, Überstundenausgleich und Sonstiges', '[Urlaubsgenehmigung](#urlaubsgenehmigung)'],
             ['Pflicht-Pause-Ausnahme', 'Ausnahme bei fehlender Pause erlauben', '[Pflicht-Pause-Ausnahme](#pflicht-pause-ausnahme)'],
             ['Onboarding / Willkommens-Tour', 'Tour beim ersten Login', '[Tour und Schichtplanung](#tour-schichtplanung)'],
             ['Schichtplanung', 'Planungswerkzeug ein- oder ausschalten', '[Tour und Schichtplanung](#tour-schichtplanung), [Wochentage](#schicht-wochentage)'],
@@ -2521,7 +2543,7 @@ export const praxisleitung: Handbook = {
           intro: 'Im Bereich **Urlaubsgenehmigung** unter [[Einstellungen]].',
           shot: 'pl-urlaubsgenehmigung',
           steps: [
-            { n: 1, text: 'Schalten Sie [[Genehmigung erforderlich]] an oder aus. **Aus** (Standard): Mitarbeitende buchen Urlaub direkt. **An:** Urlaubsanträge landen als „Offen“ unter [[Anträge]] bei Ihnen.' },
+            { n: 1, text: 'Schalten Sie [[Genehmigung erforderlich]] an oder aus. **Aus** (Standard): Mitarbeitende buchen direkt. **An:** Urlaub, Fortbildung, Überstundenausgleich und Sonstiges landen als „Offen“ unter [[Anträge]] bei Ihnen; Krank und eigene Gründe werden weiter direkt gebucht.' },
             { n: 2, text: 'Klicken Sie auf [[Speichern]].' },
           ],
         },
@@ -2773,6 +2795,7 @@ export const praxisleitung: Handbook = {
             ['eine Zeile, die sich mit einem vorhandenen Eintrag oder einer früheren Zeile des Tages überschneidet', '„Wird übersprungen — die Zeile überschneidet sich mit dem Eintrag 08:00–12:00 (Zeiteinträge einer Person dürfen sich nicht überschneiden).“'],
             ['Zeilen vor dem ersten oder nach dem letzten Arbeitstag der Person', '„Wird übersprungen — Datum liegt nach dem letzten Arbeitstag (25.09.2026).“'],
             ['Zeilen mit einem Datum nach heute', '„Wird übersprungen — Datum liegt in der Zukunft.“'],
+            ['Zeilen, deren Ende nicht nach dem Beginn liegt (z. B. ein Dienst über Mitternacht)', 'nichts – die Vorschau markiert sie nicht, erst das Ergebnis nennt sie'],
           ],
         },
         {
@@ -2843,12 +2866,13 @@ export const praxisleitung: Handbook = {
           rows: [
             ['Zeiteinträge', 'Erstellen, Ändern, Löschen, Ausstempeln – auch Einträge, die Mitarbeitende selbst am selben Tag anlegen'],
             ['Abwesenheiten', 'neue Abwesenheiten, Stornierungen'],
-            ['Anträge', 'Korrekturanträge stellen, genehmigen, ablehnen'],
+            ['Anträge', 'die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst'],
             ['Arbeitszeit-Änderungen und Anerkennungen', 'je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“'],
             ['Pflicht-Pause-Ausnahmen', 'die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“)'],
             ['Überträge und Jahresabschluss', 'manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses'],
             ['Einstellungen, Feiertage, verkürzte Tage', 'jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“)'],
             ['Benutzerangaben mit Wirkung auf Auswertungen', '„Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“)'],
+            ['Lesen und Exportieren', 'zum Beispiel „Gesundheitsdaten gelesen“, „Gesundheitsdaten exportiert“, „Änderungsprotokoll gelesen“ oder „Eigene Daten exportiert“'],
           ],
         },
         {
@@ -2880,7 +2904,7 @@ export const praxisleitung: Handbook = {
           rows: [
             ['**in Ordnung**', 'Keine Zeile verändert, keine entfernt. Ältere Zeilen ohne prüfbare Prüfsumme (Altbestand) werden nur gezählt.'],
             ['**Abweichung gefunden**', 'Zeilen wurden außerhalb von PraxisZeit verändert oder entfernt, zum Beispiel direkt in der Datenbank. Der Vorgang steht zusätzlich unter „Konto-Vorgänge“ und im Fehler-Monitoring. Bewahren Sie die Datensicherungen auf und informieren Sie den Support.'],
-            ['**Kettenende fehlt** oder **ungültig**', 'Der versiegelte Abschluss der Kette ist weg oder verändert. PraxisZeit legt ihn **nicht** von selbst neu an. Bis zur Klärung sind das endgültige Löschen von Personen und das automatische Entfernen nach der Aufbewahrungsfrist gesperrt. Erst wenn die Ursache geklärt ist (zum Beispiel eine Datensicherung geprüft), setzen Sie ihn mit [[Kettenende neu setzen…]] und einem **Grund** (mindestens 10 Zeichen) neu. Das Neusetzen steht danach dauerhaft im Protokoll.'],
+            ['**Kettenende fehlt** oder **ungültig**', 'Der versiegelte Abschluss der Kette ist weg oder verändert. PraxisZeit legt ihn **nicht** von selbst neu an. Bis zur Klärung sind das endgültige Löschen von Personen und das automatische Entfernen nach der Aufbewahrungsfrist gesperrt. Erst wenn die Ursache geklärt ist (zum Beispiel eine Datensicherung geprüft), setzen Sie ihn mit [[Kettenende neu setzen…]] und einem **Grund** (mindestens 10 Zeichen) neu. Das Neusetzen steht danach dauerhaft im Protokoll; wer es ausgelöst hat, lässt sich später nur noch anonymisieren, nicht endgültig löschen.'],
             ['**Altzeilen nach Schlüsselwechsel**', 'Alle veränderten Zeilen stammen aus der Zeit vor der Umstellung des Protokolls (vor Version 1.23.0) und sind älter als jede noch prüfbare Zeile aus dieser Zeit, die Kette ist sonst in Ordnung. Das passt zu einer Neuinstallation, auf der eine alte Sicherung ohne den alten Schlüssel eingespielt wurde; die Karte erklärt das. Nur bei diesem Befund erscheint [[Altzeilen anerkennen…]]; meldet die Prüfung zusätzlich fehlende Glieder oder ein ungültiges Kettenende, fehlt die Schaltfläche, dann wenden Sie sich an den Support. Liegt der alte Schlüssel noch vor, legen Sie ihn zurück und spielen die Sicherung danach erneut ein (nur Zurücklegen reicht nicht: die Kette ist inzwischen mit dem neuen Schlüssel versiegelt). Ist er verloren, klicken Sie nach Klärung auf [[Altzeilen anerkennen…]], geben einen **Grund** (mindestens 10 Zeichen) und **Ihr Passwort** ein und bestätigen mit [[Anerkennen]]. Die Echtheit dieser Zeilen ist danach nicht mehr belegbar; der Vorgang steht dauerhaft im Protokoll und unter „Konto-Vorgänge“, und Ihr Konto lässt sich danach nur noch anonymisieren, nicht endgültig löschen. Das Ergebnis nennt die Zeilen als „Altzeilen nach Schlüsselwechsel anerkannt“. Wird eine anerkannte Zeile später verändert, meldet die Prüfung sie wieder – auch nach dem Anonymisieren einer Person, deren Name in einer Notiz der Zeile steht. Dann können Sie sie erneut anerkennen.'],
           ],
         },
@@ -2906,12 +2930,13 @@ export const praxisleitung: Handbook = {
           kind: 'table',
           head: ['In den Konto-Vorgängen stehen', 'Hinweis'],
           rows: [
-            ['Konten angelegt (mit Rolle), Benutzernamen geändert, Konten deaktiviert oder reaktiviert, Rolle gewechselt', 'Admin ↔ Mitarbeitende'],
+            ['Konten angelegt (mit Rolle), Benutzernamen geändert, Konten deaktiviert oder reaktiviert, ausgeblendet oder wieder sichtbar geschaltet, Rolle gewechselt', 'Admin ↔ Mitarbeitende'],
             ['fremdes Passwort durch die Verwaltung gesetzt', 'Das eigene Passwort ändern Sie unter **Profil → Passwort ändern**, nicht über die Benutzerverwaltung.'],
             ['Zwei-Faktor im Profil ein- oder abgeschaltet, durch die Verwaltung zurückgesetzt, falsche Zwei-Faktor-Codes', 'Nach 10 falschen Codes in einer Stunde ist die Anmeldung des Kontos für eine Stunde gesperrt.'],
             ['Abmeldung nach 5 falschen Passworteingaben in einer offenen Sitzung', 'zum Beispiel beim Passwort ändern oder beim Herunterladen einer Sicherung'],
             ['Anmeldung vorübergehend gesperrt (zu viele Fehlversuche)', 'nach 5 falschen Anmeldungen von einer Adresse oder 50 insgesamt in 15 Minuten; ein Eintrag je Sperre mit dem betroffenen Konto. Häufen sich Sperren eines Kontos, setzen Sie das Passwort der Person zurück.'],
             ['Datenbank-Sicherungen erstellt, heruntergeladen, gelöscht, Einstellungen geändert', 'Die geplante tägliche Sicherung steht nicht darin.'],
+            ['Änderungsprotokoll: Prüfung fehlgeschlagen, Kettenende neu gesetzt, Altzeilen nach Schlüsselwechsel anerkannt', 'Siehe [Protokoll prüfen](#protokoll-pruefen).'],
             ['Notfall-Vorgänge auf dem Server (Passwort-Reset, Zwei-Faktor abschalten, Reaktivieren)', 'Siehe das letzte Kapitel dieses Handbuchs.'],
           ],
         },
@@ -2987,7 +3012,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Installation und Update unter Windows:** Scheitert der Einrichtungs-Assistent, zeigt seine letzte Seite eine Vorschau der Meldung mit dem bereinigten Setup-Protokoll sowie [[An Entwickler schicken]] und [[Als Datei speichern]]. Enthält Ihr Einrichtungs-Assistent keinen Meldeschlüssel, fehlt der Knopf [[An Entwickler schicken]]; die Seite zeigt dann den Hinweis, die Meldung als Datei zu speichern und an projekt@phash.de zu senden. ' +
-            '**Firewall:** Zum Senden muss der Server ausgehend **report.mr-development.de** auf Port 443 erreichen; ersatzweise und für Updates **praxiszeit.mr-development.de** auf Port 443.',
+            '**Firewall:** Zum Senden muss der Server ausgehend **report.mr-development.de** auf Port 443 erreichen; ersatzweise **praxiszeit.mr-development.de** auf Port 443; für Updates **updates.mr-development.de** auf Port 443.',
         },
       ],
     },
@@ -3033,7 +3058,7 @@ export const praxisleitung: Handbook = {
           text:
             '**Wo die Sicherungen liegen:** Docker im Volume praxiszeit_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die *geplante* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe, macOS: täglich 03:00 über launchd). ' +
             'Den Zeitplan auf dieser Seite nutzt nur die Docker-Variante; „Jetzt sichern“ und die Liste funktionieren überall. Nativ gelten Aufbewahrung und Speicherort dieser Seite für „Jetzt sichern“ und die Liste: Jedes „Jetzt sichern“ löscht ältere Sicherungen im Sicherungsordner, auch die des Timers, und ein gesetzter Speicherort blendet die Timer-Sicherungen in data/backups aus der Liste aus. Die Aufbewahrungsdauer der nativen Timer selbst steht in config/praxiszeit.conf (retention_days, Standard 31 Tage). ' +
-            'Nativ bleibt die Sicherung vor einem Update (Name mit „preupdate“) länger: die drei jüngsten löscht die Aufbewahrung nie. Eine zweite Kopie jeder nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror_dir im Abschnitt [backup] der Datei config/praxiszeit.conf ein.',
+            'Unter Windows legt der Update-Assistent vor jedem Update eine Sicherung an (Name mit „preupdate“); die drei jüngsten davon löscht die Aufbewahrung nie. Unter Linux und macOS sichern Sie vor einem Update selbst. Eine zweite Kopie jeder geplanten nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror_dir im Abschnitt [backup] der Datei config/praxiszeit.conf ein; [[Jetzt sichern]] kopiert nicht dorthin.',
         },
         {
           kind: 'tip',
@@ -3052,8 +3077,8 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Speicherort:** PraxisZeit lehnt Netzwerkpfade (\\\\Server\\Freigabe), Netzlaufwerke, für alle Konten lesbare Ordner, Systemordner und Laufwerkswurzeln ab, unter Windows auch alles unter C:\\Users, C:\\ProgramData und C:\\Program Files. ' +
-            'Tragen Sie unter Windows am besten einen **neuen** Ordnernamen ein: PraxisZeit legt ihn an und gibt ihm die Rechte „nur SYSTEM und Administratoren“. Die Rechte eines bestehenden Ordners ändert PraxisZeit nicht; ist er für andere Konten zugänglich, erscheint ein Hinweis.',
+            '**Speicherort:** PraxisZeit lehnt Netzwerkpfade (\\\\Server\\Freigabe), Laufwerkswurzeln und die eigenen Programmordner ab, unter Windows auch Netzlaufwerke, Systemordner und alles unter C:\\Users, C:\\ProgramData und C:\\Program Files. Der übergeordnete Ordner muss schon existieren. ' +
+            'Tragen Sie unter Windows am besten einen **neuen** Ordnernamen ein: PraxisZeit legt ihn an und gibt ihm die Rechte „nur SYSTEM und Administratoren“. Die Rechte eines bestehenden Ordners ändert PraxisZeit nicht; ist er für andere Konten zugänglich, lehnt PraxisZeit ihn ab und bittet um einen neuen Ordnernamen.',
         },
         {
           kind: 'tip',
@@ -3065,7 +3090,7 @@ export const praxisleitung: Handbook = {
           kind: 'prose',
           text:
             '**Wiederherstellen:** Die Oberfläche kann Sicherungen erstellen, laden und löschen, aber nicht einspielen. Das Einspielen geschieht auf dem Server mit einem Kommando. Eingespielt wird nur eine Sicherung mit passender **Signatur**: PraxisZeit signiert jede Sicherung mit dem SECRET_KEY der Installation. ' +
-            'Eine Sicherung einer älteren Version oder vom alten Rechner geht nur mit dem Zusatz --force-unverified, und nur, wenn sie sicher aus der eigenen Praxis stammt. Bei der nativen Installation bricht das Einspielen ab, wenn die Sicherung von einer **neueren** Version stammt oder das Einspielen scheitert; die bisherige Datenbank bleibt dann unverändert.',
+            'Eine Sicherung von vor Version 1.23.0 oder von einer Installation mit anderem SECRET_KEY geht nur mit dem Zusatz --force-unverified, und nur, wenn sie sicher aus der eigenen Praxis stammt. Bei der nativen Installation bricht das Einspielen ab, wenn die Sicherung von einer **neueren** Version stammt oder das Einspielen scheitert; die bisherige Datenbank bleibt dann unverändert.',
         },
         {
           kind: 'table',
@@ -3086,6 +3111,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux und macOS muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. ' +
+            '**Docker:** Sicherungen aus der Oberfläche liegen im Volume, nicht im Ordner backups/. Laden Sie die Datei vorher herunter und legen Sie sie dort ab. ' +
             'Alle Kommandozeilen-Varianten, auch das Sichern ohne Oberfläche, stehen in docs/BACKUP.md.',
         },
       ],
@@ -3176,8 +3202,8 @@ export const praxisleitung: Handbook = {
           intro: 'Im Reiter [[Schichtpläne]] steht links die Liste der Pläne, rechts der Editor des gewählten Plans. Die ausklappbare **Jahresübersicht** darüber zeigt als Zeitstrahl, welcher Plan in welchem Zeitraum des Jahres läuft.',
           shot: 'pl-schicht-editor',
           steps: [
-            { n: 1, text: 'Tragen Sie unter **Neuer Plan** einen Namen ein, zum Beispiel „Normalzustand“, und legen Sie den Plan mit dem Plus-Knopf an. Ein Klick auf einen Plan in der Liste öffnet ihn; ein Punkt oder Haken zeigt, ob er aktiv ist.' },
-            { n: 2, text: '[[Aktiv schalten]] macht den Plan für alle sichtbar; bei einem aktiven Plan, wie im Bild, heißt der Knopf [[Deaktivieren]]. **Mehrere Pläne können gleichzeitig aktiv** sein, zum Beispiel einer je Standort.' },
+            { n: 1, text: 'Tragen Sie unter **Neuer Plan** einen Namen ein, zum Beispiel „Normalzustand“, und legen Sie den Plan mit dem Plus-Knopf an. Ein Klick auf einen Plan in der Liste öffnet ihn; der Punkt davor zeigt, ob er gilt (grün: aktiv, grüner Ring: im Wechsel, diese Woche nicht, grau: inaktiv). Der Haken oder das gelbe Warndreieck dahinter zeigt, ob alle Slots ausreichend besetzt sind.' },
+            { n: 2, text: '[[Aktiv schalten]] macht den Plan für alle sichtbar; bei einem aktiven Plan, wie im Bild, heißt der Knopf [[Deaktivieren]], bei einem Plan, der schon über seinen Zeitraum gilt, [[Dauerhaft aktiv schalten]]. **Mehrere Pläne können gleichzeitig aktiv** sein, zum Beispiel einer je Standort.' },
             { n: 3, text: '[[Bearbeiten]] öffnet die Plan-Einstellungen mit Name, Zeitraum, Wiederholung und Freigabe, siehe [Plan freigeben](#schicht-plan-einstellungen).' },
             { n: 4, text: '[[PDF]] erzeugt einen Aushang im Querformat mit einer Tabelle Arbeitsplatz × Wochentag, zum Aushängen am Schwarzen Brett.' },
             { n: 5, text: 'Der Umschalter [[Woche]] / [[Tag]] wechselt zwischen der Wochenansicht und einem einzelnen Wochentag in voller Breite; das ist beim Einrichten übersichtlich. Im Raster ziehen Sie einen Slot per Drag & Drop auf einen anderen Tag oder eine andere Uhrzeit (15-Minuten-Raster); ein Klick auf eine freie Fläche legt einen Slot an, ein Klick auf einen Slot bearbeitet ihn.' },
@@ -3203,7 +3229,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Duplizieren** kopiert einen Plan mit allen Slots und Zuweisungen. Die Kopie ist ein **inaktiver Entwurf** ohne Zeitraum und ohne Freigabe für Mitarbeitende; so leiten Sie Varianten wie „Sommer“ oder „Schulferien“ aus einem Bestandsplan ab. Arbeitsplätze und Einweisungen gehören keinem Plan und werden nicht mitkopiert.',
+            '**Duplizieren** kopiert einen Plan mit allen Slots und Zuweisungen. Die Kopie ist ein **inaktiver Entwurf** ohne Zeitraum und ohne Freigabe für Mitarbeitende; eine eingestellte **Wiederholung** wird mit Woche und Stichtag mitkopiert. So leiten Sie Varianten wie „Sommer“ oder „Schulferien“ aus einem Bestandsplan ab. Arbeitsplätze und Einweisungen gehören keinem Plan und werden nicht mitkopiert.',
         },
         {
           kind: 'task',
@@ -3248,7 +3274,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Der Generator liest Abwesenheiten, Wochenstunden und Überstundenkonto nur und verändert daran nichts. Er setzt niemanden ein, der an dem Tag abwesend oder außerhalb seines Beschäftigungsfensters ist, und keine Person auf zwei überlappende Slots. Slots, die sich nicht besetzen lassen, bleiben offen; eine Meldung und die Unterbesetzungs-Markierung sagen es Ihnen.',
+            'Der Generator liest Abwesenheiten, Wochenstunden und Überstundenkonto nur und verändert daran nichts. Er setzt niemanden ein, der an dem Tag ganztägig abwesend oder außerhalb seines Beschäftigungsfensters ist, und keine Person auf zwei überlappende Slots. Eine Abwesenheit mit Uhrzeit sperrt nur überlappende Slots, ein halber Tag ohne Uhrzeit sperrt nicht. Slots an Feiertagen und freien Sondertagen überspringt er. Andere Slots, die sich nicht besetzen lassen, bleiben offen; eine Meldung sagt es Ihnen, bei einer Mindestbesetzung auch die Unterbesetzungs-Markierung.',
         },
         {
           kind: 'task',
@@ -3273,7 +3299,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Legen Sie den Plan „Do-Nachmittag A“ an, mit dem Slot am Donnerstag und der ersten MFA. Mit [[Duplizieren]] entsteht „Do-Nachmittag B“; tauschen Sie dort die Person.' },
             { n: 2, text: 'Öffnen Sie in Plan A [[Bearbeiten]], wählen Sie bei **Wiederholung** „im Wechsel“, **alle 2 Wochen**, **Woche 1 von 2** und einen **Stichtag**. Die Woche des Stichtags ist Woche 1; PraxisZeit legt ihn auf den Montag dieser Woche.' },
-            { n: 3, text: 'In Plan B dasselbe mit **Woche 2 von 2** und **demselben Stichtag**. Die Vorschau „Nächste Wochen, in denen dieser Plan gilt“ nennt die Kalenderwochen.' },
+            { n: 3, text: 'In Plan B dasselbe mit **Woche 2 von 2** und **demselben Stichtag**. Haben Sie Plan A erst nach dem Einstellen der Wiederholung dupliziert, steht in Plan B noch Woche 1: Stellen Sie sie um. Die Vorschau „Nächste Wochen, in denen dieser Plan gilt“ nennt die Kalenderwochen.' },
             { n: 4, text: 'Schalten Sie beide Pläne mit [[Aktiv schalten]] aktiv. Jede Woche gilt jetzt genau einer; Mitarbeitende sehen auf dem Dashboard nur die Einteilung des Plans, der diese Woche dran ist.' },
           ],
         },
