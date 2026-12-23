@@ -240,6 +240,8 @@ def get_monthly_report(
                 WeeklyHoursChangeInPeriod.from_segment(seg, previous=wh_segments[i])
                 for i, seg in enumerate(wh_segments[1:])
             ],
+            # #613: Wechsel, der schon zu Monatsbeginn gilt (sonst nur das Mittel).
+            weekly_hours_rotation=WeeklyHoursChangeInPeriod.base_rotation(wh_segments),
         ))
 
     # L-2: Report erfolgreich gebaut -> jetzt erst den (ggf. oben geflushten)
@@ -377,6 +379,7 @@ def get_weekly_report(
                 WeeklyHoursChangeInPeriod.from_segment(seg, previous=wk_segments[i])
                 for i, seg in enumerate(wk_segments[1:])
             ],
+            weekly_hours_rotation=WeeklyHoursChangeInPeriod.base_rotation(wk_segments),  # #613
         ))
 
     if include_health_data:

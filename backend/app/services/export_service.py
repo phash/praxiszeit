@@ -591,14 +591,18 @@ def format_weekly_hours_history(segments, compact: bool = False) -> str:
     sagen. Der Bildschirm zeigt immer die Langform; die Kurzformen
     (``compact``: „P30", „4 Tage") stehen nur in der PDF-Meta.
     """
-    if len(segments) < 2:
-        return ""
-    return "; ".join(
-        # Der Vorgaenger ist Teil der Aussage: „auf 4 Arbeitstage" steht nur da,
-        # wo sich die Arbeitstage tatsaechlich geaendert haben.
-        _format_segment_change(seg, previous=segments[i], compact=compact)
-        for i, seg in enumerate(segments[1:])
-    )
+    # #613: gilt schon zu Beginn ein Wechsel, nennt der Satz ihn zuerst — die
+    # Kopfzahl ist dann nur das Mittel. Ohne Wechsel unverändert (Leerstring bei
+    # einem Segment).
+    parts = []
+    if segments and getattr(segments[0], "rotation", None) is not None:
+        parts.append(format_rotation(segments[0].rotation, segments[0].weekly_hours, segments[0].start,
+                                     compact=compact))
+    # Der Vorgaenger ist Teil der Aussage: „auf 4 Arbeitstage" steht nur da,
+    # wo sich die Arbeitstage tatsaechlich geaendert haben.
+    parts += [_format_segment_change(seg, previous=segments[i], compact=compact)
+              for i, seg in enumerate(segments[1:])]
+    return "; ".join(parts)
 
 
 def _attach_overflow_comment(cell, text: str) -> None:

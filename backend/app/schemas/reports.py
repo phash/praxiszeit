@@ -167,6 +167,13 @@ class WeeklyHoursChangeInPeriod(BaseModel):
     rotation: Optional[Any] = None
 
     @classmethod
+    def base_rotation(cls, segments) -> Optional["WeeklyHoursChangeInPeriod"]:
+        """#613: das ERSTE Segment, wenn es ein Wechsel ist — sonst None."""
+        if segments and getattr(segments[0], "rotation", None) is not None:
+            return cls.from_segment(segments[0])
+        return None
+
+    @classmethod
     def from_segment(cls, segment, previous=None) -> "WeeklyHoursChangeInPeriod":
         """DIE eine Übersetzung eines `calculation_service.ScheduleSegment` in die
         API-Form — genutzt vom Monats- UND vom Wochenbericht. Zwei getrennte
@@ -221,6 +228,11 @@ class EmployeeMonthlyReport(BaseModel):
     # der zum Monatsbeginn gültige Wert; ohne diese Liste zeigt die UI eine
     # Wochenstundenzahl, die für den halben Monat nicht galt.
     weekly_hours_changes: List["WeeklyHoursChangeInPeriod"] = []
+    # #613: gilt zu Beginn des Zeitraums ein Wechsel, steht er hier (Form wie
+    # ``WeeklyHoursChangeInPeriod`` mit ``rotation``) — ``weekly_hours`` ist dann
+    # das Mittel. Der Bildschirm setzt den Satz wie ``format_weekly_hours_history``
+    # davor (``formatWeeklyHoursChanges``).
+    weekly_hours_rotation: Optional["WeeklyHoursChangeInPeriod"] = None
 
 
 class PublicHolidayResponse(BaseModel):

@@ -124,3 +124,23 @@ def test_history_row_marks_todays_cycle_week(db, test_user):
 ])
 def test_de_hours_exact_half_up(value, text):
     assert export_service._de_hours_exact(value) == text
+
+
+# --- Wechsel schon zu Beginn des Berichtszeitraums ---------------------------
+
+def test_history_names_rotation_valid_at_period_start(db, test_user):
+    rotation_row(db, test_user, date(2026, 11, 2), [[8, 8, 8, 8, 2], [8, 8, 8, 2, 0]], anchor=ANCHOR)
+    segs = cs.weekly_hours_segments(db, test_user, date(2026, 12, 1), date(2026, 12, 31))
+    assert len(segs) == 1
+    assert export_service.format_weekly_hours_history(segs, compact=True) == (
+        "Ø 30,0 h im Wechsel über 2 Wochen ab 01.12.2026 (Woche 1 ab 14.12.2026): Woche 1 34,0 h, Woche 2 26,0 h")
+    from app.schemas.reports import WeeklyHoursChangeInPeriod
+    base = WeeklyHoursChangeInPeriod.base_rotation(segs)
+    assert base.rotation["anchor"] == "2026-12-14" and str(base.effective_from) == "2026-12-01"
+
+
+def test_history_without_rotation_single_segment_stays_empty(db, test_user):
+    segs = cs.weekly_hours_segments(db, test_user, date(2026, 12, 1), date(2026, 12, 31))
+    assert export_service.format_weekly_hours_history(segs) == ""
+    from app.schemas.reports import WeeklyHoursChangeInPeriod
+    assert WeeklyHoursChangeInPeriod.base_rotation(segs) is None
