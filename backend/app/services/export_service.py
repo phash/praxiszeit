@@ -13,7 +13,8 @@ from openpyxl.comments import Comment
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from app.models import User, TimeEntry, Absence, PublicHoliday, AbsenceType, AbsenceReason, WorkingHoursChange, Tenant
 from app.services import (
-    calculation_service, practice_name_service, special_days_service, work_blocks_service, work_window_service,
+    calculation_service, practice_name_service, special_days_service, timezone_service, work_blocks_service,
+    work_window_service,
 )
 from app.services.arbzg_utils import is_night_work
 from app.services.date_filters import date_in_year, date_in_month, date_in_year_up_to_month
@@ -681,6 +682,36 @@ def _format_segment_change_base(segment, previous=None, compact: bool = False) -
     return f"{prefix}{_de_hours_exact(segment.weekly_hours)} Std/Woche{suffix}"
 
 
+def format_rotation(rot, weekly_hours, start=None, compact: bool = False) -> str:
+    """#613: ein Wechsel alle N Wochen als Klartext — DIE eine Formulierung für
+    Datei-Exporte, Bildschirm (Zwilling ``utils/formatters.ts::formatRotation``,
+    wortgleich) und Änderungsprotokoll.
+
+    Kurzform (``compact``, PDF-Meta): ``Ø 30,0 h im Wechsel über 2 Wochen ab
+    14.12.2026: Woche 1 34,0 h, Woche 2 26,0 h``. Die lange Form nennt je Woche
+    den Tagesplan bzw. die Blöcke: ``Woche 1 Mo 8,0 / Di 8,0 = 34,0 h``; eine
+    Woche ohne Stunden heißt ``Woche 2 frei``. Weicht der Montag der Woche 1 vom
+    Montag der Woche von ``start`` ab, folgt ``(Woche 1 ab <Montag>)``."""
+    from app.services.rotation_service import week_monday
+    head = f"Ø {_de_hours_exact(weekly_hours)} h im Wechsel über {len(rot.weeks)} Wochen"
+    if start is not None:
+        head += f" ab {start.strftime('%d.%m.%Y')}"
+    if start is None or rot.anchor != week_monday(start):
+        head += f" (Woche 1 ab {rot.anchor.strftime('%d.%m.%Y')})"
+    parts = []
+    for k, week in enumerate(rot.weeks, start=1):
+        total = sum(week.day_hours, Decimal("0"))
+        if compact:
+            parts.append(f"Woche {k} {_de_hours_exact(total)} h")
+            continue
+        if week.blocks is not None and any(week.blocks):
+            plan = work_blocks_service.blocks_text(week.blocks, week.pauses, compact=False)
+        else:
+            plan = format_day_plan(week.day_hours)
+        parts.append(f"Woche {k} {plan} = {_de_hours_exact(total)} h" if plan else f"Woche {k} frei")
+    return f"{head}: {', '.join(parts)}"
+
+
 def _format_segment_change(segment, previous=None, compact: bool = False) -> str:
     """Spec 15.2: wie bisher (:func:`_format_segment_change_base`) — Blöcke nur,
     wenn sie sich gegenüber ``previous`` geändert haben
@@ -688,6 +719,8 @@ def _format_segment_change(segment, previous=None, compact: bool = False) -> str
     Altfenster und das Entfernen von Blöcken werden angehängt. Frontend-Zwilling
     ``utils/formatters.ts::formatWeeklyHoursChanges`` (wortgleich); ``compact``
     ist die PDF-Kurzform („Mo 08:00–12:00+15:00–18:00 P30")."""
+    if getattr(segment, "rotation", None) is not None:  # #613
+        return format_rotation(segment.rotation, segment.weekly_hours, segment.start, compact=compact)
     base = _format_segment_change_base(segment, previous, compact=compact)
     if not calculation_service.blocks_changed(previous, segment):
         return base
@@ -2168,9 +2201,17 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     # vergangenen Jahr — akzeptierte Einschränkung eines Legacy-Blatts, kein
     # Bug. Für den historisch korrekten Wert: ``generate_yearly_report``/
     # ``_yearly_employee_sheet`` (die #415-Wochenstunden-Historie-Spalte).
-    sheet.cell(row=6, column=17).value = "Tagesplan:" if user.use_daily_schedule else "tägl. Std:"
+    # #613: im Wechsel trägt die User-Zeile nur das Mittel (kein Tag hat
+    # 7,375 h) — die Ecke nennt dann den Wechsel selbst (Kurzform).
+    _today_schedule = calculation_service.get_schedule_for_date(db, user, timezone_service.today_local())
+    sheet.cell(row=6, column=17).value = (
+        "Wechsel:" if _today_schedule.rotation is not None
+        else "Tagesplan:" if user.use_daily_schedule else "tägl. Std:")
     sheet.cell(row=6, column=17).font = normal_font
-    if user.use_daily_schedule:
+    if _today_schedule.rotation is not None:
+        sheet.cell(row=6, column=18).value = format_rotation(
+            _today_schedule.rotation.rotation, _today_schedule.weekly_hours, compact=True)
+    elif user.use_daily_schedule:
         day_hours = [user.hours_monday, user.hours_tuesday, user.hours_wednesday,
                      user.hours_thursday, user.hours_friday]
         sheet.cell(row=6, column=18).value = format_day_plan(day_hours) or "–"

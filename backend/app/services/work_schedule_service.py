@@ -20,6 +20,7 @@ def _snapshot(db: Session, user: User, d: date, wh_changes) -> dict:
             for i in range(5)
         ],
         "weekly_hours": float(schedule.weekly_hours),
+        "rotation": calculation_service.rotation_display_json(schedule),  # #613
     }
 
 

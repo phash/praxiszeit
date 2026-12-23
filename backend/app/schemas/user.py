@@ -315,6 +315,9 @@ class ScheduleTodayResponse(BaseModel):
     milog_working_time_account: Optional[bool] = None
     agreed_monthly_hours: Optional[float] = None
     use_fixed_monthly_target: Optional[bool] = None
+    # #613: ``calculation_service.rotation_display_json`` — dann sind ``hours_*``
+    # die Zykluswoche des Tages und ``weekly_hours`` das Mittel über den Zyklus.
+    rotation: Optional[Any] = None
 
 
 class UserResponse(UserBase):

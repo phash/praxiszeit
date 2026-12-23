@@ -216,7 +216,7 @@ def _without(changes, ids) -> list:
     return [c for c in changes if str(c.entry_id) not in keys]
 
 
-def _old_day_unclamped(old_schedule, old_tracked: dict, d: date) -> bool:
+def _old_day_unclamped(old_schedule, old_tracked: dict, d: date, old_by_date: Optional[dict] = None) -> bool:
     """Hätte der ALTE Snapshot am Tag ``d`` nicht gekappt? Ohne Stundenzählung
     vorher, ohne Blockmodell (Stundenmodell, ``blocks`` None) oder ein Tag ohne
     Fenster in einer Altzeile aus Migration 073 (``pause_minutes`` None) —
@@ -224,6 +224,8 @@ def _old_day_unclamped(old_schedule, old_tracked: dict, d: date) -> bool:
     Werktag ohne Blöcke im Blockmodell kappte dagegen schon (auf 0 h)."""
     if old_tracked.get(d) is False:
         return True
+    if old_by_date and d in old_by_date:  # #613: Wechsel — Snapshot des Datums
+        old_schedule = old_by_date[d]
     if d.weekday() > 4 or old_schedule.blocks is None:
         return True
     day = old_schedule.blocks[d.weekday()]
@@ -231,7 +233,7 @@ def _old_day_unclamped(old_schedule, old_tracked: dict, d: date) -> bool:
 
 
 def _recognize(db: Session, user: User, reclamp, wanted_ids, *, admin_id, before: dict,
-               lock: bool, old_schedule, old_tracked: dict, window) -> tuple:
+               lock: bool, old_schedule, old_tracked: dict, window, old_by_date: Optional[dict] = None) -> tuple:
     """Plan 2026-11-21 Task 3 — Kennzeichen je neu gekapptem Eintrag und
     Anerkennen der gewählten (nach Schritt 5, vor Schritt 6). Gibt
     ``(entry_flags, recognized_ids)`` zurück.
@@ -264,7 +266,7 @@ def _recognize(db: Session, user: User, reclamp, wanted_ids, *, admin_id, before
                                  and not e.auto_closed and not e.credit_override),
             "blockless_workday": work_window_service.credit_blocks(
                 db, user, c.date, wh_changes=wh_changes, soll_free_dates=soll_free) == [],
-            "newly_clamped": _old_day_unclamped(old_schedule, old_tracked, c.date),
+            "newly_clamped": _old_day_unclamped(old_schedule, old_tracked, c.date, old_by_date),
         }
 
     wanted = {str(i): i for i in wanted_ids}
@@ -291,6 +293,53 @@ def _recognize(db: Session, user: User, reclamp, wanted_ids, *, admin_id, before
                 reapply_f1=False):  # Schritt 6 klemmt den Tag gleich danach (Misch-Tag)
             recognized.add(e.id)
     return flags, frozenset(recognized)
+
+
+# #613: Bereich, über den die geänderten Wochentage eines Wechsels erhoben werden —
+# eine volle gemeinsame Periode zweier Zyklen (kgV(12, 11) = 132 Wochen).
+_ROTATION_SCAN_DAYS = 132 * 7
+
+
+def _old_schedules_by_date(db: Session, user: User, window, today: date) -> Dict[date, object]:
+    """#613: alter Snapshot je Datum, VOR ``apply()`` festgehalten (Muster
+    ``absence_full_targets``) — für jedes Datum mit Eintrag im Wirkungsbereich,
+    heute und eine volle Periode ab Beginn. ``Schedule`` ist unveränderlich; die
+    ORM-Zeilen dagegen ändert ``apply()`` (Korrektur der frühesten Zeile)."""
+    rows = list(calculation_service.user_wh_changes(db, user))  # F-026
+    dates = {d for (d,) in db.query(TimeEntry.date).filter(
+        TimeEntry.user_id == user.id,
+        TimeEntry.tenant_id == user.tenant_id,  # F-026
+        TimeEntry.date >= window.start,
+        TimeEntry.date <= window.end,
+    ).distinct().all()}
+    if window.start <= today <= window.end:
+        dates.add(today)
+    scan_end = min(window.end, window.start + timedelta(days=_ROTATION_SCAN_DAYS - 1))
+    d = window.start
+    while d <= scan_end:
+        dates.add(d)
+        d += timedelta(days=1)
+    return {d: calculation_service.get_schedule_for_date(db, user, d, rows) for d in dates}
+
+
+def _rotation_changed_dates(db: Session, user: User, old_by_date: dict, all_weekdays: bool) -> set:
+    """#613: Werktage, an denen sich die Anrechnung zwischen altem und neuem
+    Snapshot ändern kann — je DATUM nach derselben Regel wie
+    ``work_blocks_service.changed_weekdays``; ``all_weekdays`` (Wechsel der
+    Stundenzählung) = jeder Werktag."""
+    rows = calculation_service.user_wh_changes(db, user)  # F-026
+    out = set()
+    for d, old in old_by_date.items():
+        wd = d.weekday()
+        if wd > 4:
+            continue
+        if all_weekdays:
+            out.add(d)
+            continue
+        new = calculation_service.get_schedule_for_date(db, user, d, rows)
+        if wd in work_blocks_service.changed_weekdays(old.blocks, new.blocks, old.block_pauses, new.block_pauses):
+            out.add(d)
+    return out
 
 
 def _next_change(db: Session, user: User, effective_from: date) -> Optional[WorkingHoursChange]:
@@ -370,6 +419,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     before = {e.id: _snapshot(e) for e in presence_service.closed_entries(db, user, window.start, window.end)}
     ent_years = entitlement_years(effective_from, today)
     ent_before = _entitlements(db, user, ent_years)
+    old_by_date = _old_schedules_by_date(db, user, window, today)  # #613
 
     # Schritt 4
     apply()
@@ -379,21 +429,34 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     new_schedule = calculation_service.get_schedule_for_date(db, user, effective_from)
     # Teil A (Task 10, Variante A): ein Wechsel der Stundenzählung ändert die
     # Anrechnung an JEDEM Wochentag (kappen bzw. entkappen).
-    if old_schedule.track_hours != new_schedule.track_hours:
+    # #613: ist alter oder neuer Stand ein Wechsel, wird je DATUM verglichen.
+    rotation_involved = old_schedule.rotation is not None or new_schedule.rotation is not None
+    changed_dates = None
+    if rotation_involved:
+        changed_dates = _rotation_changed_dates(
+            db, user, old_by_date, old_schedule.track_hours != new_schedule.track_hours)
+        weekdays = sorted({d.weekday() for d in changed_dates})
+    elif old_schedule.track_hours != new_schedule.track_hours:
         weekdays = [0, 1, 2, 3, 4]
     else:
         weekdays = work_blocks_service.changed_weekdays(
             old_schedule.blocks, new_schedule.blocks, old_schedule.block_pauses, new_schedule.block_pauses)
     grace = work_window_service.get_grace_minutes(db, user.tenant_id)
-    reclamp = work_window_service.reclamp_time_entries(
-        db, user, window.start, window.end, set(weekdays), old_schedule.blocks, grace,
-        prev_tracked_by_date=old_tracked)
+    if rotation_involved:
+        reclamp = work_window_service.reclamp_time_entries(
+            db, user, window.start, window.end, set(weekdays), None, grace,
+            prev_tracked_by_date=old_tracked, dates=changed_dates,
+            prev_blocks_by_date={d: s.blocks for d, s in old_by_date.items()})
+    else:
+        reclamp = work_window_service.reclamp_time_entries(
+            db, user, window.start, window.end, set(weekdays), old_schedule.blocks, grace,
+            prev_tracked_by_date=old_tracked)
     db.flush()
     open_loses = False
     # Teil A: Stundenzählung laut NEUEM Snapshot von heute (nach ``apply``).
     if (open_today is not None and calculation_service.tracks_hours_on(db, user, today)
             and not open_today.credit_override
-            and today.weekday() in weekdays):
+            and (today in changed_dates if changed_dates is not None else today.weekday() in weekdays)):
         # P1: das Ausstempeln kappt mit dem gespeicherten Puffer des Eintrags (E80).
         open_loses = work_window_service.open_entry_loses(
             old_today_blocks, work_window_service.credit_blocks(db, user, today),
@@ -404,7 +467,8 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     # Plan 2026-11-21 Task 3: gewählte Einträge anerkennen (vor Schritt 6).
     entry_flags, recognized = _recognize(
         db, user, reclamp, recognize_entry_ids, admin_id=admin_id, before=before, lock=lock_recognized,
-        old_schedule=old_schedule, old_tracked=old_tracked, window=window)
+        old_schedule=old_schedule, old_tracked=old_tracked, window=window,
+        old_by_date=old_by_date if rotation_involved else None)
     logged = _without(reclamp.changed, recognized)
 
     # Schritt 6 (E51: erst Einträge, dann Abwesenheiten)

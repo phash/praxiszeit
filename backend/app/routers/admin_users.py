@@ -450,6 +450,25 @@ def _contract_rule_error(
     return None
 
 
+ROTATION_LEGACY_WINDOW_DETAIL = (
+    "Das bisherige Arbeitszeitfenster (nur Kappung) gilt im Wechsel nicht weiter. Bitte „Fenster entfernen“ "
+    "wählen oder je Woche Arbeitszeit-Blöcke eintragen."
+)
+
+
+def _rotation_legacy_error(change_data: WorkingHoursChangeCreate,
+                           current: "calculation_service.Schedule") -> Optional[str]:
+    """#613: ein Wechsel nach Tagen übernimmt kein Altfenster aus Migration 073
+    (P2 trägt es sonst bei jeder Änderung weiter). Statt es still zu beenden,
+    muss die Verwaltung das Entfernen ausdrücklich wählen."""
+    if change_data.rotation is None or change_data.remove_legacy_window or change_data.reset_of_change_id:
+        return None
+    if change_data.rotation.weeks and change_data.rotation.weeks[0].blocks is not None:
+        return None  # Blockwochen ersetzen das Fenster wie im Blockmodus
+    carried, _ = _carried_blocks(current)
+    return ROTATION_LEGACY_WINDOW_DETAIL if carried is not None else None
+
+
 def _contract_value(value):
     """Vergleichsform eines Vertragsfelds (Decimal statt float/Decimal-Mix)."""
     if value is None or isinstance(value, bool):
@@ -2528,6 +2547,9 @@ def create_working_hours_change(
                                       change_data.effective_from, is_reset=reset is not None)
     if rule_error:
         raise HTTPException(status_code=rule_error[0], detail=rule_error[1])
+    legacy_error = _rotation_legacy_error(change_data, current)
+    if legacy_error:
+        raise HTTPException(status_code=422, detail=legacy_error)
     if reset_schedule is not None and not _reset_matches(change_data, norm, reset_schedule):
         raise HTTPException(status_code=409, detail=RESET_CONFLICT_DETAIL)
     new_blocks, new_pauses = _target_blocks(db, user, change_data, reset_schedule)
@@ -2856,6 +2878,8 @@ def preview_working_hours_change(
                                           is_reset=change_data.reset_of_change_id is not None)
         if rule_error:
             input_error = rule_error[1]
+        else:
+            input_error = _rotation_legacy_error(change_data, current_schedule)
     if change_data is not None and input_error is None and change_data.reset_of_change_id is not None:
         try:
             reset_schedule = _reset_target(db, user, current_user, change_data)[1]

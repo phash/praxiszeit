@@ -833,7 +833,9 @@ def _not_extendable(entry, old_day: list, new_day: Optional[list], grace: int,
 
 def reclamp_time_entries(db: Session, user, start: date, end: date, weekdays: set,
                          prev_blocks_by_weekday: Optional[tuple], grace: int,
-                         prev_tracked_by_date: Optional[dict] = None) -> ReclampResult:
+                         prev_tracked_by_date: Optional[dict] = None,
+                         dates: Optional[set] = None,
+                         prev_blocks_by_date: Optional[dict] = None) -> ReclampResult:
     """Spec 9.2 — kappt die Einträge in ``[start, end]`` an den geänderten
     ``weekdays`` gegen den NEUEN Snapshot (der Aufrufer hat ihn bereits
     geflusht). Quelle ist der Rohstempel, sonst die gespeicherte Zeit (E48).
@@ -849,7 +851,12 @@ def reclamp_time_entries(db: Session, user, start: date, end: date, weekdays: se
     Eintrags, an dem nie ausgestempelt wurde. Das Kennzeichen bleibt; wird das
     Ende nicht gekappt, kehrt das Rohende zum Protokollwert 23:59 zurück, sofern
     der Eintrag eines trug (Rücknahme einer Änderung stellt den Zustand des
-    Auto-Close byte-gleich wieder her, 17.5 „Reversibilität")."""
+    Auto-Close byte-gleich wieder her, 17.5 „Reversibilität").
+
+    #613 (Wechsel alle N Wochen): mit ``dates`` werden nur Einträge dieser Daten
+    geprüft (zusätzlich zu ``weekdays``), und die alten Blöcke kommen je DATUM aus
+    ``prev_blocks_by_date`` (Wochenblöcke des alten Snapshots an diesem Tag) statt
+    je Wochentag aus ``prev_blocks_by_weekday``."""
     weekdays = set(weekdays)
     if not weekdays or start > end:
         return ReclampResult([], [], [])
@@ -860,7 +867,7 @@ def reclamp_time_entries(db: Session, user, start: date, end: date, weekdays: se
             TimeEntry.date >= start,
             TimeEntry.date <= end,
         ).order_by(TimeEntry.date, TimeEntry.start_time).all()
-        if e.date.weekday() in weekdays
+        if e.date.weekday() in weekdays and (dates is None or e.date in dates)
     ]
     if not entries:
         return ReclampResult([], [], [])
@@ -916,8 +923,10 @@ def reclamp_time_entries(db: Session, user, start: date, end: date, weekdays: se
         # Am Feiertag/freien Sondertag kappte auch der alte Snapshot nicht (#484):
         # eine Zeit auf seiner Wochentagskante wäre dort Zufall, kein verlorener
         # Stempel (Schritt 12, Review Task 7).
-        old_day = (list(prev_blocks_by_weekday[wd])
-                   if prev_blocks_by_weekday and e.date not in soll_free else [])
+        prev_week = (prev_blocks_by_date.get(e.date) if prev_blocks_by_date is not None
+                     else prev_blocks_by_weekday)
+        old_day = (list(prev_week[wd])
+                   if prev_week and e.date not in soll_free else [])
         new_day = credit_blocks(db, user, e.date, wh_changes=wh_changes, soll_free_dates=soll_free)
         flag = _not_extendable(e, old_day, new_day, grace, old_grace)    # Schritt 12 (vor dem Setzen)
         if r.grace_minutes is not None:

@@ -92,3 +92,15 @@ def test_baseline_freezes_previous_contract_not_cycle_week(db, test_user, client
     assert len(rows) == 2
     assert rows[0].rotation is None and Decimal(str(rows[0].weekly_hours)) == Decimal("40")
     assert rows[1].rotation is not None
+
+
+def test_hours_rotation_over_legacy_window_needs_explicit_removal(db, test_user, client):
+    from tests.work_blocks_fixtures import legacy_week
+    test_user.work_blocks = legacy_week(mon=("07:30", "16:30"))
+    db.commit()
+    r = _post(client, test_user)
+    assert r.status_code == 422
+    assert "Fenster entfernen" in r.json()["detail"]
+    p = client.post(f"{url(test_user)}/preview", json={"effective_from": EFF.isoformat(), "rotation": ROT}).json()
+    assert "Fenster entfernen" in p["blocked_reason"]
+    assert _post(client, test_user, remove_legacy_window=True).status_code == 201

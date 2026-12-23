@@ -161,6 +161,10 @@ class WeeklyHoursChangeInPeriod(BaseModel):
     # derselben Regel wie der Datei-Export (`calculation_service.blocks_changed`).
     blocks: Optional[Any] = None
     blocks_changed: bool = False
+    # #613: Wechsel alle N Wochen (``{"anchor", "weeks": [{"hours", "blocks"}]}``) oder
+    # None. Dann sind ``weekly_hours``/``day_hours`` das Mittel; der Satz entsteht im
+    # Frontend wortgleich zu ``export_service.format_rotation``.
+    rotation: Optional[Any] = None
 
     @classmethod
     def from_segment(cls, segment, previous=None) -> "WeeklyHoursChangeInPeriod":
@@ -178,7 +182,7 @@ class WeeklyHoursChangeInPeriod(BaseModel):
         # Modul-Laden ziehen (die Router importieren beide, aber in eigener
         # Reihenfolge) — die Regel selbst darf trotzdem nur EINMAL existieren.
         from app.services.calculation_service import blocks_changed, work_days_changed
-        from app.services.work_blocks_service import week_blocks_to_json
+        from app.services.work_blocks_service import rotation_to_json, week_blocks_to_json
         return cls(
             effective_from=segment.start,
             weekly_hours=float(segment.weekly_hours),
@@ -188,6 +192,7 @@ class WeeklyHoursChangeInPeriod(BaseModel):
             work_days_changed=work_days_changed(previous, segment),
             blocks=week_blocks_to_json(getattr(segment, "blocks", None), getattr(segment, "block_pauses", None)),
             blocks_changed=blocks_changed(previous, segment),
+            rotation=rotation_to_json(getattr(segment, "rotation", None)),
         )
 
 

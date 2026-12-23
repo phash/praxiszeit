@@ -634,6 +634,7 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
                 # Spec 2026-10-08 (15.3): Blöcke ab effective_from wie gespeichert
                 # (NULL = keine Blöcke, nie Rückfall auf users.work_blocks).
                 "blocks": h.blocks,
+                "rotation": h.rotation,  # #613: Wechsel alle N Wochen wie gespeichert
                 # Teil A: die fünf Vertragsfelder je Datum; Numeric → float().
                 "vacation_days": float(h.vacation_days) if h.vacation_days is not None else None,
                 "track_hours": h.track_hours,

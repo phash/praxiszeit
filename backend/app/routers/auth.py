@@ -1087,6 +1087,7 @@ def export_my_data(
                 "hours_friday": float(h.hours_friday) if h.hours_friday is not None else None,
                 "work_days_per_week": h.work_days_per_week,
                 "blocks": h.blocks,  # Spec 15.3: wie gespeichert, NULL = keine Blöcke
+                "rotation": h.rotation,  # #613: Wechsel alle N Wochen wie gespeichert
                 # Teil A: die fünf Vertragsfelder je Datum; Numeric → float().
                 "vacation_days": float(h.vacation_days) if h.vacation_days is not None else None,
                 "track_hours": h.track_hours,

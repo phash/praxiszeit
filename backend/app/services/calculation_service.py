@@ -488,6 +488,26 @@ def schedule_display_json(schedule: Schedule) -> dict:
         "milog_working_time_account": bool(schedule.milog_working_time_account),
         "agreed_monthly_hours": _f(schedule.agreed_monthly_hours),
         "use_fixed_monthly_target": bool(schedule.use_fixed_monthly_target),
+        "rotation": rotation_display_json(schedule),
+    }
+
+
+def rotation_display_json(schedule: Schedule) -> Optional[dict]:
+    """#613: der Wechsel eines Snapshots für die Anzeige — alle Zykluswochen
+    (Tagesstunden, Blöcke, Wochensumme) und die Woche des aufgelösten Datums
+    (``current_week``, 0-basiert). ``None`` ohne Wechsel."""
+    if schedule.rotation is None:
+        return None
+    rot = schedule.rotation.rotation
+    return {
+        "anchor": rot.anchor.isoformat(),
+        "current_week": schedule.rotation.week,
+        "weeks": [
+            {"hours": [float(h) for h in w.day_hours],
+             "blocks": None if w.blocks is None else work_blocks_service.week_blocks_to_json(w.blocks, w.pauses),
+             "weekly_hours": float(sum(w.day_hours, Decimal("0")))}
+            for w in rot.weeks
+        ],
     }
 
 
@@ -556,6 +576,16 @@ class ScheduleSegment(NamedTuple):
     # der Pause) ist eine sichtbare Vertragsänderung.
     blocks: Optional[tuple] = None
     block_pauses: Optional[tuple] = None
+    # #613: der Wechsel des Segments (``work_blocks_service.Rotation``) oder None.
+    # Im Wechsel tragen ``day_hours`` das Mittel und ``blocks`` None — nie die
+    # Zykluswoche des Segmentbeginns. Verglichen wird nach Wirkung (``rotation_key``).
+    rotation: Optional[work_blocks_service.Rotation] = None
+
+
+def _segment_key(segment: "ScheduleSegment") -> tuple:
+    """Vergleichsform ab Feld 2 — ein Wochenwechsel innerhalb des Zyklus ist
+    keine Vertragsänderung, ein um ganze Zyklen verschobener Stichtag auch nicht."""
+    return tuple(segment[2:-1]) + (work_blocks_service.rotation_key(segment.rotation),)
 
 
 def weekly_hours_segments(
@@ -607,19 +637,27 @@ def weekly_hours_segments(
     for i, boundary in enumerate(boundaries):
         seg_end = boundaries[i + 1] - timedelta(days=1) if i + 1 < len(boundaries) else end
         schedule = get_schedule_for_date(db, user, boundary, wh_changes=wh_changes)
-        segment = ScheduleSegment(
-            start=boundary,
-            end=seg_end,
-            weekly_hours=schedule.weekly_hours,
-            use_daily_schedule=schedule.use_daily_schedule,
-            day_hours=schedule.day_hours if schedule.use_daily_schedule else (None,) * 5,
-            work_days_per_week=schedule.work_days_per_week,
-            blocks=schedule.blocks,
-            block_pauses=schedule.block_pauses if schedule.blocks is not None else None,
-        )
+        if schedule.rotation is not None:
+            segment = ScheduleSegment(
+                start=boundary, end=seg_end, weekly_hours=schedule.weekly_hours,
+                use_daily_schedule=True, day_hours=schedule.rotation.mean_day_hours,
+                work_days_per_week=schedule.work_days_per_week, blocks=None, block_pauses=None,
+                rotation=schedule.rotation.rotation,
+            )
+        else:
+            segment = ScheduleSegment(
+                start=boundary,
+                end=seg_end,
+                weekly_hours=schedule.weekly_hours,
+                use_daily_schedule=schedule.use_daily_schedule,
+                day_hours=schedule.day_hours if schedule.use_daily_schedule else (None,) * 5,
+                work_days_per_week=schedule.work_days_per_week,
+                blocks=schedule.blocks,
+                block_pauses=schedule.block_pauses if schedule.blocks is not None else None,
+            )
         # Ab Feld 2 stehen genau die Snapshot-Werte — der Vergleich deckt damit
         # automatisch jedes kuenftige Feld mit ab.
-        if segments and segments[-1][2:] == segment[2:]:
+        if segments and _segment_key(segments[-1]) == _segment_key(segment):
             segments[-1] = segments[-1]._replace(end=seg_end)
         else:
             segments.append(segment)

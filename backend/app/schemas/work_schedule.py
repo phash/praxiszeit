@@ -10,6 +10,10 @@ class WorkScheduleSnapshot(BaseModel):
     blocks: Optional[Any] = None   # kanonische JSON-Woche, locker gelesen (E29)
     day_targets: List[float]       # Mo–Fr
     weekly_hours: float
+    # #613: Wechsel alle N Wochen (``calculation_service.rotation_display_json``):
+    # ``blocks``/``day_targets`` sind dann die der laufenden Zykluswoche,
+    # ``weekly_hours`` das Mittel.
+    rotation: Optional[Any] = None
 
 
 class WorkScheduleToday(WorkScheduleSnapshot):
