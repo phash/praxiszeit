@@ -842,6 +842,7 @@ class TestSurfacesShowTheDayPlan:
                 # Spec 15.2: additiv — ohne Arbeitszeit-Blöcke `None`/`False`.
                 "blocks": None,
                 "blocks_changed": False,
+                "rotation": None,  # #613: additiv
             }]
         finally:
             test_app.dependency_overrides.clear()
@@ -873,6 +874,7 @@ class TestSurfacesShowTheDayPlan:
                 "work_days_changed": True,  # 5 → 3, wie im Monatsbericht
                 "blocks": None,  # Spec 15.2, additiv
                 "blocks_changed": False,
+                "rotation": None,  # #613: additiv
             }]
         finally:
             test_app.dependency_overrides.clear()
@@ -982,6 +984,7 @@ class TestMonthlyReportApi:
                 "work_days_changed": False,
                 "blocks": None,  # Spec 15.2, additiv
                 "blocks_changed": False,
+                "rotation": None,  # #613: additiv
             }]
         finally:
             test_app.dependency_overrides.clear()
@@ -1020,6 +1023,7 @@ class TestMonthlyReportApi:
                 "work_days_changed": True,
                 "blocks": None,  # Spec 15.2, additiv
                 "blocks_changed": False,
+                "rotation": None,  # #613: additiv
             }]
         finally:
             test_app.dependency_overrides.clear()
