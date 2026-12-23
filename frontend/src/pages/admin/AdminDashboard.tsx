@@ -50,6 +50,7 @@ interface EmployeeReport {
   // #431: die Einträge tragen den vollständigen Vertrags-Snapshot, damit
   // formatWeeklyHoursChanges bei Tagesplan-Mitarbeitenden den Plan nennen kann.
   weekly_hours_changes?: WeeklyHoursChangeInPeriod[];
+  weekly_hours_rotation?: WeeklyHoursChangeInPeriod | null; // #613: Wechsel zu Beginn des Zeitraums
 }
 
 // Spec 2026-10-08 (12.3): Felder inkl. nicht angerechneter Zeit — eine Quelle
@@ -910,7 +911,7 @@ export default function AdminDashboard() {
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {deHoursExact(emp.weekly_hours)}
-                      {formatWeeklyHoursChanges(emp.weekly_hours_changes) && (
+                      {formatWeeklyHoursChanges(emp.weekly_hours_changes, emp.weekly_hours_rotation) && (
                         <span
                           className="block text-xs text-amber-700"
                           // #431: nicht mehr nur „die Wochenstunden" — bei einem
@@ -918,7 +919,7 @@ export default function AdminDashboard() {
                           // gleicher Wochensumme verschoben haben.
                           title="Die vereinbarte Arbeitszeit hat sich im Berichtszeitraum geändert"
                         >
-                          {formatWeeklyHoursChanges(emp.weekly_hours_changes)}
+                          {formatWeeklyHoursChanges(emp.weekly_hours_changes, emp.weekly_hours_rotation)}
                         </span>
                       )}
                     </td>
@@ -993,9 +994,9 @@ export default function AdminDashboard() {
                         {emp.last_name}, {emp.first_name}
                       </p>
                       <p className="text-sm text-gray-500">{deHoursExact(emp.weekly_hours)} Std./Woche</p>
-                      {formatWeeklyHoursChanges(emp.weekly_hours_changes) && (
+                      {formatWeeklyHoursChanges(emp.weekly_hours_changes, emp.weekly_hours_rotation) && (
                         <p className="text-xs text-amber-700">
-                          {formatWeeklyHoursChanges(emp.weekly_hours_changes)}
+                          {formatWeeklyHoursChanges(emp.weekly_hours_changes, emp.weekly_hours_rotation)}
                         </p>
                       )}
                     </div>
@@ -1436,9 +1437,9 @@ export default function AdminDashboard() {
                         <div>
                           <p className="text-gray-500 mb-1">Wochenstunden</p>
                           <p className="text-gray-900">{deHoursExact(selectedEmployee.weekly_hours)} Std.</p>
-                          {formatWeeklyHoursChanges(selectedEmployee.weekly_hours_changes) && (
+                          {formatWeeklyHoursChanges(selectedEmployee.weekly_hours_changes, selectedEmployee.weekly_hours_rotation) && (
                             <p className="text-xs text-amber-700 mt-0.5">
-                              {formatWeeklyHoursChanges(selectedEmployee.weekly_hours_changes)}
+                              {formatWeeklyHoursChanges(selectedEmployee.weekly_hours_changes, selectedEmployee.weekly_hours_rotation)}
                             </p>
                           )}
                         </div>

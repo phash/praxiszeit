@@ -338,9 +338,13 @@ function workDaysSuffix(change: WeeklyHoursChangeInPeriod): string {
  */
 export function formatWeeklyHoursChanges(
   changes?: WeeklyHoursChangeInPeriod[] | null,
+  base?: WeeklyHoursChangeInPeriod | null,
 ): string {
-  if (!changes || changes.length === 0) return '';
-  return changes
+  // #613: gilt schon zu Beginn des Zeitraums ein Wechsel (`weekly_hours_rotation`),
+  // steht er zuerst — Zwilling von `export_service.format_weekly_hours_history`.
+  const head = base?.rotation ? [formatRotation(base.rotation, base.weekly_hours, base.effective_from)] : [];
+  if (!changes || changes.length === 0) return head.join('; ');
+  return head.concat(changes
     .map((c) => {
       // #613: ein Wechsel ersetzt den ganzen Satz (Zwilling `_format_segment_change`).
       if (c.rotation) return formatRotation(c.rotation, c.weekly_hours, c.effective_from);
@@ -372,7 +376,7 @@ export function formatWeeklyHoursChanges(
       if (isLegacyWeek(c.blocks)) return `${base} · ${spans} (nur Kappung)`;
       return `${prefix}${spans} = ${deHoursExact(c.weekly_hours)} h/Woche`;
     })
-    .join('; ');
+    ).join('; ');
 }
 
 /**

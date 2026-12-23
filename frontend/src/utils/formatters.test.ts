@@ -506,3 +506,24 @@ describe('deHoursExact rundet die Dezimaldarstellung kaufmännisch (#613 Review 
     expect(deHoursExact(value)).toBe(text);
   });
 });
+
+describe('formatWeeklyHoursChanges mit Wechsel zu Beginn (#613)', () => {
+  const base = {
+    effective_from: '2026-12-01', weekly_hours: 30, use_daily_schedule: true,
+    day_hours: [8, 8, 8, 5, 1], work_days_per_week: 5,
+    rotation: { anchor: '2026-12-14', weeks: [
+      { hours: [8, 8, 8, 8, 2], blocks: null }, { hours: [8, 8, 8, 2, 0], blocks: null }] },
+  } as any;
+
+  it('nennt den Wechsel allein (Zwilling format_weekly_hours_history, Langform)', () => {
+    expect(formatWeeklyHoursChanges([], base)).toBe(
+      'Ø 30,0 h im Wechsel über 2 Wochen ab 01.12.2026 (Woche 1 ab 14.12.2026): '
+      + 'Woche 1 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 8,0 / Fr 2,0 = 34,0 h, '
+      + 'Woche 2 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 2,0 = 26,0 h');
+  });
+
+  it('ohne Basis-Wechsel unverändert', () => {
+    expect(formatWeeklyHoursChanges([], null)).toBe('');
+    expect(formatWeeklyHoursChanges(undefined)).toBe('');
+  });
+});
