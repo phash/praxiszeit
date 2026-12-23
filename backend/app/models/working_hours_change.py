@@ -53,6 +53,13 @@ class WorkingHoursChange(Base):
     )
     # 075: Vertrags-Snapshot; NULL in agreed = abgeleitet, nie Rückfall auf users.
     # Bewusst ohne Python-Default: jeder Schreibweg setzt alle fünf ausdrücklich.
+    # #613 (Migration 080): Wechsel alle N Wochen. NULL = kein Wechsel. Nur als
+    # ganzer Wert neu zuweisen (wie ``blocks``); die übrigen Spalten tragen dann
+    # das Mittel über den Zyklus, die Zykluswoche löst ``get_schedule_for_date`` auf.
+    rotation = Column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"),
+        nullable=True,
+    )
     vacation_days = Column(Numeric(4, 1), nullable=False)
     track_hours = Column(Boolean, nullable=False)
     milog_working_time_account = Column(Boolean, nullable=False)
