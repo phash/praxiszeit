@@ -111,7 +111,7 @@ Klicken Sie in der Navigation auf `Arbeitszeiten im Team`. Je Person stehen die 
 1. **Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.
 2. `Alle` oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.
 3. **Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.
-4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.
+4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste. Bei Personen im Wechsel stehen „Ø … h/Woche“ und der Vermerk „Woche 1 von 2“; gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt.
 
 > **Gut zu wissen:** Steht bei einer Person „ab … neu“, ist für sie eine spätere Änderung hinterlegt; die neuen Zeiten stehen im Tooltip. Wer am gewählten Tag außerhalb seines Beschäftigungszeitraums liegt, wird nicht aufgeführt.
 
@@ -124,7 +124,8 @@ Ja, als Entwurf. Gespeichert wird immer über den Dialog „Arbeitszeit \& Woche
 
 1. Schalten Sie rechts oben den Schieber `Bearbeiten` ein. Vorher lässt sich nichts verschieben.
 2. Einen Block **ziehen** verschiebt ihn; am linken oder rechten Rand ziehen ändert Beginn bzw. Ende, im 15-Minuten-Raster. Geänderte Zeilen sind gelb hinterlegt; `Verwerfen` stellt den gespeicherten Stand wieder her.
-3. `Ändern…` unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort `Änderung speichern…`: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“ – liegt er in der Vergangenheit, der heutige Tag.
+3. Personen im Wechsel lassen sich nicht ziehen („Im Wechsel – Blöcke nur im Dialog ändern.“); `Ändern…` öffnet den Dialog mit allen Wochen.
+4. `Ändern…` unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort `Änderung speichern…`: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“ – liegt er in der Vergangenheit, der heutige Tag.
 
 > **Gut zu wissen:** Per Tastatur: Block anwählen, Pfeiltasten verschieben um 15 Minuten, mit Umschalt ändert sich das Ende. Feinere Zeiten (5-Minuten-Raster), weitere Blöcke und die Pause innerhalb der Blöcke stellen Sie im Dialog ein. Solange Änderungen offen sind, ist „Stand am“ gesperrt.
 
@@ -213,7 +214,7 @@ Klicken Sie in der Aktionsspalte auf **Bearbeiten**. Alles, was das Soll oder de
 
 ![Formular „Bearbeiten: Petra Schulz“: Wochenstunden als Anzeige mit dem Knopf „Arbeitszeit anpassen…“ und darunter „Urlaub und Abrechnung“](/help/img/pl-bearbeiten.webp)
 
-1. **Wochenstunden** und Arbeitstage stehen nur als Anzeige da – immer die heute gültigen Werte.
+1. **Wochenstunden** und Arbeitstage stehen nur als Anzeige da – immer die heute gültigen Werte. Arbeitet die Person im Wechsel, steht dort das Mittel über alle Wochen, in der Benutzerliste z. B. „Ø 30,0 h (Wechsel 2 Wochen)“.
 2. `Arbeitszeit anpassen…` öffnet den Dialog „Arbeitszeit \& Wochenstunden“; dort ändern Sie mit Wirkungsdatum.
 3. **Urlaub und Abrechnung:** Urlaubsanspruch, Stundenzählung und Minijob-Einstellungen, ebenfalls nur Anzeige („Ändern über „Arbeitszeit anpassen…““).
 4. **Resturlaub verfällt am:** eine eigene Verfallsfrist für diese Person. Es ist ein festes Datum für alle Jahre – nach Ablauf anpassen oder leeren; leer gilt der 31.03. des Folgejahres. Liegt das Datum in der Vergangenheit, warnt das Formular (Speichern bleibt möglich). Das Datum steht im Urlaubskonto der Person und in der Jahresend-Warnung der Verwaltung.
@@ -226,7 +227,7 @@ Klicken Sie auf `Arbeitszeit anpassen…` oder in der Benutzerliste auf das Uhr-
 ![Dialog „Arbeitszeit & Wochenstunden“ von Petra Schulz: Gültig ab, Urlaubsanspruch 18 Tage und der Verlauf mit zwei Zeilen (16 und 18 Tage/Jahr)](/help/img/pl-vertragsverlauf.webp)
 
 1. **Gültig ab:** ab wann die neue Regelung gilt.
-2. Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an. Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und `Vorschlag übernehmen (N)` steht daneben.
+2. Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an (im Wechsel nicht, siehe [Arbeitszeit im Wechsel](#arbeitszeit-im-wechsel)). Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und `Vorschlag übernehmen (N)` steht daneben.
 3. Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf `Speichern`. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.
 4. **Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.
 
@@ -254,6 +255,22 @@ Klicken Sie auf `Arbeitszeit anpassen…` oder in der Benutzerliste auf das Uhr-
 6. Unter dem Freitag steht die Woche mit Gesamtzeit, Wochensoll und Arbeitstagen. Prüfen Sie die Auswirkung und speichern Sie.
 
 > **Gut zu wissen:** **Beispiel:** Blöcke 08:00–12:00 und 15:00–18:00, Pause 0, Puffer 15 Minuten. Wer von 08:00 bis 18:00 durchstempelt, bekommt 08:00–12:15 und 14:45–18:00 = **7:30 h** angerechnet; die 2:30 h dazwischen werden nicht angerechnet. Die gestempelten Zeiten bleiben unverändert gespeichert (§ 16 ArbZG). Eine geplante Pause erfassen Sie als „Pause innerhalb der Blöcke“, nicht als kurze Lücke – eine Lücke bis zum doppelten Puffer verschwindet ganz. Mehr dazu: [So rechnet PraxisZeit: Arbeitszeit-Blöcke und Kappung](SO-RECHNET-PRAXISZEIT.md#bloecke-kappung).
+
+<a id="arbeitszeit-im-wechsel"></a>
+### Wie hinterlege ich eine Arbeitszeit im Wechsel (z. B. alle zwei Wochen)?
+
+Arbeitet eine Person in einem festen Rhythmus – etwa Woche 1 vormittags, Woche 2 ganztags –, hinterlegen Sie beide Wochen in einer Änderung. Öffnen Sie den Dialog „Arbeitszeit \& Wochenstunden“ und wählen Sie `Nach Tagen` oder `Nach Arbeitsblöcken`.
+
+![Dialog „Arbeitszeit & Wochenstunden“ für Sarah Klein im Modus „Nach Tagen“ mit eingeschaltetem „Im Wechsel alle N Wochen“: „Wechsel alle … Wochen“, „Woche 1 beginnt am“, Reiter Woche 1 und Woche 2 mit den Tagesstunden und darunter Mittel, Stunden je Woche und die nächsten Wochen](/help/img/pl-wechsel.webp)
+
+1. Schalten Sie `Im Wechsel alle N Wochen` ein. Die bisherige Woche wird in alle Wochen des Wechsels übernommen.
+2. **Wechsel alle … Wochen** (2 bis 12) und **Woche 1 beginnt am**: ein Tag der ersten Woche – PraxisZeit zählt ab dem Montag dieser Woche. Vorgabe ist der Montag der Woche von „Gültig ab“. Gezählt wird nach Tagen ab diesem Montag, nicht nach gerader oder ungerader Kalenderwoche.
+3. Je Woche ein Reiter **Woche 1** … mit den gewohnten Tagesstunden bzw. Blöcken. `Woche 1 in alle Wochen kopieren` übernimmt die erste Woche in alle anderen.
+4. Darunter stehen das Mittel (Ø h/Woche), die Stunden je Woche und die nächsten Wochen mit Datum. Prüfen Sie die Auswirkung und speichern Sie.
+5. Im Wechsel passt der Dialog den Urlaubsanspruch nicht von selbst an. Unter dem Wechsel steht der Vorschlag 30 × Ø Arbeitstage ÷ 5 (Grundlage immer 30 Tage bei 5 Arbeitstagen); `Vorschlag übernehmen (N)` trägt ihn ein.
+6. Beim Anlegen einer Person gibt es den Wechsel nicht: Person anlegen, dann `Arbeitszeit anpassen…`.
+
+> **Gut zu wissen:** **So rechnet der Wechsel:** An jedem Tag gilt das Tagessoll der Woche, in die der Tag fällt – auch für die Gutschrift bei Krankheit, die Kappung und alle Berichte. Ein ganzer Urlaubstag an einem Tag mit Soll kostet in jeder Woche einen Urlaubstag; ein in dieser Woche freier Tag kostet keinen. Eine Woche ganz ohne Stunden ist erlaubt (freie Woche). Im Modus „Nach Arbeitsblöcken“ wird dort gestempelte Zeit mit 0 h angerechnet, bis Sie den Eintrag anerkennen. Berichte nennen den Wechsel, z. B. „Ø 30,0 h im Wechsel über 2 Wochen ab 14.12.2026: Woche 1 34,0 h, Woche 2 26,0 h“. Zurück zu einer festen Woche geht es mit einer neuen Änderung ohne Wechsel. Ein übernommenes Arbeitszeit-Fenster (Altbestand) gilt im Wechsel nach Tagen nicht weiter: wählen Sie `Fenster entfernen` oder hinterlegen Sie je Woche Blöcke. Wird die Arbeitszeit Woche für Woche frei verteilt, ist der Wechsel das falsche Werkzeug: die Gutschrift bei Krankheit folgt dem Vertrag, nicht dem Schichtplan. Mehr dazu: [So rechnet PraxisZeit: Tagessoll](SO-RECHNET-PRAXISZEIT.md#tagessoll).
 
 > **Achtung:** **Werktag ohne Block = 0 Stunden:** Hat eine Person Blöcke, aber an einem Werktag keinen, wird dort gestempelte Zeit gespeichert, aber nicht angerechnet – erst wenn Sie den Eintrag anerkennen oder den Antrag „Anrechnung beantragen“ mit `Genehmigen und anerkennen` annehmen. Ein aus früheren Versionen übernommenes Arbeitszeit-Fenster ist davon nicht betroffen: Ein Tag ohne Fenster wird dort weiter nicht gekappt. An Wochenenden, Feiertagen und als „frei“ eingestellten Sondertagen wird nichts gekappt. Mitarbeitende ohne Stundenzählung und anerkannte Einträge sind ausgenommen; bei § 18-befreiten Personen wird trotzdem gekappt.
 

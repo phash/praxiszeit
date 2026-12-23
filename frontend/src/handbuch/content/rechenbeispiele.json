@@ -141,6 +141,28 @@
    }
   },
   {
+   "id": "tagessoll-wechsel",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Im Wechsel alle 2 Wochen",
+    "Woche 1 Mo–Fr je 5 h, Woche 2 Mo–Fr je 9,75 h",
+    "Woche 1 5,00 h · Woche 2 9,75 h"
+   ],
+   "values": {
+    "woche1": {
+     "v": 5,
+     "text": "5,00 h",
+     "col": 2
+    },
+    "woche2": {
+     "v": 9.75,
+     "text": "9,75 h",
+     "col": 2
+    }
+   }
+  },
+  {
    "id": "ist-pause-30",
    "topic": "ist-pausen",
    "section": "4",
