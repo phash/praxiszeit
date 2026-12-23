@@ -104,3 +104,12 @@ def test_hours_rotation_over_legacy_window_needs_explicit_removal(db, test_user,
     p = client.post(f"{url(test_user)}/preview", json={"effective_from": EFF.isoformat(), "rotation": ROT}).json()
     assert "Fenster entfernen" in p["blocked_reason"]
     assert _post(client, test_user, remove_legacy_window=True).status_code == 201
+
+
+def test_preview_break_notices_per_block_week(db, test_user, client):
+    rot = {"anchor": "2026-12-14", "weeks": [
+        {"blocks": block_week(mon=[("07:30", "12:30")])},
+        {"blocks": block_week(pause=0, mon=[("07:30", "18:00")])}]}
+    p = client.post(f"{url(test_user)}/preview", json={"effective_from": EFF.isoformat(), "rotation": rot}).json()
+    assert any(n.startswith("Woche 2, Mo:") for n in p["block_break_notices"])
+    assert not any(n.startswith("Woche 1") for n in p["block_break_notices"])

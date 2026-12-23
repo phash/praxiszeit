@@ -2992,6 +2992,11 @@ def preview_working_hours_change(
         # P9: nicht blockierende Plan-Hinweise aus dem gesendeten Tagesplan.
         notices = work_blocks_service.block_break_notices(
             change_data.blocks_json(), grace, exempt=bool(getattr(user, "exempt_from_arbzg", False)))
+    elif change_data is not None and change_data.rotation is not None and input_error is None:
+        # #613: dieselben Hinweise je Blockwoche des Wechsels, mit Wochennummer.
+        for n, week in enumerate(change_data.rotation_json()["weeks"], start=1):
+            notices += [f"Woche {n}, {text}" for text in work_blocks_service.block_break_notices(
+                week["blocks"], grace, exempt=bool(getattr(user, "exempt_from_arbzg", False)))]
 
     return WorkingHoursChangePreview(
         is_retroactive=effective_from < today,
