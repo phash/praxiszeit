@@ -27,6 +27,10 @@ interface Snapshot {
   rotation?: RotationDisplay | null;
 }
 
+function historyPrefix(h: { effective_from: string; effective_until: string | null }): string {
+  return `ab ${deDate(h.effective_from)}${h.effective_until ? ` bis ${deDate(h.effective_until)}` : ''}: `;
+}
+
 /** #613: Verlaufszeile im Wechsel — „im Wechsel über 2 Wochen (Woche 1 34,0 h, Woche 2 26,0 h)". */
 function rotationSummary(rot: RotationDisplay): string {
   const weeks = rot.weeks.map((w, k) => `Woche ${k + 1} ${deHoursExact(w.weekly_hours)} h`).join(', ');
@@ -142,10 +146,10 @@ export default function MyWorkScheduleCard() {
           <ul className="text-sm text-gray-600 space-y-1" aria-label="Verlauf der Arbeitszeit">
             {data.history.map((h) => (
               <li key={h.effective_from}>
-                {`ab ${deDate(h.effective_from)}${h.effective_until ? ` bis ${deDate(h.effective_until)}` : ''}: `
-                  + (h.rotation
-                    ? `${rotationSummary(h.rotation)} · Ø ${deHoursExact(h.weekly_hours)} Std/Woche`
-                    : `${formatWeekBlocks(h.blocks) ?? 'keine Arbeitszeit-Blöcke'} · ${deHoursExact(h.weekly_hours)} Std/Woche`)}
+                {h.rotation
+                  ? `${historyPrefix(h)}${rotationSummary(h.rotation)} · Ø ${deHoursExact(h.weekly_hours)} Std/Woche`
+                  : `ab ${deDate(h.effective_from)}${h.effective_until ? ` bis ${deDate(h.effective_until)}` : ''}: `
+                  + `${formatWeekBlocks(h.blocks) ?? 'keine Arbeitszeit-Blöcke'} · ${deHoursExact(h.weekly_hours)} Std/Woche`}
               </li>
             ))}
           </ul>

@@ -277,6 +277,8 @@ export default function Users() {
   const displayUseDailySchedule = freshToday?.use_daily_schedule;
   // Spec 2026-10-08 (E62/12.2): dieselbe Bauart für die heute gültigen Blöcke.
   const displayBlocks = freshEditingUser ? (freshEditingUser.work_blocks_today ?? null) : undefined;
+  // #613 (Review M5): ebenso der heute gültige Wechsel.
+  const displayRotation = freshEditingUser ? (freshEditingUser.schedule_today?.rotation ?? null) : undefined;
   // F010: dieselbe Bauart für die fünf Vertragsfelder (Teil A).
   const displayContract = freshEditingUser ? contractToday(freshEditingUser) : undefined;
 
@@ -558,6 +560,7 @@ export default function Users() {
           displayWorkDays={displayWorkDays}
           displayUseDailySchedule={displayUseDailySchedule}
           displayBlocks={displayBlocks}
+          displayRotation={displayRotation}
           displayContract={displayContract}
         />
         </div>

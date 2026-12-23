@@ -132,7 +132,7 @@ describe('<MyWorkScheduleCard /> im Wechsel (#613)', () => {
     render(<MyWorkScheduleCard />);
     expect(await screen.findByText('Im Wechsel über 2 Wochen – diese Woche: Woche 2 von 2')).toBeInTheDocument();
     expect(screen.getByText('Wochenstunden: Ø 30,0 (diese Woche 26,0)')).toBeInTheDocument();
-    const weeks = within(screen.getByRole('list', { name: 'Wochen im Wechsel' })).getAllByRole('listitem');
+    const weeks = within(screen.getByRole('list', { name: 'Wochen des Wechsels' })).getAllByRole('listitem');
     expect(weeks[0]).toHaveTextContent('Woche 1: Mo 8,0 / Di 8,0 / Mi 8,0 / Do 8,0 / Fr 2,0 = 34,0 h');
     expect(weeks[1]).toHaveTextContent('Woche 2 von 2 – diese Woche: Mo 8,0 / Di 8,0 / Mi 8,0 / Do 2,0 = 26,0 h');
     expect(weeks[1]).toHaveAttribute('aria-current', 'true');

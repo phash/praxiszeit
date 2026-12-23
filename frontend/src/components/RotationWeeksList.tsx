@@ -7,6 +7,8 @@ interface RotationWeeksListProps {
   currentWeek: number | null;
   /** „geplant" bei fester Monatsarbeitszeit (#377 2b). */
   unit?: string;
+  /** Name der Liste (je Fläche eigener Name; nie „Wochen im Wechsel" — so heißt die Reiterliste). */
+  label?: string;
   className?: string;
 }
 
@@ -15,10 +17,12 @@ interface RotationWeeksListProps {
  * Wochensumme; die laufende Woche ist markiert („Woche 2 von 2 – diese Woche").
  * Für den Vertragsverlauf im Dialog und „Meine Arbeitszeit".
  */
-export default function RotationWeeksList({ rotation, currentWeek, unit = 'h', className = '' }: RotationWeeksListProps) {
+export default function RotationWeeksList({
+  rotation, currentWeek, unit = 'h', label = 'Wochen des Wechsels', className = '',
+}: RotationWeeksListProps) {
   const n = rotation.weeks.length;
   return (
-    <ul className={`space-y-0.5 ${className}`} aria-label="Wochen im Wechsel">
+    <ul className={`space-y-0.5 ${className}`} aria-label={label}>
       {rotation.weeks.map((week, k) => {
         const isCurrent = currentWeek === k;
         const plan = formatBlocksTextOrPlan(week.blocks, week.hours);

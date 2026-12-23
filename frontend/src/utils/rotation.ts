@@ -53,6 +53,16 @@ export function rotationEntitlementSuggestion(rot: Rotation): number {
   return Math.min(MAX_VACATION_DAYS, Math.round(raw * 10) / 10);
 }
 
+/** #613 Review H1/M4: ein vollständiges, gültiges Datum `JJJJ-MM-TT` (1900–2999) —
+ * unfertige Eingaben im Datumsfeld („0002-12-16", leer) zählen nicht. */
+export function isPlausibleIsoDate(iso: string | null | undefined): iso is string {
+  if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const [y, m, d] = iso.split('-').map(Number);
+  if (y < 1900 || y > 2999) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 /** Die nächsten `count` Wochen ab der Woche von `from`: Montag und Zykluswoche (0-basiert). */
 export function upcomingRotationWeeks(
   anchor: string, n: number, from: string, count = 6,
@@ -80,6 +90,7 @@ export function rotationKey(rot: Rotation | null | undefined): string | null {
   for (let p = 1; p <= n; p += 1) {
     if (n % p === 0 && weeks.every((w, i) => w === weeks[i % p])) { period = p; break; }
   }
-  const start = rotationWeekOf(weekMonday(rot.anchor), period, REFERENCE_MONDAY);
+  // Unfertiger Stichtag (Eingabe läuft): kein Drehen, nie ein RangeError.
+  const start = isPlausibleIsoDate(rot.anchor) ? rotationWeekOf(weekMonday(rot.anchor), period, REFERENCE_MONDAY) : 0;
   return JSON.stringify([period, Array.from({ length: period }, (_, i) => weeks[(start + i) % period])]);
 }

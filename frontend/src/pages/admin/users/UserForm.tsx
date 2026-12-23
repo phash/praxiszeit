@@ -20,6 +20,7 @@ import { BLOCKS_WITHOUT_EFFECT, LEGACY_WITHOUT_EFFECT } from './workingHoursText
 import { format } from 'date-fns';
 import DecimalInput from '../../../components/DecimalInput';
 import type { User } from '../../../types/user';
+import type { RotationDisplay } from '../../../types/rotation';
 import type { WeekBlocks } from '../../../types/workBlocks';
 
 // Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
@@ -72,6 +73,8 @@ interface UserFormProps {
   // bearbeiteten Nutzers (serverseitig datumsaufgelöst, `work_blocks_today`),
   // wie `displayDayHours` frisch aus Users.tsx nachgeführt. Nur Anzeige.
   displayBlocks?: WeekBlocks | null;
+  // #613: der heute gültige Wechsel (`schedule_today.rotation`), gleiche Bauart.
+  displayRotation?: RotationDisplay | null;
   // F010: dieselbe Bauart für die fünf Vertragsfelder (Teil A) — der heute
   // gültige Stand, frisch aus Users.tsx. Nur Anzeige und Anzeige-Weichen.
   displayContract?: ContractTerms;
@@ -83,7 +86,7 @@ interface UserFormProps {
 
 export default function UserForm({
   editUser, onSaved, onOpenHoursHistory, displayWeeklyHours, displayDayHours,
-  displayWorkDays, displayUseDailySchedule, displayBlocks, displayContract, onCancel,
+  displayWorkDays, displayUseDailySchedule, displayBlocks, displayRotation, displayContract, onCancel,
 }: UserFormProps) {
   const toast = useToast();
   const { user: currentUser, setUser: setCurrentUser } = useAuthStore();
@@ -491,7 +494,7 @@ export default function UserForm({
   const editBlocksMode = blocksSentence !== null;
   // #613: im Wechsel sind Tageswerte/Blöcke die der laufenden Zykluswoche —
   // die Anzeige nennt das Mittel statt einer irreführenden Einzelwoche.
-  const shownRotation = todaySchedule?.rotation ?? null;
+  const shownRotation = displayRotation !== undefined ? displayRotation : (todaySchedule?.rotation ?? null);
   const weeklyHoursDisplay = shownRotation
     ? `Ø ${weeklyHoursTotal} h/Woche im Wechsel über ${shownRotation.weeks.length} Wochen`
       + ` (diese Woche: Woche ${shownRotation.current_week + 1})`

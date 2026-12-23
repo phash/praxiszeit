@@ -2,11 +2,15 @@ import { useRef, useState } from 'react';
 import { Copy } from 'lucide-react';
 import WorkBlocksEditor from '../../../components/WorkBlocksEditor';
 import { deHoursExact, formatDayNumber, parseHours } from '../../../utils/formatters';
-import { ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, meanCycleDays, rotationEntitlementSuggestion, rotationMean,
-  rotationWeekSums, upcomingRotationWeeks, ROTATION_BASE_VACATION_DAYS } from '../../../utils/rotation';
-import { DAY_FIELDS, cloneRotationWeek, normaliseDayHours, resizeRotation, rotationAnchor, rotationFromForm,
-  type Mode, type RotationForm, type RotationFormWeek } from './workingHoursSnapshot';
-import { ROTATION_COPY_LABEL, formatDate } from './workingHoursTexts';
+import { ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, isPlausibleIsoDate, meanCycleDays, rotationEntitlementSuggestion,
+  rotationMean, rotationWeekSums, upcomingRotationWeeks, ROTATION_BASE_VACATION_DAYS } from '../../../utils/rotation';
+import { weekMonday } from '../../../utils/shiftRotation';
+import { blocksOf } from '../../../utils/workBlocks';
+import { DAY_FIELDS, ROTATION_EMPTY_DETAIL, cloneRotationWeek, normaliseDayHours, resizeRotation, rotationAnchor,
+  rotationFromForm, rotationWeekErrors, type Mode, type RotationForm, type RotationFormWeek } from './workingHoursSnapshot';
+import {
+  ROTATION_ANCHOR_INVALID, ROTATION_COPY_LABEL, ROTATION_SICK_HINT, formatDate, rotationFreeBlockWeekHint,
+} from './workingHoursTexts';
 
 /** Wie viele Wochen ab „Gültig ab" die Vorschau „Nächste Wochen" zeigt. */
 const UPCOMING_WEEKS = 6;
@@ -56,8 +60,6 @@ interface RotationEditorProps {
   effectiveFrom: string;
   /** Feste Monatsarbeitszeit: Werte sind geplante Anwesenheit (wie `WorkBlocksEditor`). */
   plannedPresence?: boolean;
-  /** Erste verletzte Regel (Texte des Servers) oder `null`. */
-  error: string | null;
 }
 
 /**
@@ -67,7 +69,7 @@ interface RotationEditorProps {
  * die nächsten Wochen mit Datum und Zykluswoche.
  */
 export default function RotationEditor({
-  mode, value, onChange, effectiveFrom, plannedPresence = false, error,
+  mode, value, onChange, effectiveFrom, plannedPresence = false,
 }: RotationEditorProps) {
   const [active, setActive] = useState(0);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -77,7 +79,23 @@ export default function RotationEditor({
   const rotation = rotationFromForm(value, mode, effectiveFrom);
   const sums = rotationWeekSums(rotation);
   const mean = rotationMean(rotation);
-  const upcoming = upcomingRotationWeeks(anchor, n, effectiveFrom, UPCOMING_WEEKS);
+  // Review H1: ohne gültiges Datum keine nächsten Wochen (nie ein RangeError).
+  const upcoming = anchor && isPlausibleIsoDate(effectiveFrom)
+    ? upcomingRotationWeeks(anchor, n, effectiveFrom, UPCOMING_WEEKS)
+    : [];
+  // Review M4: das Feld zeigt den getippten Wert; der Montag steht als Hinweis.
+  const anchorField = value.anchor ?? (isPlausibleIsoDate(effectiveFrom) ? weekMonday(effectiveFrom) : '');
+  const weekErrors = rotationWeekErrors(value, mode);
+  // Review N3: den Fehler der angezeigten Blockwoche meldet schon der Editor.
+  const otherError = weekErrors.findIndex((e, k) => e !== null && (mode !== 'blocks' || k !== current));
+  const allEmpty = !rotation.weeks.some((w) => w.hours.some((h) => h > 0));
+  const errorText = value.anchor && !anchor
+    ? ROTATION_ANCHOR_INVALID
+    : otherError >= 0 ? `Woche ${otherError + 1}: ${weekErrors[otherError]}`
+      : weekErrors.some((e) => e) ? null : allEmpty ? ROTATION_EMPTY_DETAIL : null;
+  const freeBlockWeeks = mode === 'blocks'
+    ? value.weeks.flatMap((w, k) => (w.blocks.every((d) => blocksOf(d).length === 0) ? [k] : []))
+    : [];
   const avgDays = meanCycleDays(rotation);
   const suggestion = rotationEntitlementSuggestion(rotation);
   const unit = plannedPresence ? 'h geplant' : 'h';
@@ -124,11 +142,11 @@ export default function RotationEditor({
           <input
             id="wh-rot-anchor"
             type="date"
-            value={anchor}
+            value={anchorField}
             onChange={(e) => onChange({ ...value, anchor: e.target.value || null })}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
           />
-          <p className="text-xs text-gray-500 mt-1">Gezählt wird ab dem Montag dieser Woche.</p>
+          {anchor && <p className="text-xs text-gray-500 mt-1">{`Gezählt wird ab Mo ${formatDate(anchor)}.`}</p>}
         </div>
       </div>
 
@@ -144,6 +162,7 @@ export default function RotationEditor({
               aria-selected={k === current}
               aria-controls={panelId}
               tabIndex={k === current ? 0 : -1}
+              aria-label={weekErrors[k] ? `Woche ${k + 1} (Fehler)` : undefined}
               onClick={() => setActive(k)}
               className={`px-3 py-1.5 rounded-t-lg border text-sm font-medium focus:outline-hidden focus:ring-2 focus:ring-primary ${
                 k === current
@@ -152,6 +171,7 @@ export default function RotationEditor({
               }`}
             >
               Woche {k + 1}
+              {weekErrors[k] && <span aria-hidden="true" className="ml-0.5">*</span>}
             </button>
           ))}
         </div>
@@ -173,6 +193,7 @@ export default function RotationEditor({
             onChange={(blocks) => setWeek(current, { ...week, blocks })}
             idPrefix={`wh-rot-${current}-blocks`}
             plannedPresence={plannedPresence}
+            allowFreeWeek
           />
         ) : (
           <DayHoursFields
@@ -184,7 +205,12 @@ export default function RotationEditor({
         )}
       </div>
 
-      {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+      {errorText && <p role="alert" className="text-sm font-medium text-red-700">{errorText}</p>}
+      {freeBlockWeeks.map((k) => (
+        <p key={k} className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
+          {rotationFreeBlockWeekHint(k + 1)}
+        </p>
+      ))}
 
       <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 text-sm text-gray-800 space-y-2" aria-label="Übersicht des Wechsels" role="group">
         <p>
@@ -192,21 +218,24 @@ export default function RotationEditor({
           {' · '}
           {sums.map((s, k) => `Woche ${k + 1}: ${deHoursExact(s)} ${unit}`).join(' · ')}
         </p>
-        <div>
-          <p className="font-medium text-gray-700">Nächste Wochen</p>
-          <ul className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4" aria-label="Nächste Wochen im Wechsel">
-            {upcoming.map((u) => (
-              <li key={u.monday}>
-                {`ab Mo ${formatDate(u.monday)}: Woche ${u.week + 1} (${deHoursExact(sums[u.week] ?? 0)} ${unit})`}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {upcoming.length > 0 && (
+          <div>
+            <p className="font-medium text-gray-700">Nächste Wochen</p>
+            <ul className="mt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-4" aria-label="Nächste Wochen im Wechsel">
+              {upcoming.map((u) => (
+                <li key={u.monday}>
+                  {`ab Mo ${formatDate(u.monday)}: Woche ${u.week + 1} (${deHoursExact(sums[u.week] ?? 0)} ${unit})`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="text-xs text-gray-600">
           {`Urlaubsvorschlag im Wechsel: ${ROTATION_BASE_VACATION_DAYS} × Ø ${formatDayNumber(avgDays)} Arbeitstage ÷ 5 = `}
           {`${formatDayNumber(suggestion)} Tage — übernehmen unter „Urlaubsanspruch“.`}
         </p>
       </div>
+      <p className="text-xs text-gray-600">{ROTATION_SICK_HINT}</p>
     </div>
   );
 }

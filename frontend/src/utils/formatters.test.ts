@@ -501,7 +501,7 @@ describe('formatRotation (#613, wortgleich zu export_service.format_rotation)', 
 describe('deHoursExact rundet die Dezimaldarstellung kaufmännisch (#613 Review H2, Zwilling _de_hours_exact)', () => {
   it.each([
     [30.125, '30,13'], [7.625, '7,63'], [7.375, '7,38'], [0.285, '0,29'], [4.083333, '4,08'],
-    [8, '8,0'], [8.25, '8,25'], [1e-7, '0,0'], [38.25, '38,25'], [60, '60,0'], [0, '0,0'],
+    [8, '8,0'], [8.25, '8,25'], [1e-7, '0,0'], [-7.125, '-7,13'], [-0, '0,0'], [38.25, '38,25'], [60, '60,0'], [0, '0,0'],
   ])('%s → %s', (value, text) => {
     expect(deHoursExact(value)).toBe(text);
   });

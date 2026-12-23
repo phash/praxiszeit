@@ -278,5 +278,7 @@ describe('Teamübersicht: Person im Wechsel (#613)', () => {
     const props = modalProps[modalProps.length - 1];
     expect(props.currentRotation).toEqual(rotation);
     expect(props.initialBlocks).toBeNull();
+    // N1: der Rückfall trägt das Mittel über den Zyklus, nicht die Woche des Tages.
+    expect(props.currentDayHours).toEqual([4.25, 2, 0, 2, 0]);
   });
 });

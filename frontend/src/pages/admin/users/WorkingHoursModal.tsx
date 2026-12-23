@@ -27,7 +27,7 @@ import { rotationDayMeans, rotationEntitlementSuggestion, rotationMean, rotation
 import { rotationWeekOf } from '../../../utils/shiftRotation';
 import {
   DAY_FIELDS, comparableSnapshot, formFromSnapshot, hasLegacyBlocks, hasNewBlocks, normaliseDayHours, round2,
-  cloneRotationWeek, rotationFormError, rotationFromForm, rotationInputFromForm,
+  cloneRotationWeek, rotationAnchor, rotationFormError, rotationFromForm, rotationInputFromForm,
   scheduleAt, scheduleFromChange, type DayFieldKey, type FormState, type Mode, type ScheduleSnapshot,
 } from './workingHoursSnapshot';
 import { firstWorkDayHint } from '../../../utils/firstWorkDayHint';
@@ -35,7 +35,7 @@ import {
   BLOCKS_WITHOUT_EFFECT, EMPTY_REASON, JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGACY_WITHOUT_EFFECT, LEGAL_HINT,
   NOTE_MAX_LENGTH, NOTE_TOO_LONG, closedYearMessage, composedNoteTooLong, dayBefore, firstWorkDayHintButton,
   firstWorkDayHintText, formatDate, losslessLabel,
-  modeSwitchHint, ROTATION_TOGGLE_LABEL, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
+  modeSwitchHint, ROTATION_ANCHOR_INVALID, ROTATION_LEGACY_WINDOW_DETAIL, ROTATION_TOGGLE_LABEL, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
   type ReasonState,
   type ShorteningOption,
 } from './workingHoursTexts';
@@ -153,6 +153,15 @@ function legacyToEditable(week: WeekBlocks): WeekBlocks {
       pause_minutes: bs.length ? null : 0,
     };
   });
+}
+
+/** #613: Woche 1 des Wechsels als feste Woche (Ausschalten, „Gleichmäßig"). */
+function fixedWeekFromRotation(prev: FormState): Partial<FormState> {
+  const first = prev.rotation?.weeks[0];
+  if (!first) return {};
+  const hours = prev.mode === 'blocks' ? deriveTargets(first.blocks).hours.map(round2) : normaliseDayHours(first.hours);
+  const days = Object.fromEntries(DAY_FIELDS.map((f, i) => [f.key, hours[i]])) as Record<DayFieldKey, number>;
+  return { ...days, blocks: first.blocks };
 }
 
 // M1 (Abschluss-Review): „heute" in der LOKALEN Zeitzone des Browsers, nicht
@@ -275,7 +284,12 @@ export default function WorkingHoursModal({
   // Blockwoche über dieselbe Ableitung wie der Server.
   const rotationForm = formData.mode !== 'even' ? formData.rotation : null;
   const inputRotation = rotationForm ? rotationFromForm(rotationForm, formData.mode, formData.effective_from) : null;
-  const rotationError = rotationForm ? rotationFormError(rotationForm, formData.mode) : null;
+  // Review H1: ohne gültigen Stichtag (leeres/unfertiges Datum) weder Vorschau
+  // noch Speichern — und nie ein RangeError.
+  const rotationAnchorMissing = !!rotationForm && rotationAnchor(rotationForm, formData.effective_from) === null;
+  const rotationError = !rotationForm ? null
+    : rotationAnchorMissing ? ROTATION_ANCHOR_INVALID
+      : rotationFormError(rotationForm, formData.mode);
   const blocksError = rotationForm
     ? rotationError
     : formData.mode === 'blocks' ? validateWeekBlocks(formData.blocks) : null;
@@ -409,6 +423,12 @@ export default function WorkingHoursModal({
   // gewinnt die letzte Anfrage, nicht die letzte Antwort.
   useEffect(() => {
     setConfirmedRetroactive(false);
+    if (rotationAnchorMissing) {
+      setPreview(null);
+      setPreviewLoading(false);
+      setPreviewError(null);
+      return undefined;
+    }
     setPreviewLoading(true);
     setPreviewError(null);
     // Neue Eingabe → neue Bewertung; Standard ist wieder Option 1 (12.1). Die
@@ -457,7 +477,7 @@ export default function WorkingHoursModal({
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [userId, previewKey, baseKey, previewRetryToken]);
+  }, [userId, previewKey, baseKey, previewRetryToken, rotationAnchorMissing]);
 
   // Task 6: neue Kandidaten → Vorauswahl (unberührt) bzw. Auswahl einschränken.
   // Gleiche IDs behalten die alte Liste — der Schlüssel bleibt dann stehen.
@@ -791,21 +811,30 @@ export default function WorkingHoursModal({
           rotation: { anchor: null, weeks: [week, cloneRotationWeek(week)] },
         };
       }
-      const first = prev.rotation?.weeks[0];
-      if (!first) return { ...prev, rotation: null };
-      const hours = prev.mode === 'blocks' ? deriveTargets(first.blocks).hours.map(round2) : normaliseDayHours(first.hours);
-      const days = Object.fromEntries(DAY_FIELDS.map((f, i) => [f.key, hours[i]])) as Record<DayFieldKey, number>;
-      return { ...prev, ...days, blocks: first.blocks, rotation: null };
+      return { ...prev, ...fixedWeekFromRotation(prev), rotation: null };
     });
   };
-  // Moduswechsel: „Gleichmäßig" kennt keinen Wechsel; von Blöcken nach Tagen
-  // übernimmt jede Zykluswoche die aus ihren Blöcken abgeleiteten Stunden.
+  // Moduswechsel: „Gleichmäßig" kennt keinen Wechsel und übernimmt Woche 1
+  // (Review N2, wie Ausschalten); von Blöcken nach Tagen übernimmt eine Woche
+  // die aus ihren Blöcken abgeleiteten Stunden NUR, wenn sie Blöcke trägt —
+  // sonst behält sie ihre Stunden (Review M1).
   const changeMode = (value: Mode) => {
     setFormData((prev) => {
       if (!prev.rotation || value === prev.mode) return { ...prev, mode: value };
-      if (value === 'even') return { ...prev, mode: value, rotation: null };
+      if (value === 'even') {
+        const fixed = fixedWeekFromRotation(prev);
+        const hours = DAY_FIELDS.map((f) => (fixed[f.key] ?? 0) as number);
+        const days = hours.filter((h) => h > 0).length;
+        return {
+          ...prev, ...fixed, mode: value, rotation: null,
+          weekly_hours: round2(hours.reduce((a, b) => a + b, 0)),
+          work_days_per_week: days || prev.work_days_per_week,
+        };
+      }
       const weeks = value === 'days' && prev.mode === 'blocks'
-        ? prev.rotation.weeks.map((w) => ({ ...w, hours: deriveTargets(w.blocks).hours.map(round2) }))
+        ? prev.rotation.weeks.map((w) => (w.blocks.some((d) => blocksOf(d).length > 0)
+          ? { ...w, hours: deriveTargets(w.blocks).hours.map(round2) }
+          : w))
         : prev.rotation.weeks;
       return { ...prev, mode: value, rotation: { ...prev.rotation, weeks } };
     });
@@ -853,6 +882,8 @@ export default function WorkingHoursModal({
                   <RotationWeeksList
                     rotation={displaySchedule.rotation}
                     currentWeek={displayRotationWeek}
+                    label="Wochen des Wechsels (aktuell)"
+                    unit={displaySchedule.contract.use_fixed_monthly_target && displaySchedule.contract.track_hours ? 'h geplant' : 'h'}
                     className="text-sm text-gray-600 mt-1"
                   />
                 )}
@@ -972,7 +1003,6 @@ export default function WorkingHoursModal({
                         onChange={(rotation) => setFormData((prev) => ({ ...prev, rotation }))}
                         effectiveFrom={formData.effective_from}
                         plannedPresence={plannedPresence}
-                        error={rotationError}
                       />
                     ) : formData.mode === 'blocks' ? (
                       <WorkBlocksEditor
@@ -1083,7 +1113,10 @@ export default function WorkingHoursModal({
                           (`work_window_service`: track_hours_off) — wie die
                           Kopfzeile „ohne Wirkung", nie „kappt". */}
                       <p className="text-gray-600 mt-1">
-                        {formData.remove_legacy_window
+                        {/* Review M2: im Wechsel nach Tagen gilt das Fenster nicht weiter (Server 422). */}
+                        {rotationForm && !formData.remove_legacy_window
+                          ? ROTATION_LEGACY_WINDOW_DETAIL
+                          : formData.remove_legacy_window
                           ? formTrackHours
                             ? `Das Fenster wird ab ${formatDate(sentDate)} entfernt; danach wird nicht mehr gekappt.`
                             : `Das Fenster wird ab ${formatDate(sentDate)} entfernt.`
@@ -1095,12 +1128,19 @@ export default function WorkingHoursModal({
                         {formTrackHours && (
                           <button
                             type="button"
-                            onClick={() => setFormData((prev) => ({
-                              ...prev,
-                              mode: 'blocks',
-                              blocks: legacyToEditable(baselineSchedule.blocks ?? emptyWeek()),
-                              remove_legacy_window: false,
-                            }))}
+                            onClick={() => setFormData((prev) => {
+                              const blocks = legacyToEditable(baselineSchedule.blocks ?? emptyWeek());
+                              return {
+                                ...prev,
+                                mode: 'blocks',
+                                blocks,
+                                remove_legacy_window: false,
+                                // Review M2: im Wechsel in ALLE Wochen.
+                                rotation: prev.rotation
+                                  ? { ...prev.rotation, weeks: prev.rotation.weeks.map((w) => ({ ...w, blocks: legacyToEditable(baselineSchedule.blocks ?? emptyWeek()) })) }
+                                  : null,
+                              };
+                            })}
                             className="px-3 py-1 rounded-lg border border-gray-300 bg-white text-gray-800 hover:bg-gray-100"
                           >
                             In Arbeitszeit-Blöcke umwandeln
@@ -1327,6 +1367,8 @@ export default function WorkingHoursModal({
                                 currentWeek={change.effective_from <= today && (!end || end >= today)
                                   ? rotationWeekOf(rowSchedule.rotation.anchor, rowSchedule.rotation.weeks.length, today)
                                   : null}
+                                label="Wochen des Wechsels im Verlauf"
+                                unit={rowSchedule.contract.use_fixed_monthly_target && rowSchedule.contract.track_hours ? 'h geplant' : 'h'}
                                 className="text-sm text-gray-700 mt-1"
                               />
                             )}

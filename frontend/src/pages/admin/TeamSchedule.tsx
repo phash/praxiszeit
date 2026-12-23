@@ -22,6 +22,7 @@ import {
 import type { WeekBlocks } from '../../types/workBlocks';
 import type { ScheduleToday } from '../../types/user';
 import WorkingHoursModal from './users/WorkingHoursModal';
+import { rotationDayMeans } from '../../utils/rotation';
 import { contractTermsOf } from './users/workingHoursTexts';
 
 interface TeamRow {
@@ -493,7 +494,9 @@ export default function TeamSchedule() {
           userName={`${modalRow.first_name} ${modalRow.last_name}`}
           currentWeeklyHours={modalRow.schedule.weekly_hours}
           currentUseDailySchedule={modalRow.schedule.use_daily_schedule}
-          currentDayHours={[
+          // #613 (Review N1): im Wechsel das Mittel je Tag — `hours_*` des
+          // Snapshots sind die der Zykluswoche des gewählten Tages.
+          currentDayHours={modalRow.schedule.rotation ? rotationDayMeans(modalRow.schedule.rotation) : [
             modalRow.schedule.hours_monday ?? null,
             modalRow.schedule.hours_tuesday ?? null,
             modalRow.schedule.hours_wednesday ?? null,

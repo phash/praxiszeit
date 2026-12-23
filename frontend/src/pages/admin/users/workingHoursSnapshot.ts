@@ -2,10 +2,10 @@
 // Wochenstunden" und seine Auflösung/Vergleichsform — aus `WorkingHoursModal.tsx`
 // hierher verschoben, damit auch `utils/firstWorkDayHint.ts` dieselbe Definition
 // von „gültiger Vertrag am Datum" und „hat sich etwas geändert" nutzt.
-import { blocksOf, deriveTargets, emptyWeek, isLegacyWeek, validateWeekBlocks } from '../../../utils/workBlocks';
+import { blocksOf, deriveTargets, emptyWeek, isFreeBlockWeek, isLegacyWeek, validateWeekBlocks } from '../../../utils/workBlocks';
 import type { WeekBlocks } from '../../../types/workBlocks';
 import type { Rotation, RotationInput } from '../../../types/rotation';
-import { ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, rotationKey } from '../../../utils/rotation';
+import { ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, isPlausibleIsoDate, rotationKey } from '../../../utils/rotation';
 import { weekMonday } from '../../../utils/shiftRotation';
 import type { ContractTerms, WorkingHoursChange } from './workingHoursTypes';
 
@@ -157,7 +157,10 @@ export function scheduleAt(
   if (latest) return scheduleFromChange(latest, fallback);
   // Teil A (Auflösungsregel der fünf Vertragsfelder): vor der ersten Zeile gilt
   // deren Vertrag; die Stunden bleiben beim Rückfall (User-Zeile).
-  return earliest ? { ...fallback, contract: contractFromChange(earliest, fallback.contract) } : fallback;
+  // #613 (N1): vor der ersten Zeile gibt es keinen Wechsel.
+  return earliest
+    ? { ...fallback, contract: contractFromChange(earliest, fallback.contract), rotation: null }
+    : fallback;
 }
 
 /** Kanonische Vergleichsform der Blöcke (Schlüsselreihenfolge egal). Ein
@@ -208,7 +211,9 @@ export function formFromSnapshot(s: ScheduleSnapshot, effectiveFrom: string): Fo
     // #613: im Wechsel öffnet der Dialog mit den Wochen und dem gespeicherten
     // Stichtag (sonst wäre schon das Öffnen eine Änderung).
     const rot = s.rotation;
-    const blockWeeks = s.contract.track_hours && Array.isArray(rot.weeks[0].blocks);
+    // Review M3: Blockwochen öffnen im Blockmodus, auch ohne Stundenzählung —
+    // sonst verglichen Stunden gegen Blöcke und Speichern verwürfe die Blöcke.
+    const blockWeeks = Array.isArray(rot.weeks[0].blocks);
     const weeks = rot.weeks.map((w) => ({
       hours: normaliseDayHours(w.hours ?? []).map(round2),
       blocks: Array.isArray(w.blocks) ? w.blocks : emptyWeek(),
@@ -242,16 +247,19 @@ export function formFromSnapshot(s: ScheduleSnapshot, effectiveFrom: string): Fo
 }
 
 /** #613: Stichtag des Wechsels — ausdrücklich gewählt oder der Montag der
- * Woche von „Gültig ab" (der Server normiert ohnehin auf den Montag). */
-export function rotationAnchor(form: RotationForm, effectiveFrom: string): string {
-  return weekMonday(form.anchor || effectiveFrom);
+ * Woche von „Gültig ab" (der Server normiert ohnehin auf den Montag). `null`,
+ * solange das Datum leer oder unfertig ist (Review H1/M4: nie ein RangeError). */
+export function rotationAnchor(form: RotationForm, effectiveFrom: string): string | null {
+  const raw = form.anchor || effectiveFrom;
+  return isPlausibleIsoDate(raw) ? weekMonday(raw) : null;
 }
 
 /** #613: der Wechsel des Formulars in gespeicherter Form (Stunden einer
- * Blockwoche über `deriveTargets` wie der Server) — für Anzeige und Vergleich. */
+ * Blockwoche über `deriveTargets` wie der Server) — für Anzeige und Vergleich.
+ * Ohne gültigen Stichtag ist `anchor` leer. */
 export function rotationFromForm(form: RotationForm, mode: Mode, effectiveFrom: string): Rotation {
   return {
-    anchor: rotationAnchor(form, effectiveFrom),
+    anchor: rotationAnchor(form, effectiveFrom) ?? '',
     weeks: form.weeks.map((w) => (mode === 'blocks'
       ? { hours: deriveTargets(w.blocks).hours, blocks: w.blocks }
       : { hours: normaliseDayHours(w.hours), blocks: null })),
@@ -262,24 +270,31 @@ export function rotationFromForm(form: RotationForm, mode: Mode, effectiveFrom: 
  * Wochen gleicher Art, Stunden ODER Blöcke. */
 export function rotationInputFromForm(form: RotationForm, mode: Mode, effectiveFrom: string): RotationInput {
   return {
-    anchor: rotationAnchor(form, effectiveFrom),
+    anchor: rotationAnchor(form, effectiveFrom) ?? '',
     weeks: form.weeks.map((w) => (mode === 'blocks' ? { blocks: w.blocks } : { hours: normaliseDayHours(w.hours) })),
   };
 }
 
+/** #613: Fehler je Zykluswoche (Text OHNE „Woche k: ") — eine freie Blockwoche
+ * (fünf Tage ohne Block, Pause 0/leer) ist erlaubt (Zwilling `_is_free_block_week`). */
+export function rotationWeekErrors(form: RotationForm, mode: Mode): (string | null)[] {
+  return form.weeks.map((w) => {
+    if (mode === 'blocks') return isFreeBlockWeek(w.blocks) ? null : validateWeekBlocks(w.blocks);
+    return normaliseDayHours(w.hours).reduce((a, b) => a + b, 0) > 60 + 1e-6
+      ? 'Die Summe der Tagesstunden darf 60 nicht überschreiten.'
+      : null;
+  });
+}
+
+export const ROTATION_EMPTY_DETAIL = 'Im Wechsel braucht mindestens eine Woche Stunden.';
+
 /** #613: erste verletzte Regel des Wechsels mit den Texten des Servers, sonst `null`. */
 export function rotationFormError(form: RotationForm, mode: Mode): string | null {
-  for (let i = 0; i < form.weeks.length; i += 1) {
-    const w = form.weeks[i];
-    if (mode === 'blocks') {
-      const err = validateWeekBlocks(w.blocks);
-      if (err) return `Woche ${i + 1}: ${err}`;
-    } else if (normaliseDayHours(w.hours).reduce((a, b) => a + b, 0) > 60 + 1e-6) {
-      return `Woche ${i + 1}: Die Summe der Tagesstunden darf 60 nicht überschreiten.`;
-    }
-  }
+  const errors = rotationWeekErrors(form, mode);
+  const k = errors.findIndex((e) => e !== null);
+  if (k >= 0) return `Woche ${k + 1}: ${errors[k]}`;
   const rot = rotationFromForm(form, mode, '2000-01-03');
-  if (!rot.weeks.some((w) => w.hours.some((h) => h > 0))) return 'Im Wechsel braucht mindestens eine Woche Stunden.';
+  if (!rot.weeks.some((w) => w.hours.some((h) => h > 0))) return ROTATION_EMPTY_DETAIL;
   return null;
 }
 
