@@ -83,7 +83,8 @@ test.describe('Arbeitszeit im Wechsel (#613)', () => {
       if (await confirm.isVisible().catch(() => false)) await confirm.check();
       await expect(save).toBeEnabled({ timeout: 15000 });
       await save.click();
-      await expect(dialog.getByText('Ø 25,0 Std/Woche im Wechsel über 2 Wochen')).toBeVisible({ timeout: 15000 });
+      // Kopf des Dialogs und Verlauf nennen das Mittel — der Verlauf zeigt die neue Zeile.
+      await expect(dialog.getByText('Ø 25,0 Std/Woche im Wechsel über 2 Wochen').first()).toBeVisible({ timeout: 15000 });
 
       const rows = await adminApi.get(`/admin/users/${user.id}/working-hours-changes`);
       const rotRow = rows.find((r: any) => r.rotation);
