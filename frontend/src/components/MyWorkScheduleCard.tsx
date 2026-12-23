@@ -4,6 +4,8 @@ import apiClient from '../api/client';
 import { deHoursExact, formatHoursHM } from '../utils/formatters';
 import { WEEKDAY_LABELS, formatWeekBlocks, isLegacyWeek } from '../utils/workBlocks';
 import type { WeekBlocks } from '../types/workBlocks';
+import type { RotationDisplay } from '../types/rotation';
+import RotationWeeksList from './RotationWeeksList';
 
 /**
  * Spec 2026-10-08, Abschnitt 14 / E67: „Meine Arbeitszeit" — die heute gültigen
@@ -20,6 +22,15 @@ interface Snapshot {
   blocks: WeekBlocks | null;
   day_targets: number[];
   weekly_hours: number;
+  /** #613: Wechsel alle N Wochen — `blocks`/`day_targets` sind dann die der
+   * laufenden Zykluswoche, `weekly_hours` das Mittel. */
+  rotation?: RotationDisplay | null;
+}
+
+/** #613: Verlaufszeile im Wechsel — „im Wechsel über 2 Wochen (Woche 1 34,0 h, Woche 2 26,0 h)". */
+function rotationSummary(rot: RotationDisplay): string {
+  const weeks = rot.weeks.map((w, k) => `Woche ${k + 1} ${deHoursExact(w.weekly_hours)} h`).join(', ');
+  return `im Wechsel über ${rot.weeks.length} Wochen (${weeks})`;
 }
 
 interface WorkSchedule {
@@ -55,6 +66,8 @@ export default function MyWorkScheduleCard() {
   const untracked = data.track_hours === false;
   const fixedMonthlyHours = untracked ? null : (data.fixed_monthly_hours ?? null);
   const dayLabel = fixedMonthlyHours != null ? 'geplant' : 'Tagessoll';
+  const rotation = today.rotation ?? null;
+  const rotationWeeks = rotation?.weeks.length ?? 0;
 
   return (
     <div className="bg-white rounded-xl shadow-sm p-6">
@@ -62,6 +75,11 @@ export default function MyWorkScheduleCard() {
         <Clock size={18} className="text-primary" />
         <h2 className="text-lg font-semibold text-gray-900">Meine Arbeitszeit</h2>
       </div>
+      {rotation && (
+        <p className="text-sm font-medium text-gray-800 mb-1">
+          {`Im Wechsel über ${rotationWeeks} Wochen – diese Woche: Woche ${rotation.current_week + 1} von ${rotationWeeks}`}
+        </p>
+      )}
       <ul className="text-sm text-gray-700 space-y-1" aria-label="Arbeitszeit heute">
         {WEEKDAY_LABELS.map((label, i) => {
           const day = today.blocks?.[i];
@@ -88,7 +106,23 @@ export default function MyWorkScheduleCard() {
         // Gesamtreview PR2 (Fund 7): Wochenstunden mit Dezimalkomma wie überall
         // (#415-Text „20,0 Std/Woche", WorkingHoursModal, Dashboard-Hinweis, der
         // hierher verlinkt); die Tageswerte bleiben H:MM.
-        <p className="text-sm text-gray-500 mt-2">{`Wochenstunden: ${deHoursExact(today.weekly_hours)}`}</p>
+        <p className="text-sm text-gray-500 mt-2">
+          {rotation
+            ? `Wochenstunden: Ø ${deHoursExact(today.weekly_hours)} (diese Woche ${
+              deHoursExact(rotation.weeks[rotation.current_week]?.weekly_hours ?? 0)})`
+            : `Wochenstunden: ${deHoursExact(today.weekly_hours)}`}
+        </p>
+      )}
+      {rotation && (
+        <div className="mt-3">
+          <h3 className="text-sm font-semibold text-gray-700 mb-1">Wochen im Wechsel</h3>
+          <RotationWeeksList
+            rotation={rotation}
+            currentWeek={rotation.current_week}
+            unit={fixedMonthlyHours != null ? 'h geplant' : 'h'}
+            className="text-sm text-gray-600"
+          />
+        </div>
       )}
       {untracked ? (
         <p className="text-xs text-gray-500 mt-1">
@@ -109,7 +143,9 @@ export default function MyWorkScheduleCard() {
             {data.history.map((h) => (
               <li key={h.effective_from}>
                 {`ab ${deDate(h.effective_from)}${h.effective_until ? ` bis ${deDate(h.effective_until)}` : ''}: `
-                  + `${formatWeekBlocks(h.blocks) ?? 'keine Arbeitszeit-Blöcke'} · ${deHoursExact(h.weekly_hours)} Std/Woche`}
+                  + (h.rotation
+                    ? `${rotationSummary(h.rotation)} · Ø ${deHoursExact(h.weekly_hours)} Std/Woche`
+                    : `${formatWeekBlocks(h.blocks) ?? 'keine Arbeitszeit-Blöcke'} · ${deHoursExact(h.weekly_hours)} Std/Woche`)}
               </li>
             ))}
           </ul>
