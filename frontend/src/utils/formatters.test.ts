@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatHoursHM, formatHoursHMText, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatDayNumber, formatDecimalDe, formatMonthYearDe, pluralDe, formatFixedDe, formatRotation } from './formatters';
+import { formatHoursHM, formatHoursHMText, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatDayNumber, formatDecimalDe, formatMonthYearDe, pluralDe, formatFixedDe, formatRotation, deHoursExact } from './formatters';
 
 describe('formatHoursHM', () => {
   it('formats whole hours', () => {
@@ -495,5 +495,14 @@ describe('formatRotation (#613, wortgleich zu export_service.format_rotation)', 
     expect(formatWeeklyHoursChanges([
       { effective_from: '2026-12-14', weekly_hours: 30, use_daily_schedule: true, rotation: rot },
     ])).toBe(formatRotation(rot, 30, '2026-12-14'));
+  });
+});
+
+describe('deHoursExact rundet die Dezimaldarstellung kaufmännisch (#613 Review H2, Zwilling _de_hours_exact)', () => {
+  it.each([
+    [30.125, '30,13'], [7.625, '7,63'], [7.375, '7,38'], [0.285, '0,29'], [4.083333, '4,08'],
+    [8, '8,0'], [8.25, '8,25'], [1e-7, '0,0'], [38.25, '38,25'], [60, '60,0'], [0, '0,0'],
+  ])('%s → %s', (value, text) => {
+    expect(deHoursExact(value)).toBe(text);
   });
 });

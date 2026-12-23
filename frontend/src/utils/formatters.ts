@@ -119,6 +119,25 @@ export interface WeeklyHoursChangeInPeriod {
 const WEEKDAY_LABELS = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
 
 /**
+ * #613 Review H2: auf zwei Stellen kaufmännisch (ROUND_HALF_UP, weg von 0) —
+ * gerundet wird die KÜRZESTE Dezimaldarstellung (`String(value)`, Zwilling von
+ * Pythons `str(float)`), nicht der Binärwert: 30.125 → '30.13', 0.285 → '0.29'
+ * (`toFixed` schriebe '0.28'). Exponentenschreibweise (1e-7) → wie bisher
+ * `toFixed(2)`. Zwilling von `export_service._de_hours_exact`.
+ */
+function roundDecimalHalfUp2(value: number): string {
+  const text = String(value);
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!m) return value.toFixed(2);
+  const [, sign, int, frac = ''] = m;
+  const padded = `${frac}000`;
+  let digits = BigInt(`${int}${padded.slice(0, 2)}`);
+  if (padded[2] >= '5') digits += 1n;
+  const raw = digits.toString().padStart(3, '0');
+  return `${sign}${raw.slice(0, -2)}.${raw.slice(-2)}`;
+}
+
+/**
  * #431: '8,0' / '8,5' / '8,25' — verlustfreie DE-Schreibweise eines
  * Stundenwerts. Zwilling von `export_service._de_hours_exact`, und die
  * Zahlformatierung der Vertragshistorie in BEIDEN Modi.
@@ -140,7 +159,7 @@ const WEEKDAY_LABELS = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
  */
 export function deHoursExact(value: number): string {
   if (!Number.isFinite(value)) return '?';
-  let text = value.toFixed(2);
+  let text = roundDecimalHalfUp2(value);
   if (text.endsWith('0')) text = text.slice(0, -1);
   return text.replace('.', ',');
 }
