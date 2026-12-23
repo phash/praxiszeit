@@ -303,8 +303,13 @@ _ROTATION_SCAN_DAYS = 132 * 7
 def _old_schedules_by_date(db: Session, user: User, window, today: date) -> Dict[date, object]:
     """#613: alter Snapshot je Datum, VOR ``apply()`` festgehalten (Muster
     ``absence_full_targets``) — für jedes Datum mit Eintrag im Wirkungsbereich,
-    heute und eine volle Periode ab Beginn. ``Schedule`` ist unveränderlich; die
-    ORM-Zeilen dagegen ändert ``apply()`` (Korrektur der frühesten Zeile)."""
+    heute und eine volle Periode ab Beginn. Die Periode endet bewusst NICHT am
+    Ende des Wirkungsbereichs: bei einem künftigen Beginn ist der nur ein Tag
+    lang, die „geänderten Tage“ der Vorschau gelten aber für den ganzen Zyklus.
+    Ab einer späteren Zeile sind alter und neuer Stand gleich, dort entsteht
+    also keine Abweichung; die Neukappung bleibt auf den Wirkungsbereich
+    begrenzt. ``Schedule`` ist unveränderlich; die ORM-Zeilen dagegen ändert
+    ``apply()`` (Korrektur der frühesten Zeile)."""
     rows = list(calculation_service.user_wh_changes(db, user))  # F-026
     dates = {d for (d,) in db.query(TimeEntry.date).filter(
         TimeEntry.user_id == user.id,
@@ -314,7 +319,7 @@ def _old_schedules_by_date(db: Session, user: User, window, today: date) -> Dict
     ).distinct().all()}
     if window.start <= today <= window.end:
         dates.add(today)
-    scan_end = min(window.end, window.start + timedelta(days=_ROTATION_SCAN_DAYS - 1))
+    scan_end = window.start + timedelta(days=_ROTATION_SCAN_DAYS - 1)
     d = window.start
     while d <= scan_end:
         dates.add(d)

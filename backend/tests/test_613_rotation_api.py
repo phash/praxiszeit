@@ -113,3 +113,31 @@ def test_preview_break_notices_per_block_week(db, test_user, client):
     p = client.post(f"{url(test_user)}/preview", json={"effective_from": EFF.isoformat(), "rotation": rot}).json()
     assert any(n.startswith("Woche 2, Mo:") for n in p["block_break_notices"])
     assert not any(n.startswith("Woche 1") for n in p["block_break_notices"])
+
+
+REST_OF_WEEK = {d: [("08:00", "16:30")] for d in ("mon", "tue", "wed", "fri")}
+
+
+def _thursday_week(thu, thu_pause):
+    week = block_week(pause=30, thu=thu, **REST_OF_WEEK)
+    week[3]["pause_minutes"] = thu_pause
+    return week
+
+
+def test_future_rotation_only_on_thursday_names_thursday_as_changed(db, test_user, client):
+    """Beginn in der Zukunft: Der Wirkungsbereich ist dann nur ein Tag, die
+    „geänderten Tage" der Vorschau gelten trotzdem für den ganzen Zyklus."""
+    fixed = _thursday_week([("07:30", "12:30")], 0)
+    assert client.post(url(test_user), json={"effective_from": "2026-12-01", "blocks": fixed}).status_code == 201
+    rot = {"anchor": "2026-12-14", "weeks": [
+        {"blocks": fixed}, {"blocks": _thursday_week([("07:30", "18:00")], 45)}]}
+    p = client.post(f"{url(test_user)}/preview", json={"effective_from": EFF.isoformat(), "rotation": rot}).json()
+    assert p["blocked_reason"] is None
+    assert p["changed_weekdays"] == [3]  # weicht erst in Woche 2 ab
+
+
+def test_future_rotation_over_even_contract_names_all_days(db, test_user, client):
+    rot = {"anchor": "2026-12-14", "weeks": [
+        {"blocks": _thursday_week([("07:30", "12:30")], 0)}, {"blocks": _thursday_week([("07:30", "18:00")], 45)}]}
+    p = client.post(f"{url(test_user)}/preview", json={"effective_from": EFF.isoformat(), "rotation": rot}).json()
+    assert p["changed_weekdays"] == [0, 1, 2, 3, 4]
