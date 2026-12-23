@@ -20,8 +20,14 @@ import RecognizeEntriesList from './RecognizeEntriesList';
 import { defaultSelection, losingEntries, pruneSelection } from './recognizeSelection';
 import ShorteningChoice from './ShorteningChoice';
 import WhDeletePanel from './WhDeletePanel';
+import RotationEditor from './RotationEditor';
+import RotationWeeksList from '../../../components/RotationWeeksList';
+import type { Rotation } from '../../../types/rotation';
+import { rotationDayMeans, rotationEntitlementSuggestion, rotationMean, rotationWorkDays } from '../../../utils/rotation';
+import { rotationWeekOf } from '../../../utils/shiftRotation';
 import {
   DAY_FIELDS, comparableSnapshot, formFromSnapshot, hasLegacyBlocks, hasNewBlocks, normaliseDayHours, round2,
+  cloneRotationWeek, rotationFormError, rotationFromForm, rotationInputFromForm,
   scheduleAt, scheduleFromChange, type DayFieldKey, type FormState, type Mode, type ScheduleSnapshot,
 } from './workingHoursSnapshot';
 import { firstWorkDayHint } from '../../../utils/firstWorkDayHint';
@@ -29,7 +35,7 @@ import {
   BLOCKS_WITHOUT_EFFECT, EMPTY_REASON, JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGACY_WITHOUT_EFFECT, LEGAL_HINT,
   NOTE_MAX_LENGTH, NOTE_TOO_LONG, closedYearMessage, composedNoteTooLong, dayBefore, firstWorkDayHintButton,
   firstWorkDayHintText, formatDate, losslessLabel,
-  modeSwitchHint, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
+  modeSwitchHint, ROTATION_TOGGLE_LABEL, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
   type ReasonState,
   type ShorteningOption,
 } from './workingHoursTexts';
@@ -62,6 +68,9 @@ interface WorkingHoursModalProps {
   // wie jede Änderung hier — mit Vorschau und Verkürzungsschutz.
   initialBlocks?: WeekBlocks | null;
   initialEffectiveFrom?: string;
+  // #613: heute gültiger Wechsel (`schedule_today.rotation`) — Rückfall wie die
+  // übrigen current*-Props; damit öffnet der Dialog mit dem Wechsel.
+  currentRotation?: Rotation | null;
   // Plan 2026-11-21 (Task 5): erster Arbeitstag der Person — für den Hinweis
   // „Ab {erster Arbeitstag} übernehmen", wenn der Vertrag zu spät beginnt.
   firstWorkDay?: string | null;
@@ -88,6 +97,10 @@ const ENTITLEMENT_INVALID = `Bitte einen Urlaubsanspruch von 0 bis ${MAX_VACATIO
  * Editor zeigt dieselben Tage minutengenau (Gesamtreview PR3).
  */
 function describeSchedule(s: ScheduleSnapshot): string {
+  // #613: im Wechsel das Mittel; die Wochen stehen darunter (`RotationWeeksList`).
+  if (s.rotation) {
+    return `Ø ${deHoursExact(s.weekly_hours)} Std/Woche im Wechsel über ${s.rotation.weeks.length} Wochen`;
+  }
   if (s.contract.track_hours && hasNewBlocks(s.blocks)) {
     const spans = formatBlocksText(s.blocks);
     if (spans) return `${spans} = ${deHoursExact(s.weekly_hours)} h/Woche`;
@@ -170,6 +183,7 @@ export default function WorkingHoursModal({
   fixedMonthlyTarget = false,
   initialBlocks = null,
   initialEffectiveFrom,
+  currentRotation = null,
   firstWorkDay = null,
   onClose,
   onChanged,
@@ -201,7 +215,8 @@ export default function WorkingHoursModal({
     use_daily_schedule: currentUseDailySchedule,
     day_hours: normaliseDayHours(currentDayHours),
     work_days_per_week: currentWorkDays,
-    blocks: currentBlocks,
+    blocks: currentRotation ? null : currentBlocks,
+    rotation: currentRotation,
     contract: {
       vacation_days: cVacation,
       track_hours: cTrack,
@@ -209,12 +224,12 @@ export default function WorkingHoursModal({
       agreed_monthly_hours: cAgreed,
       use_fixed_monthly_target: cFixed,
     },
-  }), [currentWeeklyHours, currentUseDailySchedule, currentDayHours, currentWorkDays, currentBlocks,
+  }), [currentWeeklyHours, currentUseDailySchedule, currentDayHours, currentWorkDays, currentBlocks, currentRotation,
     cVacation, cTrack, cMilog, cAgreed, cFixed]);
 
   const [formData, setFormData] = useState<FormState>(() => {
     const base = formFromSnapshot(propsSchedule, initialEffectiveFrom ?? todayIso());
-    return propsSchedule.contract.track_hours && initialBlocks ? { ...base, mode: 'blocks', blocks: initialBlocks } : base;
+    return propsSchedule.contract.track_hours && initialBlocks && !propsSchedule.rotation ? { ...base, mode: 'blocks', blocks: initialBlocks } : base;
   });
 
   const [preview, setPreview] = useState<WorkingHoursChangePreview | null>(null);
@@ -256,7 +271,14 @@ export default function WorkingHoursModal({
   const derived = useMemo(() => deriveTargets(formData.blocks), [formData.blocks]);
   // Spec 3.4/12.1: Validierung im Client mit den Texten des Servers; Speichern
   // bleibt bei einem Fehler gesperrt (der Editor zeigt ihn als `role="alert"`).
-  const blocksError = formData.mode === 'blocks' ? validateWeekBlocks(formData.blocks) : null;
+  // #613: Wechsel nur bei „Nach Tagen"/„Nach Arbeitsblöcken"; Stunden einer
+  // Blockwoche über dieselbe Ableitung wie der Server.
+  const rotationForm = formData.mode !== 'even' ? formData.rotation : null;
+  const inputRotation = rotationForm ? rotationFromForm(rotationForm, formData.mode, formData.effective_from) : null;
+  const rotationError = rotationForm ? rotationFormError(rotationForm, formData.mode) : null;
+  const blocksError = rotationForm
+    ? rotationError
+    : formData.mode === 'blocks' ? validateWeekBlocks(formData.blocks) : null;
 
   // Fund 3: die Kopfzeile hängt am Verlauf statt an der (nicht nachgezogenen) Prop.
   const displaySchedule = useMemo(
@@ -281,9 +303,12 @@ export default function WorkingHoursModal({
   const newWorkDays = formData.mode === 'blocks'
     ? derived.workDays
     : formData.mode === 'days' ? plannedDays : formData.work_days_per_week;
-  const entitlementSuggestion = suggestEntitlement(
+  // #613: im Wechsel kein still übernommener Vorschlag — nur der Knopf
+  // „Vorschlag übernehmen" (30 × mittlere Zyklustage ÷ 5).
+  const entitlementSuggestion = inputRotation ? null : suggestEntitlement(
     baselineSchedule.contract.vacation_days, baselineSchedule.work_days_per_week, newWorkDays,
   );
+  const shownSuggestion = inputRotation ? rotationEntitlementSuggestion(inputRotation) : entitlementSuggestion;
   const entitlementTouched = formData.contract_edits.vacation_days !== undefined;
   const contract: ContractTerms = {
     ...baselineSchedule.contract,
@@ -316,6 +341,13 @@ export default function WorkingHoursModal({
   // `blocks` (Stundenwerte daneben → 422, der Server leitet sie selbst ab, 4.2),
   // „Gleichmäßig" keine Tageswerte (→ 400).
   const scheduleBody: Record<string, unknown> = (() => {
+    // #613: im Wechsel nur `rotation` — Wochen-/Tagesstunden oder Blöcke
+    // daneben weist der Server ab (422); Mittel und Arbeitstage setzt er selbst.
+    if (rotationForm) {
+      const rotation = rotationInputFromForm(rotationForm, formData.mode, formData.effective_from);
+      const legacy = formData.mode === 'days' && removeLegacy ? { remove_legacy_window: true } : {};
+      return { rotation, ...legacy, ...contractBody };
+    }
     // Teil A: die Vertragsfelder in JEDEM Modus, auch neben den Blöcken.
     if (formData.mode === 'blocks') return { blocks: formData.blocks, ...contractBody };
     const legacy = removeLegacy ? { remove_legacy_window: true } : {};
@@ -565,13 +597,24 @@ export default function WorkingHoursModal({
 
   // #431: Was der Admin eingegeben hat — als Snapshot. Im Block-Modus über
   // dieselbe Ableitung wie der Server (`deriveTargets`, 4.1).
-  const inputSchedule: ScheduleSnapshot = formData.mode === 'blocks'
+  const inputSchedule: ScheduleSnapshot = inputRotation
+    ? {
+      weekly_hours: rotationMean(inputRotation),
+      use_daily_schedule: true,
+      day_hours: rotationDayMeans(inputRotation),
+      work_days_per_week: rotationWorkDays(inputRotation),
+      blocks: null,
+      rotation: inputRotation,
+      contract,
+    }
+    : formData.mode === 'blocks'
     ? {
       weekly_hours: derived.weeklyHours,
       use_daily_schedule: true,
       day_hours: derived.hours,
       work_days_per_week: derived.workDays || formData.work_days_per_week,
       blocks: formData.blocks,
+      rotation: null,
       contract,
     }
     : {
@@ -582,6 +625,7 @@ export default function WorkingHoursModal({
         ? (plannedDays || formData.work_days_per_week)
         : formData.work_days_per_week,
       blocks: carriedBlocks,
+      rotation: null,
       contract,
     };
   // Ohne Stundenzählung bleiben die Blöcke aus dem Vergleich (P24) — außer das
@@ -736,6 +780,41 @@ export default function WorkingHoursModal({
     : null;
   const planNotices = preview?.block_break_notices ?? [];
 
+  // #613: Einschalten übernimmt die bisherige Woche in alle Zykluswochen,
+  // Ausschalten behält Woche 1 als feste Woche.
+  const toggleRotation = (on: boolean) => {
+    setFormData((prev) => {
+      if (on) {
+        const week = { hours: DAY_FIELDS.map((f) => prev[f.key]), blocks: prev.blocks };
+        return {
+          ...prev,
+          rotation: { anchor: null, weeks: [week, cloneRotationWeek(week)] },
+        };
+      }
+      const first = prev.rotation?.weeks[0];
+      if (!first) return { ...prev, rotation: null };
+      const hours = prev.mode === 'blocks' ? deriveTargets(first.blocks).hours.map(round2) : normaliseDayHours(first.hours);
+      const days = Object.fromEntries(DAY_FIELDS.map((f, i) => [f.key, hours[i]])) as Record<DayFieldKey, number>;
+      return { ...prev, ...days, blocks: first.blocks, rotation: null };
+    });
+  };
+  // Moduswechsel: „Gleichmäßig" kennt keinen Wechsel; von Blöcken nach Tagen
+  // übernimmt jede Zykluswoche die aus ihren Blöcken abgeleiteten Stunden.
+  const changeMode = (value: Mode) => {
+    setFormData((prev) => {
+      if (!prev.rotation || value === prev.mode) return { ...prev, mode: value };
+      if (value === 'even') return { ...prev, mode: value, rotation: null };
+      const weeks = value === 'days' && prev.mode === 'blocks'
+        ? prev.rotation.weeks.map((w) => ({ ...w, hours: deriveTargets(w.blocks).hours.map(round2) }))
+        : prev.rotation.weeks;
+      return { ...prev, mode: value, rotation: { ...prev.rotation, weeks } };
+    });
+  };
+  const today = todayIso();
+  const displayRotationWeek = displaySchedule.rotation
+    ? rotationWeekOf(displaySchedule.rotation.anchor, displaySchedule.rotation.weeks.length, today)
+    : null;
+
   return (
     <>
       {/* user-09: kein Schließen per Klick auf den Hintergrund — ein Fehlklick
@@ -770,6 +849,13 @@ export default function WorkingHoursModal({
                   {userName} • Aktuell: {describeSchedule(displaySchedule)}
                 </p>
                 {displayBlocksLine && <p className="text-sm text-gray-600">{displayBlocksLine}</p>}
+                {displaySchedule.rotation && (
+                  <RotationWeeksList
+                    rotation={displaySchedule.rotation}
+                    currentWeek={displayRotationWeek}
+                    className="text-sm text-gray-600 mt-1"
+                  />
+                )}
               </div>
               <button
                 onClick={onClose}
@@ -857,7 +943,7 @@ export default function WorkingHoursModal({
                             type="radio"
                             name="wh-mode"
                             checked={formData.mode === value}
-                            onChange={() => setFormData((prev) => ({ ...prev, mode: value }))}
+                            onChange={() => changeMode(value)}
                             className="w-4 h-4 text-primary border-gray-300 focus:ring-primary"
                           />
                           {label}
@@ -866,7 +952,29 @@ export default function WorkingHoursModal({
                       {(formTrackHours || formData.mode === 'blocks') && <HandbookHint hintId="work-blocks" />}
                     </div>
 
-                    {formData.mode === 'blocks' ? (
+                    {formData.mode !== 'even' && (
+                      <label className="flex items-center gap-2 mb-3 text-sm font-medium text-gray-800 cursor-pointer">
+                        <input
+                          id="wh-rotation"
+                          type="checkbox"
+                          checked={!!rotationForm}
+                          onChange={(e) => toggleRotation(e.target.checked)}
+                          className="w-4 h-4 text-primary border-gray-300 rounded-sm focus:ring-primary"
+                        />
+                        {ROTATION_TOGGLE_LABEL}
+                      </label>
+                    )}
+
+                    {rotationForm && formData.mode !== 'even' ? (
+                      <RotationEditor
+                        mode={formData.mode}
+                        value={rotationForm}
+                        onChange={(rotation) => setFormData((prev) => ({ ...prev, rotation }))}
+                        effectiveFrom={formData.effective_from}
+                        plannedPresence={plannedPresence}
+                        error={rotationError}
+                      />
+                    ) : formData.mode === 'blocks' ? (
                       <WorkBlocksEditor
                         value={formData.blocks}
                         onChange={(blocks) => setFormData((prev) => ({ ...prev, blocks }))}
@@ -952,7 +1060,7 @@ export default function WorkingHoursModal({
                         value={contract}
                         onChange={setContract}
                         mode="change"
-                        suggestion={entitlementSuggestion}
+                        suggestion={shownSuggestion}
                         idPrefix="wh-"
                         weeklyHours={inputSchedule.weekly_hours}
                       />
@@ -1212,6 +1320,16 @@ export default function WorkingHoursModal({
                               {describeSchedule(rowSchedule)}
                             </p>
                             {rowBlocks && <p className="text-sm text-gray-700 mt-1">{rowBlocks}</p>}
+                            {rowSchedule.rotation && (
+                              <RotationWeeksList
+                                rotation={rowSchedule.rotation}
+                                // Markiert nur, wenn die Zeile heute gilt.
+                                currentWeek={change.effective_from <= today && (!end || end >= today)
+                                  ? rotationWeekOf(rowSchedule.rotation.anchor, rowSchedule.rotation.weeks.length, today)
+                                  : null}
+                                className="text-sm text-gray-700 mt-1"
+                              />
+                            )}
                             {rowContract.length > 0 && (
                               <p className="text-sm text-gray-700 mt-1">
                                 {rowContract.map((part, i) => (

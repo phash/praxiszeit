@@ -223,6 +223,12 @@ function isoToDe(iso: string): string {
   return `${d}.${m}.${y}`;
 }
 
+/** #613: eine Zykluswoche als Klartext — Blocktext, wenn die Woche mindestens
+ * einen Block trägt, sonst der Tagesplan; Leerstring ohne Stunden. */
+export function formatBlocksTextOrPlan(blocks: WeekBlocks | null | undefined, hours: (number | null)[] | null | undefined): string {
+  return (Array.isArray(blocks) && formatBlocksText(blocks)) || formatDayPlan(hours);
+}
+
 /**
  * #613: ein Wechsel alle N Wochen als Klartext — Zwilling von
  * `export_service.format_rotation` (lange Form, WORTGLEICH):
@@ -241,7 +247,7 @@ export function formatRotation(rotation: Rotation, weeklyHours: number, start?: 
   const parts = rotation.weeks.map((week, i) => {
     const k = i + 1;
     const total = sumHoursExact(week.hours ?? []);
-    const plan = (Array.isArray(week.blocks) && formatBlocksText(week.blocks)) || formatDayPlan(week.hours);
+    const plan = formatBlocksTextOrPlan(week.blocks, week.hours);
     return plan ? `Woche ${k} ${plan} = ${deHoursExact(total)} h` : `Woche ${k} frei`;
   });
   return `${head}: ${parts.join(', ')}`;

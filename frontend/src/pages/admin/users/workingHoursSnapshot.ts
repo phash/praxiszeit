@@ -2,8 +2,11 @@
 // Wochenstunden" und seine Auflösung/Vergleichsform — aus `WorkingHoursModal.tsx`
 // hierher verschoben, damit auch `utils/firstWorkDayHint.ts` dieselbe Definition
 // von „gültiger Vertrag am Datum" und „hat sich etwas geändert" nutzt.
-import { blocksOf, emptyWeek, isLegacyWeek } from '../../../utils/workBlocks';
+import { blocksOf, deriveTargets, emptyWeek, isLegacyWeek, validateWeekBlocks } from '../../../utils/workBlocks';
 import type { WeekBlocks } from '../../../types/workBlocks';
+import type { Rotation, RotationInput } from '../../../types/rotation';
+import { ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, rotationKey } from '../../../utils/rotation';
+import { weekMonday } from '../../../utils/shiftRotation';
 import type { ContractTerms, WorkingHoursChange } from './workingHoursTypes';
 
 // #431: Die fünf Wochentagsfelder an EINER Stelle — Feldname (= API-Feld),
@@ -32,6 +35,21 @@ export interface ScheduleSnapshot {
   blocks: WeekBlocks | null;
   /** Teil A: Urlaubsanspruch, Stundenzählung und Minijob-Felder der Zeile. */
   contract: ContractTerms;
+  /** #613: Wechsel alle N Wochen — dann tragen die Felder oben das Mittel. */
+  rotation?: Rotation | null;
+}
+
+/** #613: eine Zykluswoche im Formular — Tagesstunden UND Blöcke, damit der
+ * Wechsel zwischen „Nach Tagen" und „Nach Arbeitsblöcken" nichts verliert. */
+export interface RotationFormWeek {
+  hours: number[];
+  blocks: WeekBlocks;
+}
+
+/** #613: der Wechsel im Formular. `anchor` `null` = Montag der Woche von „Gültig ab". */
+export interface RotationForm {
+  anchor: string | null;
+  weeks: RotationFormWeek[];
 }
 
 export interface FormState {
@@ -51,6 +69,8 @@ export interface FormState {
   /** Teil A: von der Admin geänderte Vertragsfelder. Was hier fehlt, folgt dem
    * Stand am Wirkungsdatum (der Anspruch dem Vorschlag, solange es einen gibt). */
   contract_edits: Partial<ContractTerms>;
+  /** #613: eingeschalteter Wechsel (nur „Nach Tagen"/„Nach Arbeitsblöcken"), sonst `null`. */
+  rotation: RotationForm | null;
 }
 
 export function round2(value: number): number {
@@ -114,6 +134,7 @@ export function scheduleFromChange(change: WorkingHoursChange, fallback: Schedul
     work_days_per_week: change.work_days_per_week ?? fallbackWorkDays,
     blocks: Array.isArray(change.blocks) ? change.blocks : null,
     contract: contractFromChange(change, fallback.contract),
+    rotation: change.rotation ?? null,
   };
 }
 
@@ -175,12 +196,36 @@ export function comparableSnapshot(s: ScheduleSnapshot, withBlocks: boolean): st
     s.contract.milog_working_time_account,
     s.contract.agreed_monthly_hours == null ? null : Math.round(s.contract.agreed_monthly_hours * 10) / 10,
     s.contract.use_fixed_monthly_target,
+    // #613: Wechsel nach Wirkung (kleinste Periode, fester Bezugsmontag).
+    rotationKey(s.rotation),
   ]);
 }
 
 /** Formularstand aus einem Snapshot: Block-Modus, sobald neue Blöcke gelten
  * (und Stunden gezählt werden, P24). */
 export function formFromSnapshot(s: ScheduleSnapshot, effectiveFrom: string): FormState {
+  if (s.rotation && s.rotation.weeks.length > 0) {
+    // #613: im Wechsel öffnet der Dialog mit den Wochen und dem gespeicherten
+    // Stichtag (sonst wäre schon das Öffnen eine Änderung).
+    const rot = s.rotation;
+    const blockWeeks = s.contract.track_hours && Array.isArray(rot.weeks[0].blocks);
+    const weeks = rot.weeks.map((w) => ({
+      hours: normaliseDayHours(w.hours ?? []).map(round2),
+      blocks: Array.isArray(w.blocks) ? w.blocks : emptyWeek(),
+    }));
+    return {
+      effective_from: effectiveFrom,
+      mode: blockWeeks ? 'blocks' : 'days',
+      weekly_hours: round2(s.weekly_hours),
+      ...dayFieldsFromSnapshot(weeks[0].hours),
+      work_days_per_week: s.work_days_per_week,
+      blocks: weeks[0].blocks,
+      remove_legacy_window: false,
+      note: '',
+      contract_edits: {},
+      rotation: { anchor: rot.anchor, weeks },
+    };
+  }
   const blocksMode = s.contract.track_hours && hasNewBlocks(s.blocks);
   return {
     effective_from: effectiveFrom,
@@ -192,5 +237,61 @@ export function formFromSnapshot(s: ScheduleSnapshot, effectiveFrom: string): Fo
     remove_legacy_window: false,
     note: '',
     contract_edits: {},
+    rotation: null,
   };
+}
+
+/** #613: Stichtag des Wechsels — ausdrücklich gewählt oder der Montag der
+ * Woche von „Gültig ab" (der Server normiert ohnehin auf den Montag). */
+export function rotationAnchor(form: RotationForm, effectiveFrom: string): string {
+  return weekMonday(form.anchor || effectiveFrom);
+}
+
+/** #613: der Wechsel des Formulars in gespeicherter Form (Stunden einer
+ * Blockwoche über `deriveTargets` wie der Server) — für Anzeige und Vergleich. */
+export function rotationFromForm(form: RotationForm, mode: Mode, effectiveFrom: string): Rotation {
+  return {
+    anchor: rotationAnchor(form, effectiveFrom),
+    weeks: form.weeks.map((w) => (mode === 'blocks'
+      ? { hours: deriveTargets(w.blocks).hours, blocks: w.blocks }
+      : { hours: normaliseDayHours(w.hours), blocks: null })),
+  };
+}
+
+/** #613: der Wechsel als Body (`WorkingHoursChangeCreate.rotation`): alle
+ * Wochen gleicher Art, Stunden ODER Blöcke. */
+export function rotationInputFromForm(form: RotationForm, mode: Mode, effectiveFrom: string): RotationInput {
+  return {
+    anchor: rotationAnchor(form, effectiveFrom),
+    weeks: form.weeks.map((w) => (mode === 'blocks' ? { blocks: w.blocks } : { hours: normaliseDayHours(w.hours) })),
+  };
+}
+
+/** #613: erste verletzte Regel des Wechsels mit den Texten des Servers, sonst `null`. */
+export function rotationFormError(form: RotationForm, mode: Mode): string | null {
+  for (let i = 0; i < form.weeks.length; i += 1) {
+    const w = form.weeks[i];
+    if (mode === 'blocks') {
+      const err = validateWeekBlocks(w.blocks);
+      if (err) return `Woche ${i + 1}: ${err}`;
+    } else if (normaliseDayHours(w.hours).reduce((a, b) => a + b, 0) > 60 + 1e-6) {
+      return `Woche ${i + 1}: Die Summe der Tagesstunden darf 60 nicht überschreiten.`;
+    }
+  }
+  const rot = rotationFromForm(form, mode, '2000-01-03');
+  if (!rot.weeks.some((w) => w.hours.some((h) => h > 0))) return 'Im Wechsel braucht mindestens eine Woche Stunden.';
+  return null;
+}
+
+/** #613: tiefe Kopie einer Zykluswoche (Kopieren in andere Reiter). */
+export function cloneRotationWeek(w: RotationFormWeek): RotationFormWeek {
+  return { hours: [...w.hours], blocks: w.blocks.map((d) => ({ ...d, blocks: blocksOf(d).map((b) => ({ ...b })) })) };
+}
+
+/** #613: N Wochen (2–12); neue Reiter beginnen als Kopie von Woche 1. */
+export function resizeRotation(form: RotationForm, n: number): RotationForm {
+  const size = Math.min(ROTATION_MAX_WEEKS, Math.max(ROTATION_MIN_WEEKS, n));
+  const weeks = form.weeks.slice(0, size);
+  while (weeks.length < size) weeks.push(cloneRotationWeek(form.weeks[0]));
+  return { ...form, weeks };
 }

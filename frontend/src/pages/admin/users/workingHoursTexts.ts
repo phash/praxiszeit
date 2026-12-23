@@ -380,3 +380,7 @@ export function firstWorkDayHintText(firstWorkDay: string, until: string, contra
 export function firstWorkDayHintButton(firstWorkDay: string): string {
   return `Ab ${formatDate(firstWorkDay)} übernehmen`;
 }
+
+/** #613: Wortlaute des Wechsels im Dialog (Handbuch, Tests). */
+export const ROTATION_TOGGLE_LABEL = 'Im Wechsel alle N Wochen';
+export const ROTATION_COPY_LABEL = 'Woche 1 in alle Wochen kopieren';
