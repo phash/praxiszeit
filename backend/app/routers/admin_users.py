@@ -2568,7 +2568,8 @@ def create_working_hours_change(
     try:
         impact = wh_change_service.run_change(
             db, user, admin_id=current_user.id, effective_from=change_data.effective_from, apply=_apply,
-            recognize_entry_ids=recognize, lock_recognized=True)
+            recognize_entry_ids=recognize, lock_recognized=True,
+            new_has_rotation=change_data.rotation is not None or bool(reset_schedule and reset_schedule.rotation))
     except HTTPException:
         # Anerkennen abgelehnt (400 nicht betroffen/offen/automatisch geschlossen,
         # 409 Kollision): die GANZE Änderung rollt zurück, nicht nur der Eintrag.
@@ -2956,6 +2957,7 @@ def preview_working_hours_change(
                                                   new_blocks, new_pauses, replace=replace_row),
                 after_close=lambda: before.append(_preview_account(db, user, today, cutoff, vacation_year)),
                 recognize_entry_ids=ids, lock_recognized=False,  # Vorschau: keine Zeilensperre
+                new_has_rotation=norm.rotation is not None,
             )
             return impact, before[0], _preview_account(db, user, today, cutoff, vacation_year)
 
@@ -2994,9 +2996,12 @@ def preview_working_hours_change(
             change_data.blocks_json(), grace, exempt=bool(getattr(user, "exempt_from_arbzg", False)))
     elif change_data is not None and change_data.rotation is not None and input_error is None:
         # #613: dieselben Hinweise je Blockwoche des Wechsels, mit Wochennummer.
+        exempt = bool(getattr(user, "exempt_from_arbzg", False))
         for n, week in enumerate(change_data.rotation_json()["weeks"], start=1):
-            notices += [f"Woche {n}, {text}" for text in work_blocks_service.block_break_notices(
-                week["blocks"], grace, exempt=bool(getattr(user, "exempt_from_arbzg", False)))]
+            texts = (work_blocks_service.block_break_notices(week["blocks"], grace, exempt=exempt)
+                     if week["blocks"] is not None
+                     else work_blocks_service.hours_week_notices(week["hours"], exempt=exempt))
+            notices += [f"Woche {n}, {text}" for text in texts]
 
     return WorkingHoursChangePreview(
         is_retroactive=effective_from < today,
@@ -3060,7 +3065,17 @@ def _earliest_row_lock_detail(db: Session, user: User, current_user: User,
     ).order_by(WorkingHoursChange.effective_from.asc()).limit(2).all()
     if len(rows) > 1 and rows[0].id == change.id:
         return EARLIEST_ROW_LOCK_DETAIL
+    if len(rows) == 1 and change.rotation is not None:
+        # #613: ohne Verlaufszeile gälte die User-Zeile — sie trägt nur das MITTEL
+        # des Wechsels als feste Woche, ein Vertrag, den es nie gab.
+        return ONLY_ROTATION_ROW_LOCK_DETAIL
     return None
+
+
+ONLY_ROTATION_ROW_LOCK_DETAIL = (
+    "Dies ist die einzige erfasste Arbeitszeit-Änderung und sie trägt einen Wechsel. Ohne sie gälte das Mittel "
+    "des Wechsels als feste Woche. Bitte stattdessen eine neue Änderung mit der gewünschten Arbeitszeit anlegen."
+)
 
 
 def _delete_change_row(db: Session, user: User, current_user: User, change: WorkingHoursChange) -> None:
@@ -3153,6 +3168,7 @@ def delete_preview_working_hours_change(
                 db, user, admin_id=current_user.id, effective_from=effective_from,
                 apply=lambda: _delete_change_row(db, user, current_user, change),
                 after_close=lambda: before.append(_preview_account(db, user, today, cutoff, vacation_year)),
+                new_has_rotation=predecessor.rotation is not None,
             )
             overtime_before, vacation_before = before[0]
             overtime_after, vacation_after = _preview_account(db, user, today, cutoff, vacation_year)
@@ -3237,9 +3253,11 @@ def delete_working_hours_change(
     if switch:
         raise HTTPException(status_code=switch[0], detail=switch[1])
 
+    predecessor = calculation_service.get_schedule_for_date(db, user, effective_from - timedelta(days=1))
     impact = wh_change_service.run_change(
         db, user, admin_id=current_user.id, effective_from=effective_from,
-        apply=lambda: _delete_change_row(db, user, current_user, change))
+        apply=lambda: _delete_change_row(db, user, current_user, change),
+        new_has_rotation=predecessor.rotation is not None)
     earliest = impact.earliest_lossless_date
     error = wh_change_service.protection_error(
         impact, reason, deleting=True, reset_offered=earliest is not None and earliest > effective_from)

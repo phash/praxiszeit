@@ -1164,6 +1164,12 @@ def get_compensatory_rest(
             schedule = calculation_service.get_schedule_for_date(db, user, d, wh_changes=wh_changes)
             if calculation_service.get_daily_target_for_date(user, d, schedule) > 0:
                 return True
+            if schedule.rotation is not None and schedule.track_hours:
+                # #613: im Wechsel zählt nur dieselbe Zykluswoche — sonst machte die
+                # Arbeit an einem Montag der Woche 1 den freien Montag der Woche 2
+                # zum „sonst gearbeiteten“ Tag und verdeckte einen § 11-Verstoß.
+                # Ohne Soll an dieser Stelle des Zyklus ist der Tag laut Vertrag frei.
+                return False
             weeks = sum(1 for k in range(1, _PATTERN_WEEKS + 1) if d - timedelta(weeks=k) in worked_dates)
             return weeks >= _PATTERN_MIN_WEEKS
 

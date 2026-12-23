@@ -153,7 +153,7 @@ def _parsed_rotation(change) -> Optional[work_blocks_service.Rotation]:
         return cache[1]
     try:
         parsed = work_blocks_service.parse_rotation(raw)
-    except ValueError as exc:
+    except (ValueError, ArithmeticError) as exc:
         logger.warning(
             "Wechsel der Arbeitszeit nicht lesbar (%s %s): %r — es gilt das Mittel der Zeile",
             type(change).__name__, getattr(change, "id", None), str(exc),
@@ -492,16 +492,19 @@ def schedule_display_json(schedule: Schedule) -> dict:
     }
 
 
-def rotation_display_json(schedule: Schedule) -> Optional[dict]:
+def rotation_display_json(schedule: Schedule, on_date: Optional[date] = None) -> Optional[dict]:
     """#613: der Wechsel eines Snapshots für die Anzeige — alle Zykluswochen
-    (Tagesstunden, Blöcke, Wochensumme) und die Woche des aufgelösten Datums
-    (``current_week``, 0-basiert). ``None`` ohne Wechsel."""
+    (Tagesstunden, Blöcke, Wochensumme) und die laufende Woche (``current_week``,
+    0-basiert): die Woche von ``on_date`` (z. B. heute für eine Verlaufszeile),
+    sonst die des aufgelösten Datums. ``None`` ohne Wechsel."""
     if schedule.rotation is None:
         return None
     rot = schedule.rotation.rotation
+    week = (schedule.rotation.week if on_date is None
+            else work_blocks_service.rotation_week_index(rot, on_date))
     return {
         "anchor": rot.anchor.isoformat(),
-        "current_week": schedule.rotation.week,
+        "current_week": week,
         "weeks": [
             {"hours": [float(h) for h in w.day_hours],
              "blocks": None if w.blocks is None else work_blocks_service.week_blocks_to_json(w.blocks, w.pauses),

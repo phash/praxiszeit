@@ -91,7 +91,7 @@ Schalter „Im Wechsel alle N Wochen“ bei „Nach Tagen“ und „Nach Arbeits
 - Kundenfall: zwei Personen, zwei Wochen, je Tag Arbeit, Urlaub, Krank, Feiertag; Saldo 0 bei planmäßiger Arbeit in Monats-, Jahres-, Wochen- und Kontorechnung, Journal, XLSX, ODS, PDF.
 - Neukappung: nur eine Zykluswoche ändert sich → Einträge der anderen bleiben byte-gleich. Anlegen und Löschen heben sich auf.
 - Verkürzte Tage, 24./31.12., Betriebsferien, Halbtag, festes Monats-Soll, MiLoG im Wechsel.
-- Gleichheit ohne Wechsel; Migration 080 up/down/up und Rundlauf auf PG 18; Sicherungs-Prüfung (`expected_db_*`, `pg_dump`-Fixture) bei Schemaänderung nachziehen.
+- Gleichheit ohne Wechsel; Migration 080 up/down/up und Rundlauf auf PG 18; Sicherungs-Prüfung (`expected_db_*`, `pg_dump`-Fixture) nur bei neuen Tabellen, Funktionen, Triggern oder Policies nachziehen — eine reine Spalte an einer bestehenden Tabelle braucht nichts (Umsetzung: geprüft, wie 077–079).
 - E2E: Wechsel anlegen, „Meine Arbeitszeiten“ sehen, Stempelkarte zeigt das Soll der laufenden Woche.
 
 ## Doku

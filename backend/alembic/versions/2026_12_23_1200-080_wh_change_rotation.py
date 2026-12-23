@@ -33,7 +33,12 @@ def upgrade():
 def downgrade():
     """Bricht ab, solange eine Zeile einen Wechsel trägt: ohne die Spalte rechnete
     die Zeile still mit dem Mittel — ein stiller Datenverlust am Soll."""
-    count = op.get_bind().execute(
+    conn = op.get_bind()
+    if conn.dialect.name == "postgresql":
+        # FORCE RLS (Migration 027): ohne den Schalter sähe ein Eigentümer ohne
+        # Superuser-Recht 0 Zeilen und die Sperre liefe ins Leere (Muster 075/078).
+        conn.execute(sa.text("SET LOCAL app.is_superadmin = 'true'"))
+    count = conn.execute(
         sa.text("SELECT count(*) FROM working_hours_changes WHERE rotation IS NOT NULL")
     ).scalar()
     if count:

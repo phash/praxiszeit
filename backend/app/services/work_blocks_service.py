@@ -324,7 +324,9 @@ def _rotation_hours(raw: Any) -> tuple:
         raise ValueError(ROTATION_TEXT)
     out = []
     for value in raw:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        # Nicht endlich (NaN/∞) oder außerhalb des Tages: per Hand in der DB erzeugt
+        # — ``quantize`` würfe sonst ``InvalidOperation`` (kein ValueError → 500).
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 24:
             raise ValueError(ROTATION_TEXT)
         out.append(Decimal(str(value)).quantize(SOLL_SCALE, ROUND_HALF_EVEN))
     return tuple(out)
@@ -399,6 +401,33 @@ def rotation_key(rot: Optional[Rotation]) -> Optional[tuple]:
     period = next(p for p in range(1, n + 1) if n % p == 0 and all(weeks[i] == weeks[i % p] for i in range(n)))
     start = rotation_week_of(rot.anchor, period, _ROTATION_REFERENCE_MONDAY)
     return (period, tuple(weeks[(start + i) % period] for i in range(period)))
+
+
+def hours_week_notices(hours: list, *, exempt: bool) -> list:
+    """#613: § 3-Plan-Hinweise einer Woche im Tagesmodus (Wechsel nach Tagen) —
+    dieselben Grenzen und Wortlaute wie der § 3-Teil von :func:`block_break_notices`
+    (Tagessoll > 10 h / > 8 h, Wochensoll > 48 h); Pausen kennt der Tagesmodus nicht."""
+    notices: list = []
+    if exempt:
+        return notices
+    weekly_net = 0
+    for idx, value in enumerate(hours):
+        net = int(round(float(value or 0) * 60))
+        weekly_net += net
+        label = WEEKDAY_LABELS[idx]
+        if net > 10 * 60:
+            notices.append(
+                f"{label}: Tagessoll {_hm(net)} h – geplanter Verstoß gegen § 3 ArbZG; ein Eintrag "
+                f"nach diesem Plan wird beim Erfassen abgelehnt und beim Ausstempeln als Verstoß gemeldet."
+            )
+        elif net > 8 * 60:
+            notices.append(
+                f"{label}: Tagessoll {_hm(net)} h – mehr als 8 Stunden sind nur zulässig, wenn im "
+                f"Durchschnitt von 24 Wochen 8 Stunden je Werktag nicht überschritten werden (§ 3 ArbZG)."
+            )
+    if weekly_net > 48 * 60:
+        notices.append(f"Wochensoll {_hm(weekly_net)} h – mehr als 48 Stunden je Woche (§ 3 ArbZG).")
+    return notices
 
 
 def rotation_to_input(rot: Rotation) -> dict:

@@ -1,4 +1,5 @@
 import logging
+import math
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 from typing import Any, List, Literal, Optional
@@ -91,6 +92,12 @@ class RotationWeekIn(BaseModel):
     (kanonische Woche) im Blockmodus; die Stunden leitet dann ``derive_targets`` ab."""
     hours: Optional[List[float]] = None
     blocks: Optional[List[DayBlocksIn]] = None
+
+
+def _is_free_block_week(blocks) -> bool:
+    """Fünf Tage ohne Block und ohne Pause (0 oder leer) — eine freie Woche im Wechsel."""
+    return (isinstance(blocks, list) and len(blocks) == 5
+            and all(not d.blocks and d.pause_minutes in (None, 0) for d in blocks))
 
 
 class RotationIn(BaseModel):
@@ -237,7 +244,12 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
         for n, week in enumerate(weeks, start=1):
             if (week.blocks is not None) != block_mode or (block_mode and week.hours is not None):
                 raise ValueError(ROTATION_MODE_DETAIL)
-            if block_mode:
+            if block_mode and _is_free_block_week(week.blocks):
+                # Freie Blockwoche (fünf Tage ohne Block, Pause 0): im Wechsel Teil des
+                # Vertrags — ``validate_week_blocks`` verlangt sonst einen Block.
+                week.blocks = [DayBlocksIn(blocks=[], pause_minutes=0) for _ in range(5)]
+                hours = [Decimal("0")] * 5
+            elif block_mode:
                 try:
                     canonical = validate_week_blocks(week.blocks)
                 except ValueError as exc:
@@ -248,7 +260,7 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
             else:
                 if week.hours is None or len(week.hours) != 5:
                     raise ValueError(ROTATION_DAYS_DETAIL.format(n=n))
-                if any(h < 0 or h > 24 for h in week.hours):
+                if any(not math.isfinite(h) or h < 0 or h > 24 for h in week.hours):
                     raise ValueError(ROTATION_DAY_RANGE_DETAIL.format(n=n))
                 hours = [Decimal(str(h)).quantize(work_blocks_service.SOLL_SCALE) for h in week.hours]
             if float(sum(hours)) > 60 + WEEK_SUM_TOLERANCE:
@@ -387,6 +399,19 @@ class WorkingHoursChangeResponse(WorkingHoursChangeBase):
         from app.services.reclamp_audit import BASELINE_ROW_NOTE
         self.is_baseline = self.note == BASELINE_ROW_NOTE
         return self
+
+    @field_validator('rotation')
+    @classmethod
+    def unreadable_rotation_as_none(cls, value, info):
+        """#613: wie ``unreadable_blocks_as_none`` — ein per Hand kaputter Wechsel
+        geht als ``null`` hinaus (der Resolver rechnet dann mit dem Mittel der Zeile)."""
+        try:
+            work_blocks_service.parse_rotation(value)
+        except (ValueError, ArithmeticError):
+            logger.warning("Wechsel der Verlaufszeile %s nicht lesbar — als „kein Wechsel“ ausgegeben",
+                           info.data.get("id"))
+            return None
+        return value
 
     @field_validator('blocks')
     @classmethod

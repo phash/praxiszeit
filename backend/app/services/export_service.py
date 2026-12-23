@@ -2,7 +2,7 @@ import re
 from io import BytesIO
 from datetime import date, datetime, timedelta
 from calendar import monthrange
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List, NamedTuple, Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -474,7 +474,15 @@ def _de_hours_exact(value) -> str:
     (bzw. zwischen den beiden Seiten uneinig) waren. Nachgewiesen in
     ``test_415_working_hours_history_reports.py::TestDeHoursExactIsAByteIdenticalUpgrade``.
     """
-    text = f"{float(value):.2f}"
+    # #613: kaufmännisch auf der kürzesten Dezimaldarstellung (``str(float)``),
+    # wortgleich zu ``utils/formatters.ts::deHoursExact`` — ``f"{x:.2f}"`` rundete
+    # exakte Halbe (30,125) zur geraden Ziffer, ``toFixed`` aufwärts. Seit dem Mittel
+    # eines Wechsels sind solche Werte häufig; vorher praktisch unerreichbar.
+    shortest = str(float(value) + 0.0)  # + 0.0: −0,0 wird 0,0 (wie JS `String(-0)`)
+    if "e" in shortest or "E" in shortest:
+        text = f"{float(value):.2f}"
+    else:
+        text = str(Decimal(shortest).quantize(Decimal("0.01"), ROUND_HALF_UP))
     if text.endswith("0"):
         text = text[:-1]
     return text.replace(".", ",")

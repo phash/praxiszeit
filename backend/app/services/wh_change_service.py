@@ -354,7 +354,8 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
                apply: Callable[[], None],
                after_close: Optional[Callable[[], None]] = None,
                recognize_entry_ids: frozenset = frozenset(),
-               lock_recognized: bool = False) -> ChangeImpact:
+               lock_recognized: bool = False,
+               new_has_rotation: bool = False) -> ChangeImpact:
     """Spec 9.3 Schritte 2–7 (Docstring des Moduls). ``apply`` legt die neue Zeile
     an bzw. löscht die bestehende — ohne commit.
 
@@ -363,6 +364,9 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     (Schritt 6) anerkannt — die F1-Klemmung und die Klassifikation sehen so den
     Endzustand. ``lock_recognized`` nur beim Speichern (Zeilensperre je
     Eintrag); die Vorschau sperrt nicht und rollt zurück.
+
+    ``new_has_rotation`` (#613): der neue Stand ist ein Wechsel — dann hält
+    ``run_change`` den alten Snapshot je Datum vor ``apply()`` fest.
 
     ``after_close`` (Gesamtreview 1.20, Fund 10) läuft nach Schritt 2 und vor
     Schritt 3 — dort, wo auch der Saldo „vorher" entsteht. Die Vorschauen erheben
@@ -419,7 +423,11 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     before = {e.id: _snapshot(e) for e in presence_service.closed_entries(db, user, window.start, window.end)}
     ent_years = entitlement_years(effective_from, today)
     ent_before = _entitlements(db, user, ent_years)
-    old_by_date = _old_schedules_by_date(db, user, window, today)  # #613
+    # #613: alter Snapshot je Datum nur, wenn eine Seite ein Wechsel ist — ohne
+    # Wechsel läuft exakt der bisherige Pfad. ``new_has_rotation`` meldet der
+    # Aufrufer (Eingabe bzw. der Vorgänger der gelöschten Zeile).
+    old_by_date = (_old_schedules_by_date(db, user, window, today)
+                   if old_schedule.rotation is not None or new_has_rotation else None)
 
     # Schritt 4
     apply()
@@ -431,6 +439,9 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     # Anrechnung an JEDEM Wochentag (kappen bzw. entkappen).
     # #613: ist alter oder neuer Stand ein Wechsel, wird je DATUM verglichen.
     rotation_involved = old_schedule.rotation is not None or new_schedule.rotation is not None
+    if rotation_involved and old_by_date is None:
+        # Übersehener Aufrufer: laut scheitern statt still je Wochentag zu kappen.
+        raise RuntimeError("run_change: neuer Stand im Wechsel ohne new_has_rotation")
     changed_dates = None
     if rotation_involved:
         changed_dates = _rotation_changed_dates(
