@@ -247,3 +247,36 @@ describe('Teamübersicht der Arbeitszeiten', () => {
     expect(screen.getByTitle('Di 08:00–08:30: 1 Person')).toBeInTheDocument();
   });
 });
+
+describe('Teamübersicht: Person im Wechsel (#613)', () => {
+  const rotation = {
+    anchor: '2026-12-14', current_week: 1,
+    weeks: [
+      { hours: [8.5, 0, 0, 0, 0], blocks: ANNA, weekly_hours: 8.5 },
+      { hours: [0, 4, 0, 4, 0], blocks: BERT, weekly_hours: 8 },
+    ],
+  };
+  function rotationRows() {
+    const [anna, ...rest] = rows();
+    return [{ ...anna, blocks: BERT, next_change: null, schedule: { ...schedule, weekly_hours: 8.25, rotation } }, ...rest];
+  }
+
+  it('zeigt „Woche k von N", sperrt das Ziehen und öffnet den Dialog mit dem Wechsel', async () => {
+    getMock.mockResolvedValue({ data: rotationRows() });
+    renderPage();
+    const row = await screen.findByTestId('team-row-a');
+    expect(within(row).getByText('Woche 2 von 2')).toBeInTheDocument();
+    expect(within(row).getByText('Ø 8,25 h/Woche')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Bearbeiten' }));
+    expect(within(row).getByText('Im Wechsel – Blöcke nur im Dialog ändern.')).toBeInTheDocument();
+    // Blöcke der Person im Wechsel sind nicht ziehbar, die der anderen schon.
+    expect(screen.queryByRole('button', { name: /Arzt, Anna · Di 08:00–12:00/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Arzt, Anna · Di 08:00–12:00' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Berg, Bert · Di 08:00–12:00/ })).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: 'Ändern…' }));
+    expect(await screen.findByTestId('wh-modal')).toBeInTheDocument();
+    const props = modalProps[modalProps.length - 1];
+    expect(props.currentRotation).toEqual(rotation);
+    expect(props.initialBlocks).toBeNull();
+  });
+});

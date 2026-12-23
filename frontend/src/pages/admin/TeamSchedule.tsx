@@ -65,9 +65,17 @@ function personName(r: TeamRow): string {
 }
 
 /** Ziehbar sind nur neue Blöcke mit Stundenzählung (Altfenster und Personen
- * ohne Blöcke ändern sich nur im Dialog). */
+ * ohne Blöcke ändern sich nur im Dialog). #613: im Wechsel zeigt die Zeile nur
+ * die Zykluswoche des Tages — gezogen würde daraus eine feste Woche, deshalb
+ * nur über den Dialog. */
 function draggable(r: TeamRow): boolean {
-  return r.track_hours && !r.legacy && Array.isArray(r.blocks);
+  return r.track_hours && !r.legacy && Array.isArray(r.blocks) && !r.schedule?.rotation;
+}
+
+/** #613: „Woche 1 von 2" — Zykluswoche des gewählten Tages, sonst `null`. */
+function rotationNote(r: TeamRow): string | null {
+  const rot = r.schedule?.rotation;
+  return rot ? `Woche ${rot.current_week + 1} von ${rot.weeks.length}` : null;
 }
 
 export default function TeamSchedule() {
@@ -360,6 +368,7 @@ export default function TeamSchedule() {
             const dirty = !!drafts[r.user_id];
             const error = dirty ? validateWeekBlocks(week) : null;
             const canDrag = editing && !loading && draggable(r);
+            const inRotation = rotationNote(r);
             return (
               <div
                 key={r.user_id}
@@ -374,9 +383,20 @@ export default function TeamSchedule() {
                   <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap gap-x-2">
                     {r.department && <span>{r.department}</span>}
                     {r.track_hours
-                      ? <span>{deHoursExact(r.schedule.weekly_hours)} h/Woche</span>
+                      ? <span>{inRotation ? 'Ø ' : ''}{deHoursExact(r.schedule.weekly_hours)} h/Woche</span>
                       : <span>ohne Stundenzählung</span>}
                   </div>
+                  {inRotation && (
+                    <span
+                      className="inline-block mt-1 mr-1 rounded-sm bg-blue-100 px-1.5 py-0.5 text-xs text-blue-900"
+                      title={`Arbeitszeit im Wechsel über ${r.schedule.rotation?.weeks.length} Wochen – angezeigt ist die Woche des gewählten Tages`}
+                    >
+                      {inRotation}
+                    </span>
+                  )}
+                  {editing && inRotation && (
+                    <p className="text-xs text-gray-600 mt-1">Im Wechsel – Blöcke nur im Dialog ändern.</p>
+                  )}
                   {!Array.isArray(r.blocks) && <div className="text-xs text-gray-500">keine Arbeitszeit-Blöcke</div>}
                   {r.legacy && <div className="text-xs text-gray-500">übernommenes Arbeitszeit-Fenster (nur Kappung)</div>}
                   {r.next_change && (
@@ -485,7 +505,8 @@ export default function TeamSchedule() {
           trackHours={modalRow.track_hours}
           currentContract={contractTermsOf(modalRow.schedule)}
           fixedMonthlyTarget={modalRow.use_fixed_monthly_target}
-          initialBlocks={drafts[modalRow.user_id] ?? null}
+          initialBlocks={modalRow.schedule.rotation ? null : (drafts[modalRow.user_id] ?? null)}
+          currentRotation={modalRow.schedule.rotation ?? null}
           initialEffectiveFrom={onDate < todayIso() ? todayIso() : onDate}
           firstWorkDay={modalRow.first_work_day ?? null}
           onClose={() => setModalRow(null)}
