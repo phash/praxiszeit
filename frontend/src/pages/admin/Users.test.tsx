@@ -445,6 +445,17 @@ describe('Gesamtreview 1.20 Fund 25: heute gültiger Vertragsstand statt User-Ze
     expect(names.slice(0, 2)).toEqual(['Doe, Jane', 'Muster, Max']);
   });
 
+  it('#613: im Wechsel steht das Mittel mit Vermerk statt einer Einzelwoche', async () => {
+    const rotation = { anchor: '2026-12-14', current_week: 0, weeks: [
+      { hours: [8, 8, 8, 8, 2], blocks: null, weekly_hours: 34 },
+      { hours: [8, 8, 8, 2, 0], blocks: null, weekly_hours: 26 },
+    ] };
+    mockList({ schedule_today: { ...today, weekly_hours: 30, rotation } });
+    renderPage();
+    await screen.findAllByText('Doe, Jane');
+    expect(screen.getAllByText('Ø 30,0 h (Wechsel 2 Wochen)')).toHaveLength(2);
+  });
+
   it('Kontrolle: ohne schedule_today (ältere Antwort) gilt weiter die User-Zeile', async () => {
     mockList();
     renderPage();

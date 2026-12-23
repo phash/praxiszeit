@@ -489,7 +489,13 @@ export default function UserForm({
     ? formatBlocksText(shownBlocks)
     : null;
   const editBlocksMode = blocksSentence !== null;
-  const weeklyHoursDisplay = blocksSentence
+  // #613: im Wechsel sind Tageswerte/Blöcke die der laufenden Zykluswoche —
+  // die Anzeige nennt das Mittel statt einer irreführenden Einzelwoche.
+  const shownRotation = todaySchedule?.rotation ?? null;
+  const weeklyHoursDisplay = shownRotation
+    ? `Ø ${weeklyHoursTotal} h/Woche im Wechsel über ${shownRotation.weeks.length} Wochen`
+      + ` (diese Woche: Woche ${shownRotation.current_week + 1})`
+    : blocksSentence
     ? `${blocksSentence} = ${weeklyHoursTotal} h/Woche`
     : displayedUseDailySchedule && dayPlanText
       ? `${dayPlanText} = ${weeklyHoursTotal} h/Woche`
