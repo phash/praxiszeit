@@ -253,6 +253,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Arbeitszeit ändern</h3>
           <p className="text-sm text-gray-600">Benutzer bearbeiten → <span className="font-medium">„Arbeitszeit anpassen…"</span> → Gültig ab + Modus (Gleichmäßig / Nach Tagen / Nach Arbeitsblöcken) → Auswirkung prüfen → Speichern. Rückwirkende Verkürzungen nur mit Grund und Bestätigung; historische Salden bleiben korrekt. Löschen nur an der jüngsten Zeile des Verlaufs.</p>
           <p className="text-sm text-gray-600">„Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden). Bestehende Verträge rechnen unverändert weiter; in der Liste steht dort „Tagessoll prüfen".</p>
+          <p className="text-sm text-gray-600">Fester Rhythmus über mehrere Wochen (z. B. Woche 1 vormittags, Woche 2 ganztags): bei „Nach Tagen" oder „Nach Arbeitsblöcken" den Schalter „Im Wechsel alle N Wochen" einschalten, „Wechsel alle … Wochen" (2–12) und „Woche 1 beginnt am" wählen (gezählt ab dem Montag dieser Woche) und je Reiter „Woche 1" … „Woche N" Stunden bzw. Blöcke eintragen („Woche 1 in alle Wochen kopieren" übernimmt die erste Woche). Soll, Krank-Gutschrift und Kappung folgen an jedem Tag seiner Woche des Wechsels; die Liste zeigt das Mittel, z. B. „Ø 30,0 h (Wechsel 2 Wochen)". Der Urlaubsanspruch ändert sich dabei nicht von selbst (Vorschlag 30 × Ø Arbeitstage ÷ 5). Beim Anlegen gibt es keinen Wechsel: erst anlegen, dann „Arbeitszeit anpassen…". Ausführlich im Handbuch: „Wie hinterlege ich eine Arbeitszeit im Wechsel (z. B. alle zwei Wochen)?".</p>
           <p className="text-sm text-gray-600">Im Abschnitt „Urlaub und Abrechnung" des Dialogs stehen „Urlaubsanspruch pro Jahr ab diesem Datum" (Vorschlag über „Vorschlag übernehmen (N)"), Stundenzählung und Minijob-Einstellungen; Minijob-Änderungen gelten immer ab dem Monatsersten.</p>
         </section>
         <section>
@@ -402,6 +403,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li><span className="font-medium">„Änderung speichern…"</span> öffnet den Dialog „Arbeitszeit &amp; Wochenstunden" mit den neuen Blöcken; „Gültig ab" ist der gewählte Tag. Erst dort gespeichert ändert sich das Soll – mit Vorschau wie jede Arbeitszeit-Änderung.</li>
           </ol>
           <p className="text-sm text-gray-600 mt-2">Personen ohne Blöcke, ohne Stundenzählung oder mit übernommenem Arbeitszeit-Fenster ändern Sie über „Ändern…" direkt im Dialog.</p>
+          <p className="text-sm text-gray-600 mt-2">Arbeitet eine Person im Wechsel, steht bei ihr „Woche k von N" – die Blöcke der Woche, in die der gewählte Tag fällt. Ziehen ist bei ihr gesperrt („Im Wechsel – Blöcke nur im Dialog ändern."); der Dialog öffnet mit dem Wechsel und allen Wochen.</p>
         </section>
       </div>
     ),
@@ -419,6 +421,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Im Wechsel</h3>
           <p className="text-sm text-gray-600">Unter „Wiederholung" gilt ein Plan nur jede 2., 3. … Woche. Für zwei MFA im Wochenwechsel: zwei Pläne, beide aktiv, gleicher Stichtag, einmal „Woche 1 von 2", einmal „Woche 2 von 2". Gezählt wird ab dem Stichtag, nicht nach gerader/ungerader Kalenderwoche – so bleibt der Wechsel auch über KW 53 gleichmäßig.</p>
+          <p className="text-sm text-gray-600 mt-2">Pläne im Wechsel ändern das Soll nicht. Einen festen Rhythmus der Vertragsarbeitszeit hinterlegen Sie über „Arbeitszeit anpassen…" → „Im Wechsel alle N Wochen".</p>
           <p className="text-sm text-gray-600 mt-2">Der Kopf des Plans zeigt „gilt diese Woche" oder „diese Woche nicht"; die Jahresübersicht zeigt nur seine Wochen.</p>
         </section>
       </div>

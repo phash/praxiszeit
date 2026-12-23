@@ -83,6 +83,8 @@ Gilt für den **ganzen Tag** (alle Einträge zusammen); Lücken unter 15 Min. z�
 - Vergessen auszustempeln? Der Eintrag wird um 23:59 automatisch geschlossen und nur bis Blockende + Puffer angerechnet → tatsächliches Ende per **Änderungsantrag** nachtragen (auch ein echtes Ende 23:59, z. B. nach einem Notdienst) – auch dieses Ende wird an den Blöcken gekürzt; die Zeit danach zählt erst, wenn die Verwaltung den Eintrag anerkennt (→ **„Anrechnung beantragen"**).
 - Ihre **echte Stempelzeit bleibt gespeichert** (§16 ArbZG); fürs Stundenkonto zählt die angerechnete Zeit. Nicht angerechnet heißt nicht unbezahlt.
 
+**Arbeitszeit im Wechsel** (z. B. alle 2 Wochen anders): Profil → „Meine Arbeitszeit" zeigt alle Wochen des Wechsels, die laufende markiert („Im Wechsel über 2 Wochen – diese Woche: Woche 2 von 2"; „Wochenstunden: Ø … (diese Woche …)"). Soll und Anrechnung folgen an jedem Tag der Woche des Wechsels, in die er fällt.
+
 ---
 
 ## Korrekturantrag stellen
