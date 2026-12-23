@@ -70,25 +70,12 @@ def is_weekday_enabled(db: Session, tenant_id, weekday: int) -> bool:
 
 # #607: Pläne im Wechsel. Ein Plan mit ``rotation_weeks = N`` gilt nur in jeder
 # N-ten Woche, gezählt ab dem Montag ``rotation_anchor_date``; ``rotation_position``
-# (0 … N−1) ist seine Woche im Zyklus. NULL = jede Woche (Bestand). Grenzen wie
-# die CHECK-Regeln von Migration 079.
-ROTATION_MIN_WEEKS = 2
-ROTATION_MAX_WEEKS = 12
-
-
-def week_monday(d: date) -> date:
-    """Montag der Woche von ``d`` (Stichtage werden darauf normiert)."""
-    return d - timedelta(days=d.weekday())
-
-
-def rotation_week_of(anchor: date, n: int, d: date) -> int:
-    """Position (0 … n−1) der Woche von ``d`` im Zyklus ab ``anchor``.
-
-    Python-Ganzzahldivision rundet ab und ``%`` ist nie negativ — Tage VOR dem
-    Stichtag laufen damit lückenlos rückwärts weiter (eine Woche davor = n−1).
-    ``plan_active_filter`` rechnet in SQL exakt dasselbe nach.
-    """
-    return ((d - anchor).days // 7) % n
+# (0 … N−1) ist seine Woche im Zyklus. NULL = jede Woche (Bestand). Die
+# Wochenrechnung teilt sich der Plan mit dem Vertrags-Snapshot (#613):
+# ``rotation_service``.
+from app.services.rotation_service import (  # noqa: E402  (Re-Export, bestehende Aufrufer)
+    ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, rotation_week_of, week_monday,
+)
 
 
 def is_in_rotation_week(plan, d: date) -> bool:

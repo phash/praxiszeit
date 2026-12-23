@@ -38,6 +38,19 @@ class Schedule(NamedTuple):
     milog_working_time_account: bool
     agreed_monthly_hours: Optional[Decimal]  # None = aus weekly_hours abgeleitet
     use_fixed_monthly_target: bool
+    # #613: Wechsel alle N Wochen (``ScheduleRotation``) oder None — ohne
+    # Vorgabewert. ``day_hours``/``blocks``/``block_pauses`` sind dann die der
+    # Zykluswoche des aufgelösten Datums, ``weekly_hours``/``work_days_per_week``
+    # das Mittel über den Zyklus (MiLoG ``× 13/3``, Anzeige).
+    rotation: Optional["ScheduleRotation"]
+
+
+class ScheduleRotation(NamedTuple):
+    """#613: der Wechsel einer Verlaufszeile, gesehen von EINEM Datum aus."""
+
+    rotation: work_blocks_service.Rotation
+    week: int                 # Zykluswoche des Datums (0 … N−1)
+    mean_day_hours: tuple     # 5 × Optional[Decimal] — die Mittelspalten der Zeile
 
 
 def _latest_change(
@@ -130,6 +143,67 @@ def _parsed_blocks(holder, raw) -> Optional[work_blocks_service.ParsedWeek]:
     return parsed
 
 
+def _parsed_rotation(change) -> Optional[work_blocks_service.Rotation]:
+    """#613: Parse-Cache am ORM-Objekt wie :func:`_parsed_blocks`. Kaputtes JSON
+    (nur per Hand in der Datenbank erzeugbar) → Log-Warnung und Rückfall auf das
+    Mittel der Zeile, nie 500."""
+    raw = getattr(change, "rotation", None)
+    cache = getattr(change, "_parsed_rotation", None)
+    if cache is not None and cache[0] is raw:
+        return cache[1]
+    try:
+        parsed = work_blocks_service.parse_rotation(raw)
+    except ValueError as exc:
+        logger.warning(
+            "Wechsel der Arbeitszeit nicht lesbar (%s %s): %r — es gilt das Mittel der Zeile",
+            type(change).__name__, getattr(change, "id", None), str(exc),
+        )
+        parsed = None
+    change._parsed_rotation = (raw, parsed)
+    return parsed
+
+
+def schedule_from_row(user: User, change: WorkingHoursChange, target_date: date) -> Schedule:
+    """Snapshot einer Verlaufszeile für ``target_date`` — von
+    :func:`get_schedule_for_date` genutzt und von der Vorschau für eine noch
+    nicht gespeicherte (transiente) Zeile. #613: im Wechsel die Tageswerte und
+    Blöcke der Zykluswoche des Datums."""
+    mean = (
+        _dec_or_none(change.hours_monday),
+        _dec_or_none(change.hours_tuesday),
+        _dec_or_none(change.hours_wednesday),
+        _dec_or_none(change.hours_thursday),
+        _dec_or_none(change.hours_friday),
+    )
+    rot = _parsed_rotation(change)
+    if rot is not None:
+        k = work_blocks_service.rotation_week_index(rot, target_date)
+        week = rot.weeks[k]
+        day_hours, blocks, pauses = week.day_hours, week.blocks, week.pauses
+        use_daily, rotation = True, ScheduleRotation(rot, k, mean)
+    else:
+        # E8: NULL in der Verlaufszeile = keine Blöcke, KEIN Rückfall.
+        parsed = _parsed_blocks(change, change.blocks)
+        day_hours = mean
+        blocks = parsed.blocks if parsed else None
+        pauses = parsed.pauses if parsed else None
+        use_daily, rotation = bool(change.use_daily_schedule), None
+    return Schedule(
+        weekly_hours=Decimal(str(change.weekly_hours)),
+        use_daily_schedule=use_daily,
+        day_hours=day_hours,
+        work_days_per_week=int(
+            change.work_days_per_week
+            if change.work_days_per_week is not None
+            else user.work_days_per_week
+        ),
+        blocks=blocks,
+        block_pauses=pauses,
+        **_contract_fields(change),
+        rotation=rotation,
+    )
+
+
 def get_schedule_for_date(
     db: Session,
     user: User,
@@ -152,27 +226,7 @@ def get_schedule_for_date(
     """
     change = _latest_change(db, user, target_date, wh_changes)
     if change is not None:
-        # E8: NULL in der Verlaufszeile = keine Blöcke, KEIN Rückfall.
-        parsed = _parsed_blocks(change, change.blocks)
-        return Schedule(
-            weekly_hours=Decimal(str(change.weekly_hours)),
-            use_daily_schedule=bool(change.use_daily_schedule),
-            day_hours=(
-                _dec_or_none(change.hours_monday),
-                _dec_or_none(change.hours_tuesday),
-                _dec_or_none(change.hours_wednesday),
-                _dec_or_none(change.hours_thursday),
-                _dec_or_none(change.hours_friday),
-            ),
-            work_days_per_week=int(
-                change.work_days_per_week
-                if change.work_days_per_week is not None
-                else user.work_days_per_week
-            ),
-            blocks=parsed.blocks if parsed else None,
-            block_pauses=parsed.pauses if parsed else None,
-            **_contract_fields(change),
-        )
+        return schedule_from_row(user, change, target_date)
     first = _earliest_change(db, user, wh_changes)
     if first is not None:
         contract = _contract_fields(first)
@@ -204,6 +258,7 @@ def get_schedule_for_date(
         blocks=parsed.blocks if parsed else None,
         block_pauses=parsed.pauses if parsed else None,
         **contract,
+        rotation=None,  # #613: die User-Zeile trägt keinen Wechsel (nur das Mittel)
     )
 
 
@@ -3417,10 +3472,21 @@ def _vacation_reference_daily_target(
         schedule = get_schedule_for_date(db, user, _vacation_reference_date(user, year), wh_changes=wh_changes)
     if not schedule.track_hours:
         return Decimal('0')
+    if schedule.rotation is not None:
+        # #613: Zyklusstunden ÷ Zyklustage mit Soll (das gerundete Mittel der
+        # Arbeitstage gäbe bei 4,5 Tagen ein falsches Tagessoll).
+        return rotation_cycle_day_mean(schedule.rotation.rotation).quantize(Decimal('0.01'))
     work_days = Decimal(str(schedule.work_days_per_week or 0))
     if work_days == 0:
         return Decimal('0')
     return (Decimal(str(schedule.weekly_hours)) / work_days).quantize(Decimal('0.01'))
+
+
+def rotation_cycle_day_mean(rot: work_blocks_service.Rotation) -> Decimal:
+    """#613: mittleres Tagessoll über den Zyklus = Σ Stunden ÷ Tage mit Soll (0 ohne)."""
+    hours = [h for w in rot.weeks for h in w.day_hours]
+    days = sum(1 for h in hours if h > 0)
+    return sum(hours, Decimal('0')) / days if days else Decimal('0')
 
 
 def _vacation_reference_date(user: User, year: int) -> date:

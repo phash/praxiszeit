@@ -10,6 +10,7 @@ STRENGE Prüfung (5-Minuten-Raster, höchstens drei Blöcke, Pause < Σ) gehört
 die Schreibschemas (PR3), nie hierher: ein Lesepfad, der Altwerte ablehnt,
 machte den Login einer Person mit Altfenster zu HTTP 500 (E29).
 """
+from datetime import date
 from decimal import Decimal, ROUND_HALF_EVEN
 from typing import Any, NamedTuple, Optional
 
@@ -295,3 +296,119 @@ def block_break_notices(week: Optional[list], grace: int, *, exempt: bool) -> li
     if not exempt and weekly_net > 48 * 60:
         notices.append(f"Wochensoll {_hm(weekly_net)} h – mehr als 48 Stunden je Woche (§ 3 ArbZG).")
     return notices
+
+
+# ---------------------------------------------------------------------------
+# #613: Wechsel alle N Wochen (``working_hours_changes.rotation``, Migration 080)
+# ---------------------------------------------------------------------------
+
+ROTATION_TEXT = "Wechsel: Form {anchor, weeks} mit 2–12 Wochen erwartet."
+# Bezugsmontag des Wirkungsvergleichs (``rotation_key``): ein um ganze Zyklen
+# verschobener Stichtag ergibt denselben Schlüssel.
+_ROTATION_REFERENCE_MONDAY = date(2000, 1, 3)
+
+
+class RotationWeek(NamedTuple):
+    day_hours: tuple          # 5 × Decimal (Mo–Fr), auch im Blockmodus gefüllt
+    blocks: Optional[tuple]   # Schedule-Format oder None (Tagesmodus)
+    pauses: Optional[tuple]
+
+
+class Rotation(NamedTuple):
+    anchor: date              # Montag der Woche 1
+    weeks: tuple              # N × RotationWeek
+
+
+def _rotation_hours(raw: Any) -> tuple:
+    if not isinstance(raw, list) or len(raw) != 5:
+        raise ValueError(ROTATION_TEXT)
+    out = []
+    for value in raw:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            raise ValueError(ROTATION_TEXT)
+        out.append(Decimal(str(value)).quantize(SOLL_SCALE, ROUND_HALF_EVEN))
+    return tuple(out)
+
+
+def parse_rotation(raw: Any) -> Optional[Rotation]:
+    """JSON → :class:`Rotation` (``None`` bleibt ``None``). Lesend nur strukturell
+    geprüft (Muster ``parse_week_blocks``); die strengen Regeln (gleicher Modus,
+    ≤ 60 h, Blockraster) prüft das Schreibschema. ``ValueError`` bei kaputtem JSON.
+
+    Eine Blockwoche ganz ohne Blöcke bleibt eine Blockwoche (fünf leere Tage,
+    0 h angerechnet) — anders als ``parse_week_blocks``, wo fünf leere Tage
+    „keine Blöcke" heißen: im Wechsel ist die freie Woche Teil des Vertrags."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or not isinstance(raw.get("weeks"), list):
+        raise ValueError(ROTATION_TEXT)
+    try:
+        anchor = date.fromisoformat(raw.get("anchor"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(ROTATION_TEXT) from exc
+    if anchor.weekday() != 0:
+        raise ValueError(ROTATION_TEXT)
+    weeks_raw = raw["weeks"]
+    if not 2 <= len(weeks_raw) <= 12:
+        raise ValueError(ROTATION_TEXT)
+    weeks = []
+    for week in weeks_raw:
+        if not isinstance(week, dict):
+            raise ValueError(ROTATION_TEXT)
+        hours = _rotation_hours(week.get("hours"))
+        blocks_raw = week.get("blocks")
+        if blocks_raw is None:
+            weeks.append(RotationWeek(hours, None, None))
+            continue
+        parsed = parse_week_blocks(blocks_raw)
+        if parsed is None:  # fünf leere Tage: freie Blockwoche
+            pauses = tuple(d.get("pause_minutes") if isinstance(d, dict) else 0 for d in blocks_raw)
+            parsed = ParsedWeek(((),) * 5, tuple(0 if p is None else p for p in pauses))
+        weeks.append(RotationWeek(hours, parsed.blocks, parsed.pauses))
+    return Rotation(anchor, tuple(weeks))
+
+
+def rotation_to_json(rot: Optional[Rotation]) -> Optional[dict]:
+    """Umkehrung von :func:`parse_rotation`; ``hours`` als Zahlen mit 6 Stellen."""
+    if rot is None:
+        return None
+    return {
+        "anchor": rot.anchor.isoformat(),
+        "weeks": [
+            {"hours": [float(h) for h in w.day_hours],
+             "blocks": None if w.blocks is None else week_blocks_to_json(w.blocks, w.pauses)}
+            for w in rot.weeks
+        ],
+    }
+
+
+def rotation_week_index(rot: Rotation, d: date) -> int:
+    from app.services.rotation_service import rotation_week_of
+    return rotation_week_of(rot.anchor, len(rot.weeks), d)
+
+
+def rotation_key(rot: Optional[Rotation]) -> Optional[tuple]:
+    """Vergleich nach WIRKUNG (Spec „Schreibweg"): kleinste Periode, Wochen auf
+    einen festen Bezugsmontag gedreht. Ein um ganze Zyklen verschobener Stichtag
+    und ``[A, B, A, B]`` statt ``[A, B]`` sind damit gleich."""
+    if rot is None:
+        return None
+    from app.services.rotation_service import rotation_week_of
+    weeks = tuple((w.day_hours, w.blocks, w.pauses if w.blocks is not None else None) for w in rot.weeks)
+    n = len(weeks)
+    period = next(p for p in range(1, n + 1) if n % p == 0 and all(weeks[i] == weeks[i % p] for i in range(n)))
+    start = rotation_week_of(rot.anchor, period, _ROTATION_REFERENCE_MONDAY)
+    return (period, tuple(weeks[(start + i) % period] for i in range(period)))
+
+
+def rotation_to_input(rot: Rotation) -> dict:
+    """#613: der Wechsel als Anlege-Body (``reset_body``): Tageswochen mit
+    ``hours``, Blockwochen nur mit ``blocks`` (die Stunden leitet der Server ab)."""
+    return {
+        "anchor": rot.anchor.isoformat(),
+        "weeks": [
+            {"hours": [float(h) for h in w.day_hours]} if w.blocks is None
+            else {"blocks": week_blocks_to_json(w.blocks, w.pauses)}
+            for w in rot.weeks
+        ],
+    }

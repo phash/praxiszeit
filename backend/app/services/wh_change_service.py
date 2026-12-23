@@ -714,6 +714,10 @@ def reset_body(predecessor, effective_from: date, change_id) -> dict:
         "agreed_monthly_hours": None if agreed is None else float(agreed),
         "use_fixed_monthly_target": bool(predecessor.use_fixed_monthly_target),
     }
+    if predecessor.rotation is not None:
+        # #613: der Wechsel als Ganzes (die Mittelspalten leitet der Server ab).
+        body["rotation"] = work_blocks_service.rotation_to_input(predecessor.rotation.rotation)
+        return body
     parsed = (None if predecessor.blocks is None
               else work_blocks_service.ParsedWeek(predecessor.blocks, predecessor.block_pauses))
     if parsed is not None and not work_blocks_service.is_legacy_week(parsed):
