@@ -237,7 +237,9 @@ fi
 # 5. Frontend unit tests (vitest)
 # -----------------------------------------------------------------------
 step "Frontend unit tests (vitest)"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+# Repo-Wurzel einbinden (CLAUDE.md): Tests lesen auch backend/ und docs/
+# (z. B. UserForm.adminStepUp liest den Router-Text, Handbuch-Tests BERECHNUNGEN.md).
+if docker run --rm -e TZ=Europe/Berlin -v "$(pwd)":/repo -w /repo/frontend node:20-alpine \
        sh -c "npm install --no-audit --no-fund --silent && npm test -- --run" 2>&1 | tail -20; then
     ok "Vitest passed"
 else
