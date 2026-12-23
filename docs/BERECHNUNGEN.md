@@ -165,6 +165,46 @@ und `work_days_per_week` werden still überschrieben. Beim Anlegen einer Person
 Soll-Fenster #201) kappen nur; ihr Soll kommt weiter aus `weekly_hours`/`hours_*` der Zeile.
 Eine Liste mit fünf leeren Tagen gilt wie NULL (keine Blöcke).
 
+### 3.3a Arbeitszeit im Wechsel alle N Wochen (#613, Migration 080)
+
+Arbeitet eine Person in einem festen Rhythmus über 2–12 Wochen (z. B. Woche 1 kurz, Woche 2 lang),
+trägt **eine** Verlaufszeile den ganzen Wechsel in `working_hours_changes.rotation`:
+
+```
+rotation = {"anchor": "<Montag der Woche 1>",
+            "weeks": [{"hours": [Mo, Di, Mi, Do, Fr], "blocks": <Woche> | null}, …]}   (N Einträge)
+Zykluswoche(d) = ((d − anchor).Tage // 7) mod N      → nie gerade/ungerade KW, auch vor dem Stichtag
+```
+
+- `get_schedule_for_date` setzt an jedem Tag Tagesstunden und Blöcke der **Zykluswoche dieses Tages**
+  (`Schedule.rotation` = Wechsel + Wochenindex). Jede Soll-, Gutschrift-, Kappungs- und
+  Urlaubsrechnung läuft je Datum und erbt den Wechsel ohne eigenen Zweig.
+- Die übrigen Spalten der Zeile tragen das **Mittel** über den Zyklus: `weekly_hours` = Zyklussumme ÷ N,
+  `hours_<tag>` = Mittel je Wochentag, `work_days_per_week` = kaufmännisch gerundetes Mittel der Tage
+  mit Soll (mindestens 1), `blocks` = NULL. Das Mittel nutzen nur die MiLoG-Monatszeit
+  (`weekly_hours × 13/3`, ohne hinterlegte Monatsstunden) und die Anzeige der Wochenstunden.
+- Umrechnung der Urlaubstage in Stunden im Urlaubskonto: Zyklusstunden ÷ Zyklustage mit Soll.
+- **Urlaub**: ganzer Urlaubstag = Soll 0, Ist 0, 1 Urlaubstag – in jeder Zykluswoche gleich.
+  **Krankheit**: Soll bleibt, Gutschrift = Tagessoll der jeweiligen Zykluswoche.
+- Blockwochen: je Woche eigene Blöcke und Pause, das Soll leitet `derive_targets` je Woche ab; eine
+  Blockwoche ganz ohne Blöcke ist eine freie Woche (Arbeit dort wird mit 0 h angerechnet, bis zur
+  Anerkennung).
+
+Beispiel (Kundenfall, erfundene Namen): Petra Schulz Woche 1 Mo–Fr 07:30–12:30 (5 h), Woche 2 Mo–Fr
+07:30–18:00 mit 45 Min Pause (9,75 h). Mittel 36,875 h/Woche. Krank am Mittwoch der Woche 1 → Gutschrift
+5 h; krank am Mittwoch der Woche 2 → 9,75 h. Bei planmäßiger Arbeit ist der Saldo in jeder Woche 0.
+
+> **Grenze:** Der Wechsel bildet einen **festen** Rhythmus ab. Wird Woche für Woche frei anders verteilt
+> als im Vertrag, stimmt die Gutschrift bei Krankheit nicht: Vertrag 5 × 8 h, tatsächlicher Plan Mo 10 h
+> und Di–Fr 7,5 h, krank am Montag → Gutschrift 8 h statt 10 h, das Konto zeigt −2 h. Die Schichtplanung
+> bleibt davon entkoppelt (#305).
+
+Schreibweg: allein „Arbeitszeit anpassen…“ (`POST …/working-hours-changes` mit `rotation`); daneben
+gesendete `weekly_hours`/`hours_*`/`blocks` → 422. Ein um ganze Zyklen verschobener Stichtag ist keine
+Änderung. Der Urlaubsanspruch bleibt das ausdrückliche Feld (Vorschlag im Dialog: 30 × mittlere
+Zyklustage ÷ 5). Rückwirkende Änderungen kappen je **Datum** neu: Einträge einer unveränderten
+Zykluswoche bleiben unberührt.
+
 ### 3.4 Allgemeine Regeln
 
 - **Wochenende** (Sa/So): Tagessoll immer `0`.

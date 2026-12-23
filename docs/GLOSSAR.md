@@ -153,6 +153,7 @@ Anzeige in der UI: Stunden immer über `formatHoursHM()` (H:MM), Urlaub in **Tag
 | **Anwesenheit laut Stempel** | `(raw_end or end) − (raw_start or start) − Pause`, beim Auto-Close bis zum wirksamen Ende; Basis der weichen Hinweise `PRESENCE_*` und der Spalte „Anwesenheit laut Stempel" der 24-Wochen-Auswertung. | `presence_minutes()` |
 | **Anerkennen** | Verwaltung rechnet einen Eintrag ungekappt an (`credit_override`), dauerhaft, protokolliert (`source = "credit_override"`). | `POST /admin/time-entries/{id}/credit-override` |
 | **Neukappung** | Neuberechnung erfasster Einträge nach einer rückwirkenden Arbeitszeit-Änderung – ab Rohstempel, nur geänderte Wochentage, aktueller Puffer; protokolliert als `wh_reclamp`. | `reclamp_time_entries()` |
+| **Wechsel (alle N Wochen)** | Fester Rhythmus über 2–12 Wochen mit je eigenen Tagesstunden bzw. Blöcken; Woche 1 beginnt am Stichtag (Montag). Die Zykluswoche eines Tages zählt nach Tagen ab dem Stichtag, nie nach gerader/ungerader KW. „Ø h/Woche" ist das Mittel über den Zyklus. | `get_schedule_for_date().rotation`, `rotation_service.rotation_week_of()` |
 | **Verkürzung** | Arbeitszeit-Änderung, bei der ein Eintrag angerechnete Zeit verliert, das Überstundenkonto sinkt oder eine Misch-Tag-Gutschrift stärker als das Tagessoll sinkt; rückwirkend nur mit Grund (Schutzpaket). | Vorschau `is_shortening` |
 
 > **Stunden, nicht Tage:** Blöcke, Lücke und „nicht angerechnet" sind Stunden- bzw.

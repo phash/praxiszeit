@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### ✨ Neu
+
+- **Arbeitszeit im Wechsel alle N Wochen (#613).** „Arbeitszeit anpassen…“ bietet bei „Nach Tagen“ und „Nach Arbeitsblöcken“ den Schalter „Im Wechsel alle N Wochen“ (2–12 Wochen) mit Stichtag für Woche 1 und eigenen Tagesstunden bzw. Blöcken je Woche. Soll, Gutschrift bei Krankheit, Kappung, Urlaub und alle Berichte nutzen an jedem Tag die Werte der Zykluswoche dieses Tages; der Saldo pendelt bei planmäßiger Arbeit nicht mehr. Berichte nennen den Wechsel („Ø 30,0 h im Wechsel über 2 Wochen ab …: Woche 1 34,0 h, Woche 2 26,0 h“), „Meine Arbeitszeiten“ und die Teamübersicht zeigen die laufende Woche. **Migration 080** (`working_hours_changes.rotation`); ohne Wechsel ändert sich keine Zahl.
+
 ## [1.28.2] - 2026-12-22
 
 ### 🐛 Behoben
