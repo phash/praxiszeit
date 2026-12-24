@@ -27,7 +27,7 @@ from app.routers.time_entries import (
 )
 from app.routers import time_entries as _te
 from app.schemas.time_entry import AutoClosedEntryResponse
-from app.services import entry_guard_service
+from app.services import entry_guard_service, mixed_day_service
 from app.services.holiday_service import is_holiday
 from app.services.arbzg_utils import is_night_work
 from app.services import credit_override_service, presence_service, work_window_service
@@ -304,6 +304,8 @@ def admin_create_time_entry(
         source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
         tenant_id=current_user.tenant_id,
     )
+    # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit am Tag neu klemmen.
+    mixed_day_service.reclamp_days(db, user, [entry.date], changed_by=current_user.id, source="manual")
 
     db.commit()
     db.refresh(entry)
@@ -699,6 +701,7 @@ def admin_update_time_entry(
     # eine Zeit, die nie gespeichert wurde, und das #201-Arbeitszeitfenster liess
     # sich per reinem Datums-PUT umgehen.
     _times_affected = entry_data.date is not None
+    _prev_date = entry.date
     if entry_data.date is not None:
         entry.date = entry_data.date
     if entry_data.start_time is not None or _times_affected:
@@ -732,6 +735,9 @@ def admin_update_time_entry(
             entry.clamp_grace_minutes = _r.grace_minutes
     if _end_corrected:
         entry.auto_closed = False  # P18: tatsächliches Ende eingetragen
+    # R1-B2-E2: Misch-Tag — alter und neuer Tag (Datumswechsel) neu klemmen.
+    mixed_day_service.reclamp_days(db, affected_user, [_prev_date, entry.date],
+                                   changed_by=current_user.id, source="manual")
 
     db.commit()
     db.refresh(entry)
@@ -882,7 +888,13 @@ def admin_delete_time_entry(
         tenant_id=current_user.tenant_id,
     )
 
+    deleted_date = entry.date
     db.delete(entry)
+    # R1-B2-E2: Misch-Tag — ohne den Eintrag steht der Abwesenheit wieder der Tag zu.
+    owner = db.query(User).filter(User.id == owner_id,
+                                  User.tenant_id == current_user.tenant_id).first()  # F-026
+    mixed_day_service.reclamp_days(db, owner, [deleted_date], changed_by=current_user.id,
+                                   source="manual")
     db.commit()
     return None
 

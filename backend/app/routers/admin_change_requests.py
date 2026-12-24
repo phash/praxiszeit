@@ -42,7 +42,7 @@ from app.services import (
 )
 from app.services.closure_split_service import rebook_freed_closure_days, resplit_year_closures
 from app.models.time_entry_audit_log import TimeEntryAuditLog
-from app.services import entry_guard_service
+from app.services import entry_guard_service, mixed_day_service
 from app.routers import time_entries as _te
 
 OWN_WAIVER_SELF_APPROVAL_DETAIL = "Eigene Pflicht-Pause-Ausnahmen dürfen nicht selbst genehmigt werden."
@@ -716,6 +716,8 @@ def review_change_request(
     cr_tenant_id = cr.tenant_id
 
     # TimeEntry CR actions
+    # R1-B2-E2: Tage, deren Arbeits-Seite die Genehmigung ändert (Misch-Tag-Klemmung).
+    _mixed_days: list = []
     if cr.entry_kind != "absence":
         if cr.request_type == ChangeRequestType.CREATE:
             # #201: clamp proposed times to the CR employee's soll window.
@@ -756,6 +758,7 @@ def review_change_request(
             )
             db.add(entry)
             db.flush()
+            _mixed_days.append(entry.date)
             cr.time_entry_id = entry.id
             # #144 §4 ArbZG: if this CR materialises a break-waiver, mark the
             # audit source as 'break_waiver' so the waiver origin is traceable
@@ -820,6 +823,7 @@ def review_change_request(
                 and _proposed_end is not None
                 and work_window_service.end_is_correction(_proposed_end, entry.end_time)
             )
+            _mixed_days.extend([entry.date, cr.proposed_date])
             entry.date = cr.proposed_date
             entry.start_time = eff_start
             entry.end_time = eff_end
@@ -863,7 +867,18 @@ def review_change_request(
                 source="change_request", change_request_id=cr.id,
                 tenant_id=cr_tenant_id,
             )
+            _mixed_days.append(entry.date)
             db.delete(entry)
+
+        # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit an den Tagen neu
+        # klemmen (beim Anerkennen hat ``apply_credit_override`` das schon getan,
+        # der zweite Lauf ändert dann nichts). Die Ankersperre hält dieser Pfad.
+        mixed_day_service.reclamp_days(
+            db,
+            db.query(User).filter(User.id == cr.user_id, User.tenant_id == cr.tenant_id).first(),
+            _mixed_days, changed_by=current_user.id, source="change_request",
+            change_request_id=cr.id,
+        )
 
     # Absence CR actions
     # Fix #5: collect the years whose Betriebsferien must be re-split after this

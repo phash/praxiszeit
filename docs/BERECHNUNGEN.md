@@ -1760,6 +1760,18 @@ Gutschrift 5,25 h; nach dem Anerkennen 4 h Arbeit + 5,25 h = +1,25 h, in umgekeh
 ±0), und die Antrags-Genehmigung setzte das volle Tagessoll — die nächste Arbeitszeit-Änderung
 über den Tag hätte das als Verkürzung (c) zurückgenommen (Schutzpaket, im abgeschlossenen Jahr mit Hinweis).
 
+**Jede andere Änderung der Arbeits-Seite eines Misch-Tags (nach 1.28.2):** Anlegen, Bearbeiten
+(bei einem Datumswechsel alter und neuer Tag) und Löschen eines Zeiteintrags durch die Person oder
+die Verwaltung, Ausstempeln, automatisches Schließen, die Genehmigung eines Änderungsantrags zu
+einem Zeiteintrag und der XLS-Import klemmen die Abwesenheit des Tages danach neu
+(`mixed_day_service.reclamp_days` → `reapply_f1_for_day`, dieselbe Regel in beide Richtungen):
+wird der Eintrag kürzer oder gelöscht, steigt die Gutschrift wieder bis zum Tagessoll (bzw. ½ bei
+`half_day`), wird er länger oder kommt einer hinzu, sinkt sie. Je angeglichener Abwesenheit eine
+Protokollzeile unter der Quelle des Schreibwegs („… — an die geänderte Arbeitszeit des Tages
+angeglichen“). Bis 1.28.2 blieb die alte Gutschrift stehen: Tagessoll 8 h, Eintrag 08–14 Uhr,
+Krank mit Gutschrift 2 h, Ende auf 09:00 korrigiert → Tagessaldo −5 h. Bestehende Tage ändern
+sich erst, wenn ein Eintrag des Tages erneut gespeichert wird.
+
 **Die Abwesenheits-TAGE ändern sich durch die Rückrechnung nie** —
 Urlaub (und jede tagebasierte Zählung) hängt an `absence_days`/`get_vacation_account`,
 nicht an `hours` (§3 BUrlG, Tagesprinzip, s. o.).

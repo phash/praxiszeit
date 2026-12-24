@@ -11,7 +11,7 @@ from app.models import (
     ChangeRequest, ChangeRequestType, ChangeRequestStatus,
 )
 from app.services import settings_service, milog_service, calculation_service, presence_service, special_days_service
-from app.services import entry_guard_service
+from app.services import entry_guard_service, mixed_day_service
 from app.middleware.auth import get_current_user
 from app.schemas.time_entry import (
     TimeEntryCreate, TimeEntryUpdate, TimeEntryResponse,
@@ -310,6 +310,7 @@ def _close_stale_entry(
     *,
     changed_by_id=None,
     attempted_end: Optional[datetime] = None,
+    reclamp_mixed_day: bool = True,
 ) -> str:
     """Close a stale open entry of a previous day.
 
@@ -393,6 +394,13 @@ def _close_stale_entry(
     )
     db.add(audit)
     db.flush()
+    # R1-B2-E2: Misch-Tag neu klemmen. ``reclamp_mixed_day=False`` nur für die
+    # Arbeitszeit-Änderung (``wh_change_service.run_change``): deren Schritt 6
+    # klemmt den Wirkungsbereich selbst, ihre Vorschau schreibt kein Protokoll.
+    if reclamp_mixed_day:
+        mixed_day_service.reclamp_days(db, owner, [entry.date],
+                                       changed_by=changed_by_id or entry.user_id,
+                                       source="auto_close")
     return auto_close_notice(entry, findings)
 
 
@@ -975,6 +983,9 @@ def clock_out(
     # ohne Angabe bleibt ein vorhandener Grund stehen.
     if body.sunday_exception_reason:
         open_entry.sunday_exception_reason = body.sunday_exception_reason
+    # R1-B2-E2: Misch-Tag — erst mit dem Ende hat der Eintrag Arbeitszeit.
+    mixed_day_service.reclamp_days(db, current_user, [open_entry.date], changed_by=current_user.id,
+                                   source="clock_out")
 
     db.commit()
     db.refresh(open_entry)
@@ -1486,6 +1497,9 @@ def create_time_entry(
         source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
         tenant_id=current_user.tenant_id,
     )
+    # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit am Tag neu klemmen.
+    mixed_day_service.reclamp_days(db, current_user, [entry.date], changed_by=current_user.id,
+                                   source="manual")
 
     db.commit()
     db.refresh(entry)
@@ -1995,6 +2009,9 @@ def update_time_entry(
         source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
         tenant_id=current_user.tenant_id,
     )
+    # R1-B2-E2: Misch-Tag — alter und neuer Tag (Datumswechsel) neu klemmen.
+    mixed_day_service.reclamp_days(db, _entry_owner, [orig_snapshot["date"], entry.date],
+                                   changed_by=current_user.id, source="manual")
 
     db.commit()
     db.refresh(entry)
@@ -2194,7 +2211,13 @@ def delete_time_entry(
         tenant_id=current_user.tenant_id,
     )
 
+    deleted_date = entry.date
     db.delete(entry)
+    # R1-B2-E2: Misch-Tag — ohne den Eintrag steht der Abwesenheit wieder der Tag zu.
+    owner = db.query(User).filter(User.id == _owner_id,
+                                  User.tenant_id == current_user.tenant_id).first()  # F-026
+    mixed_day_service.reclamp_days(db, owner, [deleted_date], changed_by=current_user.id,
+                                   source="manual")
     db.commit()
 
     return None
