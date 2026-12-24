@@ -4043,6 +4043,77 @@ def vacation_day_cost_by_year(
     return cost
 
 
+def closure_days_convertible_to_overtime(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """R1-B2-E1: Urlaubstage der Betriebsferien-Zeilen im Jahr, die der #314-Re-Split
+    (``closure_split_service.resplit_year_closures``) in Überstundenausgleich
+    verschieben kann, wenn der Privaturlaub das Budget braucht — 0 bei
+    ausgeschaltetem ``closure_overtime_after_vacation``.
+
+    §9.4: der Re-Split zieht den privaten Urlaub VORWEG vom Jahresbudget ab, die
+    Schließtage nehmen nur den Rest. Die Vorprüfung des Privaturlaubs zählte die
+    schon gebuchten Schließtage aber als Verbrauch: erst Betriebsferien, dann
+    Privaturlaub → 400, umgekehrt angenommen. Gezählt wird genau, was der Walk
+    des Re-Splits auf OVERTIME setzen darf: VACATION-Zeile einer Schließung im
+    Beschäftigungsfenster, an einem Tag mit Stundenzählung und Tagessoll > 0, mit
+    ihren Tageskosten (``vacation_day_weight``). Tage ohne Stundenzählung haben
+    kein Überstundenkonto, bleiben Urlaub und zählen weiter."""
+    if not settings_service.get_bool_setting(
+        db, "closure_overtime_after_vacation", user.tenant_id, False
+    ):
+        return Decimal('0')
+    rows = db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.type == AbsenceType.VACATION,
+        Absence.closure_id.isnot(None),
+        date_in_year(Absence.date, year),
+    ).all()
+    if not rows:
+        return Decimal('0')
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)
+    holiday_dates = _tenant_holiday_dates_in_year(db, user.tenant_id, year)
+    special_cfg = special_days_service.get_special_day_config(db, user.tenant_id, year)
+    total = Decimal('0')
+    for a in rows:
+        if not _within_employment_window(user, a.date):
+            continue
+        weight = vacation_day_weight(a.date, holiday_dates, special_cfg)
+        if weight <= 0:
+            continue
+        schedule = get_schedule_for_date(db, user, a.date, wh_changes=wh_changes)
+        if not schedule.track_hours:
+            continue
+        if get_daily_target_for_date(user, a.date, schedule) <= 0:
+            continue
+        total += weight
+    return total
+
+
+def private_vacation_available_days(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> float:
+    """R1-B2-E1: Urlaubstage, die PRIVATER Urlaub im Jahr noch kosten darf — der
+    Resturlaub plus die Schließtage, die der #314-Re-Split danach in
+    Überstundenausgleich verschiebt (:func:`closure_days_convertible_to_overtime`).
+    DIE Grenze aller Privaturlaubs-Vorprüfungen (``vacation_budget_shortfall`` und
+    die beiden Zweige des Änderungsantrags); bei ausgeschaltetem Schalter =
+    ``remaining_days``. Nach Buchung + Re-Split steht dasselbe Konto wie in
+    umgekehrter Reihenfolge (erst Privaturlaub, dann Betriebsferien)."""
+    remaining = Decimal(str(
+        get_vacation_account(db, user, year, wh_changes=wh_changes)["remaining_days"]
+    ))
+    return float(remaining + closure_days_convertible_to_overtime(db, user, year, wh_changes))
+
+
 def vacation_budget_shortfall(
     db: Session,
     user: User,
@@ -4067,9 +4138,8 @@ def vacation_budget_shortfall(
         needed = float(cost_by_year[year])
         if needed <= 1e-9:
             continue
-        remaining = float(
-            get_vacation_account(db, user, year, wh_changes=wh_changes)["remaining_days"]
-        )
+        # R1-B2-E1: bei #314 an einschließlich der umwandelbaren Schließtage.
+        remaining = private_vacation_available_days(db, user, year, wh_changes=wh_changes)
         if needed > remaining + 1e-9:
             return year, remaining
     return None

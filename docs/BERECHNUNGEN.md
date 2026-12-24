@@ -879,7 +879,9 @@ Zeitraum mit 0 Wochenstunden. Der Änderungsantrag legt immer genau **eine** Zei
 Wochenende oder an einem Tag ohne Soll) und verlangt deshalb genau, was das Urlaubskonto für
 diese Zeile zählt (`vacation_day_contribution`, derselbe Helfer im Anlege- und im
 Änderungszweig). Dieser Check ist **hart** (400 bei Überziehung) — anders als die
-Betriebsferien-Buchung (§9.5), die bewusst nicht cappt. Verglichen wird je Kalenderjahr und
+Betriebsferien-Buchung (§9.5), die bewusst nicht cappt. Ist `closure_overtime_after_vacation`
+(§9.4) an, zählen die Schließtage, die der Re-Split in Überstundenausgleich verschieben kann,
+nicht gegen den Privaturlaub (`private_vacation_available_days`, R1-B2-E1). Verglichen wird je Kalenderjahr und
 nur dort, wo die Buchung tatsächlich Urlaubstage kostet (`vacation_budget_shortfall`, gemeinsam
 für Direktbuchung und die drei Antragspfade): ein Jahr mit Resturlaub im Minus (etwa nach
 Betriebsferien über das Budget hinaus) sperrt keine Buchung, die dort nichts verbraucht — z. B.
@@ -1047,6 +1049,25 @@ Sondertage des Jahres vom Jahresbudget ab, danach werden die Closure-Tage der Re
 verbraucht; der Überschuss landet auf der **letzten** Schließung des Jahres. Derselbe
 Re-Split läuft außerdem bei jedem Anlegen/Ändern/Stornieren von Privaturlaub und beim
 Löschen einer Schließung (das Budget wird dadurch wieder frei).
+
+**Privaturlaub nach angelegten Betriebsferien (R1-B2-E1).** Weil der Re-Split den Privaturlaub
+vorweg abzieht, prüfen die Vorprüfungen des Privaturlaubs (Direktbuchung, Antrag anlegen/
+bearbeiten, Antrags-Genehmigung, Änderungsantrag, §8.4) bei eingeschaltetem Schalter gegen
+
+```
+verfügbar = remaining_days + umwandelbare Schließtage
+umwandelbar = VACATION-Zeilen von Schließungen im Jahr, im Beschäftigungsfenster, an Tagen
+              mit Stundenzählung und Tagessoll > 0, je mit ihren Tageskosten
+              (calculation_service.closure_days_convertible_to_overtime)
+```
+
+Tage ohne Stundenzählung zählen weiter (kein Überstundenkonto, sie bleiben Urlaub). Nach der
+Buchung verschiebt der Re-Split die letzten Schließtage in den Überstundenausgleich — dasselbe
+Ergebnis wie in umgekehrter Reihenfolge. Beispiel: Anspruch 12 Tage, Sommerpause 02.–13.08.2027
+(10 Schließtage) angelegt, Rest 2; danach Privaturlaub 08.–12.03. (5 Tage) → angenommen, die
+Sommerpause wird 7 × Urlaub + 3 × Überstundenausgleich, Rest 0. Bis hier lehnte die Prüfung mit
+„Nicht genügend Urlaubstage für 2027 (2.0 Tage verfügbar)“ ab, während dieselbe Buchung in
+umgekehrter Reihenfolge angenommen wurde. Mehr als der Jahresanspruch bleibt hart gesperrt.
 
 ### 9.5 Bewusst KEIN Budget-Cap
 

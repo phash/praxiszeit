@@ -35,6 +35,7 @@ from app.services.calculation_service import (
     get_schedule_for_date, get_daily_target_for_date, get_vacation_account,
     counts_vacation_by_day_only, child_sick_cap, child_sick_days_used, half_special_day_weight,
     f1_clamp_for_day, user_wh_changes, vacation_day_contribution, _within_employment_window,
+    private_vacation_available_days,
 )
 from app.services import (
     credit_override_service, presence_service, settings_service, special_days_service,
@@ -971,13 +972,14 @@ def review_change_request(
                 # den das Konto nie abzog.
                 days_needed = _vacation_day_contribution(db, cr_user, cr.proposed_date, False)
                 if days_needed > 1e-9:
-                    vacation_account = get_vacation_account(db, cr_user, cr.proposed_date.year)
-                    if days_needed > vacation_account["remaining_days"] + 1e-9:
+                    # R1-B2-E1: bei #314 an zählen umwandelbare Schließtage mit.
+                    available = private_vacation_available_days(db, cr_user, cr.proposed_date.year)
+                    if days_needed > available + 1e-9:
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
                             detail=(
                                 f"Nicht genügend Urlaubstage für {cr.proposed_date.year} "
-                                f"({vacation_account['remaining_days']:.1f} Tage verfügbar)"
+                                f"({available:.1f} Tage verfügbar)"
                             ),
                         )
 
@@ -1120,13 +1122,14 @@ def review_change_request(
                 )
                 _net_new = _post_days - _current_days
                 if _net_new > 1e-9:
-                    _vac_acc = get_vacation_account(db, _bud_user, _target_year)
-                    if _net_new > _vac_acc["remaining_days"] + 1e-9:
+                    # R1-B2-E1: bei #314 an zählen umwandelbare Schließtage mit.
+                    _available = private_vacation_available_days(db, _bud_user, _target_year)
+                    if _net_new > _available + 1e-9:
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
                             detail=(
                                 f"Nicht genügend Urlaubstage für {_target_year} "
-                                f"({_vac_acc['remaining_days']:.1f} Tage verfügbar)"
+                                f"({_available:.1f} Tage verfügbar)"
                             ),
                         )
 

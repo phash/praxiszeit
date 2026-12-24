@@ -2092,6 +2092,7 @@ export const praxisleitung: Handbook = {
             },
             { n: 2, text: 'Klicken Sie auf [[Speichern]].' },
             { text: 'Der Schalter wirkt beim Anlegen und erneuten Speichern. Bereits eingetragene Betriebsferien öffnen Sie einmal und speichern sie erneut – dann rechnet PraxisZeit sie nach derselben Regel neu.' },
+            { text: 'Privaturlaub geht vor: Ist der Schalter an, lässt sich Urlaub auch dann noch bis zum vollen Jahresanspruch buchen, wenn die Betriebsferien schon eingetragen sind. PraxisZeit bucht danach die letzten Schließtage als Überstundenausgleich um – dasselbe Ergebnis, als wäre der Urlaub zuerst eingetragen worden.' },
           ],
         },
         {
