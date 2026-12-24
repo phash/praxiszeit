@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, CheckCircle, EyeOff, Trash2, Github, RefreshCw, ChevronDown, ChevronUp, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle, EyeOff, Trash2, ExternalLink, RefreshCw, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -276,7 +276,7 @@ export default function ErrorMonitoring() {
                         rel="noopener noreferrer"
                         className="text-xs text-blue-600 hover:underline flex items-center gap-1"
                       >
-                        <Github size={12} /> Issue
+                        <ExternalLink size={12} /> Issue
                       </a>
                     )}
                   </div>
@@ -375,7 +375,7 @@ export default function ErrorMonitoring() {
                           rel="noopener noreferrer"
                           className="text-sm text-blue-600 hover:underline flex items-center gap-1"
                         >
-                          <Github size={14} /> {sanitizeGithubUrl(err.github_issue_url)}
+                          <ExternalLink size={14} /> {sanitizeGithubUrl(err.github_issue_url)}
                         </a>
                         <button
                           onClick={() => {
@@ -397,7 +397,7 @@ export default function ErrorMonitoring() {
                           rel="noopener noreferrer"
                           className="flex items-center gap-1 text-sm bg-gray-800 text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition"
                         >
-                          <Github size={14} /> Issue auf GitHub erstellen
+                          <ExternalLink size={14} /> Issue auf GitHub erstellen
                         </a>
                         <div className="flex gap-1 flex-1">
                           <input
