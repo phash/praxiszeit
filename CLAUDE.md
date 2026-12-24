@@ -108,6 +108,7 @@ cd frontend && npm test                                          # Vitest Utils-
 - **ArbZG-Warnungen aus API-Responses:** immer `showArbzgWarnings(toast, response.warnings)` aus `utils/arbzgWarnings.ts`, keine einzelnen `if includes(...)`-Blöcke.
 - **Toast-Dauer:** nicht hardcoden — `ToastContext` setzt Defaults (success 3s, error 8s, warning 6s, info 5s).
 - Cross-Page Refresh nach Stempeln: `uiStore.notifyStampChange()` → `stampVersion` Effect.
+- **zustand-5-Selektoren liefern stabile Referenzen:** `useXStore((s) => …)` darf bei unverändertem Zustand nie ein neues Objekt/Array zurückgeben (kein `[...x].sort()`, `?? []`, `{…}` im Selektor oder in Getter-Funktionen wie `getShiftPlanningWeekdays`) — zustand 5 vergleicht per `Object.is` → „Maximum update depth exceeded“. Ergebnis im Store merken (Muster `systemStore.sortedWeekdays`) oder `useShallow`; Test `systemStore.test.ts` „stabile Referenzen“.
 - **§10-Grund im Frontend:** Sonn-/Feiertagsregel allein in `hooks/useSundayOrHoliday.ts` (#491 F4); neue Erfassungsflächen nutzen den Hook statt `getDay() === 0`.
 
 #### nginx, Proxy, Auth-Client
