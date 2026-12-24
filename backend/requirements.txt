@@ -14,8 +14,11 @@
 # /api/admin/users) -> alle 200, kein 500.
 # 2026-12-15 (Abhaengigkeits-Audit): 0.162 -> 0.168, uvicorn 0.54 -> 0.57,
 # wieder mit echtem Login + /metrics gegen einen laufenden Docker-Stack geprueft.
+# 2026-12-24 (Audit R1-A): Lock fastapi 0.168.1 -> 0.168.4 (starlette 1.11.2),
+# uvicorn 0.57 -> 0.58 (nur Auto-Wahl von zttp/zuvloop, falls installiert -
+# sind sie nicht); wieder echter Login + /metrics gegen laufenden Container.
 fastapi==0.168.*
-uvicorn[standard]==0.57.*
+uvicorn[standard]==0.58.*
 sqlalchemy==2.0.*
 alembic==1.20.*
 psycopg2-binary==2.9.*
@@ -38,7 +41,9 @@ python-multipart>=0.0.18,<0.1  # Floor >=0.0.18 (DoS-Fix, security-Audit M-02), 
 # und 2025-2028: 702 Eintraege, SHA256 identisch.
 # 2026-12-15: 0.107 -> 0.110, gleicher Vergleich fuer alle 16 Bundeslaender
 # und 2025-2029: 877 Eintraege, SHA256 identisch.
-holidays==0.110
+# 2026-12-24: 0.110 -> 0.111 (Deutschland laut CHANGES.md unveraendert), gleicher
+# Vergleich fuer alle 16 Bundeslaender und 2024-2030: 1227 Eintraege identisch.
+holidays==0.111
 openpyxl==3.1.*
 odfpy==1.4.*
 reportlab==4.*
@@ -56,7 +61,6 @@ slowapi==0.1.*
 prometheus-fastapi-instrumentator>=8.0.1,<9
 pyotp>=2.9.0
 pytest>=9.0.3,<10
-pytest-asyncio==1.*
 httpx==0.*
 # SaaS Phase 4: Stripe SDK for checkout + subscription + webhook signature
 # 2026-07-31 (Abhaengigkeits-Audit): Untergrenze auf die gepruefte 15.4.0
