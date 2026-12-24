@@ -440,7 +440,8 @@ Der Krankheitszeitraum ist damit vollständig saldo-neutral — genau wie beabsi
 > wechselt (`holiday_state` löscht die workalendar-Feiertage und erzeugt sie für alle Jahre neu,
 > ohne bestehende Abwesenheiten zu prüfen), wenn ein Admin einen eigenen Feiertag auf ein bereits
 > gebuchtes Datum legt, oder wenn in ein Jahr gebucht wurde, für das noch keine Feiertage
-> synchronisiert waren. Für **Wochenenden** gilt das nicht — dort entsteht über keinen
+> synchronisiert waren. Dieselbe Regel gilt seit R1-B2-01 für den **Urlaubsverbrauch** (§8.2,
+> `vacation_day_weight`): eine solche Zeile kostet keinen Urlaubstag. Für **Wochenenden** gilt das nicht — dort entsteht über keinen
 > Buchungspfad eine Zeile mit Stunden; das Gewicht 0 ist dort reine Absicherung.
 
 > **Vorher (bis einschließlich 1.17.0) war das falsch:** die Gutschrift summierte `hours` roh.
@@ -772,10 +773,23 @@ budget_hours = budget_days × Tagessoll
 Nur **VACATION** belastet das Budget (PAID_LEAVE bewusst nicht). Pro Urlaubs-Abwesenheit:
 
 ```
+nicht an Feiertagen und `free`-Sondertagen (vacation_day_weight(d) = 0, auch nachträglich):
 nur Tage mit Tagessoll_DIESES_Tages > 0 (laut Snapshot; ohne Stundenzählung jeder Tag):
-used_days  += (0,5 wenn half_day, sonst 1,0) × half_special_day_weight(d)
+used_days  += (0,5 wenn half_day, sonst 1,0) × vacation_day_weight(d)
 used_hours += hours                                (nur informativ)
 ```
+
+**Nachträglich soll-freier Tag (R1-B2-01).** Die Buchungspfade lassen Feiertage und
+`free`-Sondertage aus. Eine Urlaubszeile kann aber später dort liegen: ein eigener Feiertag auf
+ein gebuchtes Datum, ein Bundesland-Wechsel, Feiertage eines Jahres, die erst nach der Buchung
+angelegt wurden (§11, R1-B1-01), ein 24./31.12., der auf `free` umgestellt wird. Bis hier
+zählte sie weiter als ganzer Urlaubstag, der Resturlaub hing von der Reihenfolge ab. Jetzt
+zählt jeder Zähler sie mit 0 (§ 3 Abs. 2 BUrlG): `calculation_service.vacation_day_weight(d,
+feiertage, cfg)` = 0 an Feiertag und `free`-Tag, sonst `half_special_day_weight(d)` — in
+`get_vacation_account` (beide Modi, auch die Stundenfelder), `absence_days`, dem Re-Split
+(§9.4), `vacation_day_contribution` und den Vorprüfungen (`vacation_day_cost_by_year`). Die
+Zeile selbst bleibt stehen (§16-Beleg, Kalender). Beispiel: Urlaub Mo–Fr 07.–11.06.2027
+gebucht, danach eigener Feiertag „Stadtfest“ am Mi 09.06. → 4 statt 5 Urlaubstage.
 
 Seit #205 zählt der Verbrauch tagebasiert über das Feld `half_day`, nicht mehr als
 `hours ÷ Tagessoll` — eine spätere Änderung des Tagessolls verschiebt ihn nicht. Nur
@@ -806,8 +820,10 @@ divergieren.
 
 **Zusätzlich:** Ein Sondertag (24./31.12.), der als `free` **und** `counts_as_vacation`
 konfiguriert ist, verbraucht ebenfalls **1 Urlaubstag** je MA (sofern im Beschäftigungsfenster
-und nicht schon als echter Urlaub gebucht) — er ist als kompletter freier Tag konfiguriert,
-nicht als Halbtag, und kostet daher den vollen Tag.
+und mit Tagessoll laut Snapshot) — er ist als kompletter freier Tag konfiguriert,
+nicht als Halbtag, und kostet daher den vollen Tag. Eine dort (vor der Umstellung) gebuchte
+Urlaubszeile zählt selbst 0, der Tag kostet so genau einmal (seit R1-B2-01; vorher zählte die
+Zeile und kostete ein halber Urlaubstag an diesem Tag 0,5).
 
 **Tag ohne Soll (z. B. Elternzeit mit 0 Wochenstunden):** Mit Stundenzählung zählen Urlaubszeilen
 und `free`+`counts_as_vacation`-Sondertage nur an Tagen, an denen der **zum Datum aufgelöste**
@@ -863,7 +879,9 @@ Zeitraum mit 0 Wochenstunden. Der Änderungsantrag legt immer genau **eine** Zei
 Wochenende oder an einem Tag ohne Soll) und verlangt deshalb genau, was das Urlaubskonto für
 diese Zeile zählt (`vacation_day_contribution`, derselbe Helfer im Anlege- und im
 Änderungszweig). Dieser Check ist **hart** (400 bei Überziehung) — anders als die
-Betriebsferien-Buchung (§9.5), die bewusst nicht cappt. Verglichen wird je Kalenderjahr und
+Betriebsferien-Buchung (§9.5), die bewusst nicht cappt. Ist `closure_overtime_after_vacation`
+(§9.4) an, zählen die Schließtage, die der Re-Split in Überstundenausgleich verschieben kann,
+nicht gegen den Privaturlaub (`private_vacation_available_days`, R1-B2-E1). Verglichen wird je Kalenderjahr und
 nur dort, wo die Buchung tatsächlich Urlaubstage kostet (`vacation_budget_shortfall`, gemeinsam
 für Direktbuchung und die drei Antragspfade): ein Jahr mit Resturlaub im Minus (etwa nach
 Betriebsferien über das Budget hinaus) sperrt keine Buchung, die dort nichts verbraucht — z. B.
@@ -1031,6 +1049,25 @@ Sondertage des Jahres vom Jahresbudget ab, danach werden die Closure-Tage der Re
 verbraucht; der Überschuss landet auf der **letzten** Schließung des Jahres. Derselbe
 Re-Split läuft außerdem bei jedem Anlegen/Ändern/Stornieren von Privaturlaub und beim
 Löschen einer Schließung (das Budget wird dadurch wieder frei).
+
+**Privaturlaub nach angelegten Betriebsferien (R1-B2-E1).** Weil der Re-Split den Privaturlaub
+vorweg abzieht, prüfen die Vorprüfungen des Privaturlaubs (Direktbuchung, Antrag anlegen/
+bearbeiten, Antrags-Genehmigung, Änderungsantrag, §8.4) bei eingeschaltetem Schalter gegen
+
+```
+verfügbar = remaining_days + umwandelbare Schließtage
+umwandelbar = VACATION-Zeilen von Schließungen im Jahr, im Beschäftigungsfenster, an Tagen
+              mit Stundenzählung und Tagessoll > 0, je mit ihren Tageskosten
+              (calculation_service.closure_days_convertible_to_overtime)
+```
+
+Tage ohne Stundenzählung zählen weiter (kein Überstundenkonto, sie bleiben Urlaub). Nach der
+Buchung verschiebt der Re-Split die letzten Schließtage in den Überstundenausgleich — dasselbe
+Ergebnis wie in umgekehrter Reihenfolge. Beispiel: Anspruch 12 Tage, Sommerpause 02.–13.08.2027
+(10 Schließtage) angelegt, Rest 2; danach Privaturlaub 08.–12.03. (5 Tage) → angenommen, die
+Sommerpause wird 7 × Urlaub + 3 × Überstundenausgleich, Rest 0. Bis hier lehnte die Prüfung mit
+„Nicht genügend Urlaubstage für 2027 (2.0 Tage verfügbar)“ ab, während dieselbe Buchung in
+umgekehrter Reihenfolge angenommen wurde. Mehr als der Jahresanspruch bleibt hart gesperrt.
 
 ### 9.5 Bewusst KEIN Budget-Cap
 
@@ -1261,6 +1298,21 @@ gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 > und nächstes Jahr), und warnt über das Feld `warning`, sobald sich die Feiertagsdaten eines
 > abgeschlossenen Jahres ändern. Bis zum Gesamtreview 1.20 legte er nur das laufende und das
 > nächste Jahr neu an — frühere Jahre standen danach ohne Feiertage da.
+>
+> **Feiertage für alle Jahre mit Datenbestand (R1-B1-01).** Der Dienststart und ein täglicher
+> Lauf um 03:05 (`holiday_service.sync_current_and_next_year`) legen die gesetzlichen Feiertage
+> für das laufende und das nächste Jahr an **und** für jedes Jahr ohne gesetzliche Feiertage
+> zwischen dem frühesten Datenbestand (Zeiteintrag, Abwesenheit, Eintrittsdatum) und dem
+> spätesten (`holiday_service.data_years`). Vorher entstanden nur das laufende und das nächste
+> Jahr: eine Neuinstallation im Januar mit nachgetragenem Dezember hatte im Vorjahr volles Soll
+> an jedem Feiertag (Dezember 2025 in Hessen 184 h statt 168 h). Ein Jahr mit gesetzlichen
+> Feiertagen bleibt, wie es ist; eigene Feiertage werden nie angefasst. **Abgeschlossene Jahre**
+> füllt dieser stille Lauf nicht — er schreibt nur eine Warnung ins Protokoll. Der
+> Bundesland-Wechsel (auch erneutes Speichern desselben Bundeslands) erzeugt dagegen die
+> Feiertage aller Jahre mit Datenbestand, auch abgeschlossener, und meldet diese über `warning`.
+> Bis zum nächsten Lauf gebuchte Abwesenheiten an einem dann nachgetragenen Feiertag zählen
+> nichts (Gewicht 0, §4.2; Urlaub §8.2); Einträge mit Arbeitszeit-Blöcken bleiben, wie sie
+> gekappt wurden (`stale_clamp_hint`).
 
 ---
 
@@ -1277,7 +1329,8 @@ Angestellte)" (`exempt_from_arbzg`), die an der Stundenzählung nichts ändert.
 - **Kein Soll/Ist**: Tagessoll = 0, keine Überstundenrechnung.
 - **Urlaub trotzdem tagebasiert**: jeder VACATION-Tag = **1 Tag** (Halbtage `half_day=True`
   zählen 0,5, ein Halbtags-Sondertag zusätzlich × 0,5, ein verkürzter Tag (24./31.12. „Verkürzt auf X Stunden“ oder Eintrag unter „Verkürzte Tage“) × 0,5, siehe §8.2/§9.3), jeder
-  `free`+`counts_as_vacation`-Sondertag = 1 Tag. Alle Stundenwerte bleiben 0; Budget folgt
+  `free`+`counts_as_vacation`-Sondertag = 1 Tag. Eine Zeile, die nachträglich auf einem Feiertag
+  oder `free`-Sondertag liegt, zählt 0 (§8.2, R1-B2-01). Alle Stundenwerte bleiben 0; Budget folgt
   normaler Pro-rata- + Carryover-Logik. Maßgeblich ist allein das Häkchen, nicht ein Tagessoll
   von 0: mit Stundenzählung und 0 Wochenstunden (Elternzeit) zählen nur Tage mit Soll (§8.2).
 - **Keine Kappung**: hinterlegte Arbeitszeit-Blöcke wirken nicht (§4.1); der Dialog bietet den

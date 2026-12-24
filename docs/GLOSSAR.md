@@ -55,6 +55,10 @@ Verbindliche Begriffsdefinitionen für die **Zeit- und Urlaubsrechnung**. Ziel: 
   **kein** Buchungsverlust. Ein solcher Tag sollte gar nicht erst als „Urlaub"
   erscheinen (irreführend), weil dort nicht gearbeitet wird. Ausnahme: ohne
   Stundenzählung (`track_hours=False`) zählt jeder gebuchte Urlaubstag 1,0 (Halbtag 0,5).
+- Ein **Feiertag** oder ein als `free` eingestellter 24./31.12. ist kein Urlaubstag — auch
+  nicht, wenn er erst **nach** der Buchung dazu wird (eigener Feiertag, Bundesland-Wechsel,
+  Sondertag umgestellt): die Zeile bleibt stehen, zählt aber 0 (`vacation_day_weight`,
+  R1-B2-01). Bei `free` + „zählt als Urlaub" kostet der Tag genau einen Urlaubstag.
 - **Anspruch anteilig:** `30 × Arbeitstage ÷ 5` (überschreibbar beim Anlegen),
   pro-rata bei unterjährigem Ein-/Austritt (`first_work_day`/`last_work_day`).
 - Die intern gespeicherten `hours` einer Urlaubs-Abwesenheit dienen **nur** der

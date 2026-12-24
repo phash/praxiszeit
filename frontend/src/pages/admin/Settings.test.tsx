@@ -163,6 +163,21 @@ describe('<Settings /> Bundesland-Wechsel (Gesamtreview 1.20 B9)', () => {
     expect(toastMock.warning).toHaveBeenCalledWith(warning);
   });
 
+  it('speichert auch ein unverändertes Bundesland (R1-B1-01: fehlende Feiertage nachziehen)', async () => {
+    mockSettings([]);
+    putMock.mockResolvedValue({ data: { key: 'holiday_state', value: 'Bayern' } });
+    render(<Settings />);
+    const select = (await screen.findByLabelText('Bundesland')) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('Bayern'));
+    const card = select.closest('div.bg-white') as HTMLElement;
+    const button = within(card).getByRole('button', { name: /Speichern/ });
+    expect(button).not.toBeDisabled();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith('/admin/settings/holiday_state', { value: 'Bayern' }),
+    );
+  });
+
   it('zeigt ohne abgeschlossenes Jahr keinen Hinweis', async () => {
     mockSettings([]);
     putMock.mockResolvedValue({ data: { key: 'holiday_state', value: 'Berlin' } });

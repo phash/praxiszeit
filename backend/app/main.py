@@ -285,6 +285,7 @@ async def lifespan(app: FastAPI):
         db.close()
 
     # 6. Sync public holidays for current and next year (onprem default tenant)
+    #    + R1-B1-01: every year with data that has none yet (not closed years)
     if is_onprem() and default_tenant_id is not None:
         print("📅 Syncing public holidays...")
         db = SessionLocal()
@@ -293,7 +294,10 @@ async def lifespan(app: FastAPI):
             state = holiday_service.get_holiday_state(db, tenant_id=default_tenant_id)
             result = holiday_service.sync_current_and_next_year(db, state=state, tenant_id=default_tenant_id)
             print(f"✅ Holidays synced for {result['state']}: {result['current_year']}({result['current_count']}), "
-                  f"{result['next_year']}({result['next_count']})")
+                  f"{result['next_year']}({result['next_count']})"
+                  + (f", filled years {result['filled_years']}" if result['filled_years'] else "")
+                  + (f", closed years without holidays (not filled) {result['skipped_closed_years']}"
+                     if result['skipped_closed_years'] else ""))
         finally:
             db.close()
 
