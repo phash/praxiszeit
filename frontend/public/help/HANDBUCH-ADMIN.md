@@ -51,6 +51,8 @@ Klicken Sie in der Navigation auf `Einstellungen`.
 
 > **Achtung:** **Später das Bundesland wechseln?** Dann berechnet PraxisZeit die gesetzlichen Feiertage aller Jahre neu – auch zurückliegender; Soll und Salden dieser Jahre ändern sich entsprechend. Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin.
 
+> **Gut zu wissen:** **Zeiten früherer Jahre nachgetragen?** PraxisZeit legt die gesetzlichen Feiertage für jedes Jahr an, in dem es Zeiteinträge, Abwesenheiten oder ein Eintrittsdatum gibt – beim Start und jede Nacht. Fehlen sie in einem bereits abgeschlossenen Jahr, ergänzt PraxisZeit sie nicht von selbst: Speichern Sie das Bundesland dann einmal erneut (auch unverändert) und führen Sie den Jahresabschluss danach noch einmal aus.
+
 > **Gut zu wissen:** **Aufbewahrungspflicht (§ 16 ArbZG):** Arbeitszeitaufzeichnungen sind mindestens 2 Jahre aufzubewahren. Sorgen Sie von Anfang an für Datensicherungen.
 
 <a id="dashboard-teamuebersicht"></a>

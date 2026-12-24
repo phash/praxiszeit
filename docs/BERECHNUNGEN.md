@@ -1261,6 +1261,21 @@ gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 > und nächstes Jahr), und warnt über das Feld `warning`, sobald sich die Feiertagsdaten eines
 > abgeschlossenen Jahres ändern. Bis zum Gesamtreview 1.20 legte er nur das laufende und das
 > nächste Jahr neu an — frühere Jahre standen danach ohne Feiertage da.
+>
+> **Feiertage für alle Jahre mit Datenbestand (R1-B1-01).** Der Dienststart und ein täglicher
+> Lauf um 03:05 (`holiday_service.sync_current_and_next_year`) legen die gesetzlichen Feiertage
+> für das laufende und das nächste Jahr an **und** für jedes Jahr ohne gesetzliche Feiertage
+> zwischen dem frühesten Datenbestand (Zeiteintrag, Abwesenheit, Eintrittsdatum) und dem
+> spätesten (`holiday_service.data_years`). Vorher entstanden nur das laufende und das nächste
+> Jahr: eine Neuinstallation im Januar mit nachgetragenem Dezember hatte im Vorjahr volles Soll
+> an jedem Feiertag (Dezember 2025 in Hessen 184 h statt 168 h). Ein Jahr mit gesetzlichen
+> Feiertagen bleibt, wie es ist; eigene Feiertage werden nie angefasst. **Abgeschlossene Jahre**
+> füllt dieser stille Lauf nicht — er schreibt nur eine Warnung ins Protokoll. Der
+> Bundesland-Wechsel (auch erneutes Speichern desselben Bundeslands) erzeugt dagegen die
+> Feiertage aller Jahre mit Datenbestand, auch abgeschlossener, und meldet diese über `warning`.
+> Bis zum nächsten Lauf gebuchte Abwesenheiten an einem dann nachgetragenen Feiertag zählen
+> nichts (Gewicht 0, §4.2; Urlaub §8.2); Einträge mit Arbeitszeit-Blöcken bleiben, wie sie
+> gekappt wurden (`stale_clamp_hint`).
 
 ---
 
