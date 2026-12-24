@@ -243,7 +243,6 @@ def test_valid_requests_still_pass(employee):
     ("app.schemas.time_entry:TimeEntryCreate", "date"),
     ("app.schemas.time_entry:TimeEntryUpdate", "date"),
     ("app.schemas.holiday:HolidayCreate", "date"),
-    ("app.schemas.reduced_day:ReducedDayCreate", "date"),
     ("app.schemas.user:UserUpdate", "first_work_day"),
     ("app.schemas.user:UserUpdate", "vacation_carryover_deadline"),
     ("app.schemas.user:UserCreate", "first_work_day"),

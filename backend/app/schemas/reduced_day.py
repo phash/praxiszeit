@@ -5,12 +5,11 @@ from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.validators import PlausibleDate
 from app.services import special_days_service
 
 
 class ReducedDayCreate(BaseModel):
-    date: PlausibleDate  # Audit 2026-12 (R1-E2-03)
+    date: date_type  # eigene, engere Grenze 2000–2100 im Validator unten
     label: str = Field(..., min_length=1, max_length=100)
     max_hours: Decimal
 
