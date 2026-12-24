@@ -1374,9 +1374,9 @@ starlette==1.11.2 \
     # via
     #   fastapi
     #   prometheus-fastapi-instrumentator
-stripe==15.6.2 \
-    --hash=sha256:7908986619d42cd18bd340a74514f5b26a82e39d3548eefb24941b0ea85154a3 \
-    --hash=sha256:d4bfb06e61f755e55dcc3a3c4dcd268a84f479faf895570e98733ec0552f6fba
+stripe==17.2.0 \
+    --hash=sha256:6ff18e0ddffdefae2f85171fee0c265c0d572efad3c6462bd3c8afda56efc1ff \
+    --hash=sha256:75c8dff060b32b50fda9d077d02cbc8392828fd462c51b671237521a82ff0919
     # via -r requirements.txt
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \

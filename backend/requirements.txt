@@ -72,7 +72,14 @@ httpx==0.*
 # 2026-07-31 (Abhaengigkeits-Audit): Untergrenze auf die gepruefte 15.4.0
 # gezogen. Vorher stand hier 15.*, was 15.4.0 zwar schon zuliess, den geprueften
 # Stand aber nicht festhielt. Obergrenze bleibt Hauptversion 15.
-stripe>=15.4,<16
+# 2026-12-24 (Audit R1-A): 15 -> 17. Bruchaenderungen 16/17 (Pfadparameter nur
+# positional, StripeObject.request() entfernt, Reversal umbenannt, API-Keys
+# nicht mehr in Pickles) treffen keinen unserer Aufrufe (Customer/
+# checkout.Session/billing_portal.Session.create nur mit Schluesselwort-
+# Parametern, Webhook.construct_event). Gepinnte API-Version jetzt
+# 2026-12-16.endive; gelesene Felder (subscription, items.data[].price.id,
+# status, metadata, Rechnungsfelder) unveraendert laut Changelog.
+stripe>=17.2,<18
 # CA-Bundle. Transitiv (httpx/requests), hier bewusst mit eigener Untergrenze
 # gefuehrt wie python-multipart und python-dotenv: ein veraltetes Wurzel-
 # zertifikatspaket faellt sonst niemandem auf, bis ein Update-/Stripe-Abruf
