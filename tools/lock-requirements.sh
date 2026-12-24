@@ -6,8 +6,10 @@
 # `pip install --require-hashes --only-binary :all:` — exakte Versionen, jede
 # Datei mit SHA256. Die Lock-Datei ist "universal": sie enthaelt die Wheels
 # fuer alle drei Plattformen (inkl. plattformabhaengiger Pakete wie colorama
-# unter Windows) fuer Python 3.13 (= gebuendelter Interpreter, PYTHON_VERSION in
-# tools/build-release.sh). requirements-build.lock enthaelt setuptools, mit dem
+# unter Windows). Aufgeloest wird fuer Python >= 3.12: das Docker-Backend-Image
+# (python:3.12.x, backend/Dockerfile) installiert seit Audit 2026-12 (R1-E1-01)
+# ebenfalls nur aus diesem Lock, die nativen Pakete nutzen 3.13 (PYTHON_VERSION
+# in tools/build-release.sh). requirements-build.lock enthaelt setuptools, mit dem
 # das einzige Paket ohne Wheel (odfpy) ohne Build-Isolation gebaut wird.
 #
 # Aufruf nach jeder Aenderung an backend/requirements.txt:
@@ -25,11 +27,11 @@ UV_VERSION="${LOCK_UV_VERSION:-0.9.*}"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "${REPO_DIR}/backend":/w -w /w "${PY_IMAGE}" sh -euc "
         pip install -q --user 'uv==${UV_VERSION}'
-        /tmp/.local/bin/uv pip compile --universal --python-version 3.13 \
+        /tmp/.local/bin/uv pip compile --universal --python-version 3.12 \
             --generate-hashes \
             --custom-compile-command 'bash tools/lock-requirements.sh' \
             requirements.txt -o requirements.lock
-        /tmp/.local/bin/uv pip compile --universal --python-version 3.13 \
+        /tmp/.local/bin/uv pip compile --universal --python-version 3.12 \
             --generate-hashes \
             --custom-compile-command 'bash tools/lock-requirements.sh' \
             requirements-build.txt -o requirements-build.lock

@@ -1396,7 +1396,9 @@ typing-extensions==4.16.0 \
     #   pydantic
     #   pydantic-core
     #   pydantic-settings
+    #   pytest-asyncio
     #   sqlalchemy
+    #   starlette
     #   stripe
     #   typing-inspection
 typing-inspection==0.4.5 \
