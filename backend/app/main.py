@@ -437,6 +437,12 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 from app.core.db_errors import register_db_error_handlers
 register_db_error_handlers(app)
 
+# Audit 2026-12 (R1-E2-01/02/03): NUL-Zeichen, NaN/Infinity und Datumswerte am
+# Kalenderrand -> 422 statt 500. Die Middleware sitzt innen (vor CSRF
+# registriert), die Rumpfgroesse begrenzt RequestSizeLimitMiddleware weiter aussen.
+from app.core.input_guard import register_input_guards
+register_input_guards(app)
+
 # Prometheus metrics – DSGVO F-014: group_paths=True prevents UUIDs in metric labels
 # In native mode (SERVE_FRONTEND=True), don't expose metrics endpoint (no nginx to block it)
 _instrumentator = Instrumentator(
