@@ -58,6 +58,19 @@ interface EmployeeReport {
 // bleiben dort Teil des Typs; ohne die Anzeige sähe der Admin nur die gekappte Zeit.
 type TimeEntry = EmployeeTimeEntry;
 
+// #191 / Audit 2026-12 (R1-B3-01): ohne Stundenzählung im Zeitraum gibt es kein
+// Soll, Ist und Saldo (BERECHNUNGEN §12.1) — „—" statt einer 0:00, die wie ein
+// ausgeglichenes Konto aussähe. ``track_hours`` des Berichts gilt für den Zeitraum.
+const NO_HOURS_TITLE = 'Ohne Stundenzählung – kein Soll, Ist oder Saldo';
+
+function withoutHours(emp: EmployeeReport): boolean {
+  return emp.track_hours === false;
+}
+
+function NoHours() {
+  return <span className="text-gray-400" title={NO_HOURS_TITLE} aria-label={NO_HOURS_TITLE}>—</span>;
+}
+
 interface Absence {
   id: string;
   date: string;
@@ -923,19 +936,23 @@ export default function AdminDashboard() {
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{formatHoursHM(emp.target_hours)}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{formatHoursHM(emp.actual_hours)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.target_hours)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.actual_hours)}</td>
                     <td className="px-6 py-4 text-sm">
-                      <span className={emp.balance >= 0 ? 'text-green-600' : 'text-red-600'}>
-                        {emp.balance >= 0 ? '+' : ''}
-                        {formatHoursHM(emp.balance)}
-                      </span>
+                      {withoutHours(emp) ? <NoHours /> : (
+                        <span className={emp.balance >= 0 ? 'text-green-600' : 'text-red-600'}>
+                          {emp.balance >= 0 ? '+' : ''}
+                          {formatHoursHM(emp.balance)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm">
-                      <span className={emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'}>
-                        {emp.overtime_cumulative >= 0 ? '+' : ''}
-                        {formatHoursHM(emp.overtime_cumulative)}
-                      </span>
+                      {withoutHours(emp) ? <NoHours /> : (
+                        <span className={emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'}>
+                          {emp.overtime_cumulative >= 0 ? '+' : ''}
+                          {formatHoursHM(emp.overtime_cumulative)}
+                        </span>
+                      )}
                     </td>
                     {/* #402: proj. Jahresende-Saldo, grau (auch bei Minus – Kundenwunsch); „—" wenn kein künftiger Ausgleich */}
                     {showYearEndCol && (
@@ -1001,12 +1018,14 @@ export default function AdminDashboard() {
                       )}
                     </div>
                     <div className="flex items-center space-x-2">
-                      <span className={`text-lg font-bold ${
-                        emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
-                      }`}>
-                        {emp.overtime_cumulative >= 0 ? '+' : ''}
-                        {formatHoursHM(emp.overtime_cumulative)}
-                      </span>
+                      {withoutHours(emp) ? <NoHours /> : (
+                        <span className={`text-lg font-bold ${
+                          emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
+                        }`}>
+                          {emp.overtime_cumulative >= 0 ? '+' : ''}
+                          {formatHoursHM(emp.overtime_cumulative)}
+                        </span>
+                      )}
                       <ChevronRight size={20} className="text-gray-400" />
                     </div>
                   </div>
@@ -1015,18 +1034,18 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-3 gap-3 text-sm mb-3">
                     <div>
                       <span className="text-gray-500 block">Soll</span>
-                      <p className="font-medium">{formatHoursHM(emp.target_hours)}</p>
+                      <p className="font-medium">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.target_hours)}</p>
                     </div>
                     <div>
                       <span className="text-gray-500 block">Ist</span>
-                      <p className="font-medium">{formatHoursHM(emp.actual_hours)}</p>
+                      <p className="font-medium">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.actual_hours)}</p>
                     </div>
                     <div>
                       <span className="text-gray-500 block">Saldo</span>
                       <p className={`font-medium ${
-                        emp.balance >= 0 ? 'text-green-600' : 'text-red-600'
+                        withoutHours(emp) ? '' : emp.balance >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}>
-                        {emp.balance >= 0 ? '+' : ''}{formatHoursHM(emp.balance)}
+                        {withoutHours(emp) ? <NoHours /> : <>{emp.balance >= 0 ? '+' : ''}{formatHoursHM(emp.balance)}</>}
                       </p>
                     </div>
                   </div>
@@ -1465,32 +1484,30 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Soll</p>
-                      <p className="text-xl font-bold">{formatHoursHM(summary.target_hours)}</p>
+                      <p className="text-xl font-bold">{withoutHours(summary) ? <NoHours /> : formatHoursHM(summary.target_hours)}</p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Ist</p>
-                      <p className="text-xl font-bold">{formatHoursHM(summary.actual_hours)}</p>
+                      <p className="text-xl font-bold">{withoutHours(summary) ? <NoHours /> : formatHoursHM(summary.actual_hours)}</p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Saldo</p>
                       <p
                         className={`text-xl font-bold ${
-                          summary.balance >= 0 ? 'text-green-600' : 'text-red-600'
+                          withoutHours(summary) ? '' : summary.balance >= 0 ? 'text-green-600' : 'text-red-600'
                         }`}
                       >
-                        {summary.balance >= 0 ? '+' : ''}
-                        {formatHoursHM(summary.balance)}
+                        {withoutHours(summary) ? <NoHours /> : <>{summary.balance >= 0 ? '+' : ''}{formatHoursHM(summary.balance)}</>}
                       </p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Überstunden kum.</p>
                       <p
                         className={`text-xl font-bold ${
-                          summary.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
+                          withoutHours(summary) ? '' : summary.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
                         }`}
                       >
-                        {summary.overtime_cumulative >= 0 ? '+' : ''}
-                        {formatHoursHM(summary.overtime_cumulative)}
+                        {withoutHours(summary) ? <NoHours /> : <>{summary.overtime_cumulative >= 0 ? '+' : ''}{formatHoursHM(summary.overtime_cumulative)}</>}
                       </p>
                     </div>
                   </div>

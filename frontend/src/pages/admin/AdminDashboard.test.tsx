@@ -524,3 +524,34 @@ describe('AdminDashboard Hinweis auf ausgeblendete Personen (calc-13)', () => {
     expect(screen.getAllByTestId('hidden-staff-hint')).toHaveLength(1);
   });
 });
+
+// #191 / Audit 2026-12 (R1-B3-01): ohne Stundenzählung zeigt die Übersicht kein
+// Soll, Ist, Saldo oder Konto (BERECHNUNGEN §12.1) — „—" statt 0:00.
+describe('AdminDashboard ohne Stundenzählung (R1-B3-01)', () => {
+  function row(id: string, last: string, trackHours: boolean) {
+    return {
+      user_id: id, first_name: 'Petra', last_name: last, weekly_hours: 40,
+      target_hours: trackHours ? 160 : 0, actual_hours: trackHours ? 150 : 0,
+      balance: trackHours ? -10 : 0, overtime_cumulative: trackHours ? -10 : 0,
+      vacation_used_hours: 0, vacation_used_days: 0, sick_hours: 0, sick_days: 0,
+      track_hours: trackHours,
+    };
+  }
+
+  it('zeigt „—" statt Stunden nur in der Zeile ohne Stundenzählung', async () => {
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith('/admin/reports/monthly')) {
+        return Promise.resolve({ data: [row('u1', 'Schulz', false), row('u2', 'Berg', true)] });
+      }
+      if (url.startsWith('/admin/reports/')) return Promise.resolve({ data: [] });
+      return Promise.resolve({ data: null });
+    });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    const [untracked] = await screen.findAllByRole('button', { name: 'Details für Schulz, Petra anzeigen' });
+    const [tracked] = screen.getAllByRole('button', { name: 'Details für Berg, Petra anzeigen' });
+    expect(within(untracked).getAllByLabelText(/Ohne Stundenzählung/).length).toBe(4);
+    expect(within(untracked).queryByText('0:00')).toBeNull();
+    expect(within(tracked).queryAllByLabelText(/Ohne Stundenzählung/)).toHaveLength(0);
+    expect(within(tracked).getByText('160:00')).toBeInTheDocument();
+  });
+});

@@ -411,14 +411,14 @@ def _tracked_day_predicate(
 def ist_counted_predicate(db: Session, user: User, wh_changes: List[WorkingHoursChange]):
     """F001/F901: ``d -> bool`` „zählt das Ist dieses Tages?" — DIE Regel für
     ``get_range_actual`` und die Tageszeilen (Journal-Saldo, Spalte „Differenz"
-    der Datei-Exporte). An Tagen ohne Stundenzählung einer Person, die an
-    IRGENDEINEM Tag Stunden zählt, zählt kein Ist (sonst Saldo +Ist gegen Soll 0).
-    Wer NIE Stunden zählt, behält den alten, ungefilterten Pfad (bitgleich; dort
-    blenden die Berichte die Stundenspalten aus)."""
-    values = _track_hours_values(db, user, wh_changes)
-    if True in values:
-        return _tracked_day_predicate(db, user, wh_changes, values)
-    return lambda _d: True
+    der Datei-Exporte). An Tagen ohne Stundenzählung zählt kein Ist (sonst Saldo
+    +Ist gegen Soll 0) — dieselbe Regel wie Konto, Verlauf und Jahressaldo.
+
+    Audit 2026-12 (R1-B3-01/R1-B1-05): das gilt auch für Personen, die NIE
+    Stunden zählen. Bis 1.28.2 behielten sie das ungefilterte Ist, in der
+    Annahme, die Berichte blendeten die Stundenspalten aus — das taten Admin-
+    Dashboard, Journal und Exporte nicht (Saldo Monat +x neben Konto 0)."""
+    return _tracked_day_predicate(db, user, wh_changes)
 
 
 def get_weekly_hours_for_date(
@@ -2462,7 +2462,11 @@ def _range_actual(
         wh_changes = user_wh_changes(db, user)
     # F001: Ist zaehlt nur an Tagen MIT Stundenzaehlung (Snapshot des Tages) —
     # dieselbe Regel wie Konto/Verlauf/YTD, sonst Saldo +Ist gegen Soll 0.
-    tracked_on = ist_counted_predicate(db, user, wh_changes)
+    # Wer nie Stunden zaehlt, hat kein Ist (R1-B3-01) — ohne Abfragen.
+    track_values = _track_hours_values(db, user, wh_changes)
+    if True not in track_values:
+        return Decimal('0.00')
+    tracked_on = _tracked_day_predicate(db, user, wh_changes, track_values)
 
     # F-033: sargable date range. The Python-level Decimal sum is kept because
     # the SQL @expression for net_hours relies on Postgres EXTRACT(EPOCH ...)

@@ -1147,7 +1147,9 @@ Arbeitszeit-Änderung und gelten **ab deren Datum**:
 - **Mitarbeitende, die die Stundenzählung wechseln:** An Tagen ohne Stundenzählung zählt
   weder Ist (Stempelzeit, Krank-/Fortbildungs-Gutschrift) in Monatsbericht, Exporten und
   Journal, noch hat die Tagesspalte „Differenz“ einen Wert (0, Netto und Stempel bleiben
-  sichtbar). Wer nie Stundenzählung hatte, bleibt unverändert. Das
+  sichtbar). Das gilt auch für Personen, die nie Stundenzählung hatten (§12.1;
+  bis 1.28.2 zeigten Monats- und Wochenbericht, Journal und Exporte für sie Ist und
+  „Saldo Monat +x“ neben einem Konto von 0). Das
   MiLoG-Arbeitszeitkonto gilt je Monat nur, wenn im Monat Stundenzählung galt
   (`milog_service.month_has_account`).
 - Die Wochenübersicht (Dashboard und Admin) berücksichtigt nur Wochen mit Stundenzählung;
@@ -1303,7 +1305,14 @@ Angestellte)" (`exempt_from_arbzg`), die an der Stundenzählung nichts ändert.
   von 0: mit Stundenzählung und 0 Wochenstunden (Elternzeit) zählen nur Tage mit Soll (§8.2).
 - **Keine Kappung**: hinterlegte Arbeitszeit-Blöcke wirken nicht (§4.1); der Dialog bietet den
   Modus „Nach Arbeitsblöcken" nicht an.
-- Response trägt `track_hours: false` (UI blendet Stundenspalten aus).
+- **Kein Ist und kein Saldo, auf keiner Fläche** (`calculation_service.ist_counted_predicate`):
+  Monats- und Wochenbericht, Admin-Dashboard, Journal (Tageszeilen und Summe), Datei-Exporte
+  (Spalte „Differenz“, Summenzeilen) und Konto rechnen Ist und Saldo mit 0. Die Zeiteinträge
+  selbst (Netto, Gestempelt) bleiben als Tageszeilen sichtbar (§16 ArbZG verlangt die
+  Aufzeichnung, nicht den Saldo). Bis 1.28.2 behielt eine Person, die **nie** Stunden zählte,
+  das Ist der Stempelzeit (Saldo Monat +55,78 h neben „Überstunden kumuliert 0“).
+- Response trägt `track_hours: false`; die Admin-Übersicht zeigt in dieser Zeile „—“ statt
+  Soll, Ist, Saldo und Überstunden (ebenso die Kacheln im Detailfenster).
 
 ### 12.2 Sondertage 24.12. / 31.12. (#146)
 
