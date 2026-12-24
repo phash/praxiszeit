@@ -489,9 +489,11 @@ export default function AbsenceCalendarPage() {
         {activeTab === 'calendar' && (
           <button
             onClick={() => setShowForm(!showForm)}
+            // R1-C-05: unter sm ist der Text ausgeblendet — Name deshalb am Knopf.
+            aria-label={showForm ? 'Abbrechen' : 'Abwesenheit eintragen'}
             className="shrink-0 bg-primary hover:bg-primary-dark text-white px-3 sm:px-4 py-2 rounded-lg flex items-center gap-2 transition"
           >
-            {showForm ? <X size={20} /> : <Plus size={20} />}
+            {showForm ? <X size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
             <span className="hidden sm:inline">{showForm ? 'Abbrechen' : 'Abwesenheit eintragen'}</span>
           </button>
         )}

@@ -1075,16 +1075,18 @@ export default function AdminDashboard() {
               onClick={handleYearClosing}
               className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition"
               title={`Jahresabschluss ${currentYear} erstellen`}
+              aria-label={`Jahresabschluss ${currentYear} erstellen`}
             >
-              <BookCheck size={20} />
+              <BookCheck size={20} aria-hidden="true" />
               <span className="hidden sm:inline">Jahresabschluss</span>
             </button>
             <button
               onClick={handleDeleteYearClosing}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition"
               title={`Jahresabschluss ${currentYear} löschen`}
+              aria-label={`Jahresabschluss ${currentYear} löschen`}
             >
-              <Trash2 size={20} />
+              <Trash2 size={20} aria-hidden="true" />
               <span className="hidden sm:inline">Abschluss löschen</span>
             </button>
             <Link
