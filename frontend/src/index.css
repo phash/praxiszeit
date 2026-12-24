@@ -3,19 +3,30 @@
 @theme {
   --font-sans: DM Sans, system-ui, -apple-system, sans-serif;
 
-  --color-primary: #4a90b8;
-  --color-primary-dark: #3a7196;
+  /* R1-C-02 (WCAG 1.4.3 AA): gleicher Farbton, Helligkeit so weit gesenkt, dass
+     Text in diesen Farben und weiße Schrift auf ihnen ≥ 4,5:1 erreicht — auf
+     Weiß, background, muted und primary-light. Vorher: primary #4a90b8 (3,5:1),
+     success #5cb88a (2,4:1), danger #e07070 (3,1:1), text-secondary #6b7f8e (4,2:1). */
+  --color-primary: #36719a;
+  --color-primary-dark: #2c5d7d;
   --color-primary-light: #e8f4f8;
 
   --color-background: #fafbfc;
   --color-surface: #ffffff;
   --color-muted: #f0f4f7;
   --color-border: rgba(26, 43, 61, 0.06);
-  --color-success: #5cb88a;
-  --color-danger: #e07070;
+  --color-success: #2f7d55;
+  --color-danger: #c53d3d;
 
   --color-text-primary: #1a2b3d;
-  --color-text-secondary: #6b7f8e;
+  --color-text-secondary: #5e717f;
+
+  /* R1-C-02: Tailwinds gray-400 (#99a1af, 2,6:1) dient hier fast nur als Textfarbe
+     (Hinweise, Leerzustände, Fußzeile). Zentral auf eine AA-taugliche Stufe
+     zwischen dem alten gray-400 und gray-500 gehoben (≥ 4,8:1 auch auf gray-100). */
+  --color-gray-400: #646c7b;
+  /* gray-500 minimal dunkler, damit die Stufen ihre Reihenfolge behalten (5,8:1). */
+  --color-gray-500: #5d6676;
 
   --shadow-soft: 0 2px 8px rgba(26, 43, 61, 0.06);
   --shadow-card: 0 4px 16px rgba(26, 43, 61, 0.08);

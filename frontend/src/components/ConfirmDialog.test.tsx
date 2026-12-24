@@ -89,7 +89,7 @@ describe('ConfirmDialog', () => {
 
   it.each([
     ['danger', 'bg-red-600'],
-    ['warning', 'bg-yellow-600'],
+    ['warning', 'bg-amber-700'],
     ['info', 'bg-blue-600'],
   ] as const)('applies the %s variant button colour (%s)', (variant, expectedClass) => {
     renderDialog({ variant, confirmLabel: 'OK' });

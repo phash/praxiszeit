@@ -30,8 +30,8 @@ export default function ConfirmDialog({
       button: 'bg-red-600 hover:bg-red-700 focus:ring-red-500',
     },
     warning: {
-      icon: 'bg-yellow-100 text-yellow-600',
-      button: 'bg-yellow-600 hover:bg-yellow-700 focus:ring-yellow-500',
+      icon: 'bg-yellow-100 text-yellow-700',
+      button: 'bg-amber-700 hover:bg-amber-800 focus:ring-amber-500',
     },
     info: {
       icon: 'bg-blue-100 text-blue-600',

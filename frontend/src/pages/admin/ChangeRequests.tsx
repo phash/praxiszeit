@@ -445,7 +445,7 @@ export default function AdminChangeRequests() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Änderungsanträge</h1>
           {filter === 'pending' && pendingCount > 0 && (
-            <p className="text-sm text-amber-600 mt-1">{pendingTotal ?? pendingCount} offene Anträge</p>
+            <p className="text-sm text-amber-700 mt-1">{pendingTotal ?? pendingCount} offene Anträge</p>
           )}
           {filter === '' && (
             <p className="text-sm text-gray-500 mt-1">
@@ -483,7 +483,7 @@ export default function AdminChangeRequests() {
           aria-label="Mitarbeitende filtern"
           value={selectedUser}
           onChange={(e) => setSelectedUser(e.target.value)}
-          className="max-w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+          className="min-w-0 max-w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
         >
           <option value="">Alle Mitarbeiter</option>
           {users.map((u) => (
@@ -560,7 +560,7 @@ export default function AdminChangeRequests() {
                 <button
                   onClick={startBulkApprove}
                   disabled={bulkProcessing}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-sm rounded-lg transition"
+                  className="flex items-center gap-2 px-4 py-2 bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white text-sm rounded-lg transition"
                 >
                   <Check size={16} />
                   {creditSelectedCount > 0
@@ -829,7 +829,7 @@ export default function AdminChangeRequests() {
                             <button
                               onClick={() => handleApprove(cr.id)}
                               disabled={busyId !== null}
-                              className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-sm rounded-lg transition"
+                              className="flex items-center space-x-2 px-4 py-2 bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white text-sm rounded-lg transition"
                             >
                               <Check size={16} />
                               <span>{busyId === cr.id ? 'Wird verarbeitet…' : 'Genehmigen und anerkennen'}</span>
@@ -847,7 +847,7 @@ export default function AdminChangeRequests() {
                             <button
                               onClick={() => handleApprove(cr.id)}
                               disabled={busyId !== null}
-                              className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm rounded-lg transition"
+                              className="flex items-center space-x-2 px-4 py-2 bg-green-700 hover:bg-green-800 text-white text-sm rounded-lg transition"
                             >
                               <Check size={16} />
                               <span>{busyId === cr.id ? 'Wird verarbeitet…' : 'Genehmigen'}</span>

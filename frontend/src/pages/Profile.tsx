@@ -348,7 +348,7 @@ export default function Profile() {
               {user?.profile_picture && !readOnly && (
                 <button
                   onClick={handleDeleteProfilePicture}
-                  className="flex items-center space-x-1 text-xs text-red-500 hover:text-red-700 mt-1"
+                  className="flex items-center space-x-1 text-xs text-red-600 hover:text-red-700 mt-1"
                 >
                   <Trash2 size={12} />
                   <span>Profilbild entfernen</span>
@@ -446,7 +446,7 @@ export default function Profile() {
               <label className="text-sm font-medium text-gray-500">Status</label>
               <p className="text-gray-900 mt-1">
                 {user?.is_active ? (
-                  <span className="text-green-600">Aktiv</span>
+                  <span className="text-green-700">Aktiv</span>
                 ) : (
                   <span className="text-red-600">Inaktiv</span>
                 )}
@@ -606,7 +606,7 @@ export default function Profile() {
                 <div className="flex items-center gap-2">
                   {totpEnabled ? (
                     <>
-                      <ShieldCheck size={18} className="text-green-600" />
+                      <ShieldCheck size={18} className="text-green-700" />
                       <span className="text-sm font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
                         Aktiviert
                       </span>
@@ -701,7 +701,7 @@ export default function Profile() {
                         className="shrink-0 p-2 bg-white border border-blue-200 rounded-lg hover:bg-blue-50 transition"
                         title="Kopieren"
                       >
-                        {secretCopied ? <CheckCircle size={16} className="text-green-600" /> : <Copy size={16} className="text-blue-600" />}
+                        {secretCopied ? <CheckCircle size={16} className="text-green-700" /> : <Copy size={16} className="text-blue-600" />}
                       </button>
                     </div>
                   </div>

@@ -22,7 +22,7 @@ export default defineConfig({
         name: 'PraxisZeit - Zeiterfassung',
         short_name: 'PraxisZeit',
         description: 'Zeiterfassung fuer Arztpraxen',
-        theme_color: '#4A90B8',
+        theme_color: '#36719A',
         background_color: '#ffffff',
         display: 'standalone',
         orientation: 'portrait',

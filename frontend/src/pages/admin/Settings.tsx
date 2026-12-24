@@ -901,7 +901,7 @@ const saveYearEndProjection = async () => {
                                 onClick={() => saveEdit(h.id)}
                                 disabled={mutating}
                                 title="Speichern"
-                                className="p-1.5 text-green-600 hover:bg-green-50 rounded disabled:opacity-50"
+                                className="p-1.5 text-green-700 hover:bg-green-50 rounded disabled:opacity-50"
                               >
                                 <Check size={16} />
                               </button>

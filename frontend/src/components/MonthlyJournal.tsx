@@ -181,11 +181,11 @@ const NON_WORK_DAY_ABSENCE_MSG =
 const TYPE_COLORS: Record<string, string> = {
   work: 'text-gray-900',
   vacation: 'text-blue-600',
-  sick: 'text-orange-600',
+  sick: 'text-orange-700',
   overtime: 'text-purple-600',
-  training: 'text-green-600',
+  training: 'text-green-700',
   other: 'text-gray-600',
-  paid_leave: 'text-teal-600',
+  paid_leave: 'text-teal-700',
   absent: 'text-gray-500',
   holiday: 'text-red-600',
   weekend: 'text-gray-400',
@@ -1057,7 +1057,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                     isGray || day.type === 'empty'
                       ? 'text-gray-400'
                       : day.balance > 0
-                      ? 'text-green-600 font-medium'
+                      ? 'text-green-700 font-medium'
                       : day.balance < 0
                       ? 'text-red-600 font-medium'
                       : 'text-gray-600';
@@ -1238,7 +1238,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               <button
                                 onClick={() => isAdminView ? void handleAdminSave(day) : startEmployeeSubmit(day)}
                                 disabled={saving}
-                                className="p-2.5 text-green-600 hover:text-green-800 disabled:opacity-50"
+                                className="p-2.5 text-green-700 hover:text-green-800 disabled:opacity-50"
                                 title="Speichern"
                               >
                                 <Check size={15} />
@@ -1386,7 +1386,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           <td colSpan={fixedMode ? 2 : 3}></td>
                           <td className="px-3 py-2 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1">
-                              <button onClick={() => void handleAdminAdd(day.date, day)} disabled={saving} className="p-2.5 text-green-600 hover:text-green-800 disabled:opacity-50" title="Hinzufügen"><Check size={15} /></button>
+                              <button onClick={() => void handleAdminAdd(day.date, day)} disabled={saving} className="p-2.5 text-green-700 hover:text-green-800 disabled:opacity-50" title="Hinzufügen"><Check size={15} /></button>
                               <button onClick={cancelEdit} disabled={saving} className="p-2.5 text-gray-400 hover:text-gray-600 disabled:opacity-50" title="Abbrechen"><X size={15} /></button>
                             </div>
                           </td>

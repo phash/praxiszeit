@@ -327,7 +327,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
           <button
             type="button"
             onClick={() => setCrEntry(autoClosed)}
-            className="mt-2 px-3 py-1.5 text-sm rounded-lg bg-amber-600 text-white hover:bg-amber-700"
+            className="mt-2 px-3 py-1.5 text-sm rounded-lg bg-amber-500 text-gray-900 hover:bg-amber-400"
           >
             Arbeitsende per Antrag nachtragen
           </button>
@@ -480,7 +480,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
   return (
     <div className={`rounded-2xl shadow-card border p-6 mb-8 transition-colors ${
       isClockedIn
-        ? 'bg-success/10 border-success/30'
+        ? 'bg-success/5 border-success/30'
         : 'bg-muted border-border'
     }`}>
       <div className="flex flex-col sm:flex-row items-center gap-4">

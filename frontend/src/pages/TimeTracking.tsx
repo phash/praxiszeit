@@ -894,7 +894,7 @@ export default function TimeTracking() {
                     setFormData((f) => ({ ...f, break_minutes: 30 }));
                     setBreakSuggestion(false);
                   }}
-                  className="px-3 py-1.5 text-sm rounded-lg bg-amber-600 text-white hover:bg-amber-700"
+                  className="px-3 py-1.5 text-sm rounded-lg bg-amber-500 text-gray-900 hover:bg-amber-400"
                 >
                   30 Min. Pause eintragen
                 </button>
@@ -924,7 +924,7 @@ export default function TimeTracking() {
                     setBreakWaiverChecked(e.target.checked);
                     setErrors((prev) => ({ ...prev, break_time: undefined, break_waiver_reason: undefined }));
                   }}
-                  className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-400"
+                  className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-700 focus:ring-amber-400"
                 />
                 <span className="text-sm text-amber-900 font-medium">
                   Pflicht-Pause war nicht möglich
@@ -1194,7 +1194,7 @@ export default function TimeTracking() {
                         {entry.end_time ? (
                           entry.end_time.substring(0, 5)
                         ) : (
-                          <span className={`font-medium ${new Date(entry.date + 'T00:00:00') < new Date(new Date().toDateString()) ? 'text-danger' : 'text-green-600'}`}>offen</span>
+                          <span className={`font-medium ${new Date(entry.date + 'T00:00:00') < new Date(new Date().toDateString()) ? 'text-danger' : 'text-green-700'}`}>offen</span>
                         )}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-500">{entry.break_minutes} min</td>
@@ -1232,7 +1232,7 @@ export default function TimeTracking() {
                             )}
                             <button
                               onClick={() => openChangeRequest(entry, 'update')}
-                              className="text-amber-600 hover:text-amber-800"
+                              className="text-amber-700 hover:text-amber-800"
                               aria-label={`Änderungsantrag für ${format(entryDate, 'dd.MM.yyyy')}`}
                               title="Änderungsantrag stellen"
                             >
@@ -1335,7 +1335,7 @@ export default function TimeTracking() {
                         <div className="flex gap-2">
                           <button
                             onClick={() => openChangeRequest(entry, 'update')}
-                            className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-sm text-amber-600 hover:bg-amber-50 transition"
+                            className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-sm text-amber-700 hover:bg-amber-50 transition"
                           >
                             <FileEdit size={14} /> Ändern
                           </button>

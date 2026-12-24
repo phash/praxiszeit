@@ -178,9 +178,11 @@ export default function AbsenceReasonsManager() {
                 disabled={busy}
                 onClick={() => activatePreset(p)}
                 title={api.BEHAVIOR_HINTS[p.base_behavior]}
-                className="text-xs px-2 py-1 rounded border disabled:opacity-50"
-                style={{ borderColor: p.color, color: p.color }}
+                className="inline-flex items-center gap-1 text-xs text-gray-800 px-2 py-1 rounded border disabled:opacity-50"
+                // R1-C-02: Vorlagenfarbe nur als Rahmen + Punkt — als Schriftfarbe lag sie unter 4,5:1.
+                style={{ borderColor: p.color }}
               >
+                <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
                 + {p.name}
               </button>
             ))}

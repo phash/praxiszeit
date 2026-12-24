@@ -74,8 +74,8 @@ function DraggableEmployee({ emp, assignedMinutes }: { emp: SlotEmployee; assign
   const weekly = emp.weekly_hours ?? 0;
   const color = loadColor(assignedMinutes, weekly);
   const loadClass =
-    color === 'green' ? 'text-green-600'
-    : color === 'yellow' ? 'text-amber-600'
+    color === 'green' ? 'text-green-700'
+    : color === 'yellow' ? 'text-amber-700'
     : color === 'red' ? 'text-red-600'
     : 'text-gray-400';
   return (
@@ -781,7 +781,7 @@ export default function AdminShiftPlanning() {
                       </p>
                     )}
                     {!planDetail.validation.is_valid && (
-                      <p className="mt-1 text-xs text-amber-600 flex items-center gap-1">
+                      <p className="mt-1 text-xs text-amber-700 flex items-center gap-1">
                         <AlertTriangle size={12} /> Unterbesetzte Slots — Plan ist aktivierbar, aber prüfen Sie die
                         Besetzung.
                       </p>

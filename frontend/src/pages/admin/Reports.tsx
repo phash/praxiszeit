@@ -483,7 +483,7 @@ export default function Reports() {
             </p>
             {includeHealthData && (
               <div className="mt-3 p-4 bg-amber-50 border border-amber-300 rounded-lg flex items-start space-x-3">
-                <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle size={18} className="text-amber-700 shrink-0 mt-0.5" />
                 <p className="text-sm text-amber-800">
                   <strong>Hinweis (Art. 9 DSGVO):</strong> Krankheitsdaten sind besondere Kategorien
                   personenbezogener Daten. Dieser Export wird im Audit-Log verzeichnet.
@@ -558,7 +558,7 @@ export default function Reports() {
             </p>
             {includeHealthData && (
               <div className="mt-3 p-4 bg-amber-50 border border-amber-300 rounded-lg flex items-start space-x-3">
-                <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle size={18} className="text-amber-700 shrink-0 mt-0.5" />
                 <p className="text-sm text-amber-800">
                   <strong>Hinweis (Art. 9 DSGVO):</strong> Krankheitsdaten sind besondere Kategorien
                   personenbezogener Daten. Dieser Export wird im Audit-Log verzeichnet.
@@ -697,7 +697,7 @@ export default function Reports() {
               step="0.5" min="1" max="24" className="px-3 py-2 border border-gray-300 rounded-lg w-24" />
           </div>
           <button onClick={checkRestViolations} disabled={restLoading || !isValidYear(restYear) || !isValidMinRest(minRestHours)}
-            className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
+            className="bg-orange-700 hover:bg-orange-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
             <AlertTriangle size={18} />
             <span>{restLoading ? 'Prüfe...' : 'Prüfen'}</span>
           </button>
@@ -776,7 +776,7 @@ export default function Reports() {
               className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
           </div>
           <button onClick={checkSundaySummary} disabled={sundayLoading || !isValidYear(sundayYear)}
-            className="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
+            className="bg-yellow-700 hover:bg-yellow-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
             <Sun size={18} />
             <span>{sundayLoading ? 'Prüfe...' : 'Prüfen'}</span>
           </button>
@@ -884,7 +884,7 @@ export default function Reports() {
               <span>Jahr: <strong>{nightSummary.year}</strong></span>
               <span>Schwellwert Nachtarbeitnehmer: <strong>≥{nightSummary.nachtarbeitnehmer_threshold} Tage</strong></span>
               {nightSummary.nachtarbeitnehmer_count > 0 && (
-                <span className="text-amber-600 font-medium">
+                <span className="text-amber-700 font-medium">
                   ⚠ {nightSummary.nachtarbeitnehmer_count} Nachtarbeitnehmer
                 </span>
               )}
@@ -987,7 +987,7 @@ export default function Reports() {
               className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
           </div>
           <button onClick={checkCompensatoryRest} disabled={compRestLoading || !isValidYear(compRestYear)}
-            className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
+            className="bg-orange-700 hover:bg-orange-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
             <AlertTriangle size={18} />
             <span>{compRestLoading ? 'Prüfe...' : 'Prüfen'}</span>
           </button>
@@ -1176,7 +1176,7 @@ export default function Reports() {
       {/* A1-08 (Audit 2026-11-07): Tage > 10 h, Wochen > 48 h, Pausenausnahmen §3/§4 ArbZG */}
       <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6 mb-6">
         <div className="flex items-center space-x-3 mb-2">
-          <AlertTriangle className="text-red-500" size={24} />
+          <AlertTriangle className="text-red-600" size={24} />
           <h2 className="text-xl font-semibold">Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG</h2>
         </div>
         <p className="text-sm text-gray-600 mb-4">

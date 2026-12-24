@@ -522,7 +522,7 @@ export default function AbsenceCalendarPage() {
           >
             <span>Meine Anträge</span>
             {myVacationRequests.filter((r) => r.status === 'pending').length > 0 && (
-              <span className="bg-amber-500 text-white text-xs rounded-full px-1.5 py-0.5 leading-none">
+              <span className="bg-amber-500 text-gray-900 text-xs rounded-full px-1.5 py-0.5 leading-none">
                 {myVacationRequests.filter((r) => r.status === 'pending').length}
               </span>
             )}

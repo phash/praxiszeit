@@ -650,14 +650,14 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-gray-600">Ø Saldo ({viewMode === 'week' ? 'Woche' : 'Monat'})</h3>
             <TrendingUp
-              className={avgBalance >= 0 ? 'text-green-600' : 'text-red-600'}
+              className={avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}
               size={24}
             />
           </div>
           {avgRows.length === 0 ? (
             <p className="text-3xl font-bold text-gray-400" title="Keine Mitarbeitenden in der Berechnung">—</p>
           ) : (
-            <p className={`text-3xl font-bold ${avgBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            <p className={`text-3xl font-bold ${avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}`}>
               {avgBalance >= 0 ? '+' : ''}
               {formatHoursHM(avgBalance)}
             </p>
@@ -926,13 +926,13 @@ export default function AdminDashboard() {
                     <td className="px-6 py-4 text-sm text-gray-900">{formatHoursHM(emp.target_hours)}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">{formatHoursHM(emp.actual_hours)}</td>
                     <td className="px-6 py-4 text-sm">
-                      <span className={emp.balance >= 0 ? 'text-green-600' : 'text-red-600'}>
+                      <span className={emp.balance >= 0 ? 'text-green-700' : 'text-red-600'}>
                         {emp.balance >= 0 ? '+' : ''}
                         {formatHoursHM(emp.balance)}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm">
-                      <span className={emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'}>
+                      <span className={emp.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'}>
                         {emp.overtime_cumulative >= 0 ? '+' : ''}
                         {formatHoursHM(emp.overtime_cumulative)}
                       </span>
@@ -1002,7 +1002,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex items-center space-x-2">
                       <span className={`text-lg font-bold ${
-                        emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
+                        emp.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'
                       }`}>
                         {emp.overtime_cumulative >= 0 ? '+' : ''}
                         {formatHoursHM(emp.overtime_cumulative)}
@@ -1024,7 +1024,7 @@ export default function AdminDashboard() {
                     <div>
                       <span className="text-gray-500 block">Saldo</span>
                       <p className={`font-medium ${
-                        emp.balance >= 0 ? 'text-green-600' : 'text-red-600'
+                        emp.balance >= 0 ? 'text-green-700' : 'text-red-600'
                       }`}>
                         {emp.balance >= 0 ? '+' : ''}{formatHoursHM(emp.balance)}
                       </p>
@@ -1074,7 +1074,7 @@ export default function AdminDashboard() {
             />
             <button
               onClick={handleYearClosing}
-              className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition"
+              className="bg-amber-500 hover:bg-amber-400 text-gray-900 px-4 py-2 rounded-lg flex items-center space-x-2 transition"
               title={`Jahresabschluss ${currentYear} erstellen`}
               aria-label={`Jahresabschluss ${currentYear} erstellen`}
             >
@@ -1452,7 +1452,7 @@ export default function AdminDashboard() {
                         </div>
                         <div>
                           <p className="text-gray-500 mb-1">Zeiterfassung</p>
-                          <p className={`font-medium ${trackHoursToday(selectedUserDetails) ? 'text-green-600' : 'text-gray-400'}`}>
+                          <p className={`font-medium ${trackHoursToday(selectedUserDetails) ? 'text-green-700' : 'text-gray-400'}`}>
                             {trackHoursToday(selectedUserDetails) ? 'Aktiv' : 'Deaktiviert'}
                           </p>
                         </div>
@@ -1478,7 +1478,7 @@ export default function AdminDashboard() {
                       <p className="text-xs text-gray-500 mb-1">Saldo</p>
                       <p
                         className={`text-xl font-bold ${
-                          summary.balance >= 0 ? 'text-green-600' : 'text-red-600'
+                          summary.balance >= 0 ? 'text-green-700' : 'text-red-600'
                         }`}
                       >
                         {summary.balance >= 0 ? '+' : ''}
@@ -1489,7 +1489,7 @@ export default function AdminDashboard() {
                       <p className="text-xs text-gray-500 mb-1">Überstunden kum.</p>
                       <p
                         className={`text-xl font-bold ${
-                          summary.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
+                          summary.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'
                         }`}
                       >
                         {summary.overtime_cumulative >= 0 ? '+' : ''}

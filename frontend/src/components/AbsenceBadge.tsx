@@ -54,9 +54,10 @@ export default function AbsenceBadge({ type, userColor, initials, title, size = 
         lineHeight: 1,
         letterSpacing: '-0.02em',
         color: textColor,
+        // R1-C-02: nur die Kontur, kein text-shadow mehr — die Schattenfarbe (Ring)
+        // senkte den gemessenen Kontrast unter 4,5:1. pickTextColor() sichert ihn
+        // gegen die Mittelfarbe; -webkit-text-stroke können alle aktuellen Browser.
         WebkitTextStroke: `0.6px ${contour}`,
-        // Fallback contour for engines without -webkit-text-stroke.
-        textShadow: `0 0 1px ${contour}`,
         userSelect: 'none',
         flexShrink: 0,
       }}
