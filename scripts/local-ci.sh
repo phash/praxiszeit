@@ -167,7 +167,9 @@ fi
 # Same mount, same reason: test_491_deploy_pull.py drives the real ../deploy.sh
 # against git/docker stubs (#491 DEP-4), test_482_macho_deps.py the macOS
 # load-command check in ../tools (#482), test_frontend_dockerignore.py the
-# build-context rules in ../frontend (Gesamtreview B8), test_docker_restore.py
+# build-context rules in ../frontend (Gesamtreview B8), test_docker_image_pins.py
+# the version+digest pins of ../frontend/Dockerfile and the compose monitoring
+# images (Audit 2026-12 R1-A-01..03), test_docker_restore.py
 # the real ../tools/docker/restore.sh + update-pg-major.sh (Gesamtreview 1.20),
 # test_native_restore.py the `restore` subcommand of ../praxiszeit-server.py
 # (Gesamtreview 1.20), test_audit_1107_repo_config.py the PostgreSQL log
@@ -191,7 +193,8 @@ if docker run --rm --user "$(id -u):$(id -g)" \
        praxiszeit-backend \
        python -m pytest tests/test_native_pg_lifecycle.py \
          tests/test_491_deploy_pull.py tests/test_482_macho_deps.py \
-         tests/test_frontend_dockerignore.py tests/test_docker_restore.py \
+         tests/test_frontend_dockerignore.py tests/test_docker_image_pins.py \
+         tests/test_docker_restore.py \
          tests/test_native_restore.py tests/test_native_pg_port.py \
          tests/test_native_security_hardening.py \
          tests/test_audit_1107_repo_config.py tests/test_report_repo_config.py \

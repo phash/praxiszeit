@@ -167,10 +167,12 @@ cp "$ALT/ssl/key.pem"  ssl/key.pem  2>/dev/null || true
 # Datenbank-Image auf den neuesten 18.x-Patchstand holen (Sicherheitsupdates —
 # `up` allein nimmt sonst das bereits vorhandene, ältere Image):
 docker compose pull db
-# Basis-Image des Frontends ebenfalls neu ziehen (Alpine-Sicherheitsupdates
-# erscheinen unter demselben Tag — `--build` allein nimmt das lokal vorhandene).
-# Die Backend-Basis ist per Digest festgelegt (backend/Dockerfile): ihre
-# Debian-Updates kommen nur mit einer PraxisZeit-Version, die den Digest anhebt.
+# Backend und Frontend neu bauen. Ihre Basis-Images (python, node, nginx) sind
+# per Digest festgelegt (backend/Dockerfile, frontend/Dockerfile), ebenso
+# Prometheus und Grafana (docker-compose.yml): deren Sicherheitsupdates kommen
+# mit der PraxisZeit-Version, `up` lädt ein neu festgelegtes Image selbst.
+# Das Backend installiert seine Python-Pakete nur aus requirements.lock
+# (geprüfte Versionen mit Prüfsummen) — das Image enthält exakt den Release-Stand.
 docker compose build --pull
 # HTTP:
 docker compose up -d
@@ -249,7 +251,7 @@ cd praxiszeit
 git pull
 docker compose down
 docker compose pull db                 # PostgreSQL-18-Patchstand
-docker compose build --pull            # Frontend-Basis-Image neu (Backend-Basis per Digest fest)
+docker compose build --pull            # Backend + Frontend neu (Basis-Images per Digest fest)
 docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d   # oder ohne -f … für HTTP
 ```
 

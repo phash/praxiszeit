@@ -266,7 +266,7 @@ cd ~/praxiszeit
 docker compose down
 git pull
 docker compose pull db                 # PostgreSQL-18-Patchstand (`up` zieht ihn nie neu)
-docker compose build --pull            # Frontend-Basis-Image neu (Backend-Basis per Digest fest)
+docker compose build --pull            # Backend + Frontend neu (Basis-Images per Digest fest)
 # Ohne SSL:
 docker compose up -d
 # Mit SSL:

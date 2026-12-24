@@ -99,3 +99,51 @@ def test_build_lock_pins_hashed_setuptools_for_the_sdist_only_package():
             assert req.specifier.contains(ver) and hashes
     odfpy = _lock_entries()["odfpy"]
     assert odfpy and all(len(h) == 1 for _v, _m, h in odfpy)  # nur das sdist
+
+
+# --- Docker-Image (Audit 2026-12, R1-E1-01) ---------------------------------
+# Das Docker-Bundle baut das Backend-Image beim Kunden. Es muss dieselben,
+# per SHA256 geprueften Versionen bekommen wie die nativen Pakete — nie eine
+# Neuaufloesung von requirements.txt am Bautag.
+
+_DOCKERFILE = _BACKEND / "Dockerfile"
+_LOCK_SCRIPT = _BACKEND.parent / "tools" / "lock-requirements.sh"
+
+
+def _dockerfile_text() -> str:
+    # Kommentarzeilen zaehlen nicht (sie erklaeren den alten Weg).
+    return "\n".join(
+        line for line in _DOCKERFILE.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    )
+
+
+def test_docker_image_installs_only_from_lock():
+    df = _dockerfile_text().replace("\\\n", " ")
+    assert "requirements.txt" not in df, "Dockerfile darf requirements.txt nicht aufloesen"
+    installs = [line for line in df.splitlines() if "pip install" in line or "pip wheel" in line]
+    assert installs, "kein pip-Aufruf im Dockerfile gefunden"
+    for line in installs:
+        for cmd in re.split(r"&&", line):
+            if "pip install" in cmd or "pip wheel" in cmd:
+                assert "--require-hashes" in cmd and "--only-binary :all:" in cmd, cmd.strip()
+    joined = " ".join(installs)
+    assert re.search(r"-r requirements-build\.lock", joined)
+    assert re.search(r"--no-build-isolation[^&]*-r requirements\.lock", joined)
+    assert "pip check" in df
+
+
+def test_lock_is_resolved_for_the_docker_python():
+    """Der universelle Lock gilt ab der --python-version; die muss die
+    Python-Minor des Docker-Basisimages abdecken (3.12), nicht nur die des
+    gebuendelten Interpreters (3.13)."""
+    m = re.search(r"^FROM python:(\d+)\.(\d+)\.\d+", _DOCKERFILE.read_text(encoding="utf-8"), re.M)
+    assert m, "Basisimage python:<x.y.z> nicht gefunden"
+    docker_minor = (int(m.group(1)), int(m.group(2)))
+    script = _LOCK_SCRIPT.read_text(encoding="utf-8")
+    versions = re.findall(r"--python-version (\d+)\.(\d+)", script)
+    assert versions, "tools/lock-requirements.sh ohne --python-version"
+    for major, minor in versions:
+        assert (int(major), int(minor)) <= docker_minor, (
+            f"Lock fuer {major}.{minor} erzeugt, Docker-Image nutzt "
+            f"{docker_minor[0]}.{docker_minor[1]}")
