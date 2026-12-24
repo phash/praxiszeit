@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createElement } from 'react';
+import { render, screen } from '@testing-library/react';
 import apiClient from '../api/client';
 
 vi.mock('../api/client', () => ({ default: { get: vi.fn() } }));
@@ -36,6 +38,43 @@ describe('systemStore.getShiftPlanningWeekdays (#371)', () => {
   it('supports a weekend-only configuration', () => {
     setInfo({ shift_planning_weekdays: [5, 6] });
     expect(useSystemStore.getState().getShiftPlanningWeekdays()).toEqual([5, 6]);
+  });
+});
+
+describe('systemStore-Selektoren liefern stabile Referenzen (zustand 5)', () => {
+  // zustand 5 vergleicht Selektor-Ergebnisse wie React (Object.is). Ein
+  // Selektor, der bei unverändertem Zustand jedes Mal ein neues Array liefert,
+  // löst eine Endlos-Render-Schleife aus ("getSnapshot should be cached").
+  it('getShiftPlanningWeekdays gibt bei gleichem info dieselbe Referenz zurück', () => {
+    setInfo({ shift_planning_weekdays: [4, 0, 2] });
+    const a = useSystemStore.getState().getShiftPlanningWeekdays();
+    const b = useSystemStore.getState().getShiftPlanningWeekdays();
+    expect(a).toEqual([0, 2, 4]);
+    expect(b).toBe(a);
+  });
+
+  it('liefert nach neuer Konfiguration den neuen Wert', () => {
+    setInfo({ shift_planning_weekdays: [4, 0, 2] });
+    const a = useSystemStore.getState().getShiftPlanningWeekdays();
+    setInfo({ shift_planning_weekdays: [5, 6] });
+    expect(useSystemStore.getState().getShiftPlanningWeekdays()).toEqual([5, 6]);
+    expect(useSystemStore.getState().getShiftPlanningWeekdays()).not.toBe(a);
+  });
+
+  it('eine Komponente mit dem Selektor rendert ohne Endlosschleife', () => {
+    setInfo({ shift_planning_weekdays: [1, 0] });
+    function Probe() {
+      const wd = useSystemStore((s) => s.getShiftPlanningWeekdays());
+      return createElement('span', null, wd.join(','));
+    }
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(createElement(Probe));
+      expect(screen.getByText('0,1')).toBeInTheDocument();
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
   });
 });
 
