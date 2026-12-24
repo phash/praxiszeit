@@ -16,7 +16,7 @@ bash tools/validate-release.sh                 # Linux-Tarball: Docker-Smoke geg
 # auf macos-15-intel + macos-15 (arm64) — manuell triggerbar via gh workflow run.
 ```
 
-**Build-Release-Frontend + Host-Node:** `build-release.sh` ruft intern `npm run build` (Schritt 3) — bricht mit Host-Node ≥26. Frontend vorher mit `docker run --rm -v $(pwd)/frontend:/app -w /app node:20-alpine sh -c "npm run build"` bauen und dann mit `--skip-frontend` releasen (`dist/` muss existieren).
+**Build-Release-Frontend + Host-Node:** `build-release.sh` ruft intern `npm run build` (Schritt 3) — bricht mit Host-Node ≥26. Frontend vorher mit `docker run --rm -v $(pwd)/frontend:/app -w /app node:22-alpine sh -c "npm run build"` bauen und dann mit `--skip-frontend` releasen (`dist/` muss existieren).
 
 **Abgebrochener Download → mit `--skip-download` weitermachen, nicht ohne** (1.18.2): `download()` greift auf `build/cache/` nur zu, wenn `SKIP_DOWNLOAD=true` gesetzt ist. Reißt ein Download ab (real passiert: `curl: (56) Connection died` beim Windows-Python von GitHub, nach 5 Versuchen Abbruch), lädt ein nackter Neustart alle rund 600 MB erneut. Stattdessen die eine fehlende Datei gezielt nachholen und dann aus dem Cache bauen:
 

@@ -27,7 +27,7 @@
 #   1. Backend pytest             (unit + integration, SQLite-backed)
 #   2. Backend RLS integration    (test_tenant_rls.py against real Postgres)
 #   3. Native PG lifecycle        (praxiszeit-server.py, needs the repo mounted)
-#   4. Frontend tsc --noEmit      (via node:20-alpine container, avoids
+#   4. Frontend tsc --noEmit      (via node:22-alpine container, avoids
 #                                  node_modules permission issues)
 #   4b. E2E tsc --noEmit          (specs, fixtures, helpers; runs even with
 #                                  --skip-e2e, needs no compose stack)
@@ -214,7 +214,7 @@ fi
 # 4. Frontend TypeScript
 # -----------------------------------------------------------------------
 step "Frontend TypeScript (tsc --noEmit)"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+if docker run --rm -v "$(pwd)/frontend":/app -w /app node:22-alpine \
        sh -c "npx tsc --noEmit" 2>&1 | tail -5; then
     ok "TypeScript clean"
 else
@@ -230,7 +230,7 @@ fi
 # -----------------------------------------------------------------------
 step "E2E TypeScript (tsc --noEmit)"
 if docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-       -v "$(pwd)":/repo -w /repo/e2e node:20-alpine \
+       -v "$(pwd)":/repo -w /repo/e2e node:22-alpine \
        sh -c "npm install --no-audit --no-fund --silent && npx tsc --noEmit" 2>&1 | tail -5; then
     ok "E2E TypeScript clean"
 else
@@ -243,7 +243,7 @@ fi
 step "Frontend unit tests (vitest)"
 # Repo-Wurzel einbinden (CLAUDE.md): Tests lesen auch backend/ und docs/
 # (z. B. UserForm.adminStepUp liest den Router-Text, Handbuch-Tests BERECHNUNGEN.md).
-if docker run --rm -e TZ=Europe/Berlin -v "$(pwd)":/repo -w /repo/frontend node:20-alpine \
+if docker run --rm -e TZ=Europe/Berlin -v "$(pwd)":/repo -w /repo/frontend node:22-alpine \
        sh -c "npm install --no-audit --no-fund --silent && npm test -- --run" 2>&1 | tail -20; then
     ok "Vitest passed"
 else
@@ -254,7 +254,7 @@ fi
 # 6. Frontend ESLint
 # -----------------------------------------------------------------------
 step "Frontend ESLint"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+if docker run --rm -v "$(pwd)/frontend":/app -w /app node:22-alpine \
        sh -c "npm run lint" 2>&1 | tail -5; then
     ok "ESLint: 0 errors"
 else
@@ -265,7 +265,7 @@ fi
 # 7. Frontend production build
 # -----------------------------------------------------------------------
 step "Frontend production build (vite)"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+if docker run --rm -v "$(pwd)/frontend":/app -w /app node:22-alpine \
        sh -c "npm run build" 2>&1 | tail -10 && bash scripts/check-sw-precache.sh frontend/dist; then
     ok "Frontend build successful"
 else

@@ -1,4 +1,4 @@
-// F-062: ESLint 9 flat config for the PraxisZeit frontend.
+// F-062: ESLint flat config (ESLint 10) for the PraxisZeit frontend.
 //
 // Philosophy: enforce the minimum set of rules that would have caught the
 // Sprint-6 useEffect-deps / NaN-formatter / stored-XSS bugs. No stylistic
@@ -47,6 +47,17 @@ export default tseslint.config(
       // react-hooks plugin — the one that would have caught sprint 6.1
       ...reactHooks.configs.recommended.rules,
       'react-hooks/exhaustive-deps': 'warn',
+      // eslint-plugin-react-hooks 7 schaltet in `recommended` alle
+      // React-Compiler-Diagnosen als Fehler ein (set-state-in-effect,
+      // immutability, purity, refs, …). PraxisZeit nutzt den Compiler nicht;
+      // die Funde (73 beim Umstieg) sind Umbau-Hinweise, keine Fehler im
+      // Sinne dieser Konfiguration → sichtbar als Warnung, abbauen nach und nach.
+      // rules-of-hooks bleibt Fehler.
+      ...Object.fromEntries(
+        Object.keys(reactHooks.configs.recommended.rules)
+          .filter((r) => r !== 'react-hooks/rules-of-hooks' && r !== 'react-hooks/exhaustive-deps')
+          .map((r) => [r, 'warn']),
+      ),
 
       // react-refresh: HMR boundary enforcement
       'react-refresh/only-export-components': [

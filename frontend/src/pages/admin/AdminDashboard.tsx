@@ -279,7 +279,7 @@ export default function AdminDashboard() {
   const handleYearClosing = async () => {
     const year = currentYear;
     let isOpenYear = false;
-    let manualCount = 0;
+    let manualCount: number;
     try {
       // calc-01: Vorab-Fakten (laufendes Jahr, manuelle Übernahmen) für den Dialog.
       const pre = await apiClient.get(`/admin/year-closing/${year}/preview`);
@@ -403,7 +403,7 @@ export default function AdminDashboard() {
     const seq = detailSeq.current;
     const reportRows = fetchReport();
     if (!employee) return;
-    let monthlyRows: EmployeeReport[] | null = null;
+    let monthlyRows: EmployeeReport[] | null;
     if (viewMode === 'week') {
       try {
         const hp = showHealthData ? '&include_health_data=true' : '';
