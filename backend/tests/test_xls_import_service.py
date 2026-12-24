@@ -4,7 +4,7 @@ import pytest
 from datetime import date, time, datetime
 
 import xlrd
-import xlwt  # xlwt für .xls-Erstellung in Tests (xlrd 1.2 liest, xlwt schreibt)
+import xlwt  # xlwt für .xls-Erstellung in Tests (xlrd liest, xlwt schreibt)
 
 from app.models import TimeEntry
 from app.services.xls_import_service import (
