@@ -68,7 +68,7 @@ def preview_import(
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Datei zu groß (max. 5 MB)")
 
-    # Magic-Byte-Guard (Review 2026-06-23): xlrd 1.2.0 verarbeitet nur echtes
+    # Magic-Byte-Guard (Review 2026-06-23): xlrd (seit 2.0 ausschliesslich) liest nur echtes
     # BIFF/.xls (OLE2-Header D0 CF 11 E0). Eine .xlsx/ZIP (PK\x03\x04) oder anderes
     # vorab klar ablehnen, statt xlrd auf Fremdformat laufen zu lassen.
     if not content.startswith(b"\xd0\xcf\x11\xe0"):

@@ -233,7 +233,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der 140 Endpoints einzeln). 
 | Randbedingung | Begründung |
 |---------------|------------|
 | Frontend: **React 18.3 + TypeScript + Tailwind 4 + Vite 6** | Responsive SPA, PWA-fähig |
-| Backend: **FastAPI 0.115 (Python 3.12) + SQLAlchemy 2.0 + Alembic** | Async, automatische OpenAPI-Doku, Pydantic-Validierung |
+| Backend: **FastAPI 0.168 (Python 3.12) + SQLAlchemy 2.1 + Alembic** | Async, automatische OpenAPI-Doku, Pydantic-Validierung |
 | Datenbank: **PostgreSQL 18** | Row-Level-Security (Mandantentrennung), Transaktions-Locks, bewährt |
 | Auth: **JWT (HS256) + HttpOnly-Refresh-Cookie + optional TOTP-2FA** | Stateless Access-Token, sichere Sitzungserneuerung |
 | Zwei Deployment-Modelle: **Docker Compose** und **Native Installer** | Praxen ohne Docker (Windows-Server) bedienbar |

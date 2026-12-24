@@ -16,21 +16,28 @@
 # pip-audit, echter Login wie in CLAUDE.md beschrieben) und mitcommitten.
 # backend/tests/test_requirements_lock.py prueft, dass jede Zeile aus
 # requirements.txt in der Lock-Datei erfuellt ist und alles Hashes hat.
+#
+# uv behaelt dabei die Versionen der vorhandenen Lock-Datei, soweit sie die
+# Vorgaben noch erfuellen. Transitive/innerhalb der Vorgabe neuere Versionen
+# holt erst ein ausdrueckliches Upgrade:
+#   LOCK_UV_ARGS=--upgrade bash tools/lock-requirements.sh
+#   LOCK_UV_ARGS='--upgrade-package fastapi' bash tools/lock-requirements.sh
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PY_IMAGE="${LOCK_PYTHON_IMAGE:-python:3.13-slim}"
 UV_VERSION="${LOCK_UV_VERSION:-0.9.*}"
+UV_ARGS="${LOCK_UV_ARGS:-}"
 
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "${REPO_DIR}/backend":/w -w /w "${PY_IMAGE}" sh -euc "
         pip install -q --user 'uv==${UV_VERSION}'
         /tmp/.local/bin/uv pip compile --universal --python-version 3.13 \
-            --generate-hashes \
+            --generate-hashes ${UV_ARGS} \
             --custom-compile-command 'bash tools/lock-requirements.sh' \
             requirements.txt -o requirements.lock
         /tmp/.local/bin/uv pip compile --universal --python-version 3.13 \
-            --generate-hashes \
+            --generate-hashes ${UV_ARGS} \
             --custom-compile-command 'bash tools/lock-requirements.sh' \
             requirements-build.txt -o requirements-build.lock
     "
