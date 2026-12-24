@@ -108,6 +108,22 @@ describe('<Profile /> Rückmeldungen und Sitzung', () => {
     else delete (navigator as any).clipboard;
   });
 
+  it('2FA-Einrichtung zeigt den QR-Code als SVG (qrcode.react, Wert aus otpauth_uri)', async () => {
+    h.api.post.mockResolvedValue({
+      data: { otpauth_uri: 'otpauth://totp/PraxisZeit:employee?secret=ABCDEFGHIJKLMNOP&issuer=PraxisZeit', secret: 'ABCDEFGHIJKLMNOP' },
+    });
+    const { container } = render(<Profile />);
+    fireEvent.click(screen.getByRole('button', { name: /2FA aktivieren/ }));
+    fireEvent.change(screen.getByPlaceholderText('Ihr aktuelles Passwort'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await screen.findByText(/Scannen Sie den QR-Code/);
+    const svg = container.querySelector('svg[width="180"][height="180"]');
+    expect(svg).not.toBeNull();
+    // Vordergrund-Pfad mit Modulen vorhanden (kein leeres SVG)
+    const paths = Array.from(svg!.querySelectorAll('path')).map((p) => p.getAttribute('d') ?? '');
+    expect(paths.some((d) => d.length > 100)).toBe(true);
+  });
+
   it('auth-13: Doppelklick auf „Weiter“ löst nur eine Einrichtung aus', async () => {
     let resolve!: (v: unknown) => void;
     h.api.post.mockReturnValue(new Promise((r) => { resolve = r; }));
