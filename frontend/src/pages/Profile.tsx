@@ -320,8 +320,9 @@ export default function Profile() {
 
       {/* User Info */}
       <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6 mb-6">
-        <div className="flex items-start justify-between mb-6">
-          <div className="flex items-center space-x-4">
+        {/* R1-C-01: „Bearbeiten“ bricht auf schmalen Handys unter den Namen um */}
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+          <div className="flex items-center space-x-4 min-w-0">
             <div className={`relative group ${readOnly ? '' : 'cursor-pointer'}`} onClick={() => { if (!readOnly) fileInputRef.current?.click(); }}>
               {user?.profile_picture ? (
                 <img src={user.profile_picture} className="w-20 h-20 rounded-full object-cover" alt="Profilbild" />
