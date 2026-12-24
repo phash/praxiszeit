@@ -168,6 +168,17 @@ def test_tagessoll_aus_bloecken(case_id, blocks, pause):
     check(case_id, daily_target=work_blocks_service.derive_targets(week)["hours_monday"])
 
 
+def test_tagessoll_im_wechsel(db, default_tenant):
+    """#613 (BERECHNUNGEN 3.3a): Woche 1 Mo–Fr je 5 h, Woche 2 je 9,75 h."""
+    from tests.rotation_fixtures import rotation_row
+    u = _user(db, weekly=40.0, days=5)
+    rotation_row(db, u, MON, [[5] * 5, [9.75] * 5], anchor=MON)
+    week2 = MON + timedelta(weeks=1, days=2)
+    check("tagessoll-wechsel",
+          woche1=calculation_service.get_daily_target_for_date(u, MON, _schedule(db, u, MON)),
+          woche2=calculation_service.get_daily_target_for_date(u, week2, _schedule(db, u, week2)))
+
+
 # ---------------------------------------------------------------------------
 # 3. Ist und Pausen (BERECHNUNGEN 4)
 # ---------------------------------------------------------------------------

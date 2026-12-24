@@ -29,6 +29,7 @@ def _schedule(*, week=None, weekly=Decimal("40"), daily=None, work_days=5, **con
         block_pauses=parsed.pauses if parsed else None,
         **{**dict(vacation_days=Decimal("30"), track_hours=True, milog_working_time_account=False,
                   agreed_monthly_hours=None, use_fixed_monthly_target=False), **contract},
+        rotation=None,
     )
 
 

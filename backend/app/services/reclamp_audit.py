@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import List, NamedTuple, Optional
 
 from app.services import calculation_service, timezone_service, work_blocks_service
-from app.services.export_service import format_day_plan, format_hours_de
+from app.services.export_service import format_day_plan, format_hours_de, format_rotation
 
 AUDIT_SOURCE = "wh_reclamp"  # 10 Zeichen, varchar(40)
 NOTE_MAX_LENGTH = 500
@@ -122,6 +122,12 @@ def contract_text(schedule, *, compact: bool, previous=None) -> str:
       ``export_service._work_days_suffix``; sonst sagte der Hinweis bei
       „40 h auf 5 Tage" → „40 h auf 4 Tage" nur „neu: 40,0 h/Woche".
     * Altfenster: Soll-Text + „ · <Fenster> (nur Kappung)"."""
+    rot = getattr(schedule, "rotation", None)
+    if rot is not None:
+        # #613: der ganze Wechsel (Stichtag, jede Zykluswoche mit Tagesplan bzw.
+        # Blöcken) — nie nur die Zykluswoche des Datums. Immer die lange Form:
+        # das Protokoll (``Text``) muss den Vertrag vollständig belegen.
+        return format_rotation(rot.rotation, schedule.weekly_hours)
     parsed = None
     if schedule.blocks is not None:
         parsed = work_blocks_service.ParsedWeek(schedule.blocks, schedule.block_pauses)

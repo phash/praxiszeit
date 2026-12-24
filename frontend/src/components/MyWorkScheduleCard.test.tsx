@@ -111,3 +111,35 @@ describe('<MyWorkScheduleCard />', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe('<MyWorkScheduleCard /> im Wechsel (#613)', () => {
+  it('zeigt alle Zykluswochen, markiert die laufende und nennt das Mittel', async () => {
+    const rotation = {
+      anchor: '2026-12-14',
+      current_week: 1,
+      weeks: [
+        { hours: [8, 8, 8, 8, 2], blocks: null, weekly_hours: 34 },
+        { hours: [8, 8, 8, 2, 0], blocks: null, weekly_hours: 26 },
+      ],
+    };
+    getMock.mockResolvedValue({
+      data: {
+        today: { date: '2026-12-23', blocks: null, day_targets: [8, 8, 8, 2, 0], weekly_hours: 30, rotation },
+        history: [{ effective_from: '2026-12-14', effective_until: null, blocks: null,
+          day_targets: [8, 8, 8, 2, 0], weekly_hours: 30, rotation }],
+      },
+    });
+    render(<MyWorkScheduleCard />);
+    expect(await screen.findByText('Im Wechsel über 2 Wochen – diese Woche: Woche 2 von 2')).toBeInTheDocument();
+    expect(screen.getByText('Wochenstunden: Ø 30,0 (diese Woche 26,0)')).toBeInTheDocument();
+    const weeks = within(screen.getByRole('list', { name: 'Wochen des Wechsels' })).getAllByRole('listitem');
+    expect(weeks[0]).toHaveTextContent('Woche 1: Mo 8,0 / Di 8,0 / Mi 8,0 / Do 8,0 / Fr 2,0 = 34,0 h');
+    expect(weeks[1]).toHaveTextContent('Woche 2 von 2 – diese Woche: Mo 8,0 / Di 8,0 / Mi 8,0 / Do 2,0 = 26,0 h');
+    expect(weeks[1]).toHaveAttribute('aria-current', 'true');
+    expect(weeks[0]).not.toHaveAttribute('aria-current');
+    const history = screen.getByRole('list', { name: 'Verlauf der Arbeitszeit' });
+    expect(within(history).getByText(
+      'ab 14.12.2026: im Wechsel über 2 Wochen (Woche 1 34,0 h, Woche 2 26,0 h) · Ø 30,0 Std/Woche',
+    )).toBeInTheDocument();
+  });
+});

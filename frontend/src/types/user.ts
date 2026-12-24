@@ -4,6 +4,7 @@
 // in JEDER Response enthalten sind (Login liefert z. B. kein profile_picture),
 // sind optional markiert.
 import type { WeekBlocks } from './workBlocks';
+import type { RotationDisplay } from './rotation';
 
 /**
  * Gesamtreview 1.20 (Fund 25): der HEUTE gültige Vertragsstand, aufgelöst wie
@@ -27,6 +28,9 @@ export interface ScheduleToday {
   milog_working_time_account?: boolean | null;
   agreed_monthly_hours?: number | null;
   use_fixed_monthly_target?: boolean | null;
+  /** #613: Wechsel alle N Wochen — dann sind `hours_*` die der Zykluswoche des
+   * Datums und `weekly_hours` das Mittel über den Zyklus. */
+  rotation?: RotationDisplay | null;
 }
 
 export interface User {

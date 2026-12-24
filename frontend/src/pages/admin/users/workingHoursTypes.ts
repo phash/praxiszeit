@@ -3,6 +3,7 @@
 // `WorkingHoursChangePreview`). Die neuen Vorschau-Felder sind optional — eine
 // ältere Antwort (oder ein Testdouble) muss sie nicht tragen.
 import type { WeekBlocks } from '../../../types/workBlocks';
+import type { Rotation } from '../../../types/rotation';
 
 /** #431: eine Verlaufszeile ist ein vollständiger Vertrags-Snapshot ab `effective_from`. */
 export interface WorkingHoursChange {
@@ -30,6 +31,9 @@ export interface WorkingHoursChange {
   milog_working_time_account?: boolean | null;
   agreed_monthly_hours?: number | null;
   use_fixed_monthly_target?: boolean | null;
+  /** #613: Wechsel alle N Wochen (gespeicherte Form) — `weekly_hours`/`hours_*`
+   * der Zeile sind dann das Mittel über den Zyklus, `blocks` ist `null`. */
+  rotation?: Rotation | null;
 }
 
 /** Obergrenze des Urlaubsanspruchs (Tage/Jahr) — Zwilling der Schema-Grenze

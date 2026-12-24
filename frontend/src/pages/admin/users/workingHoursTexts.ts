@@ -380,3 +380,16 @@ export function firstWorkDayHintText(firstWorkDay: string, until: string, contra
 export function firstWorkDayHintButton(firstWorkDay: string): string {
   return `Ab ${formatDate(firstWorkDay)} übernehmen`;
 }
+
+/** #613: Wortlaute des Wechsels im Dialog (Handbuch, Tests). */
+export const ROTATION_TOGGLE_LABEL = 'Im Wechsel alle N Wochen';
+export const ROTATION_COPY_LABEL = 'Woche 1 in alle Wochen kopieren';
+export const ROTATION_ANCHOR_INVALID = 'Bitte ein gültiges Datum für „Woche 1 beginnt am“ eintragen.';
+/** ArbZG-Review: dauerhafter Hinweis unter der Übersicht des Wechsels. */
+export const ROTATION_SICK_HINT = 'Nur für einen festen Rhythmus: Die Gutschrift bei Krankheit folgt diesen Wochen, nicht dem Schichtplan.';
+/** Altfenster bei einem Wechsel nach Tagen — wortgleich zu `ROTATION_LEGACY_WINDOW_DETAIL` (Server). */
+export const ROTATION_LEGACY_WINDOW_DETAIL = 'Das bisherige Arbeitszeitfenster (nur Kappung) gilt im Wechsel nicht weiter. Bitte „Fenster entfernen“ wählen oder je Woche Arbeitszeit-Blöcke eintragen.';
+
+export function rotationFreeBlockWeekHint(k: number): string {
+  return `Woche ${k} hat keine Arbeitszeit-Blöcke: dort gestempelte Zeit wird mit 0 h angerechnet, bis sie anerkannt wird.`;
+}

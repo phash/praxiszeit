@@ -1,7 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import type { DayBlocks, TimeBlock, WeekBlocks } from '../types/workBlocks';
 import {
-  WEEKDAY_LABELS, blocksOf, deriveTargets, minutesToHm, sumBlocks, validateWeekBlocks,
+  WEEKDAY_LABELS, blocksOf, deriveTargets, isFreeBlockWeek, minutesToHm, sumBlocks, validateWeekBlocks,
 } from '../utils/workBlocks';
 
 interface WorkBlocksEditorProps {
@@ -14,6 +14,8 @@ interface WorkBlocksEditorProps {
    * „geplant" und die Option „Nach Tagen (geplante Anwesenheit)").
    */
   plannedPresence?: boolean;
+  /** #613: im Wechsel darf eine Woche ganz ohne Blöcke frei sein. */
+  allowFreeWeek?: boolean;
 }
 
 const MAX_BLOCKS_PER_DAY = 3;
@@ -33,14 +35,14 @@ const MAX_BLOCKS_PER_DAY = 3;
  * bleibt als „von – bis ×" zusammen — nichts wird abgeschnitten.
  */
 export default function WorkBlocksEditor({
-  value, onChange, idPrefix = 'wb', plannedPresence = false,
+  value, onChange, idPrefix = 'wb', plannedPresence = false, allowFreeWeek = false,
 }: WorkBlocksEditorProps) {
   const dayTargetLabel = plannedPresence ? 'geplant' : 'Tagessoll';
   const weekTargetLabel = plannedPresence ? 'geplant' : 'Wochensoll';
   // Immer fünf Tage zurückgeben, auch wenn ein unvollständiger Wert hereinkommt.
   const updateDay = (index: number, day: DayBlocks) =>
     onChange(WEEKDAY_LABELS.map((_, k) => (k === index ? day : value[k] ?? { blocks: [], pause_minutes: 0 })));
-  const error = validateWeekBlocks(value);
+  const error = allowFreeWeek && isFreeBlockWeek(value) ? null : validateWeekBlocks(value);
   const totals = WEEKDAY_LABELS.reduce(
     (acc, _, i) => {
       const t = sumBlocks(value[i]);

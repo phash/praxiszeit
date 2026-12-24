@@ -42,6 +42,12 @@ function scheduleToday(user: User): ScheduleToday {
   };
 }
 
+/** #613: im Wechsel das Mittel mit Vermerk statt einer Einzelwoche. */
+function weeklyHoursLabel(schedule: ScheduleToday): string {
+  const hours = deHoursExact(schedule.weekly_hours);
+  return schedule.rotation ? `Ø ${hours} h (Wechsel ${schedule.rotation.weeks.length} Wochen)` : hours;
+}
+
 interface VacationInfo {
   budget_days: number;
   used_days: number;
@@ -271,6 +277,8 @@ export default function Users() {
   const displayUseDailySchedule = freshToday?.use_daily_schedule;
   // Spec 2026-10-08 (E62/12.2): dieselbe Bauart für die heute gültigen Blöcke.
   const displayBlocks = freshEditingUser ? (freshEditingUser.work_blocks_today ?? null) : undefined;
+  // #613 (Review M5): ebenso der heute gültige Wechsel.
+  const displayRotation = freshEditingUser ? (freshEditingUser.schedule_today?.rotation ?? null) : undefined;
   // F010: dieselbe Bauart für die fünf Vertragsfelder (Teil A).
   const displayContract = freshEditingUser ? contractToday(freshEditingUser) : undefined;
 
@@ -552,6 +560,7 @@ export default function Users() {
           displayWorkDays={displayWorkDays}
           displayUseDailySchedule={displayUseDailySchedule}
           displayBlocks={displayBlocks}
+          displayRotation={displayRotation}
           displayContract={displayContract}
         />
         </div>
@@ -680,7 +689,7 @@ export default function Users() {
                     <td className="px-6 py-4 text-sm text-gray-900">
                       {user.role === 'admin' ? 'Admin' : 'Mitarbeiter:in'}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{deHoursExact(scheduleToday(user).weekly_hours)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{weeklyHoursLabel(scheduleToday(user))}</td>
                     <td className="px-6 py-4 text-sm text-gray-900">{scheduleToday(user).work_days_per_week} Tage/Wo</td>
                     <td className="px-6 py-4 text-sm">
                       {vacationInfo[user.id] ? (
@@ -969,7 +978,7 @@ user.id !== currentUserId ? (
                   <div className="grid grid-cols-2 gap-2 text-sm mb-3">
                     <div>
                       <span className="text-gray-500 block">Wochenstunden</span>
-                      <p className="font-medium">{deHoursExact(scheduleToday(user).weekly_hours)}</p>
+                      <p className="font-medium">{weeklyHoursLabel(scheduleToday(user))}</p>
                     </div>
                     <div>
                       <span className="text-gray-500 block">Arbeitstage</span>
@@ -1154,6 +1163,8 @@ user.id !== currentUserId ? (
           // Spec 2026-10-08 (12.1): heute gültige Blöcke und Stundenzählung —
           // ohne Stundenzählung kein Block-Modus (P24).
           currentBlocks={hoursModalUser.work_blocks_today ?? null}
+          // #613: Wechsel alle N Wochen — der Dialog öffnet dann mit dem Wechsel.
+          currentRotation={hoursModalUser.schedule_today?.rotation ?? null}
           trackHours={contractToday(hoursModalUser).track_hours}
           // Teil A (Task 13): Anspruch, Stundenzählung und Minijob-Felder des
           // heute gültigen Snapshots — Rückfall wie die Stunden oben. Daraus

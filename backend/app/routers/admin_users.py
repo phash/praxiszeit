@@ -157,7 +157,7 @@ def _log_wh_change_retarget(
 
 
 def _comparable_snapshot(weekly_hours, use_daily_schedule, day_hours, work_days_per_week,
-                         blocks, block_pauses, contract: tuple):
+                         blocks, block_pauses, contract: tuple, rotation=None):
     """#431: der Vertrags-Snapshot als vergleichbares Tupel.
 
     Verglichen wird, was das SOLL treibt. Im gleichmaessigen Modus sind die
@@ -194,7 +194,31 @@ def _comparable_snapshot(weekly_hours, use_daily_schedule, day_hours, work_days_
         blocks,
         block_pauses if blocks is not None else None,
         contract,
+        # #613: Wechsel nach WIRKUNG (``work_blocks_service.rotation_key``) —
+        # ein um ganze Zyklen verschobener Stichtag ist keine Änderung.
+        rotation,
     )
+
+
+def _schedule_snapshot(schedule: "calculation_service.Schedule") -> tuple:
+    """Vergleichstupel eines aufgelösten Snapshots. #613: im Wechsel zählen das
+    Mittel der Zeile und der Wechsel selbst, nie die Zykluswoche des Datums."""
+    rot = schedule.rotation
+    if rot is not None:
+        return _comparable_snapshot(
+            schedule.weekly_hours, True, rot.mean_day_hours, schedule.work_days_per_week,
+            None, None, _contract_of(schedule), rotation=work_blocks_service.rotation_key(rot.rotation))
+    return _comparable_snapshot(
+        schedule.weekly_hours, schedule.use_daily_schedule, schedule.day_hours,
+        schedule.work_days_per_week, schedule.blocks, schedule.block_pauses, _contract_of(schedule))
+
+
+def _norm_snapshot(norm: "_NormalisedSchedule", blocks, pauses) -> tuple:
+    """Vergleichstupel der normalisierten Eingabe (Gegenstück zu ``_schedule_snapshot``)."""
+    return _comparable_snapshot(
+        norm.weekly_hours, norm.use_daily_schedule, norm.day_hours, norm.work_days_per_week,
+        blocks, pauses, _contract_of(norm),
+        rotation=work_blocks_service.rotation_key(work_blocks_service.parse_rotation(norm.rotation)))
 
 
 def _contract_of(holder) -> tuple:
@@ -244,6 +268,8 @@ class _NormalisedSchedule(NamedTuple):
     milog_working_time_account: bool
     agreed_monthly_hours: Optional[Decimal]  # None = aus weekly_hours abgeleitet
     use_fixed_monthly_target: bool
+    # #613: kanonischer Wechsel (``WorkingHoursChangeCreate.rotation_json``) oder None.
+    rotation: Optional[dict]
 
 
 def _normalise_schedule_input(
@@ -300,6 +326,7 @@ def _normalise_schedule_input(
         milog_working_time_account=bool(pick("milog_working_time_account")),
         agreed_monthly_hours=None if agreed is None else Decimal(str(agreed)),
         use_fixed_monthly_target=bool(pick("use_fixed_monthly_target")),
+        rotation=change_data.rotation_json(),
     )
 
 
@@ -421,6 +448,25 @@ def _contract_rule_error(
             and not _same_even_schedule(norm, current)):
         return 400, EVEN_SCHEDULE_DAYS_DETAIL
     return None
+
+
+ROTATION_LEGACY_WINDOW_DETAIL = (
+    "Das bisherige Arbeitszeitfenster (nur Kappung) gilt im Wechsel nicht weiter. Bitte „Fenster entfernen“ "
+    "wählen oder je Woche Arbeitszeit-Blöcke eintragen."
+)
+
+
+def _rotation_legacy_error(change_data: WorkingHoursChangeCreate,
+                           current: "calculation_service.Schedule") -> Optional[str]:
+    """#613: ein Wechsel nach Tagen übernimmt kein Altfenster aus Migration 073
+    (P2 trägt es sonst bei jeder Änderung weiter). Statt es still zu beenden,
+    muss die Verwaltung das Entfernen ausdrücklich wählen."""
+    if change_data.rotation is None or change_data.remove_legacy_window or change_data.reset_of_change_id:
+        return None
+    if change_data.rotation.weeks and change_data.rotation.weeks[0].blocks is not None:
+        return None  # Blockwochen ersetzen das Fenster wie im Blockmodus
+    carried, _ = _carried_blocks(current)
+    return ROTATION_LEGACY_WINDOW_DETAIL if carried is not None else None
 
 
 def _contract_value(value):
@@ -2107,6 +2153,8 @@ def _target_blocks(db: Session, user: User, change_data: WorkingHoursChangeCreat
     Blöcke enden mit einem Moduswechsel). Aufgelöst VOR dem Anlegen der neuen
     Zeile — P2 meint den vor der Änderung für ``effective_from`` gültigen
     Snapshot."""
+    if change_data.rotation is not None or (reset_schedule is not None and reset_schedule.rotation is not None):
+        return None, None  # #613: die Blöcke stehen je Zykluswoche im Wechsel
     if reset_schedule is not None:
         return reset_schedule.blocks, reset_schedule.block_pauses
     if change_data.blocks is not None:
@@ -2121,6 +2169,8 @@ def _reset_matches(change_data: WorkingHoursChangeCreate, norm, reset_schedule) 
     """P13/11.2: entspricht der Body noch dem Vorgänger-Snapshot der
     zurückgesetzten Zeile? Ein Altfenster ist im Body nicht darstellbar und wird
     deshalb nicht verglichen (der Server übernimmt es selbst)."""
+    if reset_schedule.rotation is not None or norm.rotation is not None:
+        return _norm_snapshot(norm, None, None) == _schedule_snapshot(reset_schedule)  # #613
     body = (work_blocks_service.parse_week_blocks(change_data.blocks_json())
             if change_data.blocks is not None else None)
     target = (None if reset_schedule.blocks is None
@@ -2177,7 +2227,25 @@ def _soll_coverage_start(db: Session, user: User, tenant_id) -> Optional[date]:
 
 def _frozen_row(user: User, tenant_id, effective_from: date, schedule) -> WorkingHoursChange:
     """Verlaufszeile, die den bisher aufgelösten Snapshot UNVERÄNDERT fortschreibt
-    — die Rechnung der gedeckten Tage bleibt byte-identisch."""
+    — die Rechnung der gedeckten Tage bleibt byte-identisch.
+
+    #613: ein Wechsel wird samt Mittelspalten eingefroren (nie die Zykluswoche
+    des aufgelösten Datums als feste Woche)."""
+    rot = schedule.rotation
+    if rot is not None:
+        return WorkingHoursChange(
+            user_id=user.id, tenant_id=tenant_id, effective_from=effective_from,
+            weekly_hours=schedule.weekly_hours, use_daily_schedule=True,
+            hours_monday=rot.mean_day_hours[0], hours_tuesday=rot.mean_day_hours[1],
+            hours_wednesday=rot.mean_day_hours[2], hours_thursday=rot.mean_day_hours[3],
+            hours_friday=rot.mean_day_hours[4], work_days_per_week=schedule.work_days_per_week,
+            blocks=None, rotation=work_blocks_service.rotation_to_json(rot.rotation),
+            vacation_days=schedule.vacation_days, track_hours=schedule.track_hours,
+            milog_working_time_account=schedule.milog_working_time_account,
+            agreed_monthly_hours=schedule.agreed_monthly_hours,
+            use_fixed_monthly_target=schedule.use_fixed_monthly_target,
+            note=BASELINE_ROW_NOTE,
+        )
     return WorkingHoursChange(
         user_id=user.id, tenant_id=tenant_id, effective_from=effective_from,
         weekly_hours=schedule.weekly_hours, use_daily_schedule=schedule.use_daily_schedule,
@@ -2285,6 +2353,7 @@ def _insert_change_rows(db: Session, user: User, current_user: User, change_data
          replace.hours_thursday, replace.hours_friday) = norm.day_hours
         replace.work_days_per_week = norm.work_days_per_week
         replace.blocks = work_blocks_service.week_blocks_to_json(new_blocks, new_pauses)
+        replace.rotation = copy.deepcopy(norm.rotation)  # #613
         replace.vacation_days = norm.vacation_days
         replace.track_hours = norm.track_hours
         replace.milog_working_time_account = norm.milog_working_time_account
@@ -2301,13 +2370,7 @@ def _insert_change_rows(db: Session, user: User, current_user: User, change_data
     if oldest_row is None:
         current = calculation_service.get_schedule_for_date(
             db, user, change_data.effective_from - timedelta(days=1))
-        if _comparable_snapshot(
-            current.weekly_hours, current.use_daily_schedule, current.day_hours,
-            current.work_days_per_week, current.blocks, current.block_pauses, _contract_of(current),
-        ) != _comparable_snapshot(
-            norm.weekly_hours, norm.use_daily_schedule, norm.day_hours,
-            norm.work_days_per_week, new_blocks, new_pauses, _contract_of(norm),
-        ):
+        if _schedule_snapshot(current) != _norm_snapshot(norm, new_blocks, new_pauses):
             candidates = [change_data.effective_from - timedelta(days=1)]
             if coverage:
                 candidates.append(coverage)
@@ -2326,6 +2389,7 @@ def _insert_change_rows(db: Session, user: User, current_user: User, change_data
         # Rückfall steckt in _normalise_schedule_input, gemeinsam mit der Vorschau.
         work_days_per_week=norm.work_days_per_week,
         blocks=work_blocks_service.week_blocks_to_json(new_blocks, new_pauses),
+        rotation=copy.deepcopy(norm.rotation),  # #613
         # Teil A: gesendet oder vom Snapshot zum Wirkungsdatum übernommen.
         vacation_days=norm.vacation_days, track_hours=norm.track_hours,
         milog_working_time_account=norm.milog_working_time_account,
@@ -2483,6 +2547,9 @@ def create_working_hours_change(
                                       change_data.effective_from, is_reset=reset is not None)
     if rule_error:
         raise HTTPException(status_code=rule_error[0], detail=rule_error[1])
+    legacy_error = _rotation_legacy_error(change_data, current)
+    if legacy_error:
+        raise HTTPException(status_code=422, detail=legacy_error)
     if reset_schedule is not None and not _reset_matches(change_data, norm, reset_schedule):
         raise HTTPException(status_code=409, detail=RESET_CONFLICT_DETAIL)
     new_blocks, new_pauses = _target_blocks(db, user, change_data, reset_schedule)
@@ -2501,7 +2568,8 @@ def create_working_hours_change(
     try:
         impact = wh_change_service.run_change(
             db, user, admin_id=current_user.id, effective_from=change_data.effective_from, apply=_apply,
-            recognize_entry_ids=recognize, lock_recognized=True)
+            recognize_entry_ids=recognize, lock_recognized=True,
+            new_has_rotation=change_data.rotation is not None or bool(reset_schedule and reset_schedule.rotation))
     except HTTPException:
         # Anerkennen abgelehnt (400 nicht betroffen/offen/automatisch geschlossen,
         # 409 Kollision): die GANZE Änderung rollt zurück, nicht nur der Eintrag.
@@ -2714,6 +2782,12 @@ def _week_day_targets(user: User, effective_from: date, schedule) -> List[float]
     der Wochentag geht in die Rechnung ein (der Snapshot ist explizit
     übergeben) — der Montag der Woche des Wirkungsdatums genügt als Träger."""
     week_monday = effective_from - timedelta(days=effective_from.weekday())
+    if schedule.rotation is not None:
+        # #613: die Zykluswoche der Woche des Wirkungsdatums (der Snapshot kann
+        # an einem anderen Tag aufgelöst sein, z. B. am Vortag beim Löschen).
+        week = schedule.rotation.rotation.weeks[
+            work_blocks_service.rotation_week_index(schedule.rotation.rotation, effective_from)]
+        schedule = schedule._replace(day_hours=week.day_hours, blocks=week.blocks, block_pauses=week.pauses)
     return [float(calculation_service.get_daily_target_for_date(user, week_monday + timedelta(days=i), schedule))
             for i in range(5)]
 
@@ -2805,6 +2879,8 @@ def preview_working_hours_change(
                                           is_reset=change_data.reset_of_change_id is not None)
         if rule_error:
             input_error = rule_error[1]
+        else:
+            input_error = _rotation_legacy_error(change_data, current_schedule)
     if change_data is not None and input_error is None and change_data.reset_of_change_id is not None:
         try:
             reset_schedule = _reset_target(db, user, current_user, change_data)[1]
@@ -2820,19 +2896,20 @@ def preview_working_hours_change(
     new_blocks, new_pauses = current_schedule.blocks, current_schedule.block_pauses
     if norm is not None and input_error is None:
         new_blocks, new_pauses = _target_blocks(db, user, change_data, reset_schedule)
-        new_schedule = calculation_service.Schedule(
-            weekly_hours=Decimal(str(norm.weekly_hours)),
-            use_daily_schedule=norm.use_daily_schedule,
-            day_hours=tuple(None if v is None else Decimal(str(v)) for v in norm.day_hours),
-            work_days_per_week=norm.work_days_per_week,
-            blocks=new_blocks,
-            block_pauses=new_pauses,
-            vacation_days=norm.vacation_days,
-            track_hours=norm.track_hours,
+        # #613: dieselbe Auflösung wie gespeicherte Zeilen (Zykluswoche im
+        # Wechsel) — über eine transiente, nie in die Sitzung gelegte Zeile.
+        new_schedule = calculation_service.schedule_from_row(user, WorkingHoursChange(
+            weekly_hours=norm.weekly_hours, use_daily_schedule=norm.use_daily_schedule,
+            hours_monday=norm.day_hours[0], hours_tuesday=norm.day_hours[1],
+            hours_wednesday=norm.day_hours[2], hours_thursday=norm.day_hours[3],
+            hours_friday=norm.day_hours[4], work_days_per_week=norm.work_days_per_week,
+            blocks=work_blocks_service.week_blocks_to_json(new_blocks, new_pauses),
+            rotation=norm.rotation,
+            vacation_days=norm.vacation_days, track_hours=norm.track_hours,
             milog_working_time_account=norm.milog_working_time_account,
             agreed_monthly_hours=norm.agreed_monthly_hours,
             use_fixed_monthly_target=norm.use_fixed_monthly_target,
-        )
+        ), effective_from)
     day_targets_current = _week_day_targets(user, effective_from, current_schedule)
     day_targets_new = _week_day_targets(user, effective_from, new_schedule)
 
@@ -2854,14 +2931,8 @@ def preview_working_hours_change(
     recognize = frozenset(change_data.recognize_entry_ids) if change_data is not None else frozenset()
     # Mit Auswahl kein Kurzschluss: ohne Neukappung ist jede gewählte ID „nicht
     # betroffen" — die Vorschau meldet das wie das Speichern (blocked_reason).
-    snapshot_unchanged = norm is not None and not blocked_reason and not recognize and _comparable_snapshot(
-        current_schedule.weekly_hours, current_schedule.use_daily_schedule,
-        current_schedule.day_hours, current_schedule.work_days_per_week,
-        current_schedule.blocks, current_schedule.block_pauses, _contract_of(current_schedule),
-    ) == _comparable_snapshot(
-        norm.weekly_hours, norm.use_daily_schedule, norm.day_hours, norm.work_days_per_week,
-        new_blocks, new_pauses, _contract_of(norm),
-    )
+    snapshot_unchanged = (norm is not None and not blocked_reason and not recognize
+                          and _schedule_snapshot(current_schedule) == _norm_snapshot(norm, new_blocks, new_pauses))
 
     # Saldo und Urlaub im IST-Zustand — ohne Lauf sofort, mit Lauf nach Schritt 2
     # (``after_close``), in beiden Fällen ohne die hypothetische Zeile.
@@ -2886,6 +2957,7 @@ def preview_working_hours_change(
                                                   new_blocks, new_pauses, replace=replace_row),
                 after_close=lambda: before.append(_preview_account(db, user, today, cutoff, vacation_year)),
                 recognize_entry_ids=ids, lock_recognized=False,  # Vorschau: keine Zeilensperre
+                new_has_rotation=norm.rotation is not None,
             )
             return impact, before[0], _preview_account(db, user, today, cutoff, vacation_year)
 
@@ -2922,6 +2994,14 @@ def preview_working_hours_change(
         # P9: nicht blockierende Plan-Hinweise aus dem gesendeten Tagesplan.
         notices = work_blocks_service.block_break_notices(
             change_data.blocks_json(), grace, exempt=bool(getattr(user, "exempt_from_arbzg", False)))
+    elif change_data is not None and change_data.rotation is not None and input_error is None:
+        # #613: dieselben Hinweise je Blockwoche des Wechsels, mit Wochennummer.
+        exempt = bool(getattr(user, "exempt_from_arbzg", False))
+        for n, week in enumerate(change_data.rotation_json()["weeks"], start=1):
+            texts = (work_blocks_service.block_break_notices(week["blocks"], grace, exempt=exempt)
+                     if week["blocks"] is not None
+                     else work_blocks_service.hours_week_notices(week["hours"], exempt=exempt))
+            notices += [f"Woche {n}, {text}" for text in texts]
 
     return WorkingHoursChangePreview(
         is_retroactive=effective_from < today,
@@ -2985,7 +3065,17 @@ def _earliest_row_lock_detail(db: Session, user: User, current_user: User,
     ).order_by(WorkingHoursChange.effective_from.asc()).limit(2).all()
     if len(rows) > 1 and rows[0].id == change.id:
         return EARLIEST_ROW_LOCK_DETAIL
+    if len(rows) == 1 and change.rotation is not None:
+        # #613: ohne Verlaufszeile gälte die User-Zeile — sie trägt nur das MITTEL
+        # des Wechsels als feste Woche, ein Vertrag, den es nie gab.
+        return ONLY_ROTATION_ROW_LOCK_DETAIL
     return None
+
+
+ONLY_ROTATION_ROW_LOCK_DETAIL = (
+    "Dies ist die einzige erfasste Arbeitszeit-Änderung und sie trägt einen Wechsel. Ohne sie gälte das Mittel "
+    "des Wechsels als feste Woche. Bitte stattdessen eine neue Änderung mit der gewünschten Arbeitszeit anlegen."
+)
 
 
 def _delete_change_row(db: Session, user: User, current_user: User, change: WorkingHoursChange) -> None:
@@ -3078,6 +3168,7 @@ def delete_preview_working_hours_change(
                 db, user, admin_id=current_user.id, effective_from=effective_from,
                 apply=lambda: _delete_change_row(db, user, current_user, change),
                 after_close=lambda: before.append(_preview_account(db, user, today, cutoff, vacation_year)),
+                new_has_rotation=predecessor.rotation is not None,
             )
             overtime_before, vacation_before = before[0]
             overtime_after, vacation_after = _preview_account(db, user, today, cutoff, vacation_year)
@@ -3162,9 +3253,11 @@ def delete_working_hours_change(
     if switch:
         raise HTTPException(status_code=switch[0], detail=switch[1])
 
+    predecessor = calculation_service.get_schedule_for_date(db, user, effective_from - timedelta(days=1))
     impact = wh_change_service.run_change(
         db, user, admin_id=current_user.id, effective_from=effective_from,
-        apply=lambda: _delete_change_row(db, user, current_user, change))
+        apply=lambda: _delete_change_row(db, user, current_user, change),
+        new_has_rotation=predecessor.rotation is not None)
     earliest = impact.earliest_lossless_date
     error = wh_change_service.protection_error(
         impact, reason, deleting=True, reset_offered=earliest is not None and earliest > effective_from)

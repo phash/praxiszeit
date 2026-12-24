@@ -111,6 +111,7 @@ def _user_dict(u: User, history: List["WorkingHoursChange"] = ()) -> dict:
                 # Spec 2026-10-08: Blöcke ab effective_from (NULL = keine Blöcke) —
                 # die autoritative Quelle der Kappung je Datum.
                 "blocks": h.blocks,
+                "rotation": h.rotation,  # #613: Wechsel alle N Wochen wie gespeichert
                 # Teil A: die fünf Vertragsfelder je Datum (Anspruch,
                 # Stundenzählung, Minijob) — sonst zeigte der Export nur den
                 # heutigen Stand der User-Zeile.

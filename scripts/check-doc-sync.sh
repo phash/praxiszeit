@@ -1545,6 +1545,31 @@ group_audit_key_change() {
   need CLAUDE.md '`audit_key_change` (#595)'
 }
 
+# #613: Arbeitszeit im Wechsel alle N Wochen — Beschriftungen und Wortlaute des
+# Dialogs, der Berichte und der Server-Meldungen, die Handbuch, Kurzanleitung und
+# Kontexthilfe zitieren.
+group_wechsel() {
+  local h=frontend/src/handbuch/content/praxisleitung.ts
+  need_code 'Im Wechsel alle N Wochen'
+  need_code 'Woche 1 in alle Wochen kopieren'
+  need_code 'Woche 1 beginnt am'
+  need_code 'Wechsel alle … Wochen'
+  need_code 'Im Wechsel – Blöcke nur im Dialog ändern.'
+  need_code 'h im Wechsel über {len(rot.weeks)} Wochen'
+  need_code 'gilt im Wechsel nicht weiter. Bitte „Fenster entfernen“'
+  need "$h" '[[Im Wechsel alle N Wochen]]'
+  need "$h" '[[Woche 1 in alle Wochen kopieren]]'
+  need "$h" '**Wechsel alle … Wochen**'
+  need "$h" '„Im Wechsel – Blöcke nur im Dialog ändern.“'
+  need docs/handbuch/HANDBUCH-ADMIN.md 'Im Wechsel alle N Wochen'
+  need docs/handbuch/CHEATSHEET-ADMIN.md 'Im Wechsel alle N Wochen'
+  need frontend/src/constants/helpContent.tsx 'Im Wechsel alle N Wochen'
+  need frontend/src/components/DocViewer.tsx 'Im Wechsel alle N Wochen'
+  need docs/BERECHNUNGEN.md 'Vertrag 5 × 8 h'
+  need docs/GLOSSAR.md 'Zykluswoche'
+  need CLAUDE.md 'Wechsel alle N Wochen (#613'
+}
+
 # --- weitere Gruppen werden oberhalb dieser Zeile eingefügt ---
 
 run_group() {

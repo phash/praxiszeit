@@ -48,10 +48,15 @@ Das Tagessoll gilt für genau einen Tag und kommt aus Ihrem Vertrag: Wochenstund
 | Individueller Tagesplan | Mo, Di, Mi je 8 h; Do, Fr 0 h | Mo bis Mi 8,00 h · Do und Fr 0,00 h |
 | Arbeitszeit-Blöcke | 08:00–12:00 und 15:00–18:00, Pause 30 min (7:00 h − 30 min) | 6,50 h |
 | Arbeitszeit-Block | 08:00–12:05, keine Pause (4:05 h) | 4,08 h |
+| Im Wechsel alle 2 Wochen | Woche 1 Mo–Fr je 5 h, Woche 2 Mo–Fr je 9,75 h | Woche 1 5,00 h · Woche 2 9,75 h |
 
 Am Wochenende ist das Tagessoll immer 0. „Gleichmäßig“ teilt die Wochenstunden durch die Arbeitstage und gilt an jedem Werktag von Montag bis Freitag. Deshalb geht es nicht bei weniger als 5 Arbeitstagen pro Woche; ausgenommen sind Verträge ohne Stundenzählung oder mit 0 Wochenstunden; auch ein festes Monats-Soll ist keine Ausnahme, weil Feiertage, Urlaub und Fehltage über das Tagessoll an jedem Werktag zählen. Bei weniger Arbeitstagen hinterlegt die Praxisleitung die Stunden nach Tagen oder nach Arbeitsblöcken, dann haben freie Wochentage kein Soll. Bei Arbeitszeit-Blöcken ergibt sich das Tagessoll aus der Summe der Blöcke minus der Pause innerhalb der Blöcke.
 
 > **Achtung:** **Ältere Verträge mit „Gleichmäßig“ und weniger als 5 Arbeitstagen** rechnen unverändert weiter: 24 Stunden an 3 Tagen ergeben 8 Stunden Soll an jedem Werktag, also 40 statt 24 Stunden in der Woche. Das Soll ist zu hoch, und eine Urlaubswoche kostet 5 statt 3 Tage. PraxisZeit kennzeichnet solche Verträge in der Benutzerverwaltung; die Praxisleitung stellt sie auf „Nach Tagen“ oder „Nach Arbeitsblöcken“ um.
+
+> **Gut zu wissen:** **Arbeitszeit im Wechsel:** Wechselt sich die Arbeitszeit in einem festen Rhythmus über 2 bis 12 Wochen ab, gilt an jedem Tag das Tagessoll der Woche, in die der Tag fällt. Gezählt wird ab dem Montag der Woche 1, nicht nach gerader oder ungerader Kalenderwoche. Krankheit wird mit dem Tagessoll dieser Woche gutgeschrieben; ein ganzer Urlaubstag an einem Tag mit Soll kostet in jeder Woche einen Urlaubstag, ein in dieser Woche freier Tag keinen. Als Wochenstunden steht das Mittel über alle Wochen.
+
+> **Achtung:** **Nur für einen festen Rhythmus:** Wird die Arbeitszeit Woche für Woche frei anders verteilt als im Vertrag, stimmt die Gutschrift bei Krankheit nicht. Beispiel: Vertrag 5 × 8 h, geplant sind Montag 10 h und Dienstag bis Freitag je 7,5 h; krank am Montag ergibt eine Gutschrift von 8 h statt der geplanten 10 h; obwohl der Rest der Woche nach Plan gearbeitet wird, steht die Woche bei −2 h. Der Schichtplan ändert das Tagessoll nicht.
 
 > **Gut zu wissen:** Jeder Tag rechnet mit dem Vertrag, der an diesem Tag galt. Gilt eine Änderung erst ab einem späteren Datum, bleiben frühere Tage unverändert. Tragen Sie sie rückwirkend ein, rechnet PraxisZeit gebuchte Abwesenheiten und Kappungen ab dem Wirkungsdatum neu; Tage davor bleiben unverändert.
 

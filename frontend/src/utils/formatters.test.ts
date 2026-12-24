@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatHoursHM, formatHoursHMText, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatDayNumber, formatDecimalDe, formatMonthYearDe, pluralDe, formatFixedDe } from './formatters';
+import { formatHoursHM, formatHoursHMText, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatDayNumber, formatDecimalDe, formatMonthYearDe, pluralDe, formatFixedDe, formatRotation, deHoursExact } from './formatters';
 
 describe('formatHoursHM', () => {
   it('formats whole hours', () => {
@@ -457,5 +457,73 @@ describe('formatDateDE / formatAbsenceHoursHM (antrag-10)', async () => {
     expect(formatAbsenceHoursHM(7.6)).toBe('7:36 h');
     expect(formatAbsenceHoursHM(null)).toBeNull();
     expect(formatAbsenceHoursHM(undefined)).toBeNull();
+  });
+});
+
+describe('formatRotation (#613, wortgleich zu export_service.format_rotation)', () => {
+  const w1 = { hours: [8, 8, 8, 8, 2], blocks: null };
+  it('Wechsel ab dem Montag der Woche 1 — ohne Klammerzusatz', () => {
+    const rot = { anchor: '2026-12-14', weeks: [w1, { hours: [8, 8, 8, 2, 0], blocks: null }] };
+    expect(formatRotation(rot, 30, '2026-12-14')).toBe(
+      'Ø 30,0 h im Wechsel über 2 Wochen ab 14.12.2026: Woche 1 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 8,0 / Fr 2,0 = 34,0 h, '
+      + 'Woche 2 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 2,0 = 26,0 h',
+    );
+  });
+  it('Gültig ab mitten im Zyklus — Klammerzusatz und freie Woche', () => {
+    const rot = { anchor: '2026-12-14', weeks: [w1, { hours: [0, 0, 0, 0, 0], blocks: null }] };
+    expect(formatRotation(rot, 17, '2026-12-23')).toBe(
+      'Ø 17,0 h im Wechsel über 2 Wochen ab 23.12.2026 (Woche 1 ab 14.12.2026): '
+      + 'Woche 1 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 8,0 / Fr 2,0 = 34,0 h, Woche 2 frei',
+    );
+  });
+  it('Blockwochen nennen die Blöcke; eine Blockwoche ohne Block ist frei', () => {
+    const empty = [0, 1, 2, 3, 4].map(() => ({ blocks: [], pause_minutes: 0 }));
+    const blocks = empty.map((d, i) => (i === 0
+      ? { blocks: [{ start: '08:00', end: '12:00' }, { start: '15:00', end: '18:05' }], pause_minutes: 30 }
+      : d));
+    const rot = {
+      anchor: '2026-12-14',
+      weeks: [{ hours: [6.583333, 0, 0, 0, 0], blocks }, { hours: [0, 0, 0, 0, 0], blocks: empty }],
+    };
+    expect(formatRotation(rot, 3.291667, '2026-12-14')).toBe(
+      'Ø 3,29 h im Wechsel über 2 Wochen ab 14.12.2026: '
+      + 'Woche 1 Mo 08:00–12:00 + 15:00–18:05 (Pause 30 Min) = 6,58 h, Woche 2 frei',
+    );
+  });
+  it('formatWeeklyHoursChanges ersetzt den Satz eines Segments im Wechsel', () => {
+    const rot = { anchor: '2026-12-14', weeks: [w1, { hours: [8, 8, 8, 2, 0], blocks: null }] };
+    expect(formatWeeklyHoursChanges([
+      { effective_from: '2026-12-14', weekly_hours: 30, use_daily_schedule: true, rotation: rot },
+    ])).toBe(formatRotation(rot, 30, '2026-12-14'));
+  });
+});
+
+describe('deHoursExact rundet die Dezimaldarstellung kaufmännisch (#613 Review H2, Zwilling _de_hours_exact)', () => {
+  it.each([
+    [30.125, '30,13'], [7.625, '7,63'], [7.375, '7,38'], [0.285, '0,29'], [4.083333, '4,08'],
+    [8, '8,0'], [8.25, '8,25'], [1e-7, '0,0'], [-7.125, '-7,13'], [-0, '0,0'], [38.25, '38,25'], [60, '60,0'], [0, '0,0'],
+  ])('%s → %s', (value, text) => {
+    expect(deHoursExact(value)).toBe(text);
+  });
+});
+
+describe('formatWeeklyHoursChanges mit Wechsel zu Beginn (#613)', () => {
+  const base = {
+    effective_from: '2026-12-01', weekly_hours: 30, use_daily_schedule: true,
+    day_hours: [8, 8, 8, 5, 1], work_days_per_week: 5,
+    rotation: { anchor: '2026-12-14', weeks: [
+      { hours: [8, 8, 8, 8, 2], blocks: null }, { hours: [8, 8, 8, 2, 0], blocks: null }] },
+  } as any;
+
+  it('nennt den Wechsel allein (Zwilling format_weekly_hours_history, Langform)', () => {
+    expect(formatWeeklyHoursChanges([], base)).toBe(
+      'Ø 30,0 h im Wechsel über 2 Wochen ab 01.12.2026 (Woche 1 ab 14.12.2026): '
+      + 'Woche 1 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 8,0 / Fr 2,0 = 34,0 h, '
+      + 'Woche 2 Mo 8,0 / Di 8,0 / Mi 8,0 / Do 2,0 = 26,0 h');
+  });
+
+  it('ohne Basis-Wechsel unverändert', () => {
+    expect(formatWeeklyHoursChanges([], null)).toBe('');
+    expect(formatWeeklyHoursChanges(undefined)).toBe('');
   });
 });

@@ -33,7 +33,7 @@ def schedule(*, blocks=None, block_pauses=None, **contract) -> cs.Schedule:
     return cs.Schedule(
         weekly_hours=Decimal("15"), use_daily_schedule=True,
         day_hours=(Decimal("7"), Decimal("4"), None, Decimal("4"), None), work_days_per_week=3,
-        blocks=blocks, block_pauses=block_pauses, **values,
+        blocks=blocks, block_pauses=block_pauses, **values, rotation=None,
     )
 
 

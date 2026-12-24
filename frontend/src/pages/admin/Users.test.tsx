@@ -59,6 +59,7 @@ function FakeUserForm(props: {
   displayUseDailySchedule?: boolean;
   // Spec 2026-10-08 (E62/12.2): heute gültige Blöcke, gleiche Bauart.
   displayBlocks?: WeekBlocks | null;
+  displayRotation?: unknown;
   // F010: die fünf Vertragsfelder von heute, gleiche Bauart.
   displayContract?: { vacation_days: number; track_hours: boolean };
   onOpenHoursHistory?: (u: User) => void;
@@ -79,6 +80,9 @@ function FakeUserForm(props: {
       <span data-testid="display-work-days">{props.displayWorkDays ?? ''}</span>
       <span data-testid="display-blocks">
         {props.displayBlocks === undefined ? 'undefined' : JSON.stringify(props.displayBlocks)}
+      </span>
+      <span data-testid="display-rotation">
+        {props.displayRotation === undefined ? 'undefined' : JSON.stringify(props.displayRotation)}
       </span>
       <span data-testid="display-contract">
         {props.displayContract ? `${props.displayContract.vacation_days}/${props.displayContract.track_hours}` : ''}
@@ -347,6 +351,35 @@ describe('Spec 2026-10-08 (PR1): heute gültige Blöcke werden mit nachgezogen',
   });
 });
 
+describe('#613 Review M5: der heute gültige Wechsel wird nachgezogen', () => {
+  it('reicht schedule_today.rotation als displayRotation durch und zieht es nach dem Speichern nach', async () => {
+    const rotation = { anchor: '2026-12-14', current_week: 0, weeks: [
+      { hours: [8, 8, 8, 8, 2], blocks: null, weekly_hours: 34 },
+      { hours: [8, 8, 8, 2, 0], blocks: null, weekly_hours: 26 },
+    ] };
+    let todayRotation: typeof rotation | null = rotation;
+    getMock.mockImplementation((url: string) => {
+      if (String(url).includes('/admin/users-overview')) return Promise.resolve({ data: [] });
+      if (String(url) === '/admin/users') {
+        return Promise.resolve({ data: [makeUser({ schedule_today: {
+          weekly_hours: 30, use_daily_schedule: true, work_days_per_week: 5, hours_monday: 8, hours_tuesday: 8,
+          hours_wednesday: 8, hours_thursday: 8, hours_friday: 2, rotation: todayRotation,
+        } })] });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    renderPage();
+    await screen.findAllByText('Doe, Jane');
+    fireEvent.click(screen.getAllByTitle('Bearbeiten')[0]);
+    await screen.findByTestId('fake-user-form');
+    expect(screen.getByTestId('display-rotation')).toHaveTextContent('"current_week":0');
+    fireEvent.click(screen.getByText('Arbeitszeit anpassen…'));
+    todayRotation = null;
+    fireEvent.click(screen.getByText('Stundenänderung speichern (simuliert)'));
+    await waitFor(() => expect(screen.getByTestId('display-rotation')).toHaveTextContent('null'));
+  });
+});
+
 describe('Spec 2026-10-08 (12.1): Dialog bekommt heute gültige Blöcke und Stundenzählung', () => {
   it('reicht work_blocks_today und track_hours an den Dialog weiter', async () => {
     const blocks = [{ blocks: [{ start: '08:00', end: '12:00' }], pause_minutes: 0 }];
@@ -443,6 +476,17 @@ describe('Gesamtreview 1.20 Fund 25: heute gültiger Vertragsstand statt User-Ze
     fireEvent.click(screen.getByText('Wochenstd.'));
     const names = screen.getAllByText(/^(Doe, Jane|Muster, Max)$/).map((el) => el.textContent);
     expect(names.slice(0, 2)).toEqual(['Doe, Jane', 'Muster, Max']);
+  });
+
+  it('#613: im Wechsel steht das Mittel mit Vermerk statt einer Einzelwoche', async () => {
+    const rotation = { anchor: '2026-12-14', current_week: 0, weeks: [
+      { hours: [8, 8, 8, 8, 2], blocks: null, weekly_hours: 34 },
+      { hours: [8, 8, 8, 2, 0], blocks: null, weekly_hours: 26 },
+    ] };
+    mockList({ schedule_today: { ...today, weekly_hours: 30, rotation } });
+    renderPage();
+    await screen.findAllByText('Doe, Jane');
+    expect(screen.getAllByText('Ø 30,0 h (Wechsel 2 Wochen)')).toHaveLength(2);
   });
 
   it('Kontrolle: ohne schedule_today (ältere Antwort) gilt weiter die User-Zeile', async () => {

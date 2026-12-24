@@ -10,7 +10,7 @@ from app.models import User, WorkingHoursChange
 from app.services import calculation_service
 
 
-def _snapshot(db: Session, user: User, d: date, wh_changes) -> dict:
+def _snapshot(db: Session, user: User, d: date, wh_changes, on_date: date = None) -> dict:
     schedule = calculation_service.get_schedule_for_date(db, user, d, wh_changes)
     monday = d - timedelta(days=d.weekday())
     return {
@@ -20,6 +20,8 @@ def _snapshot(db: Session, user: User, d: date, wh_changes) -> dict:
             for i in range(5)
         ],
         "weekly_hours": float(schedule.weekly_hours),
+        # #613: laufende Woche = die von heute (``on_date``), auch in Verlaufszeilen.
+        "rotation": calculation_service.rotation_display_json(schedule, on_date),
     }
 
 
@@ -39,7 +41,7 @@ def build_my_work_schedule(db: Session, user: User, on_date: date) -> dict:
         history.append({
             "effective_from": row.effective_from,
             "effective_until": following - timedelta(days=1) if following else None,
-            **_snapshot(db, user, row.effective_from, rows),
+            **_snapshot(db, user, row.effective_from, rows, on_date),
         })
     # #463: dieselbe Bedingung wie ``journal_service.fixed_mode`` und
     # ``get_range_target`` — das Flag allein genügt nicht, ohne

@@ -292,6 +292,28 @@ const shots: ShotDef[] = [
     alt: 'Block-Editor im Dialog „Arbeitszeit & Wochenstunden“ für Sarah Klein: Gültig ab, Modus „Nach Arbeitsblöcken“ und Montag und Dienstag mit den Blöcken 08:00–12:00 und 15:00–16:00 samt Pause',
   },
   {
+    id: 'pl-wechsel',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { click: SARAH_HOURS },
+      { waitFor: { label: 'Mo Block 1 von', within: 'dialog' } },
+      { click: { label: 'Nach Tagen', within: 'dialog' } },
+      { click: { label: 'Im Wechsel alle N Wochen', within: 'dialog' } },
+      { waitFor: { role: 'tab', name: 'Woche 2', exact: true, within: 'dialog' } },
+      { scrollTo: { css: "[role='dialog'] [role='tablist'][aria-label='Wochen im Wechsel']" } },
+    ],
+    crop: { around: ['schalter', 'uebersicht'], pad: 24 },
+    markers: [
+      { n: 1, id: 'schalter', locator: { label: 'Im Wechsel alle N Wochen', within: 'dialog' }, badge: 'left' },
+      { n: 2, id: 'stichtag', locator: { label: 'Woche 1 beginnt am', within: 'dialog' }, badge: 'top' },
+      { n: 3, id: 'reiter', locator: { css: "[role='dialog'] [role='tablist'][aria-label='Wochen im Wechsel']" }, badge: 'left' },
+      { n: 4, id: 'uebersicht', locator: { css: "[role='dialog'] [aria-label='Übersicht des Wechsels']" }, badge: 'left' },
+    ],
+    alt: 'Dialog „Arbeitszeit & Wochenstunden“ für Sarah Klein im Modus „Nach Tagen“ mit eingeschaltetem „Im Wechsel alle N Wochen“: „Wechsel alle … Wochen“, „Woche 1 beginnt am“, Reiter Woche 1 und Woche 2 mit den Tagesstunden und darunter Mittel, Stunden je Woche und die nächsten Wochen',
+  },
+  {
     id: 'pl-rueckwirkend',
     persona: 'admin',
     viewport: 'desktop',
@@ -1333,7 +1355,7 @@ export const praxisleitung: Handbook = {
             { n: 1, text: '**Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.' },
             { n: 2, text: '[[Alle]] oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.' },
             { n: 3, text: '**Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.' },
-            { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.' },
+            { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste. Bei Personen im Wechsel stehen „Ø … h/Woche“ und der Vermerk „Woche 1 von 2“; gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt.' },
           ],
         },
         {
@@ -1352,6 +1374,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Schalten Sie rechts oben den Schieber [[Bearbeiten]] ein. Vorher lässt sich nichts verschieben.' },
             { n: 2, text: 'Einen Block **ziehen** verschiebt ihn; am linken oder rechten Rand ziehen ändert Beginn bzw. Ende, im 15-Minuten-Raster. Geänderte Zeilen sind gelb hinterlegt; [[Verwerfen]] stellt den gespeicherten Stand wieder her.' },
+            { text: 'Personen im Wechsel lassen sich nicht ziehen („Im Wechsel – Blöcke nur im Dialog ändern.“); [[Ändern…]] öffnet den Dialog mit allen Wochen.' },
             { text: '[[Ändern…]] unter dem Namen öffnet den Dialog direkt – für Personen ohne Blöcke der einzige Weg. Nach dem Ziehen steht dort [[Änderung speichern…]]: Der Dialog öffnet mit den neuen Blöcken, „Gültig ab“ ist der Tag unter „Stand am“ – liegt er in der Vergangenheit, der heutige Tag.' },
           ],
         },
@@ -1502,7 +1525,7 @@ export const praxisleitung: Handbook = {
           intro: 'Klicken Sie in der Aktionsspalte auf **Bearbeiten**. Alles, was das Soll oder den Urlaub bestimmt, gilt ab einem Datum und wird deshalb nicht hier geändert.',
           shot: 'pl-bearbeiten',
           steps: [
-            { text: '**Wochenstunden** und Arbeitstage stehen nur als Anzeige da – immer die heute gültigen Werte.' },
+            { text: '**Wochenstunden** und Arbeitstage stehen nur als Anzeige da – immer die heute gültigen Werte. Arbeitet die Person im Wechsel, steht dort das Mittel über alle Wochen, in der Benutzerliste z. B. „Ø 30,0 h (Wechsel 2 Wochen)“.' },
             { n: 1, text: '[[Arbeitszeit anpassen…]] öffnet den Dialog „Arbeitszeit & Wochenstunden“; dort ändern Sie mit Wirkungsdatum.' },
             { n: 2, text: '**Urlaub und Abrechnung:** Urlaubsanspruch, Stundenzählung und Minijob-Einstellungen, ebenfalls nur Anzeige („Ändern über „Arbeitszeit anpassen…““).' },
             { text: '**Resturlaub verfällt am:** eine eigene Verfallsfrist für diese Person. Es ist ein festes Datum für alle Jahre – nach Ablauf anpassen oder leeren; leer gilt der 31.03. des Folgejahres. Liegt das Datum in der Vergangenheit, warnt das Formular (Speichern bleibt möglich). Das Datum steht im Urlaubskonto der Person und in der Jahresend-Warnung der Verwaltung.' },
@@ -1518,7 +1541,7 @@ export const praxisleitung: Handbook = {
           shot: 'pl-vertragsverlauf',
           steps: [
             { text: '**Gültig ab:** ab wann die neue Regelung gilt.' },
-            { n: 1, text: 'Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an. Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und [[Vorschlag übernehmen (N)]] steht daneben.' },
+            { n: 1, text: 'Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an (im Wechsel nicht, siehe [Arbeitszeit im Wechsel](#arbeitszeit-im-wechsel)). Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und [[Vorschlag übernehmen (N)]] steht daneben.' },
             { n: 2, text: 'Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf [[Speichern]]. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.' },
             { n: 3, text: '**Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.' },
           ],
@@ -1576,6 +1599,34 @@ export const praxisleitung: Handbook = {
             'die 2:30 h dazwischen werden nicht angerechnet. Die gestempelten Zeiten bleiben unverändert gespeichert (§ 16 ArbZG). ' +
             'Eine geplante Pause erfassen Sie als „Pause innerhalb der Blöcke“, nicht als kurze Lücke – eine Lücke bis zum doppelten Puffer verschwindet ganz. ' +
             'Mehr dazu: [So rechnet PraxisZeit: Arbeitszeit-Blöcke und Kappung](handbuch:so-rechnet#bloecke-kappung).',
+        },
+        {
+          kind: 'task',
+          id: 'arbeitszeit-im-wechsel',
+          title: 'Wie hinterlege ich eine Arbeitszeit im Wechsel (z. B. alle zwei Wochen)?',
+          intro:
+            'Arbeitet eine Person in einem festen Rhythmus – etwa Woche 1 vormittags, Woche 2 ganztags –, hinterlegen Sie beide Wochen in einer Änderung. ' +
+            'Öffnen Sie den Dialog „Arbeitszeit & Wochenstunden“ und wählen Sie [[Nach Tagen]] oder [[Nach Arbeitsblöcken]].',
+          shot: 'pl-wechsel',
+          steps: [
+            { n: 1, text: 'Schalten Sie [[Im Wechsel alle N Wochen]] ein. Die bisherige Woche wird in alle Wochen des Wechsels übernommen.' },
+            { n: 2, text: '**Wechsel alle … Wochen** (2 bis 12) und **Woche 1 beginnt am**: ein Tag der ersten Woche – PraxisZeit zählt ab dem Montag dieser Woche. Vorgabe ist der Montag der Woche von „Gültig ab“. Gezählt wird nach Tagen ab diesem Montag, nicht nach gerader oder ungerader Kalenderwoche.' },
+            { n: 3, text: 'Je Woche ein Reiter **Woche 1** … mit den gewohnten Tagesstunden bzw. Blöcken. [[Woche 1 in alle Wochen kopieren]] übernimmt die erste Woche in alle anderen.' },
+            { n: 4, text: 'Darunter stehen das Mittel (Ø h/Woche), die Stunden je Woche und die nächsten Wochen mit Datum. Prüfen Sie die Auswirkung und speichern Sie.' },
+            { text: 'Im Wechsel passt der Dialog den Urlaubsanspruch nicht von selbst an. Unter dem Wechsel steht der Vorschlag 30 × Ø Arbeitstage ÷ 5 (Grundlage immer 30 Tage bei 5 Arbeitstagen); [[Vorschlag übernehmen (N)]] trägt ihn ein.' },
+            { text: 'Beim Anlegen einer Person gibt es den Wechsel nicht: Person anlegen, dann [[Arbeitszeit anpassen…]].' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**So rechnet der Wechsel:** An jedem Tag gilt das Tagessoll der Woche, in die der Tag fällt – auch für die Gutschrift bei Krankheit, die Kappung und alle Berichte. Ein ganzer Urlaubstag an einem Tag mit Soll kostet in jeder Woche einen Urlaubstag; ein in dieser Woche freier Tag kostet keinen. ' +
+            'Eine Woche ganz ohne Stunden ist erlaubt (freie Woche). Im Modus „Nach Arbeitsblöcken“ wird dort gestempelte Zeit mit 0 h angerechnet, bis Sie den Eintrag anerkennen. ' +
+            'Berichte nennen den Wechsel, z. B. „Ø 30,0 h im Wechsel über 2 Wochen ab 14.12.2026: Woche 1 34,0 h, Woche 2 26,0 h“. Zurück zu einer festen Woche geht es mit einer neuen Änderung ohne Wechsel. ' +
+            'Ein übernommenes Arbeitszeit-Fenster (Altbestand) gilt im Wechsel nach Tagen nicht weiter: wählen Sie [[Fenster entfernen]] oder hinterlegen Sie je Woche Blöcke. ' +
+            'Wird die Arbeitszeit Woche für Woche frei verteilt, ist der Wechsel das falsche Werkzeug: die Gutschrift bei Krankheit folgt dem Vertrag, nicht dem Schichtplan. ' +
+            'Mehr dazu: [So rechnet PraxisZeit: Tagessoll](handbuch:so-rechnet#tagessoll).',
         },
         {
           kind: 'tip',

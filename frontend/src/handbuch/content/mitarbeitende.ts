@@ -1391,6 +1391,7 @@ export const mitarbeitende: Handbook = {
           text:
             'Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, ' +
             'heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. ' +
+            '**Arbeitszeit im Wechsel:** Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine kurze und eine lange Woche), zeigt die Karte alle Wochen des Wechsels und markiert die laufende; als Wochenstunden steht das Mittel („Ø“). Tagessoll und Stempelkarte nutzen immer die Werte der laufenden Woche. ' +
             '**Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. ' +
             'Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“',
         },

@@ -240,6 +240,8 @@ def get_monthly_report(
                 WeeklyHoursChangeInPeriod.from_segment(seg, previous=wh_segments[i])
                 for i, seg in enumerate(wh_segments[1:])
             ],
+            # #613: Wechsel, der schon zu Monatsbeginn gilt (sonst nur das Mittel).
+            weekly_hours_rotation=WeeklyHoursChangeInPeriod.base_rotation(wh_segments),
         ))
 
     # L-2: Report erfolgreich gebaut -> jetzt erst den (ggf. oben geflushten)
@@ -377,6 +379,7 @@ def get_weekly_report(
                 WeeklyHoursChangeInPeriod.from_segment(seg, previous=wk_segments[i])
                 for i, seg in enumerate(wk_segments[1:])
             ],
+            weekly_hours_rotation=WeeklyHoursChangeInPeriod.base_rotation(wk_segments),  # #613
         ))
 
     if include_health_data:
@@ -1164,6 +1167,12 @@ def get_compensatory_rest(
             schedule = calculation_service.get_schedule_for_date(db, user, d, wh_changes=wh_changes)
             if calculation_service.get_daily_target_for_date(user, d, schedule) > 0:
                 return True
+            if schedule.rotation is not None and schedule.track_hours:
+                # #613: im Wechsel zählt nur dieselbe Zykluswoche — sonst machte die
+                # Arbeit an einem Montag der Woche 1 den freien Montag der Woche 2
+                # zum „sonst gearbeiteten“ Tag und verdeckte einen § 11-Verstoß.
+                # Ohne Soll an dieser Stelle des Zyklus ist der Tag laut Vertrag frei.
+                return False
             weeks = sum(1 for k in range(1, _PATTERN_WEEKS + 1) if d - timedelta(weeks=k) in worked_dates)
             return weeks >= _PATTERN_MIN_WEEKS
 

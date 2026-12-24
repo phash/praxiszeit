@@ -1,9 +1,10 @@
 import logging
+import math
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 from typing import Any, List, Literal, Optional
 from datetime import date, datetime, time
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 
 from app.schemas.validators import (
@@ -21,6 +22,20 @@ _HOURS_INPUT_FIELDS = frozenset({"weekly_hours", *work_blocks_service.HOURS_FIEL
 
 # Spec 9.5 / 19.1 Nr. 7: Schlüssel eingefroren; Beschriftungen leben in
 # reclamp_audit.REASON_TYPES.
+# #613: Wechsel alle N Wochen.
+ROTATION_WITH_HOURS_DETAIL = (
+    "Im Wechsel kommen Wochenstunden, Tagesstunden und Arbeitszeit-Blöcke aus den Wochen des Wechsels."
+)
+ROTATION_LENGTH_DETAIL = "Ein Wechsel umfasst 2 bis 12 Wochen."
+ROTATION_MODE_DETAIL = (
+    "Alle Wochen des Wechsels brauchen die gleiche Art: Stunden je Tag oder Arbeitszeit-Blöcke."
+)
+ROTATION_EMPTY_DETAIL = "Im Wechsel braucht mindestens eine Woche Stunden."
+ROTATION_DAYS_DETAIL = "Woche {n}: genau fünf Tageswerte (Mo–Fr) erwartet."
+ROTATION_DAY_RANGE_DETAIL = "Woche {n}: Tagesstunden müssen zwischen 0 und 24 liegen."
+ROTATION_WEEK_MAX_DETAIL = "Woche {n}: Die Summe der Tagesstunden darf 60 nicht überschreiten."
+_ROTATION_EXCLUSIVE_FIELDS = frozenset({"weekly_hours", "blocks", *work_blocks_service.HOURS_FIELDS})
+
 RetroReasonType = Literal["erfassungsfehler", "einvernehmlich", "sonstiges"]
 
 # Plausibilitätsgrenze des Wirkungsdatums (Review Task 10) — dieselben Jahre wie
@@ -70,6 +85,26 @@ class DayBlocksIn(BaseModel):
     Frontend-Zwilling)."""
     blocks: List[TimeBlockIn] = Field(default_factory=list)
     pause_minutes: Optional[Any] = None
+
+
+class RotationWeekIn(BaseModel):
+    """#613: eine Zykluswoche — ``hours`` (Mo–Fr) im Tagesmodus ODER ``blocks``
+    (kanonische Woche) im Blockmodus; die Stunden leitet dann ``derive_targets`` ab."""
+    hours: Optional[List[float]] = None
+    blocks: Optional[List[DayBlocksIn]] = None
+
+
+def _is_free_block_week(blocks) -> bool:
+    """Fünf Tage ohne Block und ohne Pause (0 oder leer) — eine freie Woche im Wechsel."""
+    return (isinstance(blocks, list) and len(blocks) == 5
+            and all(not d.blocks and d.pause_minutes in (None, 0) for d in blocks))
+
+
+class RotationIn(BaseModel):
+    """#613: Wechsel alle N Wochen. ``anchor`` = ein Tag der Woche 1 (der Server
+    normiert auf deren Montag)."""
+    anchor: date
+    weeks: List[RotationWeekIn]
 
 
 class RetroReasonFields(BaseModel):
@@ -126,6 +161,21 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
     # Neukappung anerkannt (Vorschau und Speichern, ein Rechenpfad). Leer = wie
     # bisher. Fremde/unbekannte IDs → 404 vor jeder Sperre (Router).
     recognize_entry_ids: List[UUID] = Field(default_factory=list)
+    rotation: Optional[RotationIn] = None  # #613
+
+    def rotation_json(self) -> Optional[dict]:
+        """#613: kanonische Speicherform (Montag, ``hours`` je Woche immer
+        gefüllt) oder ``None`` — erst nach ``derive_from_rotation`` gültig."""
+        if self.rotation is None:
+            return None
+        return {
+            "anchor": self.rotation.anchor.isoformat(),
+            "weeks": [
+                {"hours": [float(h) for h in w.hours],
+                 "blocks": None if w.blocks is None else [d.model_dump() for d in w.blocks]}
+                for w in self.rotation.weeks
+            ],
+        }
 
     def blocks_json(self) -> Optional[list]:
         """Kanonische JSON-Woche (Spec 3.1) oder ``None``."""
@@ -174,13 +224,71 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
     # Definitionsreihenfolge aus — ``derive_from_blocks`` muss das Soll setzen,
     # BEVOR ``check_mode`` den Tagesplan prüft und ``weekly_hours`` summiert.
     @model_validator(mode='after')
+    def derive_from_rotation(self):
+        """#613: Wechsel prüfen, je Woche die Stunden festlegen und die Spalten
+        der Zeile auf das MITTEL über den Zyklus setzen (``weekly_hours`` =
+        Zyklussumme ÷ N, ``hours_*`` = Mittel je Wochentag, Tagesplan-Modus,
+        ``work_days_per_week`` = kaufmännisch gerundetes Mittel der Tage mit
+        Soll, mindestens 1, ``blocks`` keine). Daneben gesendete Wochen-/
+        Tagesstunden oder Blöcke sind ein Widerspruch → 422."""
+        if self.rotation is None:
+            return self
+        if any(getattr(self, f) is not None for f in self.model_fields_set & _ROTATION_EXCLUSIVE_FIELDS):
+            raise ValueError(ROTATION_WITH_HOURS_DETAIL)
+        from app.services.rotation_service import ROTATION_MAX_WEEKS, ROTATION_MIN_WEEKS, week_monday
+        weeks = self.rotation.weeks
+        if not ROTATION_MIN_WEEKS <= len(weeks) <= ROTATION_MAX_WEEKS:
+            raise ValueError(ROTATION_LENGTH_DETAIL)
+        block_mode = weeks[0].blocks is not None
+        week_hours = []
+        for n, week in enumerate(weeks, start=1):
+            if (week.blocks is not None) != block_mode or (block_mode and week.hours is not None):
+                raise ValueError(ROTATION_MODE_DETAIL)
+            if block_mode and _is_free_block_week(week.blocks):
+                # Freie Blockwoche (fünf Tage ohne Block, Pause 0): im Wechsel Teil des
+                # Vertrags — ``validate_week_blocks`` verlangt sonst einen Block.
+                week.blocks = [DayBlocksIn(blocks=[], pause_minutes=0) for _ in range(5)]
+                hours = [Decimal("0")] * 5
+            elif block_mode:
+                try:
+                    canonical = validate_week_blocks(week.blocks)
+                except ValueError as exc:
+                    raise ValueError(f"Woche {n}: {exc}") from None
+                derived = work_blocks_service.derive_targets(canonical)
+                week.blocks = [DayBlocksIn.model_validate(d) for d in canonical]
+                hours = [derived[f] for f in work_blocks_service.HOURS_FIELDS]
+            else:
+                if week.hours is None or len(week.hours) != 5:
+                    raise ValueError(ROTATION_DAYS_DETAIL.format(n=n))
+                if any(not math.isfinite(h) or h < 0 or h > 24 for h in week.hours):
+                    raise ValueError(ROTATION_DAY_RANGE_DETAIL.format(n=n))
+                hours = [Decimal(str(h)).quantize(work_blocks_service.SOLL_SCALE) for h in week.hours]
+            if float(sum(hours)) > 60 + WEEK_SUM_TOLERANCE:
+                raise ValueError(ROTATION_WEEK_MAX_DETAIL.format(n=n))
+            week.hours = [float(h) for h in hours]
+            week_hours.append(hours)
+        if not any(h > 0 for hours in week_hours for h in hours):
+            raise ValueError(ROTATION_EMPTY_DETAIL)
+        self.rotation.anchor = week_monday(self.rotation.anchor)
+        n = Decimal(len(week_hours))
+        scale = work_blocks_service.SOLL_SCALE
+        for i, field in enumerate(work_blocks_service.HOURS_FIELDS):
+            setattr(self, field, float((sum(w[i] for w in week_hours) / n).quantize(scale)))
+        self.weekly_hours = float((sum(sum(w) for w in week_hours) / n).quantize(scale))
+        days = Decimal(sum(1 for w in week_hours for h in w if h > 0)) / n
+        self.work_days_per_week = max(1, int(days.quantize(Decimal("1"), ROUND_HALF_UP)))
+        self.use_daily_schedule = True
+        self.blocks = None
+        return self
+
+    @model_validator(mode='after')
     def derive_from_blocks(self):
         """Spec 4.2/11.2: Blöcke streng prüfen und das Soll ABLEITEN. Ein
         mitgeschickter ``weekly_hours``/``hours_*``-Wert neben ``blocks`` ist ein
         Widerspruch → 422 (anders als ``UserCreate``, das überschreibt).
         ``use_daily_schedule``/``work_days_per_week`` aus dem Body werden still
         überschrieben — sie folgen aus den Blöcken."""
-        if self.blocks is None:
+        if self.blocks is None or self.rotation is not None:
             return self
         if self.model_fields_set & _HOURS_INPUT_FIELDS:
             raise ValueError(BLOCKS_WITH_HOURS_DETAIL)
@@ -206,6 +314,8 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
         aus den Tageswerten neu berechnen — also einen anderen Wert anzeigen,
         als in der §16-relevanten Zeile steht.
         """
+        if self.rotation is not None:
+            return self  # #613: Mittelspalten setzt ``derive_from_rotation``
         days = [self.hours_monday, self.hours_tuesday, self.hours_wednesday,
                 self.hours_thursday, self.hours_friday]
         if self.use_daily_schedule:
@@ -274,6 +384,7 @@ class WorkingHoursChangeResponse(WorkingHoursChangeBase):
     # WorkingHoursChangeBase: das Create-Schema erbte sonst ein ungeprüftes
     # Eingabefeld (PR3 typisiert es).
     blocks: Optional[Any] = None
+    rotation: Optional[Any] = None  # #613: gespeicherte Form (locker wie ``blocks``)
     # Plan 2026-11-21 Task 1: die automatisch erfasste Ausgangszeile
     # (``reclamp_audit.BASELINE_ROW_NOTE``). Abgeleitet, nie aus der Eingabe —
     # der Validator überschreibt jeden mitgeschickten Wert. Erkannt allein am
@@ -288,6 +399,19 @@ class WorkingHoursChangeResponse(WorkingHoursChangeBase):
         from app.services.reclamp_audit import BASELINE_ROW_NOTE
         self.is_baseline = self.note == BASELINE_ROW_NOTE
         return self
+
+    @field_validator('rotation')
+    @classmethod
+    def unreadable_rotation_as_none(cls, value, info):
+        """#613: wie ``unreadable_blocks_as_none`` — ein per Hand kaputter Wechsel
+        geht als ``null`` hinaus (der Resolver rechnet dann mit dem Mittel der Zeile)."""
+        try:
+            work_blocks_service.parse_rotation(value)
+        except (ValueError, ArithmeticError):
+            logger.warning("Wechsel der Verlaufszeile %s nicht lesbar — als „kein Wechsel“ ausgegeben",
+                           info.data.get("id"))
+            return None
+        return value
 
     @field_validator('blocks')
     @classmethod

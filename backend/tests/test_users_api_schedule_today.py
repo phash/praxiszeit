@@ -32,6 +32,7 @@ HALF_DAYS = block_week(**{d: [("08:00", "12:00")] for d in ("mon", "tue", "wed",
 CONTRACT_DEFAULTS = {
     "vacation_days": 30.0, "track_hours": True, "milog_working_time_account": False,
     "agreed_monthly_hours": None, "use_fixed_monthly_target": False,
+    "rotation": None,  # #613: additiv — ohne Wechsel None
 }
 
 TWENTY_FROM_BLOCKS = {

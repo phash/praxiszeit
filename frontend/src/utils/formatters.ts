@@ -1,5 +1,7 @@
 import type { WeekBlocks } from '../types/workBlocks';
+import type { Rotation } from '../types/rotation';
 import { formatBlocksText, isLegacyWeek } from './workBlocks';
+import { weekMonday } from './shiftRotation';
 
 /**
  * Format decimal hours as H:MM (e.g. 6.5 → "6:30", 0.1 → "0:06", -1.5 → "-1:30").
@@ -109,9 +111,31 @@ export interface WeeklyHoursChangeInPeriod {
    * ändern (vom Server, `calculation_service.blocks_changed`). */
   blocks?: WeekBlocks | null;
   blocks_changed?: boolean;
+  /** #613: Wechsel alle N Wochen (gespeicherte Form) — dann ist `weekly_hours`
+   * das Mittel über den Zyklus. */
+  rotation?: Rotation | null;
 }
 
 const WEEKDAY_LABELS = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
+
+/**
+ * #613 Review H2: auf zwei Stellen kaufmännisch (ROUND_HALF_UP, weg von 0) —
+ * gerundet wird die KÜRZESTE Dezimaldarstellung (`String(value)`, Zwilling von
+ * Pythons `str(float)`), nicht der Binärwert: 30.125 → '30.13', 0.285 → '0.29'
+ * (`toFixed` schriebe '0.28'). Exponentenschreibweise (1e-7) → wie bisher
+ * `toFixed(2)`. Zwilling von `export_service._de_hours_exact`.
+ */
+function roundDecimalHalfUp2(value: number): string {
+  const text = String(value);
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!m) return value.toFixed(2);
+  const [, sign, int, frac = ''] = m;
+  const padded = `${frac}000`;
+  let digits = BigInt(`${int}${padded.slice(0, 2)}`);
+  if (padded[2] >= '5') digits += 1n;
+  const raw = digits.toString().padStart(3, '0');
+  return `${sign}${raw.slice(0, -2)}.${raw.slice(-2)}`;
+}
 
 /**
  * #431: '8,0' / '8,5' / '8,25' — verlustfreie DE-Schreibweise eines
@@ -135,7 +159,7 @@ const WEEKDAY_LABELS = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
  */
 export function deHoursExact(value: number): string {
   if (!Number.isFinite(value)) return '?';
-  let text = value.toFixed(2);
+  let text = roundDecimalHalfUp2(value);
   if (text.endsWith('0')) text = text.slice(0, -1);
   return text.replace('.', ',');
 }
@@ -205,6 +229,49 @@ export function formatDecimalDe(n: number): string {
   return String(Math.round(n * 100) / 100).replace('.', ',');
 }
 
+/** #613: Summe von Stundenwerten in Millionstel (6 Stellen wie die Spalte),
+ * damit 4,083333 + … nicht als Fließkomma-Rest die Anzeige verschiebt. */
+export function sumHoursExact(hours: (number | null | undefined)[]): number {
+  return hours.reduce<number>(
+    (sum, h) => sum + (typeof h === 'number' && Number.isFinite(h) ? Math.round(h * 1_000_000) : 0), 0,
+  ) / 1_000_000;
+}
+
+function isoToDe(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
+/** #613: eine Zykluswoche als Klartext — Blocktext, wenn die Woche mindestens
+ * einen Block trägt, sonst der Tagesplan; Leerstring ohne Stunden. */
+export function formatBlocksTextOrPlan(blocks: WeekBlocks | null | undefined, hours: (number | null)[] | null | undefined): string {
+  return (Array.isArray(blocks) && formatBlocksText(blocks)) || formatDayPlan(hours);
+}
+
+/**
+ * #613: ein Wechsel alle N Wochen als Klartext — Zwilling von
+ * `export_service.format_rotation` (lange Form, WORTGLEICH):
+ *
+ * `Ø 30,0 h im Wechsel über 2 Wochen ab 14.12.2026: Woche 1 Mo 8,0 / … = 34,0 h, Woche 2 …`
+ *
+ * Je Woche der Blocktext (Woche mit mindestens einem Block) bzw. der Tagesplan;
+ * eine Woche ohne Stunden heißt `Woche k frei`. Weicht der Montag der Woche 1
+ * vom Montag der Woche von `start` ab (oder fehlt `start`), folgt
+ * `(Woche 1 ab <Montag>)`.
+ */
+export function formatRotation(rotation: Rotation, weeklyHours: number, start?: string | null): string {
+  let head = `Ø ${deHoursExact(weeklyHours)} h im Wechsel über ${rotation.weeks.length} Wochen`;
+  if (start) head += ` ab ${isoToDe(start)}`;
+  if (!start || rotation.anchor !== weekMonday(start)) head += ` (Woche 1 ab ${isoToDe(rotation.anchor)})`;
+  const parts = rotation.weeks.map((week, i) => {
+    const k = i + 1;
+    const total = sumHoursExact(week.hours ?? []);
+    const plan = formatBlocksTextOrPlan(week.blocks, week.hours);
+    return plan ? `Woche ${k} ${plan} = ${deHoursExact(total)} h` : `Woche ${k} frei`;
+  });
+  return `${head}: ${parts.join(', ')}`;
+}
+
 /**
  * Teil A: eine Tageszahl ohne Einheit — '30', '13,1', '24,5'. Zwilling von
  * `reclamp_audit.format_days_de`. Für Texte, die die Einheit selbst nennen
@@ -271,10 +338,16 @@ function workDaysSuffix(change: WeeklyHoursChangeInPeriod): string {
  */
 export function formatWeeklyHoursChanges(
   changes?: WeeklyHoursChangeInPeriod[] | null,
+  base?: WeeklyHoursChangeInPeriod | null,
 ): string {
-  if (!changes || changes.length === 0) return '';
-  return changes
+  // #613: gilt schon zu Beginn des Zeitraums ein Wechsel (`weekly_hours_rotation`),
+  // steht er zuerst — Zwilling von `export_service.format_weekly_hours_history`.
+  const head = base?.rotation ? [formatRotation(base.rotation, base.weekly_hours, base.effective_from)] : [];
+  if (!changes || changes.length === 0) return head.join('; ');
+  return head.concat(changes
     .map((c) => {
+      // #613: ein Wechsel ersetzt den ganzen Satz (Zwilling `_format_segment_change`).
+      if (c.rotation) return formatRotation(c.rotation, c.weekly_hours, c.effective_from);
       const [y, m, d] = c.effective_from.split('-');
       const prefix = `ab ${d}.${m}.${y}: `;
       let base: string | null = null;
@@ -303,7 +376,7 @@ export function formatWeeklyHoursChanges(
       if (isLegacyWeek(c.blocks)) return `${base} · ${spans} (nur Kappung)`;
       return `${prefix}${spans} = ${deHoursExact(c.weekly_hours)} h/Woche`;
     })
-    .join('; ');
+    ).join('; ');
 }
 
 /**

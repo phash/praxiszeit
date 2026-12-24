@@ -264,6 +264,13 @@ const WEEK_LIMIT_HOURS = 60;
 /** Wortgleich zu `work_blocks_service.WEEK_SHAPE_TEXT`. */
 const WEEK_SHAPE_TEXT = 'Arbeitszeit-Blöcke: genau fünf Wochentage (Mo–Fr) erwartet.';
 
+/** #613: freie Blockwoche im Wechsel — fünf Tage ohne Block, Pause 0 oder
+ * leer (Zwilling `_is_free_block_week`): 0 h, im Wechsel erlaubt. */
+export function isFreeBlockWeek(week: WeekBlocks | null | undefined): boolean {
+  return Array.isArray(week) && week.length === WEEKDAY_LABELS.length
+    && week.every((d) => blocksOf(d).length === 0 && (d?.pause_minutes == null || d.pause_minutes === 0));
+}
+
 /** Fünf Tage ohne Blöcke, Pause 0 — Ausgangszustand des Editors. */
 export function emptyWeek(): WeekBlocks {
   return WEEKDAY_LABELS.map(() => ({ blocks: [], pause_minutes: 0 }));
