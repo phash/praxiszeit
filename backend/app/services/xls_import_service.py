@@ -15,7 +15,7 @@ from pydantic import BaseModel, computed_field
 from app.models import TimeEntry, TimeEntryAuditLog, User
 from app.schemas.validators import MinuteTime
 from app.services.arbzg_utils import is_night_work
-from app.services import entry_guard_service, presence_service, work_window_service
+from app.services import entry_guard_service, mixed_day_service, presence_service, work_window_service
 from app.services.timezone_service import hours_between, now_local, today_local
 from app.services.break_validation_service import (
     BreakBlock, break_block_for_entry, break_block_for_new, daily_break_figures,
@@ -1166,6 +1166,7 @@ def _execute_import_inner(
     for entry in entries:
         by_date.setdefault(entry.date, []).append(entry)
 
+    written_days: list = []
     for day, day_entries in by_date.items():
         # Eintrags-ID → (Eintrag, Lückensegmente, Pause der Vorschau) in
         # Schreibreihenfolge; die Protokollzeilen entstehen erst mit der
@@ -1401,8 +1402,15 @@ def _execute_import_inner(
             all_warnings.extend(notes)
             imported += day_imported
             overwritten += day_overwritten
+            if day_imported or day_overwritten:
+                written_days.append(day)
         else:
             all_warnings.extend(day_warnings)
+
+    # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit an den
+    # übernommenen Tagen neu klemmen (eine Zeile je angepasster Abwesenheit).
+    mixed_day_service.reclamp_days(db, target_user, written_days, changed_by=changed_by_id,
+                                   source="import")
 
     # Zusammenfassungs-Eintrag im Audit-Log (action="import", time_entry_id=None)
     username = f"{target_user.first_name} {target_user.last_name}" if target_user else str(user_id)

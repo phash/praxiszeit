@@ -1184,7 +1184,9 @@ Arbeitszeit-Änderung und gelten **ab deren Datum**:
 - **Mitarbeitende, die die Stundenzählung wechseln:** An Tagen ohne Stundenzählung zählt
   weder Ist (Stempelzeit, Krank-/Fortbildungs-Gutschrift) in Monatsbericht, Exporten und
   Journal, noch hat die Tagesspalte „Differenz“ einen Wert (0, Netto und Stempel bleiben
-  sichtbar). Wer nie Stundenzählung hatte, bleibt unverändert. Das
+  sichtbar). Das gilt auch für Personen, die nie Stundenzählung hatten (§12.1;
+  bis 1.28.2 zeigten Monats- und Wochenbericht, Journal und Exporte für sie Ist und
+  „Saldo Monat +x“ neben einem Konto von 0). Das
   MiLoG-Arbeitszeitkonto gilt je Monat nur, wenn im Monat Stundenzählung galt
   (`milog_service.month_has_account`).
 - Die Wochenübersicht (Dashboard und Admin) berücksichtigt nur Wochen mit Stundenzählung;
@@ -1229,6 +1231,27 @@ krank" §6.1) auf einem geplanten Tag **mindert das feste Soll** statt das Ist g
 ```
 Monats-Soll -= Σ geplante Tagesstunden an OTHER-Tagen mit hours_<wd> > 0
 ```
+
+**Wochen und andere Teilzeiträume (Wochenbericht, Wochenübersicht im Dashboard):** Das
+Soll einer Woche ist die Differenz der bis zum Wochenende und bis zum Vortag des
+Wochenbeginns **aufgelaufenen** Monatswerte (`calculation_service._fixed_month_cumulative_series`):
+
+```
+S(k)  = agreed × Fenstertage(1..k) ÷ Fenstertage des Monats − Σ Minderung OTHER (1..k), mindestens 0
+S'(k) = min( S(j) für k ≤ j ≤ Monatsende bzw. Stichtag )
+Soll der Woche = S'(Wochenende) − S'(Vortag des Wochenbeginns)
+```
+
+Σ der Wochen eines Monats ist damit genau das Monats-Soll, auch mit Stichtag „bis heute“ und
+in der Anzeige (gerundet werden die aufgelaufenen Werte, nicht die Woche). Keine Woche hat
+ein negatives Soll: mindert eine Woche unbezahlter Freistellung mehr Planstunden, als sie
+kalendertag-anteilig trägt, geht der Rest der Minderung zulasten der Wochen davor im selben
+Monat (Beispiel: 60 h vereinbart, Mo–Fr je 4 h geplant, Mo–Fr 13.–17.07.2026 unbezahlt: Wochen
+9,68 / 3,22 / 3,87 / 13,55 / 9,68 = 40,00 h; die Woche der Freistellung trägt nur noch den
+Anteil ihres Wochenendes). Ein ganzer Monat unbezahlt frei hat in jeder Woche Soll 0. Bis 1.28.2 wurde je Woche auf 0
+begrenzt (Σ Wochen 46,46 h gegen 40,00 h Monat) und je Woche gerundet (Σ 39,98 gegen 40,00).
+Konto, Verlauf und Jahressaldo summieren die **ungerundeten** Monatswerte (bis 1.28.2 die
+gerundeten; Abweichung bis 0,005 h je Monat).
 
 **Weiche Warnung `MILOG_MONTHLY_EXCEEDED`**, wenn das Monats-Ist die vereinbarte Monatszeit
 übersteigt (reine Fix-Soll-Plausibilität, unabhängig von §10.2/§10.3).
@@ -1335,7 +1358,14 @@ Angestellte)" (`exempt_from_arbzg`), die an der Stundenzählung nichts ändert.
   von 0: mit Stundenzählung und 0 Wochenstunden (Elternzeit) zählen nur Tage mit Soll (§8.2).
 - **Keine Kappung**: hinterlegte Arbeitszeit-Blöcke wirken nicht (§4.1); der Dialog bietet den
   Modus „Nach Arbeitsblöcken" nicht an.
-- Response trägt `track_hours: false` (UI blendet Stundenspalten aus).
+- **Kein Ist und kein Saldo, auf keiner Fläche** (`calculation_service.ist_counted_predicate`):
+  Monats- und Wochenbericht, Admin-Dashboard, Journal (Tageszeilen und Summe), Datei-Exporte
+  (Spalte „Differenz“, Summenzeilen) und Konto rechnen Ist und Saldo mit 0. Die Zeiteinträge
+  selbst (Netto, Gestempelt) bleiben als Tageszeilen sichtbar (§16 ArbZG verlangt die
+  Aufzeichnung, nicht den Saldo). Bis 1.28.2 behielt eine Person, die **nie** Stunden zählte,
+  das Ist der Stempelzeit (Saldo Monat +55,78 h neben „Überstunden kumuliert 0“).
+- Response trägt `track_hours: false`; die Admin-Übersicht zeigt in dieser Zeile „—“ statt
+  Soll, Ist, Saldo und Überstunden (ebenso die Kacheln im Detailfenster).
 
 ### 12.2 Sondertage 24.12. / 31.12. (#146)
 
@@ -1782,6 +1812,18 @@ geklemmte Gutschrift stehen (Tagessoll 8 h, Krank ab 10:30 nach 06:30–10:30, g
 Gutschrift 5,25 h; nach dem Anerkennen 4 h Arbeit + 5,25 h = +1,25 h, in umgekehrter Reihenfolge
 ±0), und die Antrags-Genehmigung setzte das volle Tagessoll — die nächste Arbeitszeit-Änderung
 über den Tag hätte das als Verkürzung (c) zurückgenommen (Schutzpaket, im abgeschlossenen Jahr mit Hinweis).
+
+**Jede andere Änderung der Arbeits-Seite eines Misch-Tags (nach 1.28.2):** Anlegen, Bearbeiten
+(bei einem Datumswechsel alter und neuer Tag) und Löschen eines Zeiteintrags durch die Person oder
+die Verwaltung, Ausstempeln, automatisches Schließen, die Genehmigung eines Änderungsantrags zu
+einem Zeiteintrag und der XLS-Import klemmen die Abwesenheit des Tages danach neu
+(`mixed_day_service.reclamp_days` → `reapply_f1_for_day`, dieselbe Regel in beide Richtungen):
+wird der Eintrag kürzer oder gelöscht, steigt die Gutschrift wieder bis zum Tagessoll (bzw. ½ bei
+`half_day`), wird er länger oder kommt einer hinzu, sinkt sie. Je angeglichener Abwesenheit eine
+Protokollzeile unter der Quelle des Schreibwegs („… — an die geänderte Arbeitszeit des Tages
+angeglichen“). Bis 1.28.2 blieb die alte Gutschrift stehen: Tagessoll 8 h, Eintrag 08–14 Uhr,
+Krank mit Gutschrift 2 h, Ende auf 09:00 korrigiert → Tagessaldo −5 h. Bestehende Tage ändern
+sich erst, wenn ein Eintrag des Tages erneut gespeichert wird.
 
 **Die Abwesenheits-TAGE ändern sich durch die Rückrechnung nie** —
 Urlaub (und jede tagebasierte Zählung) hängt an `absence_days`/`get_vacation_account`,

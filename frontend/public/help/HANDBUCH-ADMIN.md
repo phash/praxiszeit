@@ -89,6 +89,7 @@ Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt 
 | Außerdem auf dem Admin-Dashboard | Bedeutung |
 | --- | --- |
 | **Ø Saldo** | Durchschnitt der Salden des gewählten Monats oder der Woche. Personen ohne Stundenzählung zählen nie mit, nach § 18 ArbZG ausgenommene nur mit dem Haken `Leitende MA einrechnen` (er erscheint nur, wenn es solche Personen gibt). |
+| **„—“ bei Soll, Ist und Saldo** | Die Person hatte im gewählten Zeitraum keine Stundenzählung. Ihre Zeiteinträge bleiben gespeichert und stehen im Detailfenster, im Monatsjournal und in den Exporten; Ist und Saldo gibt es für sie nicht. |
 | `Krankheitstage anzeigen` | Ohne den Haken steht bei „Krank“ ein Strich. Mit dem Haken zeigen Monats- und Jahresübersicht die Krankheitstage; jeder Abruf wird protokolliert (Art. 9 DSGVO). |
 | Hinweis „Neue Version … verfügbar“ | erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link `Zur Downloadseite`. Unter macOS und Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach. |
 

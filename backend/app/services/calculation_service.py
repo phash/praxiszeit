@@ -411,14 +411,14 @@ def _tracked_day_predicate(
 def ist_counted_predicate(db: Session, user: User, wh_changes: List[WorkingHoursChange]):
     """F001/F901: ``d -> bool`` „zählt das Ist dieses Tages?" — DIE Regel für
     ``get_range_actual`` und die Tageszeilen (Journal-Saldo, Spalte „Differenz"
-    der Datei-Exporte). An Tagen ohne Stundenzählung einer Person, die an
-    IRGENDEINEM Tag Stunden zählt, zählt kein Ist (sonst Saldo +Ist gegen Soll 0).
-    Wer NIE Stunden zählt, behält den alten, ungefilterten Pfad (bitgleich; dort
-    blenden die Berichte die Stundenspalten aus)."""
-    values = _track_hours_values(db, user, wh_changes)
-    if True in values:
-        return _tracked_day_predicate(db, user, wh_changes, values)
-    return lambda _d: True
+    der Datei-Exporte). An Tagen ohne Stundenzählung zählt kein Ist (sonst Saldo
+    +Ist gegen Soll 0) — dieselbe Regel wie Konto, Verlauf und Jahressaldo.
+
+    Audit 2026-12 (R1-B3-01/R1-B1-05): das gilt auch für Personen, die NIE
+    Stunden zählen. Bis 1.28.2 behielten sie das ungefilterte Ist, in der
+    Annahme, die Berichte blendeten die Stundenspalten aus — das taten Admin-
+    Dashboard, Journal und Exporte nicht (Saldo Monat +x neben Konto 0)."""
+    return _tracked_day_predicate(db, user, wh_changes)
 
 
 def get_weekly_hours_for_date(
@@ -1555,8 +1555,9 @@ def fixed_monthly_target(
     if in_window == 0:
         return Decimal('0')
     if in_window == days_in_month:
-        return agreed.quantize(Decimal('0.01'))
-    return (agreed * Decimal(in_window) / Decimal(days_in_month)).quantize(Decimal('0.01'))
+        return agreed
+    # R1-B1-07: ungerundet — gerundet wird erst der angezeigte Wert.
+    return agreed * Decimal(in_window) / Decimal(days_in_month)
 
 
 # #377 Baustein 2b: bezahlte Fehltag-Typen, die im Fix-Modus geplante Stunden dem
@@ -1624,7 +1625,15 @@ def fixed_day_covered_hours(planned: Decimal, day_absences, worked: Decimal,
 
 def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include_holidays,
                                 from_date=None, wh_changes=None):
-    """Gemeinsame Schleife: Σ geplante Stunden für Tage mit einem passenden
+    """Σ von :func:`_fixed_month_absence_hours_by_day` (ungerundet)."""
+    return sum(_fixed_month_absence_hours_by_day(
+        db, user, year, month, types, up_to_date, include_holidays,
+        from_date=from_date, wh_changes=wh_changes).values(), Decimal('0'))
+
+
+def _fixed_month_absence_hours_by_day(db, user, year, month, types, up_to_date, include_holidays,
+                                      from_date=None, wh_changes=None) -> Dict[date, Decimal]:
+    """Gemeinsame Schleife (je Tag): Σ geplante Stunden für Tage mit einem passenden
     ganztägigen Absence-Typ (bzw. Feiertag, wenn include_holidays), im Fenster,
     ≥ from_date (falls gesetzt) und ≤ up_to_date.
 
@@ -1682,7 +1691,7 @@ def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include
     # Teil A (Task 12): ein übergebener Preload (users-overview) wird genutzt.
     if wh_changes is None:
         wh_changes = user_wh_changes(db, user)
-    total = Decimal('0')
+    by_day: Dict[date, Decimal] = {}
     for day in range(1, days_in_month + 1):
         d = date(year, month, day)
         if up_to_date is not None and d > up_to_date:
@@ -1700,10 +1709,10 @@ def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include
         planned = _fixed_planned_hours(db, user, d, cfg, wh_changes=wh_changes)
         # Die Deckungs-/Klemm-Regel steht in fixed_day_covered_hours — dieselbe
         # Funktion nutzt journal_service fuer die Tageszeile (#463).
-        total += fixed_day_covered_hours(
+        by_day[d] = fixed_day_covered_hours(
             planned, day_absences, worked_by_date.get(d, Decimal('0')), is_holiday_day,
         )
-    return total.quantize(Decimal('0.01'))
+    return by_day  # R1-B1-07: ungerundet, gerundet wird der angezeigte Wert
 
 
 def fixed_month_credit(db: Session, user: User, year: int, month: int, up_to_date: date = None,
@@ -2244,7 +2253,20 @@ def get_range_target(
     Returns 0 for an empty range. Days without hours tracking (``track_hours``
     of the day's snapshot, Teil A) contribute 0 through
     :func:`get_daily_target_for_date`.
+
+    Auf 0,01 gerundet (Anzeige). Summen über mehrere Monate (Konto, Verlauf,
+    Jahressaldo) nehmen :func:`_range_target` mit ``exact=True``.
     """
+    return _range_target(db, user, start, end, up_to_date, wh_changes, exact=False)
+
+
+def _range_target(
+    db: Session, user: User, start: date, end: date, up_to_date: Optional[date],
+    wh_changes: Optional[List[WorkingHoursChange]], *, exact: bool,
+) -> Decimal:
+    """Rechnung hinter :func:`get_range_target`. ``exact=True`` liefert den
+    ungerundeten Wert (Konto/Verlauf/Jahressaldo, #592: gerundet wird nur die
+    Anzeige), ``exact=False`` den angezeigten Wert auf 0,01."""
     if end < start:
         return Decimal('0')
 
@@ -2266,7 +2288,8 @@ def get_range_target(
     fixed_months = {ym for ym in _months_between(start, end)
                     if month_contract(db, user, ym[0], ym[1], wh_changes).fixed_mode}
     if not fixed_months:
-        return _range_target_by_day(db, user, start, end, up_to_date, wh_changes).quantize(Decimal('0.01'))
+        total = _range_target_by_day(db, user, start, end, up_to_date, wh_changes)
+        return total if exact else total.quantize(Decimal('0.01'))
 
     total_fixed = Decimal('0')
     for y, m in _months_between(start, end):
@@ -2279,35 +2302,70 @@ def get_range_target(
         if (y, m) not in fixed_months:
             total_fixed += _range_target_by_day(db, user, month_start, month_end, None, wh_changes)
             continue
-        # Review-Medium: NUR das Ziel wird über den Range-Anteil skaliert;
-        # die unbezahlte Reduktion wird direkt für [month_start,month_end]
-        # ermittelt (from_date=month_start) statt whole-month-dann-skaliert
-        # — sonst "smeart" eine einzelne Abwesenheit über jede Woche des
-        # Monats, auch Wochen, die den Abwesenheitstag gar nicht enthalten.
-        mt = fixed_monthly_target(db, user, y, m, wh_changes)
-        # Range-/cutoff-Skalierung: Anteil der in [month_start,month_end] ∩ Fenster
-        # liegenden Kalendertage an den Fenster-Tagen des Monats.
-        win_days = sum(1 for dd in range(1, monthrange(y, m)[1] + 1)
-                       if _within_employment_window(user, date(y, m, dd)))
-        in_days = sum(1 for dd in range(month_start.day, month_end.day + 1)
-                      if _within_employment_window(user, date(y, m, dd)))
-        if win_days > 0 and in_days < win_days:
-            mt = (mt * Decimal(in_days) / Decimal(win_days))
-        # L4 (Audit 2026-07-31): Untergrenze 0 je Monatsscheibe. Ziel und
-        # Minderung haben unterschiedliche Basen — das Ziel ist
-        # KALENDERTAG-anteilig (agreed × Fenstertage), die Minderung ist
-        # die Summe der PLANSTUNDEN der unbezahlten Fehltage. Ein Monat
-        # kann mehr Planstunden tragen als `agreed` (22 Werktage sind
-        # 4,4 Wochen, mehr als die 13/3 der Ableitung), ebenso eine
-        # Wochenscheibe mehr als ihr Kalendertag-Anteil. Ohne Klemmung
-        # ergab ein voller Monat unbezahlt frei ein NEGATIVES Soll und
-        # damit Phantom-Überstunden in genau dieser Höhe (Monat −2,00 h,
-        # Wochenbericht −0,65 h). Mehr als das ganze Soll kann eine
-        # unbezahlte Freistellung nie streichen.
-        mt = max(Decimal('0'), mt - fixed_month_unpaid_reduction(
-            db, user, y, m, from_date=month_start, up_to_date=month_end, wh_changes=wh_changes))
-        total_fixed += mt
-    return total_fixed.quantize(Decimal('0.01'))
+        # Audit 2026-12 (R1-B2-02/-04): die Scheibe ist die Differenz zweier
+        # aufgelaufener Monatswerte, S(Scheibenende) − S(Tag vor Scheibenbeginn)
+        # (:func:`_fixed_month_cumulative_series`). Teleskopsumme: alle Scheiben
+        # eines Monats ergeben genau den Monat — auch mit Stichtag und gleich,
+        # wie der Monat zerlegt wird (Wochen, Tage). Bis 1.28.2 klemmte L4 je
+        # Scheibe auf 0, Σ Wochen lag dann über dem Monat (60 h vereinbart, eine
+        # Woche unbezahlt: Monat 40, Σ Wochen 46). Für die Anzeige werden die
+        # AUFGELAUFENEN Werte gerundet, nicht die Scheibe — so bleibt Σ der
+        # angezeigten Wochen = angezeigter Monat (vorher 39,98 gegen 40,00).
+        horizon = last if up_to_date is None else min(last, up_to_date)
+        series = _fixed_month_cumulative_series(db, user, y, m, horizon, wh_changes)
+        upper = series[month_end.day]
+        lower = series[month_start.day - 1]
+        if exact:
+            total_fixed += upper - lower
+        else:
+            total_fixed += upper.quantize(Decimal('0.01')) - lower.quantize(Decimal('0.01'))
+    return total_fixed if exact else total_fixed.quantize(Decimal('0.01'))
+
+
+def _fixed_month_cumulative_series(
+    db: Session, user: User, y: int, m: int, horizon: date,
+    wh_changes: List[WorkingHoursChange],
+) -> List[Decimal]:
+    """#377 2b: aufgelaufenes festes Monats-Soll je Tag, ungerundet —
+    ``series[k]`` = Soll vom Monatsersten bis einschließlich Tag ``k``
+    (``series[0]`` = 0), für ``k`` bis ``horizon`` (Monatsende bzw. Stichtag).
+
+    Roh S(k) = agreed × Fenstertage(1..k) ÷ Fenstertage des Monats − Planstunden
+    der unbezahlten Fehltage (OTHER) bis k. Ziel und Minderung haben
+    unterschiedliche Basen (Kalendertage gegen Planstunden), deshalb kann S
+    zwischendurch fallen. Verwendet wird ``min(S(j) für k ≤ j ≤ horizon)``, nie
+    unter 0 (L4, Audit 2026-07-31: mehr als das Soll kann eine unbezahlte
+    Freistellung nie streichen):
+
+    * nicht fallend → jede Scheibe ≥ 0 (ein ganzer Monat unbezahlt frei hat in
+      jeder Woche 0),
+    * ``series[horizon]`` = S(horizon) = das Monats-Soll (bis zum Stichtag),
+    * Σ Scheiben = Monat für jede Zerlegung (Teleskopsumme, R1-B2-02).
+
+    Die Minderung, die eine Woche über ihren Kalendertag-Anteil hinaus trägt,
+    geht damit zulasten der Tage davor im selben Monat."""
+    first = date(y, m, 1)
+    mt = fixed_monthly_target(db, user, y, m, wh_changes)
+    days = monthrange(y, m)[1]
+    in_window = [_within_employment_window(user, date(y, m, dd)) for dd in range(1, days + 1)]
+    win_days = sum(in_window)
+    reduction = _fixed_month_absence_hours_by_day(
+        db, user, y, m, _FIXED_UNPAID_TYPES, horizon, include_holidays=False,
+        from_date=first, wh_changes=wh_changes,
+    ) if month_contract(db, user, y, m, wh_changes).use_fixed_monthly_target else {}
+    raw: List[Decimal] = [Decimal('0')]
+    in_days = 0
+    reduced = Decimal('0')
+    for k in range(1, horizon.day + 1):
+        in_days += 1 if in_window[k - 1] else 0
+        reduced += reduction.get(date(y, m, k), Decimal('0'))
+        target = mt if (win_days == 0 or in_days >= win_days) else mt * Decimal(in_days) / Decimal(win_days)
+        raw.append(max(Decimal('0'), target - reduced))
+    # Laufendes Minimum von hinten: nicht fallend, Endwert unverändert.
+    for k in range(horizon.day - 1, -1, -1):
+        if raw[k + 1] < raw[k]:
+            raw[k] = raw[k + 1]
+    return raw
 
 
 def _range_target_by_day(
@@ -2386,7 +2444,17 @@ def get_range_actual(
     Sum of TimeEntry net_hours + credited TRAINING/SICK hours, both windowed by
     the employment window (#195) and the optional ``up_to_date`` cutoff.
     ``get_monthly_actual`` delegates here.
+
+    Auf 0,01 gerundet (Anzeige); ungerundet über :func:`_range_actual`.
     """
+    return _range_actual(db, user, start, end, up_to_date, wh_changes, exact=False)
+
+
+def _range_actual(
+    db: Session, user: User, start: date, end: date, up_to_date: Optional[date] = None,
+    wh_changes: Optional[List[WorkingHoursChange]] = None, *, exact: bool,
+) -> Decimal:
+    """Rechnung hinter :func:`get_range_actual`; ``exact=True`` ungerundet."""
     if end < start:
         return Decimal('0')
 
@@ -2394,7 +2462,11 @@ def get_range_actual(
         wh_changes = user_wh_changes(db, user)
     # F001: Ist zaehlt nur an Tagen MIT Stundenzaehlung (Snapshot des Tages) —
     # dieselbe Regel wie Konto/Verlauf/YTD, sonst Saldo +Ist gegen Soll 0.
-    tracked_on = ist_counted_predicate(db, user, wh_changes)
+    # Wer nie Stunden zaehlt, hat kein Ist (R1-B3-01) — ohne Abfragen.
+    track_values = _track_hours_values(db, user, wh_changes)
+    if True not in track_values:
+        return Decimal('0.00')
+    tracked_on = _tracked_day_predicate(db, user, wh_changes, track_values)
 
     # F-033: sargable date range. The Python-level Decimal sum is kept because
     # the SQL @expression for net_hours relies on Postgres EXTRACT(EPOCH ...)
@@ -2452,7 +2524,8 @@ def get_range_actual(
             fixed_credit += fixed_month_credit(db, user, y, m, from_date=month_start, up_to_date=month_end,
                                                wh_changes=wh_changes)
 
-    return (Decimal(str(total)) + credited_hours + fixed_credit).quantize(Decimal('0.01'))
+    result = Decimal(str(total)) + credited_hours + fixed_credit
+    return result if exact else result.quantize(Decimal('0.01'))
 
 
 def get_monthly_target(
@@ -2488,6 +2561,20 @@ def get_monthly_actual(
         db, user, date(year, month, 1), date(year, month, last_day), up_to_date=up_to_date,
         wh_changes=wh_changes,
     )
+
+
+def _monthly_exact(
+    db: Session, user: User, year: int, month: int, up_to_date: Optional[date],
+    wh_changes: Optional[List[WorkingHoursChange]],
+) -> tuple:
+    """(Soll, Ist) eines Monats UNGERUNDET — für die Fix-Modus-Zweige von Konto,
+    Verlauf und Jahressaldo (R1-B1-07): summiert wird wie im Normalmodus über
+    ungerundete Monatswerte, gerundet erst das Ergebnis. Gerundet entsprechen
+    die Werte genau :func:`get_monthly_target`/:func:`get_monthly_actual`."""
+    first = date(year, month, 1)
+    last = date(year, month, monthrange(year, month)[1])
+    return (_range_target(db, user, first, last, up_to_date, wh_changes, exact=True),
+            _range_actual(db, user, first, last, up_to_date, wh_changes, exact=True))
 
 
 def get_gross_monthly_target(db: Session, user: User, year: int, month: int) -> Decimal:
@@ -2775,10 +2862,9 @@ def get_overtime_accounts(
         # nur für den Bulk-Fetch-Query-Bound gedacht).
         # Teil A (Task 11): Modus je Monat laut Monatsvertrag, nicht je Person.
         if month_contract(db, user, current_year, current_month, wh_changes).fixed_mode:
-            monthly_target = get_monthly_target(db, user, current_year, current_month,
-                                                up_to_date=cutoff_date, wh_changes=wh_changes)
-            monthly_actual = get_monthly_actual(db, user, current_year, current_month,
-                                                up_to_date=cutoff_date, wh_changes=wh_changes)
+            # R1-B1-07: ungerundete Monatswerte, gerundet wird nur das Konto.
+            monthly_target, monthly_actual = _monthly_exact(
+                db, user, current_year, current_month, cutoff_date, wh_changes)
             delta = monthly_actual - monthly_target
             month_deltas[cache_key] = delta
             return delta
@@ -3094,10 +3180,9 @@ def get_overtime_history_detailed(
         # gegen das jeweilige Monatsende.
         # Teil A (Task 11): Modus je Monat laut Monatsvertrag, nicht je Person.
         if month_contract(db, user, cy, cm, wh_changes).fixed_mode:
-            monthly_target = get_monthly_target(db, user, cy, cm, up_to_date=cutoff_date,
-                                                wh_changes=wh_changes)
-            monthly_actual = get_monthly_actual(db, user, cy, cm, up_to_date=cutoff_date,
-                                                wh_changes=wh_changes)
+            # R1-B1-07: ungerundet akkumulieren (bitgleich zum Konto); die
+            # gespeicherten Monatswerte sind gerundet = get_monthly_target/actual.
+            monthly_target, monthly_actual = _monthly_exact(db, user, cy, cm, cutoff_date, wh_changes)
             total_balance += (monthly_actual - monthly_target)
             history[(cy, cm)] = MonthlyOvertime(
                 target=monthly_target.quantize(Decimal('0.01')),
@@ -3248,8 +3333,10 @@ def get_ytd_summary(
     fixed_target = Decimal('0')
     fixed_actual = Decimal('0')
     for m in sorted(fixed_months):
-        fixed_target += get_monthly_target(db, user, year, m, up_to_date=end, wh_changes=wh_changes)
-        fixed_actual += get_monthly_actual(db, user, year, m, up_to_date=end, wh_changes=wh_changes)
+        # R1-B1-07: ungerundete Monatswerte, gerundet wird die Jahressumme.
+        m_target, m_actual = _monthly_exact(db, user, year, m, end, wh_changes)
+        fixed_target += m_target
+        fixed_actual += m_actual
     # Sind alle Monate fest, laeuft die Tagesschleife unten leer (jeder Monat
     # steht in ``fixed_months``) — EIN Uebertrags-/Rueckgabeblock fuer beide Faelle.
 

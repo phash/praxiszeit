@@ -397,7 +397,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         TimeEntry.date < today,
     ).order_by(TimeEntry.date).all()
     for e in stale:
-        _close_stale_entry(db, e, changed_by_id=admin_id)
+        _close_stale_entry(db, e, changed_by_id=admin_id, reclamp_mixed_day=False)
     if stale:
         db.flush()
     if after_close is not None:
