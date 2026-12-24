@@ -7,6 +7,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useSystemStore } from '../stores/systemStore';
 import { lockBodyScroll, unlockBodyScroll } from '../utils/bodyScrollLock';
 import apiClient from '../api/client';
+import DialogFocusTrap from './DialogFocusTrap';
 
 interface Feature {
   icon: ComponentType<{ size?: number | string; className?: string }>;
@@ -84,6 +85,15 @@ export default function OnboardingModal() {
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={() => void complete()} aria-hidden="true" />
 
+      {/* R1-C-03: Fokusfalle wie bei allen Dialogen — Tab bleibt im Dialog. Esc behandelt
+          der eigene keydown-Listener oben (escapeDeactivates aus, sonst doppelt). */}
+      <DialogFocusTrap
+        focusTrapOptions={{
+          escapeDeactivates: false,
+          allowOutsideClick: true,
+          setReturnFocus: () => document.getElementById('main-content') ?? false,
+        }}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -135,6 +145,7 @@ export default function OnboardingModal() {
           </button>
         </div>
       </div>
+      </DialogFocusTrap>
     </div>
   );
 }
