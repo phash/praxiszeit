@@ -151,7 +151,19 @@ services:
     # 2026-10-06 (Release-Review 1.19.3): 13.0.4 -> 13.0.10, Patch innerhalb der
     # 13.0-Linie. Schliesst elf CVEs aus 13.0.7-13.0.10 (u. a. CVE-2026-15815
     # Symlink beim Plugin-Entpacken, CVE-2026-76154 Stored XSS im Geomap-Panel).
-    image: grafana/grafana:13.0.11
+    # 2026-12-24 (Audit R1-A-01): 13.0.11 -> 13.4.1. Die 13.0-Linie endet am
+    # 2027-01-09 (endoflife.date); 13.4 wird bis 2028-03-08 gepflegt. 13.4.1
+    # schliesst alle CVEs aus 13.0.12-13.0.16 (u. a. CVE-2026-142621, RCE in
+    # SQL Expressions). Bewertung des Minor-Sprungs 13.0 -> 13.4: die
+    # "Breaking changes" von 13.1-13.4 (Azure/SigV4-Auth und Zipkin aus dem
+    # Kern, Abschnitt [marketplace] umbenannt, alertId-Parameter entfernt)
+    # betreffen uns nicht — eine Prometheus-Datenquelle ohne Auth, ein
+    # Datei-Dashboard, kein Alerting. Geprueft: frischer Start und Update eines
+    # 13.0.11-Volumes, Dashboard provisioniert, Abfragen liefern Daten.
+    # Version UND Manifest-Digest (tests/test_docker_image_pins.py). Bump:
+    #   docker buildx imagetools inspect grafana/grafana:<tag> | sed -n 's/^Digest: *//p'
+    # danach /grafana/api/health, Login und Dashboard pruefen.
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
