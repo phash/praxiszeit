@@ -91,6 +91,23 @@ export function weekdayFromNow(n: number): string {
   return formatDate(d);
 }
 
+/**
+ * Zwei aufeinanderfolgende buchbare Werktage ab `weekdayFromNow(n)`, beide im
+ * SELBEN Kalenderjahr (je-Jahr-Grenzen wie das Kind-krank-Limit). Liegt der
+ * zweite Tag schon im Folgejahr, rückt das Paar eine Woche weiter.
+ */
+export function workdayPairFromNow(n: number): [string, string] {
+  for (let offset = n; ; offset += 7) {
+    const first = weekdayFromNow(offset);
+    const d = new Date(`${first}T12:00:00`);
+    do {
+      d.setDate(d.getDate() + 1);
+    } while (d.getDay() === 0 || d.getDay() === 6 || isLikelyNonWorkday(d));
+    const second = formatDate(d);
+    if (first.slice(0, 4) === second.slice(0, 4)) return [first, second];
+  }
+}
+
 export function nextWeekday(): string {
   const d = new Date();
   do {

@@ -26,6 +26,16 @@ from app.models.system_setting import SystemSetting
 from app.models.vacation_request import VacationRequest, VacationRequestStatus
 from app.services import auth_service, calculation_service
 from tests.conftest import DEFAULT_TENANT_ID, engine, TestingSessionLocal
+from tests.wh_change_helpers import freeze
+
+# „Heute“ fest vor dem stornierten Urlaub (02./03.03.2027): Storno nur vor Beginn.
+TODAY = date(2026, 12, 1)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_today(monkeypatch):
+    """„Heute“ festnageln — die Storno-Tests liefen sonst ab dem 02.03.2027 ab."""
+    freeze(monkeypatch, TODAY)
 
 
 def _create_test_app() -> FastAPI:

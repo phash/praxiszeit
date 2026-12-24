@@ -19,10 +19,12 @@ from app.models.vacation_request import VacationRequest
 from app.services import auth_service, calculation_service
 from tests.conftest import DEFAULT_TENANT_ID
 from tests.test_endpoints import test_app
+from tests.wh_change_helpers import freeze
 
 D23 = date(2026, 12, 23)
 D24 = date(2026, 12, 24)
 PAST_D24 = date(2025, 12, 24)  # Änderungsanträge gibt es nur für vergangene Tage
+TODAY = date(2026, 12, 1)  # Dienstag vor D23/D24: beide noch künftig (S1-01)
 
 
 def _client(db, user, admin):
@@ -38,6 +40,13 @@ def _client(db, user, admin):
 def _clear_overrides():
     yield
     test_app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _frozen_today(monkeypatch):
+    """„Heute" fest vor D23/D24 — sonst greift ab dem Tag selbst die Sperre für
+    vergangene Tage (409) statt der Budget-Prüfung, die diese Datei belegt."""
+    freeze(monkeypatch, TODAY)
 
 
 def _set(db, key, value):
