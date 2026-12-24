@@ -1207,14 +1207,14 @@ export default function TimeTracking() {
                           <>
                             <button
                               onClick={() => handleEdit(entry)}
-                              className="text-primary hover:text-primary-dark"
+                              className="text-primary hover:text-primary-dark inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                               aria-label={`Eintrag vom ${format(entryDate, 'dd.MM.yyyy')} bearbeiten`}
                             >
                               <Edit2 size={16} />
                             </button>
                             <button
                               onClick={() => handleDelete(entry.id)}
-                              className="text-red-600 hover:text-red-800"
+                              className="text-red-600 hover:text-red-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                               aria-label={`Eintrag vom ${format(entryDate, 'dd.MM.yyyy')} löschen`}
                             >
                               <Trash2 size={16} />
@@ -1232,7 +1232,7 @@ export default function TimeTracking() {
                             )}
                             <button
                               onClick={() => openChangeRequest(entry, 'update')}
-                              className="text-amber-700 hover:text-amber-800"
+                              className="text-amber-700 hover:text-amber-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                               aria-label={`Änderungsantrag für ${format(entryDate, 'dd.MM.yyyy')}`}
                               title="Änderungsantrag stellen"
                             >
@@ -1240,7 +1240,7 @@ export default function TimeTracking() {
                             </button>
                             <button
                               onClick={() => openChangeRequest(entry, 'delete')}
-                              className="text-red-400 hover:text-red-600"
+                              className="text-red-400 hover:text-red-600 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                               aria-label={`Löschantrag für ${format(entryDate, 'dd.MM.yyyy')}`}
                               title="Löschantrag stellen"
                             >
