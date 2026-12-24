@@ -10,7 +10,7 @@ from app.services.timezone_service import today_local
 from decimal import Decimal
 from uuid import UUID
 
-from app.schemas.validators import MinuteTime
+from app.schemas.validators import MinuteTime, PlausibleDate
 
 
 def _normalize_sunday_reason(v: Optional[str]) -> Optional[str]:
@@ -57,11 +57,11 @@ class TimeEntryBase(BaseModel):
 
 
 class TimeEntryCreate(TimeEntryBase):
-    pass
+    date: PlausibleDate  # Audit 2026-12 (R1-E2-03): Eingabegrenze
 
 
 class TimeEntryUpdate(BaseModel):
-    date: Optional[date_type] = None
+    date: Optional[PlausibleDate] = None
     start_time: Optional[MinuteTime] = None
     end_time: Optional[MinuteTime] = None
     break_minutes: Optional[int] = Field(None, ge=0, le=1440)  # S2-2

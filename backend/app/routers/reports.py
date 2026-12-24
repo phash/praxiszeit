@@ -3,12 +3,14 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.requests import Request
-from typing import Annotated, List
+from typing import Annotated, List, Optional
 from decimal import Decimal
 from io import BytesIO
 from datetime import date, timedelta
 from calendar import monthrange
 from urllib.parse import quote
+from app.core.input_guard import DATE_RANGE_DETAIL, date_in_range as date_in_plausible_range
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.database import get_db
 from app.models import User, Absence, AbsenceType, TimeEntry, TimeEntryAuditLog
 from app.models.public_holiday import PublicHoliday
@@ -279,6 +281,8 @@ def get_weekly_report(
         anchor = date.fromisoformat(week_start)
     except ValueError:
         raise HTTPException(status_code=400, detail="Ungültiges Datumsformat (YYYY-MM-DD erwartet)")
+    if not date_in_plausible_range(anchor):  # Audit 2026-12 (R1-E2-03)
+        raise HTTPException(status_code=422, detail=DATE_RANGE_DETAIL)
 
     wk_start = anchor - timedelta(days=anchor.weekday())  # Monday
     wk_end = wk_start + timedelta(days=6)                  # Sunday
@@ -1249,7 +1253,7 @@ def get_compensatory_rest(
 
 @router.get("/24-week-average")
 def get_24_week_averaging_period(
-    end_date: date = Query(None, description="End of the 24-week window (default: today)"),
+    end_date: Optional[PlausibleDate] = Query(None, description="End of the 24-week window (default: today)"),
     include_hidden: IncludeHidden = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),

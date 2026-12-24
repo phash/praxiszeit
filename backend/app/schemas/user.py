@@ -6,6 +6,7 @@ from decimal import Decimal
 from uuid import UUID
 from app.models.user import UserRole
 from app.schemas.validators import (
+    PlausibleDate,
     WEEK_SUM_TOLERANCE, quantize_agreed_hours, quantize_one_decimal, strip_legacy_window_fields,
     validate_employment_order, validate_week_blocks,
 )
@@ -88,6 +89,8 @@ def _strip_username_input(v):
 
 
 class UserCreate(UserBase):
+    first_work_day: Optional[PlausibleDate] = None  # Audit 2026-12 (R1-E2-03)
+    last_work_day: Optional[PlausibleDate] = None
     password: str = Field(..., min_length=10)
     role: UserRole = UserRole.EMPLOYEE
     # EXT-01: Passwort-Rueckfrage der HANDELNDEN Person — Pflicht nur beim
@@ -237,7 +240,7 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_hidden: Optional[bool] = None
     calendar_color: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
-    vacation_carryover_deadline: Optional[date] = None  # Individual deadline, None = default
+    vacation_carryover_deadline: Optional[PlausibleDate] = None  # Individual deadline, None = default
     use_daily_schedule: Optional[bool] = None
     hours_monday: Optional[float] = Field(None, ge=0, le=24)
     hours_tuesday: Optional[float] = Field(None, ge=0, le=24)
@@ -250,8 +253,8 @@ class UserUpdate(BaseModel):
     agreed_monthly_hours: Optional[Any] = None  # gesperrt, siehe vacation_days
     use_fixed_monthly_target: Optional[Any] = None  # gesperrt, siehe vacation_days
     receives_company_closures: Optional[bool] = None  # #189: Betriebsferien-Teilnahme
-    first_work_day: Optional[date] = None   # Erster Arbeitstag
-    last_work_day: Optional[date] = None    # Letzter Arbeitstag
+    first_work_day: Optional[PlausibleDate] = None   # Erster Arbeitstag
+    last_work_day: Optional[PlausibleDate] = None    # Letzter Arbeitstag
     department: Optional[str] = Field(None, max_length=100)  # #162: Abteilung/Bereich
     child_sick_days_per_year: Optional[int] = Field(None, ge=0, le=70)  # #376
     # E27: nur deklariert, damit die Sperre in update_user greift (400) —

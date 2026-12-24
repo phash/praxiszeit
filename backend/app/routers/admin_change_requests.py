@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime, timezone, date, timedelta
 import logging
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.timezone_service import LOCAL_TZ
 from app.database import get_db
 from app.models import User, TimeEntry, ChangeRequest, ChangeRequestStatus, ChangeRequestType, Absence, AbsenceType, AbsenceReason, PublicHoliday
@@ -151,8 +152,8 @@ def get_pending_change_request_count(
 def list_all_change_requests(
     request_status: Optional[str] = Query(None, alias="status", description="Filter by status"),
     user_id: Optional[str] = Query(None, description="Filter by user"),
-    date_from: Optional[date] = Query(None, description="Filter: created_at >= date_from"),
-    date_to: Optional[date] = Query(None, description="Filter: created_at <= date_to"),
+    date_from: Optional[PlausibleDate] = Query(None, description="Filter: created_at >= date_from"),
+    date_to: Optional[PlausibleDate] = Query(None, description="Filter: created_at <= date_to"),
     skip: int = Query(0, ge=0, le=1_000_000),  # Audit 2026-11-07 (S2-2): OFFSET-Überlauf → 422
     limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),

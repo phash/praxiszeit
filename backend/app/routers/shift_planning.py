@@ -18,6 +18,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.validators import PlausibleDate
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -132,8 +134,8 @@ class WorkstationIn(BaseModel):
 class PlanIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)  # #450
     description: Optional[str] = None
-    active_from_date: Optional[date] = None
-    active_until_date: Optional[date] = None
+    active_from_date: Optional[PlausibleDate] = None  # Audit 2026-12 (R1-E2-03)
+    active_until_date: Optional[PlausibleDate] = None
     # #443: ausdrückliche Freigabe für Mitarbeitende. PUT ist wie bei den
     # übrigen Feldern ein Vollersatz — ein Aufruf ohne das Feld nimmt die
     # Freigabe also zurück. Das Frontend sendet es immer mit.
@@ -144,7 +146,7 @@ class PlanIn(BaseModel):
     # ``_validate_rotation`` (422 mit deutscher Meldung), nicht Pydantic.
     rotation_weeks: Optional[int] = None
     rotation_position: Optional[int] = None
-    rotation_anchor_date: Optional[date] = None
+    rotation_anchor_date: Optional[PlausibleDate] = None
 
 
 class PlanDuplicateIn(BaseModel):
@@ -192,7 +194,7 @@ class QualificationsIn(BaseModel):
 
 
 class GenerateIn(BaseModel):
-    target_monday: date
+    target_monday: PlausibleDate
     mode: str = "replace"
 
     @field_validator("mode")

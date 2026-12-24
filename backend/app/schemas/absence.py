@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 from app.models.absence import AbsenceType
-from app.schemas.validators import validate_half_day_single_day
+from app.schemas.validators import PlausibleDate, validate_half_day_single_day
 
 
 class AbsenceBase(BaseModel):
@@ -18,6 +18,8 @@ class AbsenceBase(BaseModel):
 
 
 class AbsenceCreate(AbsenceBase):
+    date: PlausibleDate  # Audit 2026-12 (R1-E2-03/04): Eingabegrenze
+    end_date: Optional[PlausibleDate] = None
     user_id: Optional[UUID] = None  # Admin only: create absence for another user (#483: UUID → 422 statt 500)
     refund_vacation: bool = False  # If sick: refund overlapping vacation days
     keep_time_entries: bool = False  # Don't delete existing time entries (mixed days)

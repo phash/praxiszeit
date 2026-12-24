@@ -10,11 +10,13 @@ from datetime import date as date_type
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.validators import PlausibleDate
+
 
 class HolidayCreate(BaseModel):
     """Payload to create a custom holiday."""
     name: str = Field(..., min_length=1, max_length=255)
-    date: date_type
+    date: PlausibleDate  # Audit 2026-12 (R1-E2-03)
 
     @field_validator("name")
     @classmethod
@@ -28,7 +30,7 @@ class HolidayCreate(BaseModel):
 class HolidayUpdate(BaseModel):
     """Payload to edit a custom holiday. All fields optional."""
     name: str | None = Field(None, min_length=1, max_length=255)
-    date: date_type | None = None
+    date: PlausibleDate | None = None
 
     @field_validator("name")
     @classmethod

@@ -230,3 +230,43 @@ def test_main_app_registers_guards():
 def test_valid_requests_still_pass(employee):
     r = employee.get("/api/absences/calendar?month=2026-03")
     assert r.status_code == 200, r.text
+
+
+# ------------------------------------------- Eingabeschemas (E2-03/04)
+
+@pytest.mark.parametrize("model,field", [
+    ("app.schemas.vacation_request:VacationRequestCreate", "date"),
+    ("app.schemas.vacation_request:VacationRequestUpdate", "date"),
+    ("app.schemas.absence:AbsenceCreate", "date"),
+    ("app.schemas.absence:AbsenceCreate", "end_date"),
+    ("app.schemas.change_request:ChangeRequestCreate", "proposed_date"),
+    ("app.schemas.time_entry:TimeEntryCreate", "date"),
+    ("app.schemas.time_entry:TimeEntryUpdate", "date"),
+    ("app.schemas.holiday:HolidayCreate", "date"),
+    ("app.schemas.reduced_day:ReducedDayCreate", "date"),
+    ("app.schemas.user:UserUpdate", "first_work_day"),
+    ("app.schemas.user:UserUpdate", "vacation_carryover_deadline"),
+    ("app.schemas.user:UserCreate", "first_work_day"),
+    ("app.routers.company_closures:CompanyClosureCreate", "start_date"),
+    ("app.routers.shift_planning:PlanIn", "active_from_date"),
+    ("app.routers.shift_planning:GenerateIn", "target_monday"),
+])
+def test_input_schemas_carry_the_date_bound(model, field):
+    import importlib
+
+    mod, cls = model.split(":")
+    schema = getattr(importlib.import_module(mod), cls)
+    for bad in (date(9999, 12, 31), date(1, 1, 1), date(2101, 1, 1)):
+        # Pflichtfelder fehlen absichtlich — gesucht ist die Datumsmeldung.
+        with pytest.raises(Exception) as exc:
+            schema.model_validate({field: bad})
+        assert input_guard.DATE_RANGE_DETAIL in str(exc.value), (cls, field, bad, exc.value)
+
+
+def test_response_schemas_read_any_stored_date():
+    from app.schemas.absence import AbsenceCalendarEntry
+    from app.schemas.vacation_request import VacationRequestResponse
+
+    for schema, field in ((VacationRequestResponse, "date"), (AbsenceCalendarEntry, "date")):
+        ann = schema.model_fields[field]
+        assert not ann.metadata, (schema, field)

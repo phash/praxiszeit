@@ -15,7 +15,8 @@ def test_parse_year_month_valid():
     assert parse_year_month("2026-12") == (2026, 12)
 
 
-@pytest.mark.parametrize("bad", ["2026-13", "2026-00", "2026-99", "abc-06", "2026", "2026-6-1", ""])
+@pytest.mark.parametrize("bad", ["2026-13", "2026-00", "2026-99", "abc-06", "2026", "2026-6-1", "",
+                                 "9999-12", "0001-01", "1899-12", "2101-01"])
 def test_parse_year_month_invalid_raises(bad):
     with pytest.raises(ValueError):
         parse_year_month(bad)
