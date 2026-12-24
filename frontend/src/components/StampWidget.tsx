@@ -339,9 +339,10 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
           requestType="update"
           actualEndRequired
           onClose={() => setCrEntry(null)}
-          onSuccess={() => {
+          onSuccess={(warnings) => {
             setCrEntry(null);
             toast.success('Änderungsantrag eingereicht');
+            showArbzgWarnings(toast, warnings);
             fetchStatus();
           }}
         />

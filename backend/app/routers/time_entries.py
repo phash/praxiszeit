@@ -11,7 +11,7 @@ from app.models import (
     ChangeRequest, ChangeRequestType, ChangeRequestStatus,
 )
 from app.services import settings_service, milog_service, calculation_service, presence_service, special_days_service
-from app.services import entry_guard_service
+from app.services import entry_guard_service, rest_time_service
 from app.middleware.auth import get_current_user
 from app.schemas.time_entry import (
     TimeEntryCreate, TimeEntryUpdate, TimeEntryResponse,
@@ -797,37 +797,14 @@ def clock_in(
         )
         if _gap_warn:
             clock_in_warnings.append(_gap_warn)
-    if not current_user.exempt_from_arbzg:
-        last_entry = db.query(TimeEntry).filter(
-            TimeEntry.user_id == current_user.id,
-            TimeEntry.tenant_id == current_user.tenant_id,  # F-026
-            TimeEntry.end_time.isnot(None),
-            # MZ-01: nur Einträge VOR HEUTE — §5 ist die Ruhezeit ZWISCHEN
-            # Arbeitstagen. Ein früherer ausgestempelter Eintrag am selben Tag
-            # (geteilte Sprechzeit: vormittags aus, nachmittags wieder ein) ist
-            # eine Pause innerhalb des Arbeitstags (§4), keine §5-Ruhezeit — sonst
-            # feuert die Warnung beim 2. Einstempeln fälschlich.
-            TimeEntry.date < now.date(),
-        ).order_by(TimeEntry.date.desc(), TimeEntry.end_time.desc()).first()
-
-        if last_entry:
-            # F-030: DST transitions (spring-forward / fall-back) must yield
-            # the real elapsed time — see ``hours_between`` (#540 A1-10).
-            # §5 misst die TATSÄCHLICHE Anwesenheit → Rohstempel (#201), nicht die
-            # work-window-gekappten Zeiten (sonst wird die Lücke zu groß gerechnet
-            # und ein echter Verstoß bleibt unentdeckt). Fallback auf die gekappten.
-            # Gesamtreview 1.20 (B1): beim automatisch geschlossenen Eintrag
-            # (auch dem eben im selben Request geschlossenen) ist 23:59 kein
-            # Stempel — ``presence_end`` nimmt dort das wirksame Ende (P18).
-            # #540 (A1-10): F-030 wirkte nicht (gleiches tzinfo → Python rechnet
-            # in Wanduhrzeit); ``hours_between`` rechnet über UTC.
-            from app.services.timezone_service import hours_between
-            rest_hours = hours_between(
-                last_entry.date, work_window_service.presence_end(last_entry),
-                now.date(), entry.raw_start_time or entry.start_time,
-            )
-            if rest_hours < 11:
-                clock_in_warnings.append(f"REST_TIME_WARNING: Nur {rest_hours:.1f}h Ruhezeit seit letztem Arbeitsende (Minimum: 11h, §5 ArbZG)")
+    # §5 ArbZG (11 h Ruhezeit) — R1-D-01: dieselbe Prüfung wie an allen
+    # Schreibwegen (``rest_time_service.rest_time_warnings``): Rohstempel, beim
+    # automatisch geschlossenen Vortag (auch dem eben im selben Request
+    # geschlossenen) das wirksame Ende statt 23:59 (P18, Gesamtreview 1.20 B1),
+    # über UTC (#540 A1-10). MZ-01: ein früherer Eintrag am selben Tag
+    # (geteilter Dienst) ist Pause, keine Ruhezeit — dann beginnt dieser
+    # Eintrag den Tag nicht und es wird nichts gemeldet.
+    clock_in_warnings.extend(rest_time_service.rest_time_warnings(db, current_user, entry))
 
     db.add(entry)
     db.commit()
@@ -1490,6 +1467,11 @@ def create_time_entry(
     db.commit()
     db.refresh(entry)
 
+    # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) wie beim Einstempeln.
+    warnings.extend(rest_time_service.rest_time_warnings(
+        db, current_user, entry, exclude_entry_id=entry.id,
+    ))
+
     # Spec 8.3/8.4 (P14, P22): §4 „bestanden" = keine Ausnahme nötig (400 und
     # der 202-Antrag sind oben schon zurückgekehrt).
     warnings.extend(presence_service.presence_warnings(
@@ -1593,6 +1575,8 @@ def update_time_entry(
     # #144: snapshot the persisted values BEFORE mutating in-memory, so an
     # approval-required waiver can file an UPDATE ChangeRequest against the
     # unchanged entry without first committing the edit.
+    # R1-D-01: Anwesenheit vor der Änderung — §5 meldet nur, wenn sie sich ändert.
+    _orig_presence = rest_time_service.presence_key(entry)
     orig_snapshot = {
         "date": entry.date,
         "start_time": entry.start_time,
@@ -2099,6 +2083,13 @@ def update_time_entry(
                 f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({saved_hours:.1f}h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
+
+    # R1-D-01: §5-Ruhezeit (weich) für die Person des Eintrags, nur wenn sich
+    # Datum oder Anwesenheit geändert haben.
+    if rest_time_service.presence_key(entry) != _orig_presence:
+        update_warnings.extend(rest_time_service.rest_time_warnings(
+            db, _entry_owner, entry, exclude_entry_id=entry.id,
+        ))
 
     # Spec 8.3/8.4 (P14, P22): wie beim Anlegen; nur für geschlossene Einträge.
     # Die Person des Eintrags (``_entry_owner``) — auch wenn eine Admin hier

@@ -42,7 +42,7 @@ from app.services import (
 )
 from app.services.closure_split_service import rebook_freed_closure_days, resplit_year_closures
 from app.models.time_entry_audit_log import TimeEntryAuditLog
-from app.services import entry_guard_service
+from app.services import entry_guard_service, rest_time_service
 from app.routers import time_entries as _te
 
 OWN_WAIVER_SELF_APPROVAL_DETAIL = "Eigene Pflicht-Pause-Ausnahmen dürfen nicht selbst genehmigt werden."
@@ -1388,6 +1388,17 @@ def review_change_request(
                 cr_response.warnings.append(
                     f"§3 ArbZG: Wochenarbeitszeit {weekly:.1f}h überschreitet 48h-Grenze."
                 )
+
+            # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) am geschriebenen
+            # Eintrag; beim UPDATE nur, wenn sich Datum oder Zeiten geändert haben.
+            if (
+                cr.request_type == ChangeRequestType.CREATE
+                or (_w_entry.date, _w_entry.start_time, _w_entry.end_time)
+                != (cr.original_date, cr.original_start_time, cr.original_end_time)
+            ):
+                cr_response.warnings.extend(rest_time_service.rest_time_warnings(
+                    db, cr_user, _w_entry, exclude_entry_id=_w_entry.id,
+                ))
 
             # Spec 8.3/8.4: weiche Anwesenheits-Warnungen und Pausen-Doppelabzug —
             # nach „Anerkennen" stattdessen die weichen Warnungen aus 13.3 Schritt 6

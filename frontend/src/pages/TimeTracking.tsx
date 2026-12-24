@@ -753,9 +753,10 @@ export default function TimeTracking() {
           requestType={crType}
           requestCredit={crRequestCredit}
           onClose={() => setCrModalOpen(false)}
-          onSuccess={() => {
+          onSuccess={(warnings) => {
             setCrModalOpen(false);
             toast.success(crRequestCredit ? 'Antrag auf Anrechnung eingereicht' : 'Änderungsantrag erfolgreich erstellt');
+            showArbzgWarnings(toast, warnings);
           }}
         />
       )}

@@ -725,8 +725,10 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         };
       }
 
-      await apiClient.post('/change-requests/', payload);
+      const crRes = await apiClient.post('/change-requests/', payload);
       toast.success('Änderungsantrag eingereicht');
+      // R1-D-01: z. B. §5-Ruhezeit schon beim Einreichen.
+      showArbzgWarnings(toast, crRes?.data?.warnings);
       setSubmittingDate(null);
       cancelEdit();
       setReloadKey(k => k + 1);
