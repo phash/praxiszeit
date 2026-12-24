@@ -5,6 +5,16 @@ import pytest
 from app.models import User, UserRole, Absence, AbsenceType, PublicHoliday, TimeEntry, YearCarryover
 from app.services import calculation_service as cs
 from tests.conftest import DEFAULT_TENANT_ID
+from tests.wh_change_helpers import freeze
+
+# „Heute" fest in 2026: get_ytd_summary wertet cutoff_date (#313) nur für das
+# laufende Jahr aus — die YTD-Tests unten rechnen 2026 als laufendes Jahr.
+TODAY = date(2026, 12, 15)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_today(monkeypatch):
+    freeze(monkeypatch, TODAY)
 
 
 def _mk(db, **kw):
@@ -221,7 +231,7 @@ def test_overtime_account_non_mode_byte_identical(db, default_tenant):
 def test_ytd_summary_fixed_mode(db, default_tenant):
     """#377 Baustein 2b: get_ytd_summary muss im Fix-Modus das FESTE Monats-Soll
     (40h) je Monat summieren, nicht die Per-Tag-Summe. Jahr 2026 = aktuelles
-    Jahr (Testlauf), damit cutoff_date (#313) tatsächlich als YTD-Grenze
+    Jahr (``TODAY``), damit cutoff_date (#313) tatsächlich als YTD-Grenze
     greift (Vorjahre laufen sonst immer bis 31.12.). Ohne Einträge: YTD-Soll
     bis 31.03. = 3×40 = 120 (Jan+Feb+Mär), Ist = Gutschriften (hier 0)."""
     u = _mk(db)
@@ -249,9 +259,9 @@ def test_ytd_summary_non_mode_byte_identical(db, default_tenant):
 # Jahr 2026 statt der im Task-Brief illustrierten 2025: get_ytd_summary
 # behandelt nur das "laufende" Jahr (year == today.year) cutoff-sensitiv
 # (sonst end := 31.12., der cutoff wird ignoriert — siehe #313-Kommentar im
-# Service). Da der reale Testlauf-"heute" inzwischen in 2026 liegt (wie schon
+# Service). „Heute" ist per ``_frozen_today`` auf 2026 festgenagelt (wie schon
 # test_ytd_summary_fixed_mode/_non_mode_byte_identical oben dokumentieren),
-# muss 2026 verwendet werden, damit cutoff_date tatsächlich als YTD-Grenze
+# daher wird 2026 verwendet, damit cutoff_date tatsächlich als YTD-Grenze
 # greift — sonst würde die YTD-Summe stillschweigend über alle 12 Monate
 # laufen und nicht mit dem auf März begrenzten Konto übereinstimmen.
 
