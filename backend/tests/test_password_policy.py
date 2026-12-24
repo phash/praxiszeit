@@ -60,6 +60,23 @@ def test_check_is_case_insensitive_and_normalised():
     assert pp.password_rule_error("$OMMER-2026!x") == pp.COMMON_DETAIL
 
 
+def test_short_context_words_count():
+    # Dreibuchstabige Namen und Monate („Mai“) sind ebenso naheliegend.
+    assert pp.password_rule_error("Mai2026!!!") == pp.COMMON_DETAIL
+    ctx = pp.context_for("ali.k", "Ali", "Kaya")
+    assert pp.password_rule_error("Ali-2026!!!", ctx) == pp.COMMON_DETAIL
+
+
+def test_overlong_password_is_rejected_before_normalising():
+    import time
+
+    long_pw = "Aa" + "1" * 200_000 + "a"
+    t0 = time.monotonic()
+    assert pp.password_rule_error(long_pw) == pp.MAX_LENGTH_DETAIL
+    assert time.monotonic() - t0 < 1
+    assert pp.password_rule_error("Kartei-Wolke-73Abend" + "x" * 100) is None
+
+
 def test_existing_rule_still_applies_first():
     assert pp.password_rule_error("Kurz1A") == pp.LENGTH_DETAIL
     assert pp.password_rule_error("ohnegrossbuchstaben1") == pp.UPPER_DETAIL

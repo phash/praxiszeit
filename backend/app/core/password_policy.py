@@ -35,8 +35,13 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 MIN_LENGTH = 10
+# Obergrenze VOR jeder Normalisierung (ASVS 6.2.9 verlangt mindestens 64
+# erlaubte Zeichen): die Rand-Ausdrücke laufen sonst bei sehr langen Eingaben
+# quadratisch. Bestandspasswörter berührt das nicht (der Login prüft nichts).
+MAX_LENGTH = 128
 
 LENGTH_DETAIL = f"Passwort muss mindestens {MIN_LENGTH} Zeichen lang sein"
+MAX_LENGTH_DETAIL = f"Passwort darf höchstens {MAX_LENGTH} Zeichen lang sein"
 UPPER_DETAIL = "Passwort muss mindestens einen Grossbuchstaben enthalten"
 LOWER_DETAIL = "Passwort muss mindestens einen Kleinbuchstaben enthalten"
 DIGIT_DETAIL = "Passwort muss mindestens eine Ziffer enthalten"
@@ -69,16 +74,17 @@ _SYMBOLS = str.maketrans({"@": "a", "$": "s", "€": "e"})
 _EDGE = re.compile(r"^[\W\d_]+|[\W\d_]+$")
 _EDGE_LOOSE = re.compile(r"^[a-zäöüß]{0,2}[\W\d_]+|[\W\d_]+[a-zäöüß]{0,2}$")
 _NON_LETTERS = re.compile(r"[^a-zäöüß]")
-_MIN_FORM = 4
+_MIN_FORM = 4  # Listeneinträge: kürzere Formen wären zu allgemein
+_MIN_CONTEXT_FORM = 3  # Kontextwörter: auch kurze Namen und „Mai“
 
 
 def _lower(text: str) -> str:
     return unicodedata.normalize("NFKC", text).strip().lower()
 
 
-def normal_forms(text: str) -> set[str]:
-    """Normalformen eines Passworts bzw. Listeneintrags (mindestens 4 Zeichen)."""
-    low = _lower(text)
+def normal_forms(text: str, min_len: int = _MIN_FORM) -> set[str]:
+    """Normalformen eines Passworts bzw. Listeneintrags (mindestens ``min_len`` Zeichen)."""
+    low = _lower(text[:MAX_LENGTH])
     forms = {low}
     # Zwei Wege: Ränder zuerst (Sommer2026! → sommer) und Ersatzsymbole zuerst
     # ($ommer2026! → sommer — sonst fiele das „$“ mit dem Rand weg).
@@ -89,7 +95,7 @@ def normal_forms(text: str) -> set[str]:
             base = edge.sub("", start)
             leet = base.translate(_LEET)
             forms |= {base, leet, _NON_LETTERS.sub("", leet)}
-    return {f for f in forms if len(f) >= _MIN_FORM}
+    return {f for f in forms if len(f) >= min_len}
 
 
 @lru_cache(maxsize=1)
@@ -119,7 +125,7 @@ def context_for(*values: Optional[str]) -> list[str]:
     for value in values:
         if not value:
             continue
-        text = str(value)
+        text = str(value)[:MAX_LENGTH]
         if "@" in text:
             text = text.split("@", 1)[0]
         out.append(text)
@@ -158,19 +164,21 @@ def password_rule_error(password: str, context: Iterable[str] = ()) -> Optional[
     """``None`` = Passwort erfüllt die Regel, sonst die deutsche Meldung."""
     if len(password) < MIN_LENGTH:
         return LENGTH_DETAIL
+    if len(password) > MAX_LENGTH:
+        return MAX_LENGTH_DETAIL
     if not re.search(r"[A-Z]", password):
         return UPPER_DETAIL
     if not re.search(r"[a-z]", password):
         return LOWER_DETAIL
     if not re.search(r"[0-9]", password):
         return DIGIT_DETAIL
-    forms = normal_forms(password)
-    if forms & _common_forms():
+    if normal_forms(password) & _common_forms():
         return COMMON_DETAIL
-    ctx: set[str] = set()
+    short_forms = normal_forms(password, _MIN_CONTEXT_FORM)
+    ctx: set[str] = set(CONTEXT_WORDS)
     for word in context:
-        ctx |= normal_forms(word)
-    if forms & ctx:
+        ctx |= normal_forms(word, _MIN_CONTEXT_FORM)
+    if short_forms & ctx:
         return COMMON_DETAIL
     return None
 
