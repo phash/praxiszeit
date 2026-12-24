@@ -182,7 +182,7 @@ Klicken Sie in der Benutzerverwaltung auf `Neue:r Mitarbeiter:in`. Über der Lis
 ![Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 4 Arbeitstagen und der Urlaubs-Empfehlung 24 Tage](img/pl-neu-anlegen.webp)
 
 1. **Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.
-2. **Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.
+2. **Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“), der Name der Person und der Praxisname werden abgelehnt. Die Person ändert es danach selbst.
 3. **Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).
 4. **Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten `Nach Tagen` oder `Nach Arbeitsblöcken`, siehe [Weitere Felder](#mitarbeiter-optionen).
 5. **Urlaubstage:** Jahresanspruch in Tagen. Der Vorschlag rechnet 30 × Arbeitstage ÷ 5 – bei 4 Tagen also 24; `Übernehmen` trägt ihn ein, Sie können ihn überschreiben.
@@ -1290,7 +1290,7 @@ Führen Sie den Befehl für Ihre Installation aus. Die lange Form ist nötig: pr
 
 1. Öffnen Sie auf dem Server ein Terminal (Windows: Eingabeaufforderung **als Administrator** im Installationsordner).
 2. Führen Sie den Befehl aus der Tabelle aus.
-3. Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer.
+3. Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, kein gängiges Passwort und nicht der eigene Name.
 4. Melden Sie sich mit dem Benutzernamen und dem neuen Passwort an. Alle laufenden Sitzungen dieses Kontos sind danach ungültig; wer damit angemeldet war, muss sich neu anmelden.
 
 | Installation | Befehl |

@@ -22,6 +22,7 @@ import DecimalInput from '../../../components/DecimalInput';
 import type { User } from '../../../types/user';
 import type { RotationDisplay } from '../../../types/rotation';
 import type { WeekBlocks } from '../../../types/workBlocks';
+import { PASSWORD_RULE_HINT } from '../../../utils/passwordRule';
 
 // Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
 // `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
@@ -578,7 +579,7 @@ export default function UserForm({
                 placeholder="Mind. 10 Zeichen"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+                {PASSWORD_RULE_HINT}
               </p>
             </div>
           )}

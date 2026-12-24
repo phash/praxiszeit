@@ -5,6 +5,7 @@ import { Key, X } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext';
 import PasswordInput from '../../../components/PasswordInput';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { PASSWORD_RULE_HINT } from '../../../utils/passwordRule';
 
 interface SetPasswordModalProps {
   userId: string;
@@ -95,7 +96,7 @@ export default function SetPasswordModal({ userId, userName, onClose }: SetPassw
               }}
             />
             <p id="pw-hint" className="text-xs text-gray-500 mt-1">
-              Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+              {PASSWORD_RULE_HINT}
             </p>
             {newPassword.length > 0 && newPassword.length < 10 && (
               <p id="pw-error" role="alert" className="text-xs text-red-500 mt-1">Mindestens 10 Zeichen erforderlich</p>

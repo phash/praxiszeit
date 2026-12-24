@@ -55,7 +55,7 @@ Am PC steht die Navigation links. Auf dem Smartphone liegt sie unten am Bildschi
 3. `Abwesenheiten`: Teamkalender, Urlaub und andere Abwesenheiten eintragen.
 4. `Profil`: Ihre Daten, Ihre Arbeitszeit, Passwort und 2FA.
 
-> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung.
+> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. Ohne Nutzung meldet PraxisZeit Sie nach 12 Stunden selbst ab (die Praxis kann die Dauer einstellen), spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
 
 > **Gut zu wissen:** Das ?-Symbol neben einem Feld erklärt es kurz und führt zum passenden Abschnitt.
 
@@ -481,7 +481,7 @@ Klicken Sie in der Karte **Passwort ändern** auf `Ändern`.
 ![Karte „Passwort ändern“ mit den Feldern Aktuelles Passwort, Neues Passwort und Passwort bestätigen sowie dem Knopf „Speichern“](img/ma-passwort-aendern.webp)
 
 1. **Aktuelles Passwort** eingeben.
-2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer.
+2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und der eigene Name werden abgelehnt – gut sind mehrere zufällige Wörter.
 3. Unter **Passwort bestätigen** das neue Passwort wiederholen.
 4. Klicken Sie auf `Speichern`.
 
@@ -496,7 +496,7 @@ Sie brauchen eine Authenticator-App auf dem Smartphone, z. B. Google Authenticat
 
 1. Scannen Sie den **QR-Code** mit Ihrer Authenticator-App. Alternativ tippen Sie den Schlüssel darunter in die App ein.
 2. Geben Sie den **6-stelligen Code** ein, den die App jetzt anzeigt.
-3. Klicken Sie auf `Bestätigen & 2FA aktivieren`. Ab jetzt fragt die Anmeldung nach dem Code, siehe [Anmelden mit 2FA](#anmelden-mit-2fa).
+3. Klicken Sie auf `Bestätigen & 2FA aktivieren`. Ab jetzt fragt die Anmeldung nach dem Code, siehe [Anmelden mit 2FA](#anmelden-mit-2fa). Hier bleiben Sie angemeldet; alle anderen Sitzungen – etwa auf dem Smartphone – werden abgemeldet.
 
 <a id="zwei-faktor-ausschalten"></a>
 ### Wie schalte ich 2FA aus, z. B. vor einem Handywechsel?
