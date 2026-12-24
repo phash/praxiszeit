@@ -45,11 +45,11 @@ Alles entsteht aus **einem** Lauf von `tools/build-release.sh`.
 ## 3. Frontend vorbauen (Host-Node-26-Footgun)
 
 `build-release.sh` ruft intern `npm run build`. **Host-Node ≥ 26 bricht das ab.**
-Darum das Frontend **mit Docker node:20 vorbauen** und dann mit `--skip-frontend`
+Darum das Frontend **mit Docker node:22 vorbauen** und dann mit `--skip-frontend`
 releasen (das `frontend/dist/` muss existieren):
 
 ```bash
-docker run --rm -v "$(pwd)/frontend:/app" -w /app node:20-alpine sh -c "npm run build"
+docker run --rm -v "$(pwd)/frontend:/app" -w /app node:22-alpine sh -c "npm run build"
 # danach immer mit --skip-frontend bauen
 ```
 
@@ -68,7 +68,7 @@ und bricht sonst ab:
 # 2) frontend/package.json         -> "version": "X.Y.Z"
 # 3) tools/build-release.sh        -> APP_VERSION="X.Y.Z"
 # 4) Lock aktualisieren:
-docker run --rm -v "$(pwd)/frontend:/app" -w /app node:20-alpine sh -c "npm install --package-lock-only"
+docker run --rm -v "$(pwd)/frontend:/app" -w /app node:22-alpine sh -c "npm install --package-lock-only"
 ```
 
 `frontend/package.json.version` landet als `__APP_VERSION__` im Footer (`Layout.tsx`).
@@ -79,7 +79,7 @@ docker run --rm -v "$(pwd)/frontend:/app" -w /app node:20-alpine sh -c "npm inst
 
 ### Alles (alle OS)
 ```bash
-docker run --rm -v "$(pwd)/frontend:/app" -w /app node:20-alpine sh -c "npm run build"  # Frontend vorbauen
+docker run --rm -v "$(pwd)/frontend:/app" -w /app node:22-alpine sh -c "npm run build"  # Frontend vorbauen
 bash tools/build-release.sh --skip-frontend
 bash tools/validate-release.sh          # Linux-Tarball: 5-Distro-Docker-Smoke (PG18 initdb/postgres)
 ```
@@ -184,7 +184,7 @@ for f in praxiszeit-X.Y.Z-*.{tar.gz,zip,exe}; do sha256sum "$f" > "checksum_$f";
 
 ## 9. Footgun-Schnellliste
 
-- Host-Node ≥ 26 → Frontend mit `docker node:20` vorbauen + `--skip-frontend`.
+- Host-Node ≥ 26 → Frontend mit `docker node:22` vorbauen + `--skip-frontend`.
 - Windows-PG-Installer **SHA-gepinnt** — bei abweichender Maschine: falsche Cache-Datei.
 - `setup.exe` braucht .NET 10; darf nicht doppelt ins ZIP (#231-Guard).
 - theseus-PG bricht bei glibc > 2.34 ab; libxml2.so.2 wird mitgebündelt.

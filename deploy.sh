@@ -84,7 +84,7 @@ log "New commit: ${NEW_COMMIT}"
 
 # --- 2b. keep the running app images for a rollback (#491 DEP-4, Review-Nachzug) ---
 # Nach `build --pull` zeigen die lokalen Basis-Tags (python:3.12-slim,
-# node:20-alpine, nginx:alpine) auf die FRISCHEN Images. Ein Rollback per
+# node:22-alpine, nginx:alpine) auf die FRISCHEN Images. Ein Rollback per
 # Neubau entstuende auf genau diesen — kommt der Fehler vom neuen Basis-Image
 # (z. B. Debian-Release-Wechsel), stellte er nichts wieder her.
 # Deshalb bekommen die laufenden App-Images JETZT eine zweite Referenz
@@ -153,7 +153,7 @@ _drop_rollback_refs() {
 # --- 3. build ---
 
 log ">> Building frontend + backend"
-# #491 DEP-4: --pull zieht die Basis-Images (python:3.12-slim, node:20-alpine,
+# #491 DEP-4: --pull zieht die Basis-Images (python:3.12-slim, node:22-alpine,
 # nginx:alpine) neu — sonst kommen Debian/Alpine-Sicherheitsupdates unter
 # demselben Tag nie an. Wie beim `pull db` unten darf ein nicht erreichbares
 # Registry das Deployment nicht verhindern: scheitert der Bau mit --pull, folgt
