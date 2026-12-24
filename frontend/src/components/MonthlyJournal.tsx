@@ -1129,6 +1129,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                             editState.entryType === 'work' ? (
                               <div className="flex items-center gap-1">
                                 <input
+                                  aria-label="Beginn"
                                   type="time"
                                   value={editState.startTime}
                                   onChange={(e) => setEditState(s => ({ ...s, startTime: e.target.value }))}
@@ -1136,6 +1137,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 />
                                 <span className="text-gray-400">–</span>
                                 <input
+                                  aria-label="Ende"
                                   type="time"
                                   value={editState.endTime}
                                   onChange={(e) => setEditState(s => ({ ...s, endTime: e.target.value }))}
@@ -1146,6 +1148,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               <span className="text-gray-500">ganzer Tag</span>
                             ) : (
                               <input
+                                aria-label="Stunden"
                                 type="number"
                                 step="0.5"
                                 min={0}
@@ -1196,6 +1199,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                         <td className="px-3 py-2 hidden md:table-cell text-right text-gray-500">
                           {hideEntries ? '' : editingDate === day.date && editState.entryType === 'work' ? (
                             <input
+                              aria-label="Pause (Minuten)"
                               type="number"
                               inputMode="numeric"
                               min={0}
@@ -1330,6 +1334,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           <td className="px-3 py-2 hidden sm:table-cell"></td>
                           <td className="px-3 py-2">
                             <select
+                              aria-label="Art des Eintrags"
                               value={editState.reasonId ? `reason:${editState.reasonId}` : editState.entryType}
                               onChange={(e) => {
                                 const v = e.target.value;
@@ -1361,17 +1366,17 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           <td className="px-3 py-2 hidden md:table-cell">
                             {editState.entryType === 'work' ? (
                               <div className="flex items-center gap-1">
-                                <input type="time" value={editState.startTime} onChange={(e) => setEditState(s => ({ ...s, startTime: e.target.value }))} className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" />
+                                <input aria-label="Beginn" type="time" value={editState.startTime} onChange={(e) => setEditState(s => ({ ...s, startTime: e.target.value }))} className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" />
                                 <span className="text-gray-400">–</span>
-                                <input type="time" value={editState.endTime} onChange={(e) => setEditState(s => ({ ...s, endTime: e.target.value }))} className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" />
+                                <input aria-label="Ende" type="time" value={editState.endTime} onChange={(e) => setEditState(s => ({ ...s, endTime: e.target.value }))} className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" />
                               </div>
                             ) : (
-                              <input type="number" step="0.5" min={0} max={24} value={editState.absenceHours} onChange={(e) => setEditState(s => ({ ...s, absenceHours: e.target.value }))} className="w-20 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" placeholder="Stunden" />
+                              <input aria-label="Stunden" type="number" step="0.5" min={0} max={24} value={editState.absenceHours} onChange={(e) => setEditState(s => ({ ...s, absenceHours: e.target.value }))} className="w-20 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" placeholder="Stunden" />
                             )}
                           </td>
                           <td className="px-3 py-2 hidden md:table-cell text-right">
                             {editState.entryType === 'work' && (
-                              <input type="number" min={0} max={480} value={editState.breakMinutes} onChange={(e) => setEditState(s => ({ ...s, breakMinutes: e.target.value }))} className="w-16 border border-gray-300 rounded-sm px-1 py-0.5 text-sm text-right" />
+                              <input aria-label="Pause (Minuten)" type="number" min={0} max={480} value={editState.breakMinutes} onChange={(e) => setEditState(s => ({ ...s, breakMinutes: e.target.value }))} className="w-16 border border-gray-300 rounded-sm px-1 py-0.5 text-sm text-right" />
                             )}
                           </td>
                           {/* Release-Review 1.19.0: Ist + Soll + Saldo — im
@@ -1406,6 +1411,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                             )}
                             <div className="flex flex-wrap gap-2 items-center">
                               <input
+                                aria-label="Begründung"
                                 type="text"
                                 value={submitReason}
                                 onChange={(e) => setSubmitReason(e.target.value)}

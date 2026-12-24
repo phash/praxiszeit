@@ -480,6 +480,7 @@ export default function AdminChangeRequests() {
       {/* User + Zeitraum Filter */}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <select
+          aria-label="Mitarbeitende filtern"
           value={selectedUser}
           onChange={(e) => setSelectedUser(e.target.value)}
           className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
@@ -516,6 +517,7 @@ export default function AdminChangeRequests() {
             {timeRange === 'custom' && (
               <div className="flex items-center gap-2">
                 <input
+                  aria-label="Zeitraum von"
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
@@ -523,6 +525,7 @@ export default function AdminChangeRequests() {
                 />
                 <span className="text-gray-400">–</span>
                 <input
+                  aria-label="Zeitraum bis"
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
@@ -582,6 +585,7 @@ export default function AdminChangeRequests() {
           {bulkRejectMode && (
             <div className="mt-3 space-y-2">
               <textarea
+                aria-label="Ablehnungsgrund für alle ausgewählten Anträge"
                 value={bulkRejectionReason}
                 onChange={(e) => setBulkRejectionReason(e.target.value)}
                 placeholder="Ablehnungsgrund (für alle ausgewählten Anträge, optional)"
@@ -795,6 +799,7 @@ export default function AdminChangeRequests() {
                     {rejectingId === cr.id ? (
                       <div className="space-y-3">
                         <textarea
+                          aria-label="Ablehnungsgrund"
                           value={rejectionReason}
                           onChange={(e) => setRejectionReason(e.target.value)}
                           placeholder="Ablehnungsgrund (optional)"

@@ -350,6 +350,7 @@ export default function VacationApprovals() {
                     {rejectingId === vr.id ? (
                       <div className="space-y-3">
                         <textarea
+                          aria-label="Ablehnungsgrund"
                           value={rejectionReason}
                           onChange={(e) => setRejectionReason(e.target.value)}
                           placeholder="Ablehnungsgrund (optional)"

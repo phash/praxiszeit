@@ -571,6 +571,7 @@ export default function Users() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
           <input
+            aria-label="Mitarbeitende suchen"
             type="text"
             placeholder="Suche nach Name oder Benutzername..."
             value={filterText}

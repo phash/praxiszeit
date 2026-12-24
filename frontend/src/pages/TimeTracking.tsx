@@ -1071,7 +1071,7 @@ export default function TimeTracking() {
               />
             </div>
             <div className="hidden md:block">
-              <label className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</label>
+              <span aria-hidden="true" className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</span>
               <Button type="submit" variant="primary" size="md" icon={Save} fullWidth disabled={submitting}>
                 Speichern
               </Button>

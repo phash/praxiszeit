@@ -427,10 +427,11 @@ export default function Reports() {
 
           <div className="flex items-end space-x-4">
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="monthly-export-month" className="block text-sm font-medium text-gray-700 mb-2">
                 Monat auswählen
               </label>
               <input
+                id="monthly-export-month"
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
@@ -523,10 +524,11 @@ export default function Reports() {
 
           <div className="flex items-end space-x-4 mb-4">
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="yearly-export-year" className="block text-sm font-medium text-gray-700 mb-2">
                 Jahr auswählen
               </label>
               <input
+                id="yearly-export-year"
                 type="number"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(parseInt(e.target.value) || new Date().getFullYear())}
@@ -672,13 +674,13 @@ export default function Reports() {
         </p>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input type="number" value={restYear} onChange={e => { setRestYear(yearInput(e.target.value)); setRestViolations(null); }}
+            <label htmlFor="rest-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
+            <input id="rest-year" type="number" value={restYear} onChange={e => { setRestYear(yearInput(e.target.value)); setRestViolations(null); }}
               className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Monat (optional)</label>
-            <select value={restMonth} onChange={e => { setRestMonth(e.target.value ? parseInt(e.target.value) : ''); setRestViolations(null); }}
+            <label htmlFor="rest-month" className="block text-sm font-medium text-gray-700 mb-1">Monat (optional)</label>
+            <select id="rest-month" value={restMonth} onChange={e => { setRestMonth(e.target.value ? parseInt(e.target.value) : ''); setRestViolations(null); }}
               className="px-3 py-2 border border-gray-300 rounded-lg">
               <option value="">Ganzes Jahr</option>
               {Array.from({ length: 12 }, (_, i) => (
@@ -768,8 +770,8 @@ export default function Reports() {
         </p>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input type="number" value={sundayYear} onChange={e => { setSundayYear(yearInput(e.target.value)); setSundaySummary(null); }}
+            <label htmlFor="sunday-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
+            <input id="sunday-year" type="number" value={sundayYear} onChange={e => { setSundayYear(yearInput(e.target.value)); setSundaySummary(null); }}
               className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
           </div>
           <button onClick={checkSundaySummary} disabled={sundayLoading || !isValidYear(sundayYear)}
@@ -863,8 +865,8 @@ export default function Reports() {
         </div>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input type="number" value={nightYear} onChange={e => { setNightYear(yearInput(e.target.value)); setNightSummary(null); }}
+            <label htmlFor="night-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
+            <input id="night-year" type="number" value={nightYear} onChange={e => { setNightYear(yearInput(e.target.value)); setNightSummary(null); }}
               className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
           </div>
           <button onClick={checkNightWork} disabled={nightLoading || !isValidYear(nightYear)}
@@ -979,8 +981,8 @@ export default function Reports() {
         </p>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input type="number" value={compRestYear} onChange={e => { setCompRestYear(yearInput(e.target.value)); setCompRest(null); }}
+            <label htmlFor="comp-rest-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
+            <input id="comp-rest-year" type="number" value={compRestYear} onChange={e => { setCompRestYear(yearInput(e.target.value)); setCompRest(null); }}
               className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
           </div>
           <button onClick={checkCompensatoryRest} disabled={compRestLoading || !isValidYear(compRestYear)}

@@ -858,6 +858,7 @@ export default function AdminShiftPlanning() {
                   </div>
                   {shiftView === 'day' && (
                     <select
+                      aria-label="Wochentag"
                       value={dayWeekday}
                       onChange={(e) => setDayWeekday(Number(e.target.value))}
                       className="rounded-lg border border-gray-300 text-sm py-1"

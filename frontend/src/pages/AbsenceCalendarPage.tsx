@@ -693,10 +693,11 @@ export default function AbsenceCalendarPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="absence-date" className="block text-sm font-medium text-gray-700 mb-1">
                   {isDateRange ? 'Von' : 'Datum'}
                 </label>
                 <input
+                  id="absence-date"
                   ref={dateInputRef}
                   type="date"
                   value={formData.date}
@@ -708,8 +709,9 @@ export default function AbsenceCalendarPage() {
 
               {isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                  <label htmlFor="absence-end-date" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                   <input
+                    id="absence-end-date"
                     type="date"
                     value={formData.end_date}
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
@@ -720,8 +722,9 @@ export default function AbsenceCalendarPage() {
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
+                <label htmlFor="absence-type" className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
                 <select
+                  id="absence-type"
                   value={formData.reasonId ? `reason:${formData.reasonId}` : formData.type}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -776,7 +779,7 @@ export default function AbsenceCalendarPage() {
               </div>
               {!isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</label>
+                  <span aria-hidden="true" className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</span>
                   <button
                     type="submit"
                     disabled={submitting || pastDayBlocked}
@@ -800,8 +803,9 @@ export default function AbsenceCalendarPage() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
+              <label htmlFor="absence-note" className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
               <input
+                id="absence-note"
                 type="text"
                 value={formData.note}
                 onChange={(e) => setFormData({ ...formData, note: e.target.value })}

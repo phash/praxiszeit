@@ -401,6 +401,7 @@ export default function ErrorMonitoring() {
                         </a>
                         <div className="flex gap-1 flex-1">
                           <input
+                            aria-label="Link zum GitHub-Issue"
                             type="url"
                             placeholder="https://github.com/<Konto>/<Projekt>/issues/<Nr.>"
                             value={githubUrlInput[err.id] || ''}

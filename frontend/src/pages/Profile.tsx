@@ -711,6 +711,7 @@ export default function Profile() {
                       Schritt 2: Geben Sie den 6-stelligen Code aus der App ein
                     </p>
                     <input
+                      aria-label="Bestätigungscode aus der App"
                       type="text"
                       inputMode="numeric"
                       pattern="\d{6}"

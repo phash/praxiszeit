@@ -372,6 +372,17 @@ describe('<MonthlyJournal /> Eintragen an Wochenend-/Feiertagen (#479)', () => {
     expect(await screen.findByTitle('Eintrag anlegen')).toBeInTheDocument();
   });
 
+  // Audit R1-C-04: die Felder der Zeilenbearbeitung tragen zugängliche Namen.
+  it('Zeilenbearbeitung: Beginn, Ende und Begründung sind benannt', async () => {
+    mockJournal([sunday]);
+    render(<MonthlyJournal />);
+    fireEvent.click(await screen.findByTitle('Eintrag anlegen'));
+    fireEvent.change(screen.getByLabelText('Beginn'), { target: { value: '09:00' } });
+    fireEvent.change(screen.getByLabelText('Ende'), { target: { value: '16:00' } });
+    fireEvent.click(screen.getByTitle('Speichern'));
+    expect(screen.getByLabelText('Begründung')).toHaveAttribute('placeholder', 'Begründung eingeben (Pflicht)');
+  });
+
   it('Mitarbeiterin reicht den Sonntagsdienst als Aenderungsantrag ein', async () => {
     mockJournal([sunday]);
     postMock.mockResolvedValue({ data: {} });

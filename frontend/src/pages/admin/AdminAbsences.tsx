@@ -412,8 +412,9 @@ export default function AdminAbsences() {
               </p>
               <form onSubmit={handleSubmitClosure} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bezeichnung</label>
+                  <label htmlFor="closure-name" className="block text-sm font-medium text-gray-700 mb-1">Bezeichnung</label>
                   <input
+                    id="closure-name"
                     type="text"
                     value={closureForm.name}
                     maxLength={255}
@@ -425,8 +426,9 @@ export default function AdminAbsences() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Von</label>
+                    <label htmlFor="closure-start" className="block text-sm font-medium text-gray-700 mb-1">Von</label>
                     <input
+                      id="closure-start"
                       type="date"
                       value={closureForm.start_date}
                       onChange={e => setClosureForm(p => ({ ...p, start_date: e.target.value }))}
@@ -435,8 +437,9 @@ export default function AdminAbsences() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                    <label htmlFor="closure-end" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                     <input
+                      id="closure-end"
                       type="date"
                       value={closureForm.end_date}
                       onChange={e => setClosureForm(p => ({ ...p, end_date: e.target.value }))}
@@ -448,8 +451,8 @@ export default function AdminAbsences() {
                 </div>
                 {/* #145: Urlaub vs. bezahlte Freistellung */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Verrechnung</label>
-                  <div className="space-y-2">
+                  <p id="closure-accounting-label" className="block text-sm font-medium text-gray-700 mb-2">Verrechnung</p>
+                  <div role="radiogroup" aria-labelledby="closure-accounting-label" className="space-y-2">
                     <label className="flex items-start space-x-2 cursor-pointer">
                       <input
                         type="radio"
@@ -590,7 +593,7 @@ export default function AdminAbsences() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Monat</label>
+            <span className="block text-sm font-medium text-gray-700 mb-1">Monat</span>
             <MonthSelector value={currentMonth} onChange={setCurrentMonth} />
           </div>
         </div>
@@ -636,8 +639,9 @@ export default function AdminAbsences() {
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{isDateRange ? 'Von' : 'Datum'}</label>
+                <label htmlFor="admin-absence-date" className="block text-sm font-medium text-gray-700 mb-1">{isDateRange ? 'Von' : 'Datum'}</label>
                 <input
+                  id="admin-absence-date"
                   type="date"
                   value={formData.date}
                   onChange={e => setFormData(p => ({ ...p, date: e.target.value }))}
@@ -647,8 +651,9 @@ export default function AdminAbsences() {
               </div>
               {isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                  <label htmlFor="admin-absence-end-date" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                   <input
+                    id="admin-absence-end-date"
                     type="date"
                     value={formData.end_date}
                     onChange={e => setFormData(p => ({ ...p, end_date: e.target.value }))}
@@ -659,8 +664,9 @@ export default function AdminAbsences() {
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
+                <label htmlFor="admin-absence-type" className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
                 <select
+                  id="admin-absence-type"
                   value={selectedReasonId ? `reason:${selectedReasonId}` : formData.type}
                   onChange={e => {
                     const v = e.target.value;
@@ -719,8 +725,9 @@ export default function AdminAbsences() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
+              <label htmlFor="admin-absence-note" className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
               <input
+                id="admin-absence-note"
                 type="text"
                 value={formData.note}
                 onChange={e => setFormData(p => ({ ...p, note: e.target.value }))}

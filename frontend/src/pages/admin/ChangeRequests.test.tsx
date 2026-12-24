@@ -479,3 +479,14 @@ describe('<AdminChangeRequests /> Review 2026-11-11', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Antrag genehmigt'));
   });
 });
+
+// Audit R1-C-04: Filter und Ablehnungsgrund tragen zugängliche Namen.
+describe('<AdminChangeRequests /> Beschriftungen', () => {
+  it('Personenfilter, Zeitraumfelder und Ablehnungsgrund sind benannt', async () => {
+    mockApi([pendingCr]);
+    render(<AdminChangeRequests />);
+    expect(screen.getByRole('combobox', { name: 'Mitarbeitende filtern' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Ablehnen/ }));
+    expect(screen.getByRole('textbox', { name: 'Ablehnungsgrund' })).toBeInTheDocument();
+  });
+});
