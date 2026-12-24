@@ -2135,7 +2135,7 @@ export const praxisleitung: Handbook = {
           rows: [
             ['Arbeitstag', 'volles Tagessoll', '1 Tag'],
             ['Halbtag', 'halbes Tagessoll', '0,5 Tage'],
-            ['Frei', '0, wie ein Feiertag', 'mit Anrechnung „Urlaub“ zieht der Tag selbst 1 Urlaubstag ab; mit „Bezahlte Freistellung“ nichts'],
+            ['Frei', '0, wie ein Feiertag', 'mit Anrechnung „Urlaub“ zieht der Tag selbst 1 Urlaubstag ab (auch wenn dort schon Urlaub gebucht war – nur einmal); mit „Bezahlte Freistellung“ nichts, auch nicht ein vorher gebuchter Urlaub'],
             ['Verkürzt auf X Stunden', 'die kleinere Zahl aus Tagessoll und X', '0,5 Tage'],
           ],
         },
@@ -2585,7 +2585,8 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Eigene Feiertage senken das Soll wie gesetzliche Feiertage und bleiben erhalten, wenn Sie das Bundesland wechseln.',
+            'Eigene Feiertage senken das Soll wie gesetzliche Feiertage und bleiben erhalten, wenn Sie das Bundesland wechseln. ' +
+            'Ist an dem Tag schon Urlaub gebucht, kostet er ab dann keinen Urlaubstag mehr; die Abwesenheit bleibt im Kalender stehen.',
         },
         {
           kind: 'tip',

@@ -3380,6 +3380,41 @@ def half_special_day_weight(d: date, special_cfg: dict) -> Decimal:
     return Decimal('1')
 
 
+def vacation_day_weight(d: date, holiday_dates, special_cfg: dict) -> Decimal:
+    """R1-B2-01: was eine gebuchte Abwesenheitszeile am Tag ``d`` an Urlaubs-/
+    Abwesenheitstagen zählt (vor dem Halbtags-Faktor der Zeile): **0** an einem
+    Feiertag (§ 3 Abs. 2 BUrlG) und an einem als ``free`` eingestellten
+    24./31.12., sonst ``half_special_day_weight`` (0,5 am halben/verkürzten Tag,
+    sonst 1,0).
+
+    Die Buchungspfade lassen solche Tage beim Buchen schon aus; eine Zeile kann
+    aber NACHTRÄGLICH dort liegen (eigener Feiertag, Bundesland-Wechsel,
+    Feiertage eines Jahres erst nach der Buchung angelegt, 24./31.12. auf
+    ``free`` umgestellt). Vorher zählte sie weiter als ganzer Urlaubstag — der
+    Stand hing von der Reihenfolge ab. Eine Regel beim LESEN für alle Zähler
+    (``get_vacation_account`` in beiden Modi, ``absence_days``,
+    ``closure_split_service``, ``vacation_day_contribution``) und die
+    Budget-Vorprüfungen (``vacation_day_cost_by_year``); die Zeile selbst bleibt
+    stehen (§16-Beleg). Ein ``free`` + ``counts_as_vacation``-Tag kostet seinen
+    Urlaubstag über ``vacation_deduction_dates_for_year`` — genau einmal, mit
+    oder ohne Zeile. Wie die Gutschrift (``credit_day_weight``)."""
+    if d in (holiday_dates or ()):
+        return Decimal('0')
+    if special_days_service.special_day_mode(d, special_cfg or {}) == special_days_service.MODE_FREE:
+        return Decimal('0')
+    return half_special_day_weight(d, special_cfg)
+
+
+def _tenant_holiday_dates_in_year(db: Session, tenant_id, year: int) -> set:
+    """Feiertagsdaten (alle Quellen) des Mandanten in ``year`` (F-026)."""
+    return {
+        h for (h,) in db.query(PublicHoliday.date).filter(
+            PublicHoliday.tenant_id == tenant_id,
+            date_in_year(PublicHoliday.date, year),
+        ).all()
+    }
+
+
 def absence_days(db: Session, user: User, absences: list,
                  wh_changes: Optional[List[WorkingHoursChange]] = None) -> Decimal:
     """Zähle Abwesenheiten TAGEBASIERT (Tagesprinzip §3 BUrlG, #156/#205) — exakt
@@ -3399,20 +3434,29 @@ def absence_days(db: Session, user: User, absences: list,
     total = Decimal('0')
     # #394: Halbtags-Sondertag (24./31.12.) → ein Absenz-Tag darauf zählt 0,5
     # (halber Arbeitstag). Config lazy je Jahr (Liste kann jahresübergreifend sein).
+    # R1-B2-01: Feiertag/`free`-Sondertag zählt 0 (``vacation_day_weight``).
     _sd_cfg: dict = {}
+    _hol: dict = {}
 
     def _weight(d: date) -> Decimal:
         cfg = _sd_cfg.get(d.year)
         if cfg is None:
             cfg = special_days_service.get_special_day_config(db, user.tenant_id, d.year)
             _sd_cfg[d.year] = cfg
-        return half_special_day_weight(d, cfg)
+        hol = _hol.get(d.year)
+        if hol is None:
+            hol = _tenant_holiday_dates_in_year(db, user.tenant_id, d.year)
+            _hol[d.year] = hol
+        return vacation_day_weight(d, hol, cfg)
 
     for a in absences:
+        weight = _weight(a.date)
+        if weight <= 0:
+            continue
         schedule = get_schedule_for_date(db, user, a.date, wh_changes=wh_changes)
         if not schedule.track_hours:  # = counts_vacation_by_day_only an diesem Tag
             base = Decimal('0.5') if a.half_day else Decimal('1')
-            total += base * _weight(a.date)
+            total += base * weight
             continue
         dt_day = get_daily_target_for_date(user, a.date, schedule)
         if dt_day > 0:
@@ -3420,7 +3464,7 @@ def absence_days(db: Session, user: User, absences: list,
                 total += Decimal(str(a.hours)) / Decimal(str(dt_day))
             else:
                 base = Decimal('0.5') if a.half_day else Decimal('1')
-                total += base * _weight(a.date)
+                total += base * weight
     return total
 
 
@@ -3778,16 +3822,25 @@ def get_vacation_account(
     # solchen Tag ist nur ein halber Arbeitstag und kostet daher 0,5 (§3 BUrlG).
     # Für alle anderen Tage bleibt der Faktor 1,0 → byte-identisch zur Altlogik.
     special_cfg_vac = special_days_service.get_special_day_config(db, user.tenant_id, year)
+    holiday_dates_year = holidays if holidays is not None else _tenant_holiday_dates_in_year(
+        db, user.tenant_id, year
+    )
     used_hours = Decimal('0')
     used_days = Decimal('0')
     for a in vacation_absences:
         h = Decimal(str(a.hours))
+        # R1-B2-01: eine Zeile, die nachträglich auf einem Feiertag oder einem
+        # `free`-Sondertag liegt, kostet keinen Urlaub (§ 3 Abs. 2 BUrlG) — in
+        # beiden Modi, auch keine (informativen) Stunden.
+        weight = vacation_day_weight(a.date, holiday_dates_year, special_cfg_vac)
+        if weight <= 0:
+            continue
         schedule = get_schedule_for_date(db, user, a.date, wh_changes=wh_changes)
         if not schedule.track_hours:
             # #191/B11, Teil A: Tag ohne Stundenzählung — reine Tageszählung
             # (Halbtag 0,5, sonst 1,0; × 0,5 am Halbtags-Sondertag), keine Stunden.
             base = Decimal('0.5') if a.half_day else Decimal('1')
-            used_days += base * half_special_day_weight(a.date, special_cfg_vac)
+            used_days += base * weight
             continue
         used_hours += h
         dt_day = get_daily_target_for_date(user, a.date, schedule)
@@ -3808,7 +3861,7 @@ def get_vacation_account(
                 # spaeteren Aenderungen des Tagessolls (kein Drift mehr).
                 # #394: × 0,5 an einem Halbtags-Sondertag (zentraler Helper).
                 base = Decimal('0.5') if a.half_day else Decimal('1')
-                used_days += base * half_special_day_weight(a.date, special_cfg_vac)
+                used_days += base * weight
 
     # #146: a special day (24./31.12.) configured as `free` + counts_as_vacation
     # consumes one vacation day too. We account for it non-invasively here
@@ -3816,20 +3869,15 @@ def get_vacation_account(
     # unless the employee already has a real VACATION absence on that day
     # (already counted above) or it falls outside their employment window.
     # Weekends / existing holidays are excluded inside the helper.
-    holiday_dates_year = holidays if holidays is not None else {
-        h.date for h in db.query(PublicHoliday).filter(
-            date_in_year(PublicHoliday.date, year),
-            PublicHoliday.tenant_id == user.tenant_id,
-        ).all()
-    }
+    # R1-B2-01: eine echte Urlaubszeile auf einem `free`-Tag zählt oben 0
+    # (``vacation_day_weight``) — der Tag kostet hier genau einmal, mit oder
+    # ohne Zeile (vorher: Zeile zählte, Tag hier übersprungen; nach der
+    # Umstellung auf `free` ohne counts_as_vacation kostete die Zeile weiter).
     deduction_dates = special_days_service.vacation_deduction_dates_for_year(
         db, user.tenant_id, year, holiday_dates_year
     )
-    existing_vacation_dates = {a.date for a in vacation_absences}
 
     for d in deduction_dates:
-        if d in existing_vacation_dates:
-            continue  # already counted via a real VACATION absence
         if user.first_work_day and d < user.first_work_day:
             continue
         if user.last_work_day and d > user.last_work_day:
@@ -3987,8 +4035,11 @@ def vacation_day_cost_by_year(
     for d in dates:
         if not is_vacation_billable_day(db, user, d, wh_changes=wh_changes):
             continue
-        cfg = _request_year_info(db, user.tenant_id, d.year, year_cache)["special_cfg"]
-        cost[d.year] = cost.get(d.year, Decimal('0')) + base * half_special_day_weight(d, cfg)
+        info = _request_year_info(db, user.tenant_id, d.year, year_cache)
+        # R1-B2-01: dieselbe Tagesregel wie das Konto (Feiertag/`free` = 0).
+        cost[d.year] = cost.get(d.year, Decimal('0')) + base * vacation_day_weight(
+            d, info["holidays"], info["special_cfg"]
+        )
     return cost
 
 
@@ -4059,7 +4110,7 @@ def request_day_count(
 
 
 def vacation_day_contribution(db: Session, user: User, d: date, half_day,
-                              wh_changes=None, special_cfg=None) -> float:
+                              wh_changes=None, special_cfg=None, holiday_dates=None) -> float:
     """Fix #4: tagebasierter Urlaubsverbrauch EINES VACATION-Tags am Datum ``d``,
     exakt nach der Regel in ``get_vacation_account``: ohne Stundenzählung
     (``counts_vacation_by_day_only``, allein ``track_hours=False``, B11) →
@@ -4075,7 +4126,13 @@ def vacation_day_contribution(db: Session, user: User, d: date, half_day,
     # Aufrufer mit vielen Tagen vorab laden (N+1, Folgeaufgabe 1.26.0).
     _cfg = (special_cfg if special_cfg is not None
             else special_days_service.get_special_day_config(db, user.tenant_id, d.year))
-    weight = float(half_special_day_weight(d, _cfg))
+    # R1-B2-01: Feiertag/`free`-Sondertag = 0 wie im Konto (``holiday_dates``
+    # = Feiertage des Jahres von ``d``, optional vorab geladen).
+    _hol = (holiday_dates if holiday_dates is not None
+            else _tenant_holiday_dates_in_year(db, user.tenant_id, d.year))
+    weight = float(vacation_day_weight(d, _hol, _cfg))
+    if weight <= 0:
+        return 0.0
     # EIN Preload der Verlaufszeilen fuer Modus und Tagessoll (statt zweier Aufloesungen).
     if wh_changes is None:
         wh_changes = user_wh_changes(db, user)
@@ -4158,7 +4215,8 @@ def _pending_change_request_vacation_days(db: Session, user: User, year: int) ->
     def _contribution(d: date, half_day) -> float:
         # Nur Tage in ``year`` (``_bookable_vacation_day`` bzw. ``absence.date.year``).
         return vacation_day_contribution(db, user, d, half_day,
-                                         wh_changes=wh_changes, special_cfg=special_cfg)
+                                         wh_changes=wh_changes, special_cfg=special_cfg,
+                                         holiday_dates=holiday_dates)
 
     total = Decimal('0')
     for cr in crs:

@@ -112,8 +112,11 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
     # (Release-Review 1.14.3). Config einmal je Jahr laden; `_wt(d)` = 0,5/1,0.
     special_cfg = special_days_service.get_special_day_config(db, tenant_id, year)
 
+    # R1-B2-01: ein Tag, der nachträglich Feiertag oder `free`-Sondertag wurde,
+    # kostet 0 — dieselbe Regel wie ``get_vacation_account``
+    # (``calculation_service.vacation_day_weight``).
     def _wt(d: date) -> Decimal:
-        return calculation_service.half_special_day_weight(d, special_cfg)
+        return calculation_service.vacation_day_weight(d, holiday_dates_year, special_cfg)
 
     for user_id, absences in by_user.items():
         employee = users.get(user_id)
@@ -170,9 +173,10 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             a for a in private
             if calculation_service._within_employment_window(employee, a.date)
         ]
-        private_dates = {a.date for a in private}
         consumed = Decimal('0')
         for a in private:
+            if _wt(a.date) <= 0:
+                continue  # R1-B2-01: Feiertag/`free`-Tag kostet nichts
             if not _tracked(a.date):
                 # Teil A: ohne Stundenzählung zählt der Tag tagebasiert (#191) —
                 # wie ``get_vacation_account``/``absence_days``.
@@ -201,9 +205,9 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             else:
                 # #394: an einem Halbtags-Sondertag kostet der Urlaubstag 0,5.
                 consumed += (Decimal('0.5') if a.half_day else Decimal('1')) * _wt(a.date)
+        # R1-B2-01: eine echte Zeile auf einem `free`-Tag zählt oben 0, der Tag
+        # kostet hier genau einmal (wie ``get_vacation_account``).
         for d in deduction_dates:
-            if d in private_dates:
-                continue  # already counted via a real VACATION absence
             if employee.first_work_day and d < employee.first_work_day:
                 continue
             if employee.last_work_day and d > employee.last_work_day:
@@ -251,6 +255,11 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             # wird dort an ~20 Stellen einzeln angewandt.
             if not calculation_service._within_employment_window(employee, a.date):
                 a.type = AbsenceType.VACATION  # Basistyp, siehe unten
+                continue
+            # R1-B2-01: Schließtag, der nachträglich Feiertag/`free`-Sondertag
+            # wurde — kostet kein Budget, bleibt auf dem Basistyp.
+            if _wt(a.date) <= 0:
+                a.type = AbsenceType.VACATION
                 continue
             # Teil A: ein Tag ohne Stundenzählung hat kein Überstundenkonto →
             # bleibt Urlaub (auch über das Budget hinaus, wie bisher für
