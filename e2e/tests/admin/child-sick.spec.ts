@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from '../../fixtures/base.fixture';
+import { workdayPairFromNow } from '../../helpers/date.helper';
 
 /**
  * #376 Kind krank (§45 SGB V): a custom "unpaid_free" reason that tracks a
@@ -15,10 +16,10 @@ import { test } from '../../fixtures/base.fixture';
  */
 test.describe('#376 Kind krank soft limit', () => {
   test('booking over the yearly cap warns but still books the day', async ({ adminApi, createUser }) => {
-    // Two past weekdays in the same year; a fresh user has no window + no
-    // conflicting absences on them.
-    const DAY1 = '2026-03-02'; // Montag
-    const DAY2 = '2026-03-03'; // Dienstag
+    // Two bookable weekdays in the same year (the cap is per year), relative
+    // to today — fixed past dates would land in a closed year eventually. A
+    // fresh user has no window + no conflicting absences on them.
+    const [DAY1, DAY2] = workdayPairFromNow(14);
 
     const stamp = Date.now();
     let empId: string | undefined;
