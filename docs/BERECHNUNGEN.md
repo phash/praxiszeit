@@ -1193,6 +1193,27 @@ krank" §6.1) auf einem geplanten Tag **mindert das feste Soll** statt das Ist g
 Monats-Soll -= Σ geplante Tagesstunden an OTHER-Tagen mit hours_<wd> > 0
 ```
 
+**Wochen und andere Teilzeiträume (Wochenbericht, Wochenübersicht im Dashboard):** Das
+Soll einer Woche ist die Differenz der bis zum Wochenende und bis zum Vortag des
+Wochenbeginns **aufgelaufenen** Monatswerte (`calculation_service._fixed_month_cumulative_series`):
+
+```
+S(k)  = agreed × Fenstertage(1..k) ÷ Fenstertage des Monats − Σ Minderung OTHER (1..k), mindestens 0
+S'(k) = min( S(j) für k ≤ j ≤ Monatsende bzw. Stichtag )
+Soll der Woche = S'(Wochenende) − S'(Vortag des Wochenbeginns)
+```
+
+Σ der Wochen eines Monats ist damit genau das Monats-Soll, auch mit Stichtag „bis heute“ und
+in der Anzeige (gerundet werden die aufgelaufenen Werte, nicht die Woche). Keine Woche hat
+ein negatives Soll: mindert eine Woche unbezahlter Freistellung mehr Planstunden, als sie
+kalendertag-anteilig trägt, geht der Rest der Minderung zulasten der Wochen davor im selben
+Monat (Beispiel: 60 h vereinbart, Mo–Fr je 4 h geplant, Mo–Fr 13.–17.07.2026 unbezahlt: Wochen
+9,68 / 3,22 / 3,87 / 13,55 / 9,68 = 40,00 h; die Woche der Freistellung trägt nur noch den
+Anteil ihres Wochenendes). Ein ganzer Monat unbezahlt frei hat in jeder Woche Soll 0. Bis 1.28.2 wurde je Woche auf 0
+begrenzt (Σ Wochen 46,46 h gegen 40,00 h Monat) und je Woche gerundet (Σ 39,98 gegen 40,00).
+Konto, Verlauf und Jahressaldo summieren die **ungerundeten** Monatswerte (bis 1.28.2 die
+gerundeten; Abweichung bis 0,005 h je Monat).
+
 **Weiche Warnung `MILOG_MONTHLY_EXCEEDED`**, wenn das Monats-Ist die vereinbarte Monatszeit
 übersteigt (reine Fix-Soll-Plausibilität, unabhängig von §10.2/§10.3).
 
