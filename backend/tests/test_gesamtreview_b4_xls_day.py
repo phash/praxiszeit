@@ -275,17 +275,17 @@ def test_auto_pause_never_exceeds_the_row(db, test_user, test_admin):
     an einem 20-Minuten-Eintrag (§16-Beleg mit einer Pause, die nicht
     hineinpasst). Bleibt dagegen ein Rest, übernimmt der Import den Tag nicht
     (Gesamtreview B11, ``test_gesamtreview_b11_xls_break.py``)."""
-    # R1-D-02: zuerst § 4 Satz 3 — 15 Min nach 5:50 h am Stück; danach liegt die
-    # angerechnete Zeit bei 5:55 h, Satz 1 verlangt nichts mehr (bis dahin 20).
+    # R1-D-02: zuerst § 4 Satz 3 (15 Min), danach der Rest nach Satz 1 bis zur
+    # Länge der Zeile — wie bisher 20.
     _entry(db, test_user, time(8), time(13, 50))
     [row] = parse_xls(_xls((_mon(13, 50), _mon(14, 10))), test_user.id, db)
     assert row.has_conflict is False
-    assert row.break_minutes == 15
+    assert row.break_minutes == 20
     assert _hard(row) == [], row.arbzg_warnings
 
     _run(db, test_user, test_admin, [row])
     new = db.query(TimeEntry).filter(TimeEntry.start_time == time(13, 50)).one()
-    assert new.break_minutes == 15
+    assert new.break_minutes == 20
 
 
 def test_auto_pause_spreads_over_rows_longest_first(db, test_user):

@@ -176,7 +176,11 @@ def _satz1_break_minutes(
         return []
     base = list(base) if base is not None else [0] * len(rows)
     own = [break_block_for_new(s, e, b, segs) for (s, e, segs), b in zip(rows, base)]
-    credited, covered = daily_break_figures(list(kept) + own)
+    # Bedarf wie bisher aus der angerechneten Zeit OHNE Automatik-Pause (die
+    # Satz-3-Abschnitte senken ihn nicht), Deckung mit ihnen.
+    credited, _ = daily_break_figures(
+        list(kept) + [break_block_for_new(s, e, 0, segs) for s, e, segs in rows])
+    _, covered = daily_break_figures(list(kept) + own)
     required = 45 if credited > 9 * 60 else 30 if credited > 6 * 60 else 0
     rest = max(0, required - covered)
     breaks = list(base)
