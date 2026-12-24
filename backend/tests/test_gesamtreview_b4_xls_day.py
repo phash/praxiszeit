@@ -105,10 +105,13 @@ def test_preview_auto_pause_covers_the_day_not_each_row(db, test_user):
 def test_preview_auto_pause_counts_the_gap_between_rows(db, test_user):
     """06:30–12:45 (6:15 h) + 13:15–16:00: der Abstand von 30 Min deckt die
     Pausenpflicht des Tages (9 h → 30 Min) schon. Je Zeile zog der Import für die
-    erste Zeile zusätzlich 30 Min ab (Doppelabzug)."""
+    erste Zeile zusätzlich 30 Min ab (Doppelabzug).
+
+    R1-D-02: die erste Zeile läuft 6:15 h am Stück (§ 4 Satz 3) — sie bekommt
+    einen Abschnitt von 15 Min, keine 30; Satz 1 bleibt durch den Abstand gedeckt."""
     rows = parse_xls(_xls((_mon(6, 30), _mon(12, 45)), (_mon(13, 15), _mon(16))), test_user.id, db)
-    assert [r.break_minutes for r in rows] == [0, 0]
-    assert [r.net_hours for r in rows] == [6.25, 2.75]
+    assert [r.break_minutes for r in rows] == [15, 0]
+    assert [r.net_hours for r in rows] == [6.0, 2.75]
     assert not any(_hard(r) for r in rows)
 
 
@@ -237,12 +240,15 @@ def test_presence_hints_see_the_whole_day(db, test_user):
     """08:00–11:00 + 11:05–14:10 + 14:15–17:45 ohne Blöcke: der Tag bekommt seine
     45 Min an der letzten (längsten) Zeile. Die zweite Zeile meldete über den bis
     dahin gelesenen Teil des Tages (6:05 h, ohne Pause) „ohne ausreichende
-    erfasste Ruhepause" — obwohl der Tag die Pause bekommt."""
+    erfasste Ruhepause" — obwohl der Tag die Pause bekommt.
+
+    R1-D-02: nach 6:05 h am Stück (Zeile 2) braucht es schon dort einen
+    Abschnitt (§ 4 Satz 3) — 15 Min an Zeile 2, der Rest der 45 an Zeile 3."""
     rows = parse_xls(
         _xls((_mon(8), _mon(11)), (_mon(11, 5), _mon(14, 10)), (_mon(14, 15), _mon(17, 45))),
         test_user.id, db,
     )
-    assert [r.break_minutes for r in rows] == [0, 0, 45]
+    assert [r.break_minutes for r in rows] == [0, 15, 30]
     assert [_presence(r) for r in rows] == [[], [], []], [r.arbzg_warnings for r in rows]
 
 
@@ -269,25 +275,36 @@ def test_auto_pause_never_exceeds_the_row(db, test_user, test_admin):
     an einem 20-Minuten-Eintrag (§16-Beleg mit einer Pause, die nicht
     hineinpasst). Bleibt dagegen ein Rest, übernimmt der Import den Tag nicht
     (Gesamtreview B11, ``test_gesamtreview_b11_xls_break.py``)."""
+    # R1-D-02: zuerst § 4 Satz 3 — 15 Min nach 5:50 h am Stück; danach liegt die
+    # angerechnete Zeit bei 5:55 h, Satz 1 verlangt nichts mehr (bis dahin 20).
     _entry(db, test_user, time(8), time(13, 50))
     [row] = parse_xls(_xls((_mon(13, 50), _mon(14, 10))), test_user.id, db)
     assert row.has_conflict is False
-    assert row.break_minutes == 20
+    assert row.break_minutes == 15
     assert _hard(row) == [], row.arbzg_warnings
 
     _run(db, test_user, test_admin, [row])
     new = db.query(TimeEntry).filter(TimeEntry.start_time == time(13, 50)).one()
-    assert new.break_minutes == 20
+    assert new.break_minutes == 15
 
 
 def test_auto_pause_spreads_over_rows_longest_first(db, test_user):
     """Bestand 08:00–17:00 + Zeilen 17:00–17:20 und 17:20–17:50: der Tag braucht
     45 Min, keine Zeile trägt sie allein. Verteilt längste zuerst, jedes Stück
-    mindestens 15 Min (§4 Satz 2), zusammen genau der Bedarf."""
-    _entry(db, test_user, time(8), time(17))
+    mindestens 15 Min (§4 Satz 2), zusammen genau der Bedarf.
+
+    R1-D-02: der Bestand läuft 9 h am Stück ohne Pause (§ 4 Satz 3) — die
+    Zeilen danach können das nicht heilen, der Tag wird übersprungen. Die
+    Verteilung nach Satz 1 selbst bleibt dieselbe."""
+    from app.services.break_validation_service import break_block_for_entry
+    from app.services.xls_import_service import _satz1_break_minutes
+    stock = _entry(db, test_user, time(8), time(17))
+    day = [(time(17), time(17, 20), ()), (time(17, 20), time(17, 50), ())]
+    assert _satz1_break_minutes(day, [break_block_for_entry(db, test_user, stock)]) == [15, 30]
     rows = parse_xls(_xls((_mon(17), _mon(17, 20)), (_mon(17, 20), _mon(17, 50))), test_user.id, db)
-    assert [r.break_minutes for r in rows] == [15, 30]
-    assert not any(_hard(r) for r in rows), [r.arbzg_warnings for r in rows]
+    assert [r.break_minutes for r in rows] == [0, 0]
+    assert all(r.arbzg_warnings[0].startswith("Wird übersprungen — die Pause nach § 4 ArbZG")
+               for r in rows), [r.arbzg_warnings for r in rows]
 
 
 def test_auto_pause_skips_rows_shorter_than_a_break_section(db, test_user):
