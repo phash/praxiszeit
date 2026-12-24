@@ -62,6 +62,9 @@ reportlab==5.*
 # 12.3.0 im gebauten Image 37 Advisories hatte (Security-Review 2026-10-26,
 # alle in 13.0.0 behoben). Pillow 13 braucht Python >= 3.11 (Docker 3.12,
 # nativ 3.13).
+# 2026-12-24: GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 (ImageMath, <= 13.0.0) hat
+# noch keine korrigierte Version. PraxisZeit importiert Pillow nicht und nutzt
+# kein ImageMath; Untergrenze anheben, sobald 13.0.1 erscheint.
 pillow>=13.0.0
 pydantic==2.*
 email-validator==2.*
