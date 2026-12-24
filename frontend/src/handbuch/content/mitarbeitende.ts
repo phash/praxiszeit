@@ -792,7 +792,8 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem.',
+            '**Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem. ' +
+            'Dieselbe Warnung erscheint, wenn Sie einen Eintrag oder Antrag erfassen, der die Ruhezeit zum Vortag oder zum nächsten Arbeitstag unterschreitet.',
         },
         {
           kind: 'tip',
@@ -818,6 +819,8 @@ export const mitarbeitende: Handbook = {
           text:
             '**Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden ' +
             'mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. ' +
+            'Außerdem dürfen Sie nicht länger als 6 Stunden am Stück ohne Pause arbeiten: Wer z. B. 7 Stunden durcharbeitet und erst danach Pause macht, ' +
+            'braucht eine Pause innerhalb dieser 7 Stunden (eine eingetragene Pause zählt für ihren eigenen Eintrag). ' +
             'Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), ' +
             'sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: ' +
             'Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.',
@@ -1536,9 +1539,9 @@ export const mitarbeitende: Handbook = {
           steps: [
             { text: '**Mehr als 8 Stunden netto:** Hinweis – zulässig, wenn es ausgeglichen wird (§ 3 ArbZG).' },
             { text: '**Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.' },
-            { text: '**Zu kurze Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.' },
+            { text: '**Zu kurze Pause oder mehr als 6 Stunden am Stück ohne Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.' },
             { text: '**Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.' },
-            { text: '**Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende (§ 5 ArbZG): Warnung beim Einstempeln, gesperrt wird nichts.' },
+            { text: '**Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, beim Eintragen und beim Antrag, gesperrt wird nichts.' },
           ],
         },
         {

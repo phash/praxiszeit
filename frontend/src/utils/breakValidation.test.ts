@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeBreakError } from './breakValidation';
+import { computeBreakError, continuousWorkViolations, formatRun, type BreakBlock } from './breakValidation';
+import { C_CASES } from './continuousWorkCases';
 
 describe('computeBreakError', () => {
   // 07:00–17:00 = 10h gross, 30 min break → 9.5h net, well over the 9h limit.
@@ -36,11 +37,11 @@ describe('computeBreakError', () => {
   });
 
   it('counts a >=15 min gap between same-day entries as break time (§4 Satz 2)', () => {
-    // Existing block 08:00–10:00 (0 break, 2h), new block 10:30–17:30 (7h gross,
-    // net 7h > 6h so the check runs). 30 min gap counts as break. Total net 9h,
-    // effective break 30 min: >6h needs >=30 (satisfied), not >9h → no error.
+    // Existing block 08:00–10:00 (0 break, 2h), new block 10:30–16:30 (6h).
+    // 30 min gap counts as break. Total net 8h, effective break 30 min: >6h
+    // needs >=30 (satisfied), no stretch over 6h (§4 Satz 3) → no error.
     const existing = [{ start: 8 * 60, end: 10 * 60, brk: 0 }];
-    const okError = computeBreakError(existing, '10:30', '17:30', 0, false);
+    const okError = computeBreakError(existing, '10:30', '16:30', 0, false);
     expect(okError).toBeNull();
 
     // Shrink the gap below 15 min so it no longer counts: 08:00–10:00 +
@@ -129,5 +130,30 @@ describe('computeBreakError mit Lückensegmenten (Spec 8.2/8.4)', () => {
     expect(computeBreakError(existing, '18:00', '18:30', 0, false)).toBeNull();
     const strict = [{ start: 8 * 60, end: 18 * 60, brk: 0, deduct: 100, pauseSegments: [] }];
     expect(computeBreakError(strict, '18:00', '18:30', 0, false)).toMatch(/30 Min/);
+  });
+});
+
+describe('continuousWorkViolations (§4 Satz 3, R1-D-02)', () => {
+  const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  it.each(C_CASES.map((c) => [c.id, c] as const))('Fall %s', (_id, c) => {
+    const blocks: BreakBlock[] = c.blocks.map(([s, e, brk, segs]) => ({
+      start: toMin(s), end: toMin(e), brk,
+      deduct: segs.reduce((a, x) => a + x, 0), pauseSegments: segs,
+    }));
+    const runs = continuousWorkViolations(blocks);
+    expect(runs.length ? formatRun(runs[0]) : null).toBe(c.run);
+  });
+
+  it('computeBreakError meldet 7 h am Stück trotz späterem 5-Minuten-Eintrag', () => {
+    const later: BreakBlock[] = [{ start: toMin('15:00'), end: toMin('15:05'), brk: 0 }];
+    const err = computeBreakError(later, '07:30', '14:30', 0, false);
+    expect(err).toMatch(/§4 Satz 3/);
+    expect(err).toMatch(/07:30–14:30/);
+    expect(err).toMatch(/Pause/);
+  });
+
+  it('§18-Befreite: keine Satz-3-Prüfung', () => {
+    const later: BreakBlock[] = [{ start: toMin('15:00'), end: toMin('15:05'), brk: 0 }];
+    expect(computeBreakError(later, '07:30', '14:30', 0, true)).toBeNull();
   });
 });

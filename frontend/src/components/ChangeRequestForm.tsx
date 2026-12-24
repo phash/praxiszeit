@@ -48,7 +48,8 @@ interface Props {
    */
   actualEndRequired?: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  /** R1-D-01: `warnings` der Antwort (z. B. §5-Ruhezeit) — der Aufrufer zeigt sie über `showArbzgWarnings`. */
+  onSuccess: (warnings?: string[]) => void;
 }
 
 /**
@@ -141,7 +142,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
     setError('');
 
     try {
-      await apiClient.post('/change-requests', {
+      const res = await apiClient.post('/change-requests', {
         request_type: requestType,
         time_entry_id: entry?.id || null,
         proposed_date: requestType !== 'delete' ? formData.proposed_date : null,
@@ -159,7 +160,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
         proposed_sunday_exception_reason: showSundayReason && sundayReason.trim() ? sundayReason.trim() : null,
         ...(requestCredit ? { request_credit_override: true } : {}),
       });
-      onSuccess();
+      onSuccess(res?.data?.warnings);
     } catch (err: any) {
       const msg = getErrorMessage(err, 'Fehler beim Erstellen des Antrags');
       // §4-Pausenfehler enthält stets „Pause" (§3-10h-Cap nicht) → Ausnahme anbieten,

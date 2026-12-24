@@ -18,7 +18,8 @@ from app.services.arbzg_utils import is_night_work
 from app.services import entry_guard_service, mixed_day_service, presence_service, work_window_service
 from app.services.timezone_service import hours_between, now_local, today_local
 from app.services.break_validation_service import (
-    BreakBlock, break_block_for_entry, break_block_for_new, daily_break_figures,
+    BreakBlock, PAUSE_SEGMENT_MIN, break_block_for_entry, break_block_for_new,
+    continuous_work_error, continuous_work_violations, daily_break_figures,
 )
 
 EXCEL_EPOCH = datetime(1899, 12, 30)
@@ -125,7 +126,23 @@ def _day_break_minutes(
     rows: Sequence[tuple[time, time, Sequence[int]]],
     kept: Sequence[BreakBlock] = (),
 ) -> list[int]:
-    """ArbZG §4: Auto-Pause je TAG aus der ANGERECHNETEN Zeit (Spec 7.4, #499).
+    """ArbZG §4: Auto-Pause je TAG. Zuerst Satz 3 (nie länger als 6 h am Stück:
+    je nötigem Abschnitt 15 Min, ``_add_continuous_breaks``, R1-D-02), dann
+    Satz 1 auf diesen Pausen (``_satz1_break_minutes``) — so zählen die
+    Satz-3-Abschnitte zur Tagespause und der Tag bekommt nicht mehr Pause als
+    nötig."""
+    if not rows:
+        return []
+    base = _add_continuous_breaks(rows, kept, [0] * len(rows))
+    return _satz1_break_minutes(rows, kept, base)
+
+
+def _satz1_break_minutes(
+    rows: Sequence[tuple[time, time, Sequence[int]]],
+    kept: Sequence[BreakBlock] = (),
+    base: Optional[Sequence[int]] = None,
+) -> list[int]:
+    """ArbZG §4 Satz 1: Auto-Pause je TAG aus der ANGERECHNETEN Zeit (Spec 7.4, #499).
 
     ``rows`` = die Importzeilen eines Tages als ``(eff_start, eff_end, segments)``
     (``segments`` = ``work_window_service.gap_segments`` der Zeile), ``kept`` =
@@ -157,15 +174,29 @@ def _day_break_minutes(
     Note: assumes end > start (no overnight shifts) — TimeRec liefert keine."""
     if not rows:
         return []
-    own = [break_block_for_new(s, e, 0, segs) for s, e, segs in rows]
-    credited, covered = daily_break_figures(list(kept) + own)
+    base = list(base) if base is not None else [0] * len(rows)
+    own = [break_block_for_new(s, e, b, segs) for (s, e, segs), b in zip(rows, base)]
+    # Bedarf wie bisher aus der angerechneten Zeit OHNE Automatik-Pause (die
+    # Satz-3-Abschnitte senken ihn nicht), Deckung mit ihnen.
+    credited, _ = daily_break_figures(
+        list(kept) + [break_block_for_new(s, e, 0, segs) for s, e, segs in rows])
+    _, covered = daily_break_figures(list(kept) + own)
     required = 45 if credited > 9 * 60 else 30 if credited > 6 * 60 else 0
     rest = max(0, required - covered)
-    breaks = [0] * len(rows)
+    breaks = list(base)
     if not rest:
         return breaks
-    caps = [b.end - b.start - b.deduct_minutes for b in own]
-    order = [i for i in sorted(range(len(own)), key=lambda i: (-caps[i], i)) if caps[i] >= 15]
+    caps = [b.end - b.start - b.deduct_minutes - base[i] for i, b in enumerate(own)]
+    # R1-D-02: eine Zeile, die schon einen Pausenabschnitt trägt (Satz 3),
+    # nimmt den Rest ohne neues 15-Minuten-Stück auf — längste zuerst.
+    for i in sorted((i for i in range(len(own)) if base[i] >= 15), key=lambda i: (-caps[i], i)):
+        add = min(rest, caps[i])
+        breaks[i] += add
+        rest -= add
+    if not rest:
+        return breaks
+    order = [i for i in sorted(range(len(own)), key=lambda i: (-caps[i], i))
+             if caps[i] >= 15 and base[i] == 0]
     used, carry = [], 0
     for i in order:
         if carry >= rest:
@@ -177,8 +208,42 @@ def _day_break_minutes(
     extra = min(rest, carry) - 15 * len(used)
     for i in used:
         add = max(0, min(extra, caps[i] - 15))
-        breaks[i] = 15 + add
+        breaks[i] = base[i] + 15 + add
         extra -= add
+    return breaks
+
+
+def _continuous_excess(kept: Sequence[BreakBlock], rows, breaks) -> int:
+    """Minuten über der 6-Stunden-Grenze (§ 4 Satz 3) über alle Arbeitsblöcke."""
+    blocks = list(kept) + [break_block_for_new(s, e, b, segs) for (s, e, segs), b in zip(rows, breaks)]
+    return sum(r.longest - 360 for r in continuous_work_violations(blocks))
+
+
+def _add_continuous_breaks(rows, kept: Sequence[BreakBlock], breaks: list) -> list:
+    """R1-D-02: § 4 Satz 3 — nach Satz 1 je 15 Min Pause in Zeilen nachtragen,
+    solange ein Arbeitsblock länger als 6 Stunden ohne Pause läuft. Jeder
+    Schritt muss die Strecke über 6 h verkürzen; die Zeile mit der meisten
+    Arbeit zuerst. Eine Zeile trägt höchstens ihre angerechneten Minuten. Was
+    die Zeilen nicht lösen können (Pause gehörte in einen stehenden Eintrag),
+    meldet ``_day_break_shortfall``."""
+    breaks = list(breaks)
+    own = [break_block_for_new(s, e, 0, segs) for s, e, segs in rows]
+    caps = [b.end - b.start - b.deduct_minutes for b in own]
+    excess = _continuous_excess(kept, rows, breaks)
+    while excess > 0:
+        candidates = sorted(
+            (i for i in range(len(rows)) if breaks[i] + PAUSE_SEGMENT_MIN <= caps[i]),
+            key=lambda i: (-(caps[i] - breaks[i]), i),
+        )
+        for i in candidates:
+            trial = list(breaks)
+            trial[i] = breaks[i] + PAUSE_SEGMENT_MIN
+            trial_excess = _continuous_excess(kept, rows, trial)
+            if trial_excess < excess:
+                breaks, excess = trial, trial_excess
+                break
+        else:
+            break
     return breaks
 
 
@@ -199,11 +264,16 @@ def _day_break_shortfall(
     mit der Pause aus ``_day_break_minutes``, ``kept`` wie dort. Dieselbe Regel
     wie die §4-Tagesprüfung der Vorschau (``_check_arbzg``) und
     ``validate_daily_break`` (``daily_break_figures``): die eingetragene Pause
-    senkt die angerechnete Zeit und damit ggf. den Bedarf."""
+    senkt die angerechnete Zeit und damit ggf. den Bedarf. Bleibt danach ein
+    Arbeitsblock über 6 h ohne Pause (§ 4 Satz 3), fehlen 15 Min."""
     blocks = list(kept) + [break_block_for_new(s, e, b, segs) for s, e, segs, b in rows]
     credited, covered = daily_break_figures(blocks)
     required = 45 if credited > 9 * 60 else 30 if credited > 6 * 60 else 0
-    return max(0, required - covered)
+    missing = max(0, required - covered)
+    if missing:
+        return missing
+    # R1-D-02: § 4 Satz 3 — es fehlt (mindestens) ein Pausenabschnitt von 15 Min.
+    return PAUSE_SEGMENT_MIN if continuous_work_violations(blocks) else 0
 
 
 def break_shortfall_skip_reason(missing_minutes: int) -> str:
@@ -326,6 +396,11 @@ def _check_arbzg(
                 f"§4 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h erfordert mindestens 30 Minuten Pause "
                 f"(Gesamtpause: {total_effective_break} Minuten)"
             )
+        else:
+            # R1-D-02: § 4 Satz 3 aus derselben Tagesrechnung wie ``validate_daily_break``.
+            _s3 = continuous_work_error(list(same_day_blocks) + [own])
+            if _s3:
+                warnings.append(f"§4 ArbZG: {_s3}")
     else:
         # Einzeleintrag: §3 / §6 Abs. 2 nur anhand dieses Eintrags
         if is_night_worker and net_hours > NIGHT_WORKER_MAX_NET_HOURS:

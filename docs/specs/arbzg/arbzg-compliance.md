@@ -88,10 +88,10 @@
 | >9h → mind. 45min Pause | ✅ | Wird vor der 6h-Prüfung geprüft |
 | §18-Ausnahme (Mitarbeiter-Pfad) | ✅ | Pausenpflicht-Checks werden für leitende Angestellte übersprungen (MA-Pfad) |
 | §18-Ausnahme (Admin-Pfad + Änderungsanträge) | ✅ | Jetzt korrekt geprüft in `admin.py` und `change_requests.py` – Commit `a488985` |
-| Pausen-Timing (max. 6h am Stück, Satz 3) | ⚠️ | Start/Ende der Pause nicht erfasst → 6h-Kontinuitätsregel systemisch nicht prüfbar |
+| Pausen-Timing (max. 6h am Stück, Satz 3) | ✅/⚠️ | **Seit Audit R1-D-02 geprüft** (`break_validation_service.continuous_work_violations`, an allen Schreibwegen in der §4-Tagesprüfung, gleiche Ausnahme): Einträge mit Abstand < 15 Min = ein Block; eine erfasste Pause teilt nur ihren eigenen Eintrag. Rest: die Lage einer erfassten Pause **innerhalb** eines Eintrags ist nicht erfasst und gilt als passend gelegen |
 | „Im voraus feststehend" (Satz 1) | ⚠️ | System erfasst tatsächlich genommene Pausen; Vorherig-Feststellung ist Prozessfrage |
 
-**Bewertung:** Mindestdauer vollständig konform. Timing systemisch nicht prüfbar – gilt für alle Zeiterfassungssysteme ohne Pausen-Timestamp.
+**Bewertung:** Mindestdauer vollständig konform. Satz 3 wird über die Lage der Einträge geprüft; nur die Lage einer erfassten Pause innerhalb eines Eintrags bleibt unbekannt.
 
 **Bußgeldrisiko:** bis **30.000 €** (§ 22 ArbZG)
 
@@ -109,6 +109,7 @@
 | Anforderung | Status | Details |
 |-------------|--------|---------|
 | 11h-Prüfung zwischen Schichten | ✅ | `rest_time_service.check_rest_time_violations()` vollständig |
+| Echtzeit-Warnung an allen Schreibwegen | ✅ | **Seit Audit R1-D-01:** `rest_time_service.rest_time_warnings()` (`REST_TIME_WARNING`, weich) bei Einstempeln, MA-Anlegen/-Bearbeiten, Admin-Anlegen/-Bearbeiten, Änderungsantrag (Stellen + Genehmigung); beide Richtungen (zum Vortag und zum nächsten Arbeitstag). Vorher nur beim Einstempeln und XLS-Import |
 | Admin-Report Ruhezeit-Verstöße | ✅ | `GET /api/admin/reports/rest-time-violations` mit Jahr, optionalem Monat, konfigurierbarem Schwellwert |
 | Frontend-Anzeige | ✅ | Admin Reports-Seite zeigt betroffene Mitarbeiter, Datum und Stunden-Defizit |
 | Split-Schicht-Erkennung | ✅ | **Behoben (Commit `a488985`):** `rest_time_service.py` gruppiert Einträge jetzt nach Datum; nur noch `max(end_time)` des Vortages vs. `min(start_time)` des Folgetages wird verglichen – keine False Positives bei Splitschichten mehr. |
@@ -305,7 +306,7 @@
 | ~~§18-Bypass fehlt in admin.py/change_requests.py~~ | ~~§3/§4/§18~~ | ~~Bug~~ | ~~Mittel~~ | **✅ Behoben** in Commit `a488985` |
 | ~~Code-Kommentar §14 statt §3~~ | ~~§3~~ | ~~Code~~ | ~~Niedrig~~ | **✅ Behoben** in Commit `a488985` |
 | 6-Monats-Ausgleichszeitraum | §3 | Lücke | Niedrig | Rollierender Durchschnitt technisch komplex; Warnung bereits bei >8h/Tag aktiv |
-| Pausen-Timing (max. 6h am Stück) | §4 Satz 3 | Systemlücke | Niedrig | Kein Pause-Timestamp; für geregelte Praxiszeiten kein Risiko |
+| Pausen-Timing (max. 6h am Stück) | §4 Satz 3 | Restlücke | Niedrig | Über die Einträge geprüft (R1-D-02); Lage einer erfassten Pause innerhalb eines Eintrags unbekannt |
 | Kürzerer 1-Monat-Ausgleich für Nachtarbeitnehmer | §6 Abs. 2 | Lücke | Niedrig | Warnung mit Hinweis integriert; automatisches Tracking fehlt |
 | Arbeitsmedizinische Untersuchungen | §6 Abs. 3 | HR-Aufgabe | Niedrig | UI-Hinweis in Reports-Seite ergänzt; Dokumentation in Personalakte bleibt Arbeitgeberpflicht |
 | Recht auf Tagesarbeitsplatz | §6 Abs. 4 | Systemaußen | Niedrig | Arbeitgeber-Pflicht bei Nachweis; nicht systemisch abbildbar |

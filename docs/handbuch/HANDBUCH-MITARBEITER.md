@@ -124,7 +124,7 @@ Die Stempelkarte steht oben auf dem Dashboard.
 1. Steht dort `Nicht eingestempelt`, läuft gerade keine Uhr.
 2. Klicken Sie auf `Einstempeln`. Die Uhr läuft und zeigt die Zeit seit dem Einstempeln – ohne Pausenabzug und ohne frühere Einträge des Tages.
 
-> **Gut zu wissen:** **Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem.
+> **Gut zu wissen:** **Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem. Dieselbe Warnung erscheint, wenn Sie einen Eintrag oder Antrag erfassen, der die Ruhezeit zum Vortag oder zum nächsten Arbeitstag unterschreitet.
 
 > **Gut zu wissen:** **Nicht über Mitternacht:** Jeder Zeiteintrag gehört zu einem Kalendertag, das Ende ist spätestens 23:59. Arbeiten Sie über Mitternacht, tragen Sie zwei Einträge ein: einen bis 23:59 und einen ab 00:00 am Folgetag. Für den vergangenen Tag geht das per [Antrag](#vergangenen-tag-nachtragen).
 
@@ -139,7 +139,7 @@ Klicken Sie auf der Stempelkarte auf `Ausstempeln`. Daneben erscheint das Pausen
 2. Klicken Sie auf `Jetzt ausstempeln`.
 3. Verklickt? `Abbrechen` schließt das Pausenfeld, die Uhr läuft weiter.
 
-> **Achtung:** **Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.
+> **Achtung:** **Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. Außerdem dürfen Sie nicht länger als 6 Stunden am Stück ohne Pause arbeiten: Wer z. B. 7 Stunden durcharbeitet und erst danach Pause macht, braucht eine Pause innerhalb dieser 7 Stunden (eine eingetragene Pause zählt für ihren eigenen Eintrag). Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.
 
 > **Gut zu wissen:** **Vergessen auszustempeln?** PraxisZeit schließt einen offenen Eintrag eines früheren Tages automatisch. Die Stempelkarte bietet dann `Arbeitsende per Antrag nachtragen` an – tragen Sie dort Ihr tatsächliches Ende ein. **Bis** ist leer und Pflicht, eine Begründung ist schon eingetragen.
 
@@ -556,9 +556,9 @@ PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:
 
 1. **Mehr als 8 Stunden netto:** Hinweis – zulässig, wenn es ausgeglichen wird (§ 3 ArbZG).
 2. **Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.
-3. **Zu kurze Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.
+3. **Zu kurze Pause oder mehr als 6 Stunden am Stück ohne Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.
 4. **Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.
-5. **Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende (§ 5 ArbZG): Warnung beim Einstempeln, gesperrt wird nichts.
+5. **Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, beim Eintragen und beim Antrag, gesperrt wird nichts.
 
 <a id="faq-angerechnet-ab"></a>
 ### Bei meinem Eintrag steht „gestempelt 07:30 · angerechnet ab 07:45“.

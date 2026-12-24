@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -17,7 +18,7 @@ from app.routers.time_entries import (
     _assert_within_employment_window,
 )
 from app.services.arbzg_utils import is_night_work
-from app.services import credit_override_service, entry_guard_service, work_window_service
+from app.services import credit_override_service, entry_guard_service, rest_time_service, work_window_service
 # #219: single shared CR-enricher (was duplicated per-item here vs the batch in
 # admin_helpers). _enrich_cr_response wraps the batch _enrich_cr_responses([cr]).
 from app.routers.admin_helpers import (
@@ -638,6 +639,23 @@ def create_change_request(
         )
         if weekly_hours_check > MAX_WEEKLY_HOURS_WARN:
             response.warnings.append("WEEKLY_HOURS_WARNING")
+
+        # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) schon beim Einreichen —
+        # mit den Zeiten, die die Genehmigung speichern würde; beim UPDATE nur,
+        # wenn sich die Anwesenheit ändert.
+        _proposed = SimpleNamespace(
+            date=data.proposed_date, start_time=_chk_start, end_time=_chk_end,
+            raw_start_time=_cr_clamp.raw_start if _cr_clamp else None,
+            raw_end_time=_cr_clamp.raw_end if _cr_clamp else None,
+            auto_closed=bool(
+                entry is not None and entry.auto_closed
+                and not work_window_service.end_is_correction(data.proposed_end_time, entry.end_time)
+            ),
+        )
+        if entry is None or rest_time_service.presence_key(entry) != rest_time_service.presence_key(_proposed):
+            response.warnings.extend(rest_time_service.rest_time_warnings(
+                db, current_user, _proposed, exclude_entry_id=entry.id if entry else None,
+            ))
 
     return response
 

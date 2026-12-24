@@ -30,7 +30,7 @@ from app.schemas.time_entry import AutoClosedEntryResponse
 from app.services import entry_guard_service, mixed_day_service
 from app.services.holiday_service import is_holiday
 from app.services.arbzg_utils import is_night_work
-from app.services import credit_override_service, presence_service, work_window_service
+from app.services import credit_override_service, presence_service, rest_time_service, work_window_service
 from app.routers.absences import _MASKED_ABSENCE_TYPES
 from app.services.export_service import ABSENCE_TYPE_LABELS_DE
 
@@ -309,6 +309,10 @@ def admin_create_time_entry(
 
     db.commit()
     db.refresh(entry)
+    # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) wie beim Einstempeln.
+    admin_create_warnings.extend(rest_time_service.rest_time_warnings(
+        db, user, entry, exclude_entry_id=entry.id,
+    ))
     # Spec 8.3/8.4 (P14, P22): weiche Anwesenheits-Warnungen für die Person.
     admin_create_warnings.extend(presence_service.presence_warnings(
         db, user, entry.date, break_check_passed=not break_waiver_active, entry=entry,
@@ -351,6 +355,8 @@ def admin_update_time_entry(
     # #538 (A1-02): Anwesenheit vor der Bearbeitung (unverändert → keine Prüfung).
     _now = _te._now_local()
     _before_presence = entry_guard_service.snapshot(entry, today=_now.date(), now=_now.time())
+    # R1-D-01: §5 meldet beim Bearbeiten nur, wenn sich die Anwesenheit ändert.
+    _orig_rest_key = rest_time_service.presence_key(entry)
 
     # Get user for SS18 exempt check and night worker warning.
     # F-026: expliziter Tenant-Filter zusätzlich zu RLS (belt-and-suspenders).
@@ -741,6 +747,11 @@ def admin_update_time_entry(
 
     db.commit()
     db.refresh(entry)
+
+    if rest_time_service.presence_key(entry) != _orig_rest_key:
+        admin_update_warnings.extend(rest_time_service.rest_time_warnings(
+            db, affected_user, entry, exclude_entry_id=entry.id,
+        ))
 
     # Spec 8.3/8.4 (P14, P22): weiche Anwesenheits-Warnungen für die Person —
     # nur für geschlossene Einträge (``affected_user`` ist oben schon geprüft).

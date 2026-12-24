@@ -147,6 +147,98 @@ def daily_break_figures(blocks: Sequence[BreakBlock]) -> tuple:
     return gross - declared, declared + gaps + segments
 
 
+# R1-D-02: § 4 Satz 3 ArbZG — „Länger als sechs Stunden hintereinander dürfen
+# Arbeitnehmer nicht ohne Ruhepause beschäftigt werden.“
+CONTINUOUS_WORK_LIMIT_MINUTES = 360
+PAUSE_SEGMENT_MIN = 15  # § 4 Satz 2: Ruhepause = Abschnitt von mindestens 15 Min
+
+
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+class ContinuousRun(NamedTuple):
+    start: int    # Beginn des zusammenhängenden Arbeitsblocks (Minuten)
+    end: int      # Ende
+    longest: int  # längste Strecke ohne Pause in Arbeitsminuten
+
+
+def continuous_work_violations(blocks: Sequence[BreakBlock]) -> list:
+    """Arbeitsblöcke des Tages, in denen länger als 6 Stunden ohne Pause
+    gearbeitet wird (§ 4 Satz 3). Frontend-Zwilling
+    ``utils/breakValidation.ts::continuousWorkViolations``, Falltabelle
+    ``tests/continuous_work_cases.py`` = ``continuousWorkCases.ts``.
+
+    1. Einträge nach Beginn sortieren; ein Abstand unter 15 Min ist keine Pause
+       — solche Einträge bilden EINEN Arbeitsblock (wie in Satz 1).
+    2. Arbeit je Eintrag = Ende − Beginn − nicht angerechnete Minuten −
+       erfasste Pause (nur ab 15 Min, Satz 2).
+    3. Pausen kennen nur ihren Eintrag, nicht ihre Lage (E-2): eine erfasste
+       Pause teilt ihren Eintrag in so viele Abschnitte, wie sie 15-Minuten-
+       Stücke hat, ein Lückensegment ≥ 15 Min in einen weiteren; die Teilung
+       liegt jeweils so günstig wie möglich. Eine Pause im späteren Eintrag
+       unterbricht deshalb nie die Arbeit eines früheren.
+    4. Verstoß, wenn danach eine Strecke über 360 Min bleibt.
+    Reine Funktion; die Reihenfolge der Eingabe spielt keine Rolle."""
+    limit = CONTINUOUS_WORK_LIMIT_MINUTES
+    runs: list = []
+    cur_run = None
+    for b in sorted(blocks, key=lambda x: (x.start, x.end)):
+        declared = b.break_minutes if b.break_minutes >= PAUSE_SEGMENT_MIN else 0
+        work = max(0, b.end - b.start - b.deduct_minutes - declared)
+        splits = declared // PAUSE_SEGMENT_MIN + sum(
+            1 for s in b.pause_segments if s >= PAUSE_SEGMENT_MIN
+        )
+        if cur_run is None or b.start - cur_run["end"] >= PAUSE_SEGMENT_MIN:
+            cur_run = {"start": b.start, "end": b.end, "cur": 0, "worst": 0}
+            runs.append(cur_run)
+        cur_run["end"] = max(cur_run["end"], b.end)
+        if splits == 0:
+            cur_run["cur"] += work
+        else:
+            first = min(work, max(0, limit - cur_run["cur"]))
+            cur_run["worst"] = max(cur_run["worst"], cur_run["cur"] + first)
+            cur_run["cur"] = max(0, work - first - (splits - 1) * limit)
+        cur_run["worst"] = max(cur_run["worst"], cur_run["cur"])
+    return [
+        ContinuousRun(r["start"], r["end"], r["worst"]) for r in runs if r["worst"] > limit
+    ]
+
+
+def continuous_work_error(blocks: Sequence[BreakBlock]) -> Optional[str]:
+    """Meldung zu § 4 Satz 3 oder ``None`` — DIE eine Formulierung für alle
+    Schreibwege (Sperre mit Ausnahme über ``break_waiver_rejection``)."""
+    runs = continuous_work_violations(blocks)
+    if not runs:
+        return None
+    r = runs[0]
+    return (
+        "Nach spätestens 6 Stunden Arbeit am Stück ist eine Pause von mindestens "
+        "15 Minuten erforderlich (ArbZG §4 Satz 3). "
+        f"Arbeitsblock ohne ausreichende Pause: {_hhmm(r.start)}–{_hhmm(r.end)}."
+    )
+
+
+def day_break_error(blocks: Sequence[BreakBlock]) -> Optional[str]:
+    """§ 4 Satz 1 und Satz 3 über alle Blöcke des Tages — DIE eine
+    Tagesrechnung für ``validate_daily_break``, den Bericht
+    ``/arbzg-limits`` und die XLS-Vorschau."""
+    net_work_minutes, total_effective_break = daily_break_figures(blocks)
+    if net_work_minutes > 540 and total_effective_break < 45:
+        return (
+            f"Bei mehr als 9 Stunden Arbeitszeit ist eine Pause von mindestens 45 Minuten erforderlich (ArbZG §4). "
+            f"Aktuelle Netto-Arbeitszeit: {net_work_minutes // 60}h {net_work_minutes % 60}min, "
+            f"Gesamtpause: {total_effective_break} Minuten."
+        )
+    if net_work_minutes > 360 and total_effective_break < 30:
+        return (
+            f"Bei mehr als 6 Stunden Arbeitszeit ist eine Pause von mindestens 30 Minuten erforderlich (ArbZG §4). "
+            f"Aktuelle Netto-Arbeitszeit: {net_work_minutes // 60}h {net_work_minutes % 60}min, "
+            f"Gesamtpause: {total_effective_break} Minuten."
+        )
+    return continuous_work_error(blocks)
+
+
 def validate_daily_break(
     db: Session,
     user,
@@ -159,7 +251,8 @@ def validate_daily_break(
     tenant_id,
     exclude_entry_id=None,
 ) -> Optional[str]:
-    """§4 ArbZG: > 6 h → 30 Min, > 9 h → 45 Min, Abschnitte ≥ 15 Min.
+    """§4 ArbZG: > 6 h → 30 Min, > 9 h → 45 Min, Abschnitte ≥ 15 Min, nie
+    länger als 6 h am Stück ohne Pause (Satz 3, R1-D-02).
 
     Maßstab ist der ganze TAG (#499): alle geschlossenen Einträge des Tages
     plus der neue/geänderte. Eine Lücke unter 15 Minuten zwischen zwei
@@ -183,20 +276,9 @@ def validate_daily_break(
     ]
     blocks.append(break_block_for_new(start_time, end_time, break_minutes, uncredited_segments))
 
-    net_work_minutes, total_effective_break = daily_break_figures(blocks)
-
-    if net_work_minutes > 540 and total_effective_break < 45:
-        return (
-            f"Bei mehr als 9 Stunden Arbeitszeit ist eine Pause von mindestens 45 Minuten erforderlich (ArbZG §4). "
-            f"Aktuelle Netto-Arbeitszeit: {net_work_minutes // 60}h {net_work_minutes % 60}min, "
-            f"Gesamtpause: {total_effective_break} Minuten."
-        )
-    if net_work_minutes > 360 and total_effective_break < 30:
-        return (
-            f"Bei mehr als 6 Stunden Arbeitszeit ist eine Pause von mindestens 30 Minuten erforderlich (ArbZG §4). "
-            f"Aktuelle Netto-Arbeitszeit: {net_work_minutes // 60}h {net_work_minutes % 60}min, "
-            f"Gesamtpause: {total_effective_break} Minuten."
-        )
+    day_error = day_break_error(blocks)
+    if day_error:
+        return day_error
     # §4 Satz 2: Pausenabschnitte müssen mindestens 15 Minuten betragen
     if break_minutes is not None and 0 < break_minutes < 15:
         return (

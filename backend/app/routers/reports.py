@@ -1380,7 +1380,8 @@ def _break_shortfall_days(db: Session, tenant_id, user, entries, start: date, en
     Ausnahme, beim automatischen Schließen und beim Anerkennen. Bisher stand er
     dann nur im Antragsverlauf oder im Toast von damals. Gerechnet wird wie
     ``validate_daily_break`` über alle geschlossenen Einträge des Tages
-    (``break_block_for_entry`` + ``daily_break_figures``); Tage, an denen ein
+    (``break_block_for_entry`` + ``daily_break_figures``, dazu § 4 Satz 3 über
+    ``continuous_work_violations``, R1-D-02); Tage, an denen ein
     Eintrag eine Ausnahme trägt, stehen schon unter ``break_exceptions``."""
     from app.models import ChangeRequest
 
@@ -1396,7 +1397,10 @@ def _break_shortfall_days(db: Session, tenant_id, user, entries, start: date, en
         blocks = [break_validation_service.break_block_for_entry(db, user, e) for e in day_entries]
         worked, covered = break_validation_service.daily_break_figures(blocks)
         required = 45 if worked > 540 else 30 if worked > 360 else 0
-        if covered >= required:
+        # R1-D-02: § 4 Satz 3 gehört zur selben Tagesrechnung wie
+        # ``validate_daily_break`` (``day_break_error``).
+        runs = break_validation_service.continuous_work_violations(blocks)
+        if covered >= required and not runs:
             continue
         requests = (
             db.query(ChangeRequest.status)
@@ -1417,7 +1421,12 @@ def _break_shortfall_days(db: Session, tenant_id, user, entries, start: date, en
             "worked_hours": round(worked / 60.0, 2),
             "break_minutes": int(covered),
             "required_minutes": required,
-            "shortfall_minutes": int(required - covered),
+            "shortfall_minutes": int(max(0, required - covered)),
+            # Arbeitsblöcke über 6 h ohne Pause (§ 4 Satz 3), „HH:MM–HH:MM“.
+            "continuous_blocks": [
+                f"{break_validation_service._hhmm(r.start)}–{break_validation_service._hhmm(r.end)}"
+                for r in runs
+            ],
             "auto_closed": any(getattr(e, "auto_closed", False) for e in day_entries),
             "credit_override": any(getattr(e, "credit_override", False) for e in day_entries),
             "waiver_request": waiver_request,

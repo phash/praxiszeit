@@ -313,3 +313,14 @@ describe('ChangeRequestForm — Datumsobergrenze nach Berliner Tag (Review F3)',
     expect(screen.getByLabelText('Datum')).toHaveAttribute('max', '2026-06-10');
   });
 });
+
+describe('ChangeRequestForm — Warnungen der Antwort (R1-D-01)', () => {
+  it('reicht die Warnungen (z. B. §5-Ruhezeit) an den Aufrufer weiter', async () => {
+    const warning = 'REST_TIME_WARNING: Nur 4:15 h Ruhezeit seit dem Arbeitsende am 07.06.2026 um 23:45 (Minimum: 11 h, §5 ArbZG)';
+    post.mockResolvedValue({ data: { warnings: [warning] } });
+    const { onSuccess } = renderCreate();
+    setDate(MONDAY);
+    submitWithReason();
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith([warning]));
+  });
+});

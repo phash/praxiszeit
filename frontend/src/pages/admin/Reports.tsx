@@ -124,6 +124,8 @@ interface LimitsEmployee {
   break_shortfalls: {
     date: string; worked_hours: number; break_minutes: number; required_minutes: number;
     shortfall_minutes: number; auto_closed: boolean; credit_override: boolean;
+    /** R1-D-02: Arbeitsblöcke über 6 h ohne Pause (§ 4 Satz 3), „HH:MM–HH:MM“. */
+    continuous_blocks: string[];
     waiver_request: 'pending' | 'rejected' | null;
   }[];
 }
@@ -1286,6 +1288,7 @@ export default function Reports() {
                                 <th className="px-3 py-1 text-right text-xs text-gray-500 uppercase">Arbeitszeit</th>
                                 <th className="px-3 py-1 text-right text-xs text-gray-500 uppercase">Pause</th>
                                 <th className="px-3 py-1 text-right text-xs text-gray-500 uppercase">Fehlt</th>
+                                <th className="px-3 py-1 text-left text-xs text-gray-500 uppercase">Am Stück &gt; 6 h</th>
                                 <th className="px-3 py-1 text-left text-xs text-gray-500 uppercase">Hinweis</th>
                               </tr>
                             </thead>
@@ -1295,7 +1298,8 @@ export default function Reports() {
                                   <td className="px-3 py-1">{isoDateDe(b.date)}</td>
                                   <td className="px-3 py-1 text-right">{formatHoursHM(b.worked_hours)} h</td>
                                   <td className="px-3 py-1 text-right">{b.break_minutes} von {b.required_minutes} Min.</td>
-                                  <td className="px-3 py-1 text-right text-red-700 font-medium">{b.shortfall_minutes} Min.</td>
+                                  <td className="px-3 py-1 text-right text-red-700 font-medium">{b.shortfall_minutes > 0 ? `${b.shortfall_minutes} Min.` : '–'}</td>
+                                  <td className="px-3 py-1 text-red-700">{(b.continuous_blocks ?? []).join(', ') || '–'}</td>
                                   <td className="px-3 py-1 text-gray-700">{shortfallNote(b)}</td>
                                 </tr>
                               ))}

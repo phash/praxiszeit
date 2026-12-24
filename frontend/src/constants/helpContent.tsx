@@ -68,6 +68,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <div className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
             <p className="text-amber-800">⚠️ <span className="font-medium">Über 6 bis 9 Stunden Arbeit</span> → mind. 30 Min. Pause</p>
             <p className="text-amber-800">⚠️ <span className="font-medium">Über 9 Stunden Arbeit</span> → mind. 45 Min. Pause</p>
+            <p className="text-amber-800">⚠️ <span className="font-medium">Nie mehr als 6 Stunden am Stück</span> ohne Pause von mind. 15 Min.</p>
             <p className="text-amber-800">Begründung „Pflicht-Pause war nicht möglich": mindestens 10 Zeichen</p>
           </div>
         </section>
