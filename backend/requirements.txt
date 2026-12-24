@@ -46,7 +46,13 @@ python-multipart>=0.0.18,<0.1  # Floor >=0.0.18 (DoS-Fix, security-Audit M-02), 
 holidays==0.111
 openpyxl==3.1.*
 odfpy==1.4.*
-reportlab==4.*
+# 2026-12-24 (Audit R1-A-04): 4 -> 5. Die 4.x-Linie bekommt keine Releases mehr;
+# 5.x schliesst Sandbox-Ausbrueche in rl_safe_eval (bei uns ungenutzt). Laut
+# CHANGES.md 5.0.0-5.2.0 keine Aenderung am PDF-Erzeugen; trustedHosts=None
+# heisst jetzt "keine entfernten Bilder" (wir laden keine). Vor/nach-Vergleich
+# Monatsbericht, Eigene Monatsuebersicht, Schichtplan-Aushang, AVV: Text,
+# Seitenzahl und -groesse gleich.
+reportlab==5.*
 # Pillow kommt transitiv ueber reportlab (pillow>=9). Eigene Untergrenze, weil
 # 12.3.0 im gebauten Image 37 Advisories hatte (Security-Review 2026-10-26,
 # alle in 13.0.0 behoben). Pillow 13 braucht Python >= 3.11 (Docker 3.12,
