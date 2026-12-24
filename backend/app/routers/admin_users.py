@@ -52,6 +52,7 @@ from app.services import (
 from app.services.closure_split_service import resplit_year_closures
 from app.services.reclamp_audit import BASELINE_ROW_NOTE
 from app.routers.time_entries import ENTRY_NOT_FOUND
+from app.core import password_policy
 from app.core.license import check_employee_limit
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -1547,6 +1548,8 @@ def create_user(
     if user_data.role == UserRole.ADMIN:
         _require_admin_stepup(db, request, current_user, user_data.current_password,
                               purpose="Admin-Konto anlegen")
+    # R1-E1-02: Name/Benutzername prüft UserCreate, hier noch der Praxisname.
+    _require_password_rule(db, user_data.password, user_data, current_user.tenant_id)
     # F-026: usernames are unique per (tenant_id, username) — scope the
     # uniqueness probe to the caller's tenant so the same username can exist in
     # different tenants, and so the check does not silently depend on RLS.
@@ -1827,6 +1830,15 @@ def update_user(
     return user
 
 
+def _require_password_rule(db: Session, password: str, user, tenant_id=None) -> None:
+    """R1-E1-02: Passwortregel samt Kontextwörtern; 422 wie die Schemaprüfung."""
+    error = password_policy.password_rule_error(
+        password, password_policy.context_for_user(db, user, tenant_id),
+    )
+    if error:
+        raise HTTPException(status_code=422, detail=error)
+
+
 @router.post("/users/{user_id}/set-password")
 def set_password(
     user_id: str,
@@ -1853,6 +1865,8 @@ def set_password(
     # das einer zweiten Verwaltungsperson) — nur mit Passwort-Rueckfrage.
     _require_admin_stepup(db, request, current_user, body.current_password,
                           purpose="Passwort setzen")
+    # R1-E1-02: Kontextwörter (Name, Benutzername, Praxisname) der Zielperson.
+    _require_password_rule(db, body.password, user)
 
     user.password_hash = auth_service.hash_password(body.password)
     user.token_version += 1  # Invalidate all existing tokens

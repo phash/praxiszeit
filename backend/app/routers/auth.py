@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from urllib.parse import quote
 from app.core.limiter import limiter, _get_real_ip
 from app.core.db_errors import _CONTROL_CHARS
-from app.core import totp_crypto
+from app.core import password_policy, totp_crypto
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from pydantic import BaseModel, Field, field_validator
@@ -885,6 +885,12 @@ def change_password(
     # S1-06: gleiche Sperre und Zaehler wie der Login.
     confirm_current_password(db, request, current_user, password_data.current_password,
                              purpose="Passwort ändern", wrong_detail="Aktuelles Passwort ist falsch")
+    # R1-E1-02: Passwortregel samt eigenem Namen/Benutzernamen/Praxisnamen.
+    rule_error = password_policy.password_rule_error(
+        password_data.new_password, password_policy.context_for_user(db, current_user),
+    )
+    if rule_error:
+        raise HTTPException(status_code=422, detail=rule_error)
 
     new_password_hash = auth_service.hash_password(password_data.new_password)
     current_user.password_hash = new_password_hash

@@ -1,9 +1,9 @@
-import re
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 from typing import Any, List, Optional
 from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
+from app.core import password_policy
 from app.models.user import UserRole
 from app.schemas.validators import (
     PlausibleDate,
@@ -15,16 +15,10 @@ from app.services import work_blocks_service
 
 
 def _validate_password_complexity(password: str) -> str:
-    """Validate password meets complexity requirements."""
-    if len(password) < 10:
-        raise ValueError("Passwort muss mindestens 10 Zeichen lang sein")
-    if not re.search(r"[A-Z]", password):
-        raise ValueError("Passwort muss mindestens einen Grossbuchstaben enthalten")
-    if not re.search(r"[a-z]", password):
-        raise ValueError("Passwort muss mindestens einen Kleinbuchstaben enthalten")
-    if not re.search(r"[0-9]", password):
-        raise ValueError("Passwort muss mindestens eine Ziffer enthalten")
-    return password
+    """Passwortregel ohne Kontext (Länge, Zeichenklassen, Liste gängiger
+    Passwörter) — Quelle ``app.core.password_policy`` (R1-E1-02). Kontextwörter
+    (Name, Benutzername, Praxisname) prüfen ``UserCreate`` und die Router."""
+    return password_policy.validate_password(password)
 
 
 class DailySchedule(BaseModel):
@@ -140,6 +134,14 @@ class UserCreate(UserBase):
     @classmethod
     def check_password(cls, v: str) -> str:
         return _validate_password_complexity(v)
+
+    @model_validator(mode='after')
+    def check_password_context(self):
+        """R1-E1-02: kein Passwort aus Benutzername, Namen oder E-Mail."""
+        password_policy.validate_password(self.password, password_policy.context_for(
+            self.username, self.first_name, self.last_name, self.email,
+        ))
+        return self
 
     # Reihenfolge zählt: Pydantic führt die ``after``-Validatoren einer Klasse in
     # Definitionsreihenfolge aus — ``derive_from_work_blocks`` muss das Soll

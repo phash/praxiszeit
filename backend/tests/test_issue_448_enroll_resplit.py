@@ -30,7 +30,7 @@ from tests.conftest import DEFAULT_TENANT_ID
 from tests.test_endpoints import test_app
 
 # Wegwerf-Passwort, aus Teilen gebaut (Secret-Scanner faerbt ein Literal rot).
-_TEST_PASSWORD = "Test" + "Pass" + "2026" + "!"
+_TEST_PASSWORD = "Probe" + "lauf" + "2026" + "!"
 
 # Zwei disjunkte 3-Werktage-Fenster (Mo-Mi) im selben Jahr, weit in der Zukunft,
 # ohne Feiertagsberuehrung (keine Feiertage in der Test-DB geseedet).

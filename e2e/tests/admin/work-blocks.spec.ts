@@ -51,7 +51,7 @@ async function employeeWithBlocks(createUser: (d: Record<string, unknown>) => Pr
   const unique = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   return createUser({
     username: `e2e_blocks_${tag}_${unique}`,
-    password: 'TestPass123!',
+    password: 'Probelauf2026!',
     first_name: 'Block',
     last_name: `${tag}${unique}`,
     role: 'employee',
@@ -106,7 +106,7 @@ test.describe('Arbeitszeit-Blöcke (Spec 2026-10-08)', () => {
     await adminPage.locator('#f-username').fill(username);
     await adminPage.locator('#f-firstname').fill('Block');
     await adminPage.locator('#f-lastname').fill(lastName);
-    await adminPage.locator('#f-password').fill('TestPass123!');
+    await adminPage.locator('#f-password').fill('Probelauf2026!');
     await adminPage.getByRole('radio', { name: 'Nach Arbeitsblöcken' }).check();
     await adminPage.getByRole('button', { name: 'Mo: Block hinzufügen' }).click();
     await adminPage.getByLabel('Mo Block 1 von').fill('08:00');
@@ -317,7 +317,7 @@ test.describe('Arbeitszeit-Blöcke (Spec 2026-10-08)', () => {
     const entry = await createTimeEntry(user.id, { date: workday, start_time: '08:00', end_time: '18:00', break_minutes: 0 });
     const reason = `E2E Anrechnung ${Date.now()}-${Math.random().toString(36).slice(2, 8)}: Patienten in der Pause versorgt`;
 
-    const employee = await loginAs(browser, user.username, 'TestPass123!');
+    const employee = await loginAs(browser, user.username, 'Probelauf2026!');
     try {
       const page = employee.page;
       await page.goto('/time-tracking');

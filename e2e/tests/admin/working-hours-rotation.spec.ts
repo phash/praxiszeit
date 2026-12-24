@@ -53,7 +53,7 @@ test.describe('Arbeitszeit im Wechsel (#613)', () => {
   }) => {
     const unique = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
     const lastName = `Wechsel${unique}`;
-    const password = 'TestPass123!';
+    const password = 'Probelauf2026!';
     const user = await createUser({
       username: `e2e_rot_${unique}`, password, first_name: 'Petra', last_name: lastName,
       role: 'employee', weekly_hours: 20, work_days_per_week: 5, vacation_days: 30,
