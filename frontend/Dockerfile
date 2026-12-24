@@ -1,7 +1,13 @@
 # Build stage
-# node:22-alpine — Node 20 ist seit 2026-04-30 EOL (keine Security-Patches mehr);
-# 22 ist Active LTS. Nur Build-Stage (Runtime-Image ist nginx:alpine).
-FROM node:22-alpine AS build
+# node:22 — Node 20 ist seit 2026-04-30 EOL (keine Security-Patches mehr);
+# 22 ist LTS. Nur Build-Stage (Runtime-Image ist nginx).
+# Audit 2026-12 (R1-A-02/A-08): Patch-Version UND Manifest-Digest gepinnt wie
+# backend/Dockerfile — ein unter demselben Tag neu veroeffentlichtes Image
+# kommt nie unbemerkt in den Bau. Bump bewusst (Version + Digest, danach
+# `docker compose build frontend` + Login-Smoke):
+#   docker buildx imagetools inspect node:22.<x.y>-alpine | sed -n 's/^Digest: *//p'
+# Stand 2026-12-24: node 22.24.0 (Security-Release 2026-12-07).
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 
 WORKDIR /app
 
@@ -19,18 +25,17 @@ COPY . .
 RUN npm run build
 
 # Production stage
-# Pinned to a specific version (Projektregel, Paritaet zu backend/Dockerfile's
-# python:3.12.16-slim-bookworm-Pin) statt des floatenden `:alpine`-Tags, das
-# sich ohne Vorwarnung unter dem Build aendern kann. Aktueller Stand (siehe
-# `docker pull nginx:alpine` zum Zeitpunkt des Pins):
-#   nginx:1.31.9-alpine
-#   sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
-# Zum Aktualisieren bewusst per `docker pull nginx:alpine` + `docker inspect
-# nginx:alpine --format '{{index .RepoDigests 0}}'` die neue Version+Digest
-# holen, hier eintragen und den Frontend-Build (`docker compose build
-# frontend`) + einen Smoke-Test (Login) verifizieren — nicht automatisch via
-# Renovate/Dependabot ohne Review (gleiche Regel wie beim Backend-Image).
-FROM nginx:1.31.9-alpine
+# Pinned to patch version AND manifest-list digest (Projektregel, Paritaet zu
+# backend/Dockerfile). Alpine-Sicherheitsupdates erscheinen unter demselben
+# Tag — sie kommen damit nur noch mit einer PraxisZeit-Version, die Version
+# und Digest hier bewusst anhebt (nicht automatisch via Renovate/Dependabot
+# ohne Review). Bump:
+#   docker buildx imagetools inspect nginx:<version>-alpine | sed -n 's/^Digest: *//p'
+# danach `docker compose build frontend`, `nginx -t` im Image und Login-Smoke,
+# dazu ein API-Pfad mit Dateiendung (CLAUDE.md #443).
+# 2026-12-24 (Audit R1-A-02): 1.31.9 -> 1.31.11 (u. a. CVE-2026-141128,
+# TLS 1.3 + Keepalive; Alpine-Pakete OpenSSL 3.5.10, expat, libxml2, zlib).
+FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 # Copy built files
 COPY --from=build /app/dist /usr/share/nginx/html
