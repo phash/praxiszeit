@@ -271,7 +271,9 @@ describe('Release-Review 1.17.0 Fund 2: editingUser-Sync darf offene Eingaben ni
     // user-14: Wechsel bei offenem Formular fragt vorher nach
     fireEvent.click(await screen.findByRole('button', { name: 'Wechseln' }));
     await waitFor(() => expect(screen.getByTestId('display-weekly-hours')).toHaveTextContent('30'));
-    expect(screen.getByLabelText('Abteilung (unsaved)')).toHaveValue('');
+    // Der Reset läuft im useEffect NACH dem Commit. In der Vollsuite unter
+    // React 19 war er beim direkten Prüfen einmal noch nicht gelaufen → warten.
+    await waitFor(() => expect(screen.getByLabelText('Abteilung (unsaved)')).toHaveValue(''));
   });
 });
 
