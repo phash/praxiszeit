@@ -19,7 +19,12 @@
 # sind sie nicht); wieder echter Login + /metrics gegen laufenden Container.
 fastapi==0.168.*
 uvicorn[standard]==0.58.*
-sqlalchemy==2.0.*
+# 2026-12-24 (Audit R1-A): 2.0 -> 2.1. 2.1 nimmt fuer postgresql:// psycopg 3;
+# app/__init__.py registriert postgresql:// prozessweit wieder auf psycopg2
+# (Bestands-URLs bleiben gueltig, tests/test_sqlalchemy_pg_driver.py). Das
+# unbedingte Autoflush von 2.1 greift nicht: SessionLocal laeuft mit
+# autoflush=False. Volle SQLite-Suite + alle *_pg.py gegen PG 18 gruen.
+sqlalchemy==2.1.*
 alembic==1.20.*
 psycopg2-binary==2.9.*
 PyJWT[crypto]==2.15.*
