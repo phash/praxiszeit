@@ -180,8 +180,9 @@ fi
 # the frontend/src/handbuch/content/rechenbeispiele.json numbers, test_report_repo_config.py
 # the mrd-report-1 settings in compose, the example configs and _CONF_TO_ENV
 # (#557), test_macos_installer_root_safety.py the root-safety rules of
-# ../installer/macos/install.sh (SR-02, static: no macOS on CI); all skip
-# without the repo.
+# ../installer/macos/install.sh (SR-02, static: no macOS on CI),
+# test_requirements_lock.py the --python-version of ../tools/lock-requirements.sh
+# against the Docker base image (Audit 2026-12); all skip without the repo.
 step "Native PG lifecycle (praxiszeit-server.py)"
 if docker run --rm --user "$(id -u):$(id -g)" \
        -v "$(pwd)":/work -w /work/backend \
@@ -203,7 +204,7 @@ if docker run --rm --user "$(id -u):$(id -g)" \
          tests/test_native_log_audit.py tests/test_native_backup.py \
          tests/test_windows_scripts.py tests/test_collection_routes_frontend.py \
          tests/test_linux_installer_root_ops.py \
-         tests/test_macos_installer_root_safety.py \
+         tests/test_macos_installer_root_safety.py tests/test_requirements_lock.py \
          -q --tb=short </dev/null 2>&1 | tail -5; then
     ok "Native PG lifecycle verified"
 else

@@ -133,6 +133,10 @@ def test_docker_image_installs_only_from_lock():
     assert "pip check" in df
 
 
+@pytest.mark.skipif(
+    not _LOCK_SCRIPT.exists(),
+    reason="tools/ fehlt (Backend-Image ohne Repo); laeuft in local-ci.sh Schritt 3 und GH-CI",
+)
 def test_lock_is_resolved_for_the_docker_python():
     """Der universelle Lock gilt ab der --python-version; die muss die
     Python-Minor des Docker-Basisimages abdecken (3.12), nicht nur die des
