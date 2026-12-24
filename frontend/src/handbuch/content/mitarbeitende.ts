@@ -659,7 +659,8 @@ export const mitarbeitende: Handbook = {
           tone: 'info',
           text:
             'Unten links in der Seitenleiste: [[Hilfe]] öffnet die Hilfe zur aktuellen Seite; darüber stehen [[Mitarbeiter-Handbuch]] und [[Cheat-Sheet]]. ' +
-            '[[Abmelden]] beendet Ihre Sitzung.',
+            '[[Abmelden]] beendet Ihre Sitzung. Ohne Nutzung meldet PraxisZeit Sie nach 12 Stunden selbst ab (die Praxis kann die Dauer einstellen), ' +
+            'spätestens nach 7 Tagen ist eine neue Anmeldung nötig.',
         },
         {
           kind: 'tip',
@@ -1406,7 +1407,7 @@ export const mitarbeitende: Handbook = {
           shot: 'ma-passwort-aendern',
           steps: [
             { n: 1, text: '**Aktuelles Passwort** eingeben.' },
-            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer.' },
+            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und der eigene Name werden abgelehnt – gut sind mehrere zufällige Wörter.' },
             { n: 3, text: 'Unter **Passwort bestätigen** das neue Passwort wiederholen.' },
             { text: 'Klicken Sie auf [[Speichern]].' },
           ],
@@ -1430,7 +1431,7 @@ export const mitarbeitende: Handbook = {
           steps: [
             { n: 1, text: 'Scannen Sie den **QR-Code** mit Ihrer Authenticator-App. Alternativ tippen Sie den Schlüssel darunter in die App ein.' },
             { n: 2, text: 'Geben Sie den **6-stelligen Code** ein, den die App jetzt anzeigt.' },
-            { text: 'Klicken Sie auf [[Bestätigen & 2FA aktivieren]]. Ab jetzt fragt die Anmeldung nach dem Code, siehe [Anmelden mit 2FA](#anmelden-mit-2fa).' },
+            { text: 'Klicken Sie auf [[Bestätigen & 2FA aktivieren]]. Ab jetzt fragt die Anmeldung nach dem Code, siehe [Anmelden mit 2FA](#anmelden-mit-2fa). Hier bleiben Sie angemeldet; alle anderen Sitzungen – etwa auf dem Smartphone – werden abgemeldet.' },
           ],
         },
         {

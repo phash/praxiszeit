@@ -358,6 +358,7 @@ DEPLOYMENT_MODE=onprem
 SECRET_KEY=$SECRET
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 REFRESH_TOKEN_EXPIRE_DAYS=7
+REFRESH_TOKEN_IDLE_HOURS=12
 COOKIE_SECURE=false                # auf true setzen sobald HTTPS aktiv ist
 CORS_ORIGINS=http://localhost
 LOGIN_RATE_LIMIT=5/minute
@@ -475,7 +476,8 @@ retention_days = 730                  # § 16 ArbZG: min. 2 Jahre!
 | `ENVIRONMENT` | ✅ | (Pflicht) | `production` deaktiviert Swagger + härtet Pwd-Check |
 | `DEPLOYMENT_MODE` | — | `onprem` | `saas` nur für gehostete Mandanten |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | — | 30 | Access-Token-Lebensdauer |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | — | 7 | Refresh-Token-Lebensdauer |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | — | 7 | Längste Sitzungsdauer ab Anmeldung (absolute Grenze) |
+| `REFRESH_TOKEN_IDLE_HOURS` | — | 12 | Leerlaufgrenze: ohne Aktivität so viele Stunden → erneut anmelden |
 | `COOKIE_SECURE` | — | true | `false` für HTTP-only Erststart |
 | `CORS_ORIGINS` | — | `http://localhost,http://localhost:5173` | Komma-Liste erlaubter Origins |
 | `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | — | `5/minute` / `10/minute` | Rate-Limits |

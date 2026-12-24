@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.date_filters import date_in_year, date_in_month, parse_year_month
 from typing import List, Optional
 from datetime import date
@@ -98,7 +99,7 @@ def _hide_health_data(request: Request, current_user: User, absence: Absence) ->
 
 @router.get("/daily-target")
 def get_daily_target_for_date_endpoint(
-    target_date: date = Query(..., alias="date"),
+    target_date: PlausibleDate = Query(..., alias="date"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

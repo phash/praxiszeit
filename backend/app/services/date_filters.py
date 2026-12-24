@@ -60,9 +60,16 @@ def parse_year_month(month: str) -> tuple:
     returns 400 instead of leaking an HTTP 500 from a later ``monthrange()`` /
     ``date()`` call (which raise outside the original parse guard).
     """
+    from app.core.input_guard import DATE_MAX, DATE_MIN
+
     year, month_num = map(int, month.split('-'))
     if not (1 <= month_num <= 12):
         raise ValueError(f"month out of range: {month_num}")
+    # Audit 2026-12 (R1-E2-03): ``9999-12`` baute später ``date(10000, 1, 1)``
+    # (ValueError ausserhalb des Parse-Guards → 500). Gleiche Grenze wie
+    # ``app.core.input_guard``.
+    if not (DATE_MIN.year <= year <= DATE_MAX.year):
+        raise ValueError(f"year out of range: {year}")
     return year, month_num
 
 

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.date_filters import date_in_year, date_in_month
 from typing import List, Optional
 from datetime import datetime, date, time, timezone
@@ -656,7 +657,7 @@ def get_clock_status(
 
 @router.get("/day-blocks", response_model=DayBlocksResponse)
 def get_day_blocks(
-    day: date = Query(..., alias="date", description="Tag (YYYY-MM-DD)"),
+    day: PlausibleDate = Query(..., alias="date", description="Tag (YYYY-MM-DD)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

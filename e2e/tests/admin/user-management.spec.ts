@@ -23,7 +23,7 @@ test.describe('Admin User Management', () => {
     await adminPage.locator('#f-username').fill(uniqueName);
     await adminPage.locator('#f-firstname').fill('TestCreate');
     await adminPage.locator('#f-lastname').fill('User');
-    await adminPage.locator('#f-password').fill('TestPass123!');
+    await adminPage.locator('#f-password').fill('Probelauf2026!');
     await adminPage.locator('#f-weekly-hours').fill('35');
     await adminPage.locator('#f-vacation').fill('25');
 
@@ -162,7 +162,7 @@ test.describe('Admin User Management', () => {
     const lastName = `Tagesplan${Date.now()}`;
     await createUser({
       username: `e2e_dayplan_${Date.now()}`,
-      password: 'TestPass123!',
+      password: 'Probelauf2026!',
       first_name: 'Tages',
       last_name: lastName,
       role: 'employee',
@@ -257,7 +257,7 @@ test.describe('Admin User Management', () => {
     const username = `e2e_deact_${Date.now()}`;
     await createUser({
       username,
-      password: 'TestPass123!',
+      password: 'Probelauf2026!',
       first_name: 'Deact',
       last_name: 'TestUser',
       role: 'employee',
@@ -295,7 +295,7 @@ test.describe('Admin User Management', () => {
     const username = `e2e_react_${Date.now()}`;
     const created = await createUser({
       username,
-      password: 'TestPass123!',
+      password: 'Probelauf2026!',
       first_name: 'React',
       last_name: 'TestUser',
       role: 'employee',

@@ -203,7 +203,7 @@ const shots: ShotDef[] = [
       { click: { label: 'Nach Tagen', within: 'main' } },
       { fill: { label: 'Benutzername *', within: 'main' }, value: 'lena' },
       { fill: { label: 'E-Mail (optional)', within: 'main' }, value: 'lena.wagner@praxis-lindenplatz.example' },
-      { fill: { label: 'Passwort *', within: 'main' }, value: 'Willkommen2026!' },
+      { fill: { label: 'Passwort *', within: 'main' }, value: 'Erstzugang2026!' },
       { fill: { label: 'Vorname', within: 'main' }, value: 'Lena' },
       { fill: { label: 'Nachname', within: 'main' }, value: 'Wagner' },
       { fill: { css: '#f-weekly-hours' }, value: '30' },
@@ -1483,7 +1483,7 @@ export const praxisleitung: Handbook = {
           shot: 'pl-neu-anlegen',
           steps: [
             { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.' },
-            { n: 2, text: '**Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.' },
+            { n: 2, text: '**Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“), der Name der Person und der Praxisname werden abgelehnt. Die Person ändert es danach selbst.' },
             { n: 3, text: '**Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).' },
             { n: 4, text: '**Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten [[Nach Tagen]] oder [[Nach Arbeitsblöcken]], siehe [Weitere Felder](#mitarbeiter-optionen).' },
             { n: 5, text: '**Urlaubstage:** Jahresanspruch in Tagen. Der Vorschlag rechnet 30 × Arbeitstage ÷ 5 – bei 4 Tagen also 24; [[Übernehmen]] trägt ihn ein, Sie können ihn überschreiben.' },
@@ -3407,7 +3407,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Öffnen Sie auf dem Server ein Terminal (Windows: Eingabeaufforderung **als Administrator** im Installationsordner).' },
             { n: 2, text: 'Führen Sie den Befehl aus der Tabelle aus.' },
-            { n: 3, text: 'Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer.' },
+            { n: 3, text: 'Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, kein gängiges Passwort und nicht der eigene Name.' },
             { n: 4, text: 'Melden Sie sich mit dem Benutzernamen und dem neuen Passwort an. Alle laufenden Sitzungen dieses Kontos sind danach ungültig; wer damit angemeldet war, muss sich neu anmelden.' },
           ],
         },

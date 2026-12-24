@@ -1,11 +1,12 @@
-import re
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 from typing import Any, List, Optional
 from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
+from app.core import password_policy
 from app.models.user import UserRole
 from app.schemas.validators import (
+    PlausibleDate,
     WEEK_SUM_TOLERANCE, quantize_agreed_hours, quantize_one_decimal, strip_legacy_window_fields,
     validate_employment_order, validate_week_blocks,
 )
@@ -14,16 +15,10 @@ from app.services import work_blocks_service
 
 
 def _validate_password_complexity(password: str) -> str:
-    """Validate password meets complexity requirements."""
-    if len(password) < 10:
-        raise ValueError("Passwort muss mindestens 10 Zeichen lang sein")
-    if not re.search(r"[A-Z]", password):
-        raise ValueError("Passwort muss mindestens einen Grossbuchstaben enthalten")
-    if not re.search(r"[a-z]", password):
-        raise ValueError("Passwort muss mindestens einen Kleinbuchstaben enthalten")
-    if not re.search(r"[0-9]", password):
-        raise ValueError("Passwort muss mindestens eine Ziffer enthalten")
-    return password
+    """Passwortregel ohne Kontext (Länge, Zeichenklassen, Liste gängiger
+    Passwörter) — Quelle ``app.core.password_policy`` (R1-E1-02). Kontextwörter
+    (Name, Benutzername, Praxisname) prüfen ``UserCreate`` und die Router."""
+    return password_policy.validate_password(password)
 
 
 class DailySchedule(BaseModel):
@@ -88,6 +83,8 @@ def _strip_username_input(v):
 
 
 class UserCreate(UserBase):
+    first_work_day: Optional[PlausibleDate] = None  # Audit 2026-12 (R1-E2-03)
+    last_work_day: Optional[PlausibleDate] = None
     password: str = Field(..., min_length=10)
     role: UserRole = UserRole.EMPLOYEE
     # EXT-01: Passwort-Rueckfrage der HANDELNDEN Person — Pflicht nur beim
@@ -137,6 +134,14 @@ class UserCreate(UserBase):
     @classmethod
     def check_password(cls, v: str) -> str:
         return _validate_password_complexity(v)
+
+    @model_validator(mode='after')
+    def check_password_context(self):
+        """R1-E1-02: kein Passwort aus Benutzername, Namen oder E-Mail."""
+        password_policy.validate_password(self.password, password_policy.context_for(
+            self.username, self.first_name, self.last_name, self.email,
+        ))
+        return self
 
     # Reihenfolge zählt: Pydantic führt die ``after``-Validatoren einer Klasse in
     # Definitionsreihenfolge aus — ``derive_from_work_blocks`` muss das Soll
@@ -237,7 +242,7 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_hidden: Optional[bool] = None
     calendar_color: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
-    vacation_carryover_deadline: Optional[date] = None  # Individual deadline, None = default
+    vacation_carryover_deadline: Optional[PlausibleDate] = None  # Individual deadline, None = default
     use_daily_schedule: Optional[bool] = None
     hours_monday: Optional[float] = Field(None, ge=0, le=24)
     hours_tuesday: Optional[float] = Field(None, ge=0, le=24)
@@ -250,8 +255,8 @@ class UserUpdate(BaseModel):
     agreed_monthly_hours: Optional[Any] = None  # gesperrt, siehe vacation_days
     use_fixed_monthly_target: Optional[Any] = None  # gesperrt, siehe vacation_days
     receives_company_closures: Optional[bool] = None  # #189: Betriebsferien-Teilnahme
-    first_work_day: Optional[date] = None   # Erster Arbeitstag
-    last_work_day: Optional[date] = None    # Letzter Arbeitstag
+    first_work_day: Optional[PlausibleDate] = None   # Erster Arbeitstag
+    last_work_day: Optional[PlausibleDate] = None    # Letzter Arbeitstag
     department: Optional[str] = Field(None, max_length=100)  # #162: Abteilung/Bereich
     child_sick_days_per_year: Optional[int] = Field(None, ge=0, le=70)  # #376
     # E27: nur deklariert, damit die Sperre in update_user greift (400) —

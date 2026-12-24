@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from urllib.parse import quote
 from app.core.limiter import limiter, _get_real_ip
 from app.core.db_errors import _CONTROL_CHARS
-from app.core import totp_crypto
+from app.core import password_policy, totp_crypto
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from pydantic import BaseModel, Field, field_validator
@@ -397,14 +397,22 @@ def _log_self_security_event(db: Session, user: User, event: str, detail: str) -
 
 
 def _set_refresh_cookie(response: Response, token: str) -> None:
-    """Set the refresh token as an HttpOnly cookie scoped to /api/auth/refresh."""
+    """Set the refresh token as an HttpOnly cookie scoped to /api/auth/refresh.
+
+    Audit 2026-12 (R1-E1-03): das Cookie lebt genau so lange wie das Token
+    (Leerlauf- bzw. absolute Grenze) — der Browser verwirft es dann selbst."""
+    payload = auth_service.decode_token(token) or {}
+    exp = payload.get("exp")
+    max_age = settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600
+    if isinstance(exp, (int, float)):
+        max_age = max(0, min(max_age, int(exp - datetime.now(timezone.utc).timestamp())))
     response.set_cookie(
         key=_REFRESH_COOKIE,
         value=token,
         httponly=True,
         secure=settings.COOKIE_SECURE,
         samesite=settings.COOKIE_SAMESITE,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600,
+        max_age=max_age,
         path=_REFRESH_PATH,
     )
 
@@ -719,6 +727,16 @@ def refresh_token(request: Request, response: Response, db: Session = Depends(ge
             detail="Token wurde widerrufen. Bitte erneut anmelden."
         )
 
+    # Audit 2026-12 (R1-E1-03): absolute Grenze ab der Anmeldung — auch für
+    # ein Cookie, dessen eigenes ``exp`` noch nicht erreicht ist.
+    auth_time = auth_service.refresh_auth_time(payload)
+    absolute_end = (auth_time or 0) + settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600
+    if auth_time is None or datetime.now(timezone.utc).timestamp() >= absolute_end:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Ungültiger oder abgelaufener Refresh Token"
+        )
+
     # Check tenant is active before issuing new access token
     if user.tenant_id:
         tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
@@ -730,6 +748,11 @@ def refresh_token(request: Request, response: Response, db: Session = Depends(ge
 
     tenant_id_str = str(user.tenant_id) if user.tenant_id else None
     access_token = auth_service.create_access_token(str(user.id), user.role.value, user.token_version, tenant_id_str)
+    # Audit 2026-12 (R1-E1-03): neues Refresh-Cookie bei jedem Refresh —
+    # verlängert die Leerlaufgrenze, nie über die absolute Grenze hinaus.
+    _set_refresh_cookie(response, auth_service.create_refresh_token(
+        str(user.id), user.token_version, tenant_id_str, auth_time=auth_time,
+    ))
     # F-024: rotate the CSRF token on every refresh so that a stolen cookie
     # has a short lifetime bounded by the access-token refresh cadence.
     _set_csrf_cookie(response)
@@ -885,6 +908,12 @@ def change_password(
     # S1-06: gleiche Sperre und Zaehler wie der Login.
     confirm_current_password(db, request, current_user, password_data.current_password,
                              purpose="Passwort ändern", wrong_detail="Aktuelles Passwort ist falsch")
+    # R1-E1-02: Passwortregel samt eigenem Namen/Benutzernamen/Praxisnamen.
+    rule_error = password_policy.password_rule_error(
+        password_data.new_password, password_policy.context_for_user(db, current_user),
+    )
+    if rule_error:
+        raise HTTPException(status_code=422, detail=rule_error)
 
     new_password_hash = auth_service.hash_password(password_data.new_password)
     current_user.password_hash = new_password_hash
@@ -1215,10 +1244,17 @@ def totp_setup(
     )
 
 
-@router.post("/totp/verify", response_model=UserResponse)
+class TotpDisableResponse(UserResponse):
+    """auth-01: wie ``change_password`` bringt die Antwort ein frisches
+    Access-Token mit — die eigene Sitzung bleibt nach dem Versionssprung gültig."""
+    access_token: Optional[str] = None
+
+
+@router.post("/totp/verify", response_model=TotpDisableResponse)
 @limiter.limit("3/minute")
 def totp_verify(
     request: Request,
+    response: Response,
     verify_data: TotpVerifyRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -1253,15 +1289,23 @@ def totp_verify(
     if not was_enabled:
         _log_self_security_event(db, current_user, EVENT_TOTP_ENABLED,
                                  "Zwei-Faktor im Profil eingeschaltet")
+        # Audit 2026-12 (R1-E1-04, ASVS 7.4.3): wie Abschalten und
+        # Passwortwechsel — ein vorher abgegriffenes Cookie endet hier.
+        current_user.token_version = (current_user.token_version or 0) + 1
     db.commit()
     db.refresh(current_user)
-    return _user_response(db, current_user)
-
-
-class TotpDisableResponse(UserResponse):
-    """auth-01: wie ``change_password`` bringt die Antwort ein frisches
-    Access-Token mit — die eigene Sitzung bleibt nach dem Versionssprung gültig."""
-    access_token: Optional[str] = None
+    data = _user_response(db, current_user).model_dump()
+    if not was_enabled:
+        # Eigene Sitzung mit der neuen token_version weiterführen (wie auth-01).
+        tenant_id_str = str(current_user.tenant_id) if current_user.tenant_id else None
+        data["access_token"] = auth_service.create_access_token(
+            str(current_user.id), current_user.role.value, current_user.token_version, tenant_id_str
+        )
+        _set_refresh_cookie(response, auth_service.create_refresh_token(
+            str(current_user.id), current_user.token_version, tenant_id_str
+        ))
+        _set_csrf_cookie(response)
+    return data
 
 
 @router.delete("/totp/disable", response_model=TotpDisableResponse)

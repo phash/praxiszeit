@@ -8,6 +8,7 @@ from starlette.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from app.core import password_policy
 from app.core.limiter import limiter
 from app.middleware.static_serving import (
     SecurityHeadersMiddleware,
@@ -151,6 +152,7 @@ def audit_license_readonly_event(
 def _bootstrap_admin(db, default_tenant_id) -> None:
     """Startup step 4 (onprem): create the initial admin from the config."""
     admin = db.query(User).filter(User.username == settings.ADMIN_USERNAME).first()
+    created = False
     # Security review 2026-10-28: only bootstrap into an EMPTY admin
     # set. A renamed admin used to come back on the next start as a
     # second "admin" with the install password from the config.
@@ -186,6 +188,7 @@ def _bootstrap_admin(db, default_tenant_id) -> None:
         )
         db.add(admin)
         db.commit()
+        created = True
         print(f"✅ Admin user created")
     else:
         print(f"✅ Admin user already exists: {settings.ADMIN_USERNAME}")
@@ -200,6 +203,19 @@ def _bootstrap_admin(db, default_tenant_id) -> None:
             if settings.ENVIRONMENT == "production":
                 raise RuntimeError(msg)
             print(f"⚠️  {msg}")
+
+    # Audit 2026-12 (R1-E1-02): beim ANLEGEN des Start-Kontos zusätzlich die
+    # Passwortregel samt Liste gängiger Passwörter — nur als Warnung. Ein harter
+    # Abbruch bräuchte denselben Zwilling in praxiszeit-server.py
+    # (native_environment) und in den Installern, sonst ginge eine frische
+    # Installation in eine Absturzschleife; der harte Abbruch oben bleibt wie er ist.
+    if created and (rule_error := password_policy.password_rule_error(
+        settings.ADMIN_PASSWORD,
+        password_policy.context_for(settings.ADMIN_USERNAME, settings.ADMIN_FIRST_NAME,
+                                    settings.ADMIN_LAST_NAME, settings.ADMIN_EMAIL),
+    )):
+        print(f"⚠️  SECURITY: Das Start-Passwort des Kontos {settings.ADMIN_USERNAME!r} erfüllt die "
+              f"Passwortregel nicht ({rule_error}) — bitte nach der ersten Anmeldung ändern.")
 
 
 @asynccontextmanager
@@ -440,6 +456,12 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # #483: ungueltige ID (PostgreSQL 22P02) -> 422 statt 500 + error_logs-Eintrag.
 from app.core.db_errors import register_db_error_handlers
 register_db_error_handlers(app)
+
+# Audit 2026-12 (R1-E2-01/02/03): NUL-Zeichen, NaN/Infinity und Datumswerte am
+# Kalenderrand -> 422 statt 500. Die Middleware sitzt innen (vor CSRF
+# registriert), die Rumpfgroesse begrenzt RequestSizeLimitMiddleware weiter aussen.
+from app.core.input_guard import register_input_guards
+register_input_guards(app)
 
 # Prometheus metrics – DSGVO F-014: group_paths=True prevents UUIDs in metric labels
 # In native mode (SERVE_FRONTEND=True), don't expose metrics endpoint (no nginx to block it)

@@ -6,13 +6,29 @@ absence_type-Set). Die Schemas behalten ihre dünnen ``@field_validator``/
 ``@model_validator``-Wrapper und rufen nur noch die gemeinsame Logik auf — so bleibt
 das Verhalten exakt gleich, aber es gibt nur noch EINE Quelle der Wahrheit.
 """
-from datetime import time
+from datetime import date, time
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any
 
 from pydantic import AfterValidator
 
 from app.services.work_blocks_service import WEEK_SHAPE_TEXT, WEEKDAY_LABELS, hhmm_to_minutes
+
+
+def _plausible_date(v):
+    """Audit 2026-12 (R1-E2-03): Datumseingaben am Kalenderrand (Jahr 1, 9999)
+    liessen Rechenschleifen ueberlaufen (500). EINE Grenze mit der zentralen
+    Abwehr ``app.core.input_guard`` (01.01.1900–31.12.2100). Nur an
+    EINGABE-Schemas und Query-Parametern — Antwortschemas lesen Bestand nie
+    gegen eine Eingabegrenze."""
+    from app.core.input_guard import DATE_RANGE_DETAIL, date_in_range
+
+    if v is not None and not date_in_range(v):
+        raise ValueError(DATE_RANGE_DETAIL)
+    return v
+
+
+PlausibleDate = Annotated[date, AfterValidator(_plausible_date)]
 
 
 AGREED_HOURS_MIN_DETAIL = "Die vereinbarte Monatsarbeitszeit muss mindestens 0,1 Stunden betragen."

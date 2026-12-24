@@ -11,6 +11,7 @@ import MyWorkScheduleCard from '../components/MyWorkScheduleCard';
 import { getErrorMessage } from '../utils/errorMessage';
 import { useToast } from '../contexts/ToastContext';
 import { PASTEL_COLORS, DEFAULT_CALENDAR_COLOR } from '../utils/calendarColors';
+import { PASSWORD_RULE_HINT, passwordRuleError } from '../utils/passwordRule';
 
 type FlashMessage = { type: 'success' | 'error'; text: string };
 const flashClass = (m: FlashMessage) =>
@@ -111,20 +112,9 @@ export default function Profile() {
       return;
     }
 
-    if (passwordData.new_password.length < 10) {
-      setError('Passwort muss mindestens 10 Zeichen lang sein');
-      return;
-    }
-    if (!/[A-Z]/.test(passwordData.new_password)) {
-      setError('Passwort muss mindestens einen Großbuchstaben enthalten');
-      return;
-    }
-    if (!/[a-z]/.test(passwordData.new_password)) {
-      setError('Passwort muss mindestens einen Kleinbuchstaben enthalten');
-      return;
-    }
-    if (!/[0-9]/.test(passwordData.new_password)) {
-      setError('Passwort muss mindestens eine Ziffer enthalten');
+    const ruleError = passwordRuleError(passwordData.new_password);
+    if (ruleError) {
+      setError(ruleError);
       return;
     }
 
@@ -250,7 +240,14 @@ export default function Profile() {
     setTotpBusy(true);
     try {
       const response = await apiClient.post('/auth/totp/verify', { code: totpVerifyCode });
-      setUser(response.data);
+      // Audit 2026-12 (R1-E1-04): das Einschalten beendet alle anderen Sitzungen
+      // (token_version + 1) und liefert für diese ein frisches Access-Token mit.
+      const { access_token: newToken, ...updatedUser } = response.data;
+      if (newToken) {
+        setTokens(newToken, updatedUser);
+      } else {
+        setUser(updatedUser);
+      }
       setTotpEnabled(true);
       setShowTotpSetup(false);
       setTotpSetupData(null);
@@ -506,7 +503,7 @@ export default function Profile() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+                {PASSWORD_RULE_HINT}
               </p>
             </div>
 
@@ -551,7 +548,7 @@ export default function Profile() {
 
         {!showPasswordForm && (
           <p className="text-sm text-gray-500">
-            Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+            {PASSWORD_RULE_HINT}
           </p>
         )}
       </div>

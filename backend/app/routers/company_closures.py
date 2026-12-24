@@ -7,6 +7,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.validators import PlausibleDate
+
 from app.database import get_db
 from app.middleware.auth import get_current_user, require_admin
 from app.models import User, Absence, AbsenceType, PublicHoliday, CompanyClosure, TimeEntry, WorkingHoursChange, TimeEntryAuditLog
@@ -54,8 +56,8 @@ router = APIRouter(prefix="/api/company-closures", tags=["company-closures"])
 class CompanyClosureCreate(BaseModel):
     # Spalte company_closures.name ist String(255) (Release-Review 1.20.1).
     name: str = Field(..., min_length=1, max_length=255)
-    start_date: date
-    end_date: date
+    start_date: PlausibleDate  # Audit 2026-12 (R1-E2-03)
+    end_date: PlausibleDate
     # #145: True (default) -> generated absences are VACATION (deduct the
     # vacation budget, legacy behaviour). False -> PAID_LEAVE (paid leave,
     # like a holiday: reduces target, no vacation deduction, balance-neutral).
@@ -64,8 +66,8 @@ class CompanyClosureCreate(BaseModel):
 
 class CompanyClosureUpdate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
-    start_date: date
-    end_date: date
+    start_date: PlausibleDate  # Audit 2026-12 (R1-E2-03)
+    end_date: PlausibleDate
     counts_as_vacation: bool = True
 
 
