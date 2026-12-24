@@ -858,6 +858,7 @@ const saveYearEndProjection = async () => {
                       <td className="py-2 pr-4 whitespace-nowrap">
                         {isEditing ? (
                           <input
+                            aria-label="Datum des Feiertags"
                             type="date"
                             value={editDate}
                             onChange={(e) => setEditDate(e.target.value)}
@@ -870,6 +871,7 @@ const saveYearEndProjection = async () => {
                       <td className="py-2 pr-4">
                         {isEditing ? (
                           <input
+                            aria-label="Name des Feiertags"
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
@@ -899,7 +901,7 @@ const saveYearEndProjection = async () => {
                                 onClick={() => saveEdit(h.id)}
                                 disabled={mutating}
                                 title="Speichern"
-                                className="p-1.5 text-green-600 hover:bg-green-50 rounded disabled:opacity-50"
+                                className="p-1.5 text-green-700 hover:bg-green-50 rounded disabled:opacity-50"
                               >
                                 <Check size={16} />
                               </button>

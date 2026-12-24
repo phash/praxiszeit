@@ -936,7 +936,7 @@ export default function WorkingHoursModal({
 
                   {startHint && (
                     <div className="flex flex-col sm:flex-row sm:items-start gap-3 bg-white border border-amber-300 rounded-lg p-3">
-                      <Info size={18} className="shrink-0 text-amber-600 mt-0.5" aria-hidden="true" />
+                      <Info size={18} className="shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
                       <div className="flex flex-1 items-start gap-1">
                         <p className="text-sm text-gray-800">
                           {firstWorkDayHintText(
@@ -1262,7 +1262,7 @@ export default function WorkingHoursModal({
                                 type="checkbox"
                                 checked={confirmedRetroactive}
                                 onChange={(e) => setConfirmedRetroactive(e.target.checked)}
-                                className="w-4 h-4 shrink-0 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+                                className="w-4 h-4 shrink-0 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
                               />
                               Ich habe die Auswirkungen geprüft und möchte speichern
                             </label>

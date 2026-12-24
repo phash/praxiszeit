@@ -365,3 +365,15 @@ describe('<Reports /> ArbZG-Auswertungen (Audit 2026-11-07)', () => {
     expect(getMock).toHaveBeenLastCalledWith(expect.stringContaining('&include_hidden=true'), expect.anything());
   });
 });
+
+// Audit R1-C-04: Monat-/Jahresfelder der Exporte und Prüfberichte über ihr Label erreichbar.
+describe('<Reports /> Beschriftungen', () => {
+  it('jedes Monat-/Jahresfeld hat ein verknüpftes Label', () => {
+    getMock.mockResolvedValue({ data: [] });
+    render(<Reports />);
+    expect(screen.getByLabelText('Monat auswählen')).toHaveAttribute('type', 'month');
+    expect(screen.getByLabelText('Jahr auswählen')).toHaveAttribute('type', 'number');
+    expect(screen.getAllByLabelText('Jahr')).toHaveLength(5);
+    expect(screen.getAllByLabelText('Monat (optional)').map((e) => e.tagName)).toEqual(['SELECT', 'SELECT']);
+  });
+});

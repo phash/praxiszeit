@@ -445,7 +445,7 @@ export default function AdminChangeRequests() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Änderungsanträge</h1>
           {filter === 'pending' && pendingCount > 0 && (
-            <p className="text-sm text-amber-600 mt-1">{pendingTotal ?? pendingCount} offene Anträge</p>
+            <p className="text-sm text-amber-700 mt-1">{pendingTotal ?? pendingCount} offene Anträge</p>
           )}
           {filter === '' && (
             <p className="text-sm text-gray-500 mt-1">
@@ -480,9 +480,10 @@ export default function AdminChangeRequests() {
       {/* User + Zeitraum Filter */}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <select
+          aria-label="Mitarbeitende filtern"
           value={selectedUser}
           onChange={(e) => setSelectedUser(e.target.value)}
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+          className="min-w-0 max-w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
         >
           <option value="">Alle Mitarbeiter</option>
           {users.map((u) => (
@@ -516,6 +517,7 @@ export default function AdminChangeRequests() {
             {timeRange === 'custom' && (
               <div className="flex items-center gap-2">
                 <input
+                  aria-label="Zeitraum von"
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
@@ -523,6 +525,7 @@ export default function AdminChangeRequests() {
                 />
                 <span className="text-gray-400">–</span>
                 <input
+                  aria-label="Zeitraum bis"
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
@@ -557,7 +560,7 @@ export default function AdminChangeRequests() {
                 <button
                   onClick={startBulkApprove}
                   disabled={bulkProcessing}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-sm rounded-lg transition"
+                  className="flex items-center gap-2 px-4 py-2 bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white text-sm rounded-lg transition"
                 >
                   <Check size={16} />
                   {creditSelectedCount > 0
@@ -582,6 +585,7 @@ export default function AdminChangeRequests() {
           {bulkRejectMode && (
             <div className="mt-3 space-y-2">
               <textarea
+                aria-label="Ablehnungsgrund für alle ausgewählten Anträge"
                 value={bulkRejectionReason}
                 onChange={(e) => setBulkRejectionReason(e.target.value)}
                 placeholder="Ablehnungsgrund (für alle ausgewählten Anträge, optional)"
@@ -638,9 +642,10 @@ export default function AdminChangeRequests() {
             return (
               <div key={cr.id} className="bg-white rounded-xl shadow-xs border border-gray-200 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <div className="flex items-center space-x-3 mb-1">
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="min-w-0">
+                    {/* R1-C-01: lange Namen brechen um, statt die Karte zu verbreitern */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1 wrap-anywhere">
                       {cr.status === 'pending' && (
                         <input
                           type="checkbox"
@@ -795,6 +800,7 @@ export default function AdminChangeRequests() {
                     {rejectingId === cr.id ? (
                       <div className="space-y-3">
                         <textarea
+                          aria-label="Ablehnungsgrund"
                           value={rejectionReason}
                           onChange={(e) => setRejectionReason(e.target.value)}
                           placeholder="Ablehnungsgrund (optional)"
@@ -824,7 +830,7 @@ export default function AdminChangeRequests() {
                             <button
                               onClick={() => handleApprove(cr.id)}
                               disabled={busyId !== null}
-                              className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-sm rounded-lg transition"
+                              className="flex items-center space-x-2 px-4 py-2 bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white text-sm rounded-lg transition"
                             >
                               <Check size={16} />
                               <span>{busyId === cr.id ? 'Wird verarbeitet…' : 'Genehmigen und anerkennen'}</span>
@@ -842,7 +848,7 @@ export default function AdminChangeRequests() {
                             <button
                               onClick={() => handleApprove(cr.id)}
                               disabled={busyId !== null}
-                              className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm rounded-lg transition"
+                              className="flex items-center space-x-2 px-4 py-2 bg-green-700 hover:bg-green-800 text-white text-sm rounded-lg transition"
                             >
                               <Check size={16} />
                               <span>{busyId === cr.id ? 'Wird verarbeitet…' : 'Genehmigen'}</span>

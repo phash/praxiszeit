@@ -64,3 +64,15 @@ describe('Layout Review 2026-11-11', () => {
     expect(screen.getByRole('dialog', { name: 'Hauptmenü' })).toHaveAttribute('aria-modal', 'true');
   });
 });
+
+// Audit R1-C-01: der Arbeitsbereich darf waagerecht nie abschneiden — was breiter als
+// der Bildschirm ist, muss per Wischen erreichbar bleiben (Kopfzeilen brechen vorher um).
+describe('Layout Arbeitsbereich', () => {
+  it('main scrollt waagerecht statt abzuschneiden', async () => {
+    mount(true);
+    await screen.findByLabelText('Stempeluhr öffnen');
+    const main = document.getElementById('main-content')!;
+    expect(main.className).toContain('overflow-x-auto');
+    expect(main.className).not.toContain('overflow-x-hidden');
+  });
+});

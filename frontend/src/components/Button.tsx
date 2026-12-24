@@ -35,7 +35,7 @@ const Button = ({
     ghost: 'bg-transparent text-text-primary hover:bg-muted focus:ring-gray-400',
     // #533: Farben einer Variante nie per className überschreiben — Tailwind v4
     // entscheidet nach CSS-Reihenfolge, nicht nach Reihenfolge im class-Attribut.
-    warning: 'bg-amber-500 text-white hover:bg-amber-600 focus:ring-amber-400',
+    warning: 'bg-amber-500 text-gray-900 hover:bg-amber-400 focus:ring-amber-400',
   };
 
   const sizeStyles = {

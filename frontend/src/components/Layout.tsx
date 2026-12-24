@@ -382,7 +382,7 @@ export default function Layout() {
                     </div>
                     {item.badge > 0 && (
                       <span className={`inline-flex shrink-0 items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full ${
-                        active ? 'bg-white text-primary' : 'bg-red-500 text-white'
+                        active ? 'bg-white text-primary' : 'bg-red-600 text-white'
                       }`}>
                         {item.badge}
                       </span>
@@ -464,7 +464,7 @@ export default function Layout() {
               <span>Abmelden</span>
             </button>
           </div>
-          <p className="text-center text-xs text-gray-300 mt-1">
+          <p className="text-center text-xs text-gray-400 mt-1">
             v{__APP_VERSION__}
             {deploymentMode === 'onprem' && (
               <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 text-gray-500">
@@ -486,7 +486,7 @@ export default function Layout() {
       </DialogFocusTrap>
 
       {/* Main Content */}
-      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-hidden lg:pt-0 pt-16 pb-20 lg:pb-0 bg-background" tabIndex={-1}>
+      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-auto lg:pt-0 pt-16 pb-20 lg:pb-0 bg-background" tabIndex={-1}>
         <ImpersonationBanner />
         <TrialBanner />
         {/* Log-Audit 2026-11-15 (Punkt 7): Sicherung fehlgeschlagen/veraltet, nur Admins */}

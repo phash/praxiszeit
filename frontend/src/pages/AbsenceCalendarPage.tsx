@@ -489,9 +489,11 @@ export default function AbsenceCalendarPage() {
         {activeTab === 'calendar' && (
           <button
             onClick={() => setShowForm(!showForm)}
+            // R1-C-05: unter sm ist der Text ausgeblendet — Name deshalb am Knopf.
+            aria-label={showForm ? 'Abbrechen' : 'Abwesenheit eintragen'}
             className="shrink-0 bg-primary hover:bg-primary-dark text-white px-3 sm:px-4 py-2 rounded-lg flex items-center gap-2 transition"
           >
-            {showForm ? <X size={20} /> : <Plus size={20} />}
+            {showForm ? <X size={20} aria-hidden="true" /> : <Plus size={20} aria-hidden="true" />}
             <span className="hidden sm:inline">{showForm ? 'Abbrechen' : 'Abwesenheit eintragen'}</span>
           </button>
         )}
@@ -520,7 +522,7 @@ export default function AbsenceCalendarPage() {
           >
             <span>Meine Anträge</span>
             {myVacationRequests.filter((r) => r.status === 'pending').length > 0 && (
-              <span className="bg-amber-500 text-white text-xs rounded-full px-1.5 py-0.5 leading-none">
+              <span className="bg-amber-500 text-gray-900 text-xs rounded-full px-1.5 py-0.5 leading-none">
                 {myVacationRequests.filter((r) => r.status === 'pending').length}
               </span>
             )}
@@ -691,10 +693,11 @@ export default function AbsenceCalendarPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="absence-date" className="block text-sm font-medium text-gray-700 mb-1">
                   {isDateRange ? 'Von' : 'Datum'}
                 </label>
                 <input
+                  id="absence-date"
                   ref={dateInputRef}
                   type="date"
                   value={formData.date}
@@ -706,8 +709,9 @@ export default function AbsenceCalendarPage() {
 
               {isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                  <label htmlFor="absence-end-date" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                   <input
+                    id="absence-end-date"
                     type="date"
                     value={formData.end_date}
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
@@ -718,8 +722,9 @@ export default function AbsenceCalendarPage() {
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
+                <label htmlFor="absence-type" className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
                 <select
+                  id="absence-type"
                   value={formData.reasonId ? `reason:${formData.reasonId}` : formData.type}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -774,7 +779,7 @@ export default function AbsenceCalendarPage() {
               </div>
               {!isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</label>
+                  <span aria-hidden="true" className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</span>
                   <button
                     type="submit"
                     disabled={submitting || pastDayBlocked}
@@ -798,8 +803,9 @@ export default function AbsenceCalendarPage() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
+              <label htmlFor="absence-note" className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
               <input
+                id="absence-note"
                 type="text"
                 value={formData.note}
                 onChange={(e) => setFormData({ ...formData, note: e.target.value })}

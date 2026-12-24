@@ -194,7 +194,7 @@ export default function VacationApprovals() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Abwesenheitsanträge</h1>
           {filter === 'pending' && pendingCount > 0 && (
-            <p className="text-sm text-amber-600 mt-1">{pendingCount} offene Anträge</p>
+            <p className="text-sm text-amber-700 mt-1">{pendingCount} offene Anträge</p>
           )}
         </div>
       </div>
@@ -269,9 +269,10 @@ export default function VacationApprovals() {
             return (
               <div key={vr.id} className="bg-white rounded-xl shadow-xs border border-gray-200 p-6">
                 {/* Header */}
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <div className="flex items-center space-x-3 mb-1">
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="min-w-0">
+                    {/* R1-C-01: lange Namen brechen um, statt die Karte zu verbreitern */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1 wrap-anywhere">
                       <span className="font-semibold text-gray-900">
                         {vr.user_last_name}, {vr.user_first_name}
                       </span>
@@ -295,7 +296,7 @@ export default function VacationApprovals() {
 
                 {/* Details */}
                 <div className="bg-blue-50 rounded-lg p-3 mb-4">
-                  <div className="text-sm space-y-1">
+                  <div className="text-sm space-y-1 wrap-anywhere">
                     <p>
                       Zeitraum:{' '}
                       <span className="font-medium">
@@ -350,6 +351,7 @@ export default function VacationApprovals() {
                     {rejectingId === vr.id ? (
                       <div className="space-y-3">
                         <textarea
+                          aria-label="Ablehnungsgrund"
                           value={rejectionReason}
                           onChange={(e) => setRejectionReason(e.target.value)}
                           placeholder="Ablehnungsgrund (optional)"
@@ -376,11 +378,11 @@ export default function VacationApprovals() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex space-x-3">
+                      <div className="flex flex-wrap gap-3">
                         <button
                           onClick={() => handleApprove(vr.id)}
                           disabled={busyId === vr.id}
-                          className="flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="flex items-center space-x-2 px-4 py-2 bg-green-700 hover:bg-green-800 text-white text-sm rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Check size={16} />
                           <span>{busyId === vr.id ? 'Wird gebucht…' : 'Genehmigen'}</span>

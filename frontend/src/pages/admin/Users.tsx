@@ -485,11 +485,12 @@ export default function Users() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
-      <div className="flex items-center justify-between mb-8">
+      {/* R1-C-01: auf dem Handy stapeln und umbrechen statt rechts abschneiden */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Benutzerverwaltung</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -571,6 +572,7 @@ export default function Users() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
           <input
+            aria-label="Mitarbeitende suchen"
             type="text"
             placeholder="Suche nach Name oder Benutzername..."
             value={filterText}
@@ -702,7 +704,7 @@ export default function Users() {
                           </div>
                           <div className="flex items-center space-x-2">
                             <span className="text-gray-600">Genommen:</span>
-                            <span className="font-medium text-orange-600">
+                            <span className="font-medium text-orange-700">
                               {formatFixedDe(vacationInfo[user.id].used_days ?? 0, 1)} Tage
                             </span>
                           </div>
@@ -710,9 +712,9 @@ export default function Users() {
                             <span className="text-gray-600">Übrig:</span>
                             <span className={`font-semibold ${
                               vacationInfo[user.id].remaining_days > 5
-                                ? 'text-green-600'
+                                ? 'text-green-700'
                                 : vacationInfo[user.id].remaining_days > 0
-                                ? 'text-yellow-600'
+                                ? 'text-yellow-700'
                                 : 'text-red-600'
                             }`}>
                               {formatFixedDe(vacationInfo[user.id].remaining_days ?? 0, 1)} Tage
@@ -751,7 +753,7 @@ export default function Users() {
                         overtimeInfo[user.id].track_hours ? (
                           <span className={`font-semibold ${
                             overtimeInfo[user.id].overtime > 0
-                              ? 'text-green-600'
+                              ? 'text-green-700'
                               : overtimeInfo[user.id].overtime < 0
                               ? 'text-red-600'
                               : 'text-gray-600'
@@ -794,7 +796,7 @@ export default function Users() {
                     </td>
                     <td className="px-6 py-4 text-sm">
                       {contractToday(user).track_hours ? (
-                        <span className="text-green-600">✓ Aktiv</span>
+                        <span className="text-green-700">✓ Aktiv</span>
                       ) : (
                         <span className="text-gray-500">✗ Deaktiviert</span>
                       )}
@@ -802,7 +804,7 @@ export default function Users() {
                     <td className="px-6 py-4 text-sm">
                       <div className="flex flex-col gap-1">
                         {user.is_active ? (
-                          <span className="text-green-600">Aktiv</span>
+                          <span className="text-green-700">Aktiv</span>
                         ) : (
                           <span className="text-red-600">Inaktiv</span>
                         )}
@@ -850,7 +852,7 @@ export default function Users() {
                       </button>
                       <button
                         onClick={() => setCarryoverUser(user)}
-                        className="text-teal-600 hover:text-teal-800"
+                        className="text-teal-700 hover:text-teal-800"
                         title="Vorjahresübernahme"
                       >
                         <ArrowLeftRight size={16} />
@@ -858,7 +860,7 @@ export default function Users() {
 {user.id !== currentUserId && (
                       <button
                         onClick={() => handleSetPassword(user.id, `${user.first_name} ${user.last_name}`)}
-                        className="text-orange-600 hover:text-orange-800"
+                        className="text-orange-700 hover:text-orange-800"
                         title="Passwort setzen"
                       >
                         <Key size={16} />
@@ -867,7 +869,7 @@ export default function Users() {
                       {user.totp_enabled && user.id !== currentUserId && (
                         <button
                           onClick={() => setTotpResetUser(user)}
-                          className="text-orange-600 hover:text-orange-800"
+                          className="text-orange-700 hover:text-orange-800"
                           title="Zwei-Faktor zurücksetzen"
                           aria-label={`Zwei-Faktor für ${user.first_name} ${user.last_name} zurücksetzen`}
                         >
@@ -887,7 +889,7 @@ user.id !== currentUserId ? (
                       ) : (
                         <button
                           onClick={() => handleReactivate(user)}
-                          className="text-green-600 hover:text-green-800"
+                          className="text-green-700 hover:text-green-800"
                           title="Reaktivieren"
                         >
                           <UserCheck size={16} />
@@ -912,7 +914,7 @@ user.id !== currentUserId ? (
                         ) : (
                           <button
                             onClick={() => handleAnonymize(user.id, `${user.first_name} ${user.last_name}`)}
-                            className="text-amber-600 hover:text-amber-800"
+                            className="text-amber-700 hover:text-amber-800"
                             title="Anonymisieren (DSGVO Art. 17)"
                           >
                             <UserMinus size={16} />
@@ -1010,9 +1012,9 @@ user.id !== currentUserId ? (
                           <span className="text-gray-600">Übrig:</span>
                           <span className={`font-semibold ${
                             vacationInfo[user.id].remaining_days > 5
-                              ? 'text-green-600'
+                              ? 'text-green-700'
                               : vacationInfo[user.id].remaining_days > 0
-                              ? 'text-yellow-600'
+                              ? 'text-yellow-700'
                               : 'text-red-600'
                           }`}>
                             {formatFixedDe(vacationInfo[user.id].remaining_days ?? 0, 1)} Tage
@@ -1049,7 +1051,7 @@ user.id !== currentUserId ? (
                     </button>
                     <button
                       onClick={() => setCarryoverUser(user)}
-                      className="p-2 bg-teal-50 text-teal-600 rounded-lg hover:bg-teal-100 transition"
+                      className="p-2 bg-teal-50 text-teal-700 rounded-lg hover:bg-teal-100 transition"
                       aria-label="Vorjahresübernahme"
                       title="Vorjahresübernahme"
                     >
@@ -1089,7 +1091,7 @@ user.id !== currentUserId ? (
                     ) : (
                       <button
                         onClick={() => handleReactivate(user)}
-                        className="p-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition"
+                        className="p-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition"
                         aria-label="Benutzer reaktivieren"
                         title="Reaktivieren"
                       >
@@ -1116,7 +1118,7 @@ user.id !== currentUserId ? (
                       ) : (
                         <button
                           onClick={() => handleAnonymize(user.id, `${user.first_name} ${user.last_name}`)}
-                          className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100 transition"
+                          className="p-2 bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-100 transition"
                           aria-label="Anonymisieren (DSGVO Art. 17)"
                           title="Anonymisieren"
                         >

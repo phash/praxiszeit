@@ -124,7 +124,7 @@ export default function LocationManager({ locations, onChanged }: Props) {
                       }
                     }}
                   />
-                  <button onClick={() => saveEdit(loc)} aria-label="Speichern" className="text-green-600 p-1">
+                  <button onClick={() => saveEdit(loc)} aria-label="Speichern" className="text-green-700 p-1">
                     <Check size={18} />
                   </button>
                   <button onClick={() => setEditId(null)} aria-label="Abbrechen" className="text-gray-400 p-1">

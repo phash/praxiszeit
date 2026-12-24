@@ -256,3 +256,31 @@ describe('<AdminAbsences /> Review abw', () => {
     await waitFor(() => expect(postMock).toHaveBeenCalled());
   });
 });
+
+// Audit R1-C-04: Pflichtfelder der Formulare über ihr Label erreichbar.
+describe('<AdminAbsences /> Beschriftungen', () => {
+  it('Betriebsferien-Formular: Bezeichnung, Von, Bis', async () => {
+    await openClosuresTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Betriebsferien erstellen' }));
+    expect(screen.getByLabelText('Bezeichnung')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('Von')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Bis')).toHaveAttribute('type', 'date');
+    expect(screen.getByRole('radiogroup', { name: 'Verrechnung' })).toBeInTheDocument();
+  });
+
+  it('Abwesenheits-Formular: Datum, Typ, Notiz', async () => {
+    getMock.mockImplementation((url: string) =>
+      url === '/admin/users'
+        ? Promise.resolve({ data: [{ id: 'u1', first_name: 'Anna', last_name: 'Test', is_active: true }] })
+        : Promise.resolve({ data: [] }),
+    );
+    render(<AdminAbsences />);
+    const select = await screen.findByTestId('absence-employee-filter');
+    await screen.findByRole('option', { name: 'Anna Test' });
+    fireEvent.change(select, { target: { value: 'u1' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Abwesenheit eintragen' }));
+    expect(await screen.findByLabelText('Datum')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Typ').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Notiz')).toBeInTheDocument();
+  });
+});

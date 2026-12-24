@@ -505,7 +505,7 @@ export default function Dashboard() {
       {teamMissingBookings.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={20} />
+            <AlertTriangle className="text-amber-700 shrink-0 mt-0.5" size={20} />
             <div className="flex-1 min-w-0">
               <h3 className="text-sm font-semibold text-amber-800">Fehlende Buchungen im Team</h3>
               <div className="mt-1 space-y-2">
@@ -576,9 +576,9 @@ export default function Dashboard() {
           && isInBlockGap(clockStatus?.blocks_today, nowDate.getHours() * 60 + nowDate.getMinutes());
         const shouldBeClockedIn = isWorkday && !isClockedIn && !workedToday && !inGap;
         const cardBg = isClockedIn
-          ? 'bg-success/8 border border-success/25'
+          ? 'bg-success/5 border border-success/25'
           : shouldBeClockedIn
-          ? 'bg-danger/8 border border-danger/25'
+          ? 'bg-danger/5 border border-danger/25'
           : 'bg-surface border border-transparent';
         const dotColor = isClockedIn ? 'bg-success' : shouldBeClockedIn ? 'bg-danger' : 'bg-gray-300';
         const barColor = isClockedIn ? 'from-success to-[#4AA87A]' : 'from-primary to-primary-dark';
@@ -1040,7 +1040,7 @@ export default function Dashboard() {
                     </div>
                     {ytdOvertime.carryover_hours !== 0 && (
                       <div className="text-center">
-                        <div className={`text-2xl font-bold ${ytdOvertime.carryover_hours >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>
+                        <div className={`text-2xl font-bold ${ytdOvertime.carryover_hours >= 0 ? 'text-blue-600' : 'text-orange-700'}`}>
                           {ytdOvertime.carryover_hours >= 0 ? '+' : ''}{formatHoursHM(ytdOvertime.carryover_hours)}h
                         </div>
                         <div className="text-sm text-gray-500 mt-1">Übertrag Vorjahr</div>
@@ -1070,7 +1070,7 @@ export default function Dashboard() {
                       <div className="text-sm text-gray-600 mt-1">Krank</div>
                     </div>
                     <div className="text-center">
-                      <div className="text-3xl font-bold text-orange-600">{deHoursExact(yearlyAbsences.training_days)}</div>
+                      <div className="text-3xl font-bold text-orange-700">{deHoursExact(yearlyAbsences.training_days)}</div>
                       <div className="text-sm text-gray-600 mt-1">Fortbildung</div>
                     </div>
                     <div className="text-center">

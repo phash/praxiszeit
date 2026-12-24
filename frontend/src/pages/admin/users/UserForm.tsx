@@ -892,7 +892,7 @@ export default function UserForm({
               id="exempt_from_arbzg"
               checked={formData.exempt_from_arbzg}
               onChange={(e) => setFormData({ ...formData, exempt_from_arbzg: e.target.checked })}
-              className="w-4 h-4 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+              className="w-4 h-4 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
             />
             <label htmlFor="exempt_from_arbzg" className="text-sm font-medium text-gray-700 cursor-pointer">
               ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte)
@@ -1086,7 +1086,7 @@ export default function UserForm({
                     </div>
                   </fieldset>
                   {effFixedTarget && !createBlocksActive && !formData.use_daily_schedule && (
-                    <p className="text-xs text-amber-600 mb-2">
+                    <p className="text-xs text-amber-700 mb-2">
                       Empfehlung bei fester Monatsarbeitszeit: hier die geplante Anwesenheit hinterlegen, damit
                       Feiertage/Fehltage korrekt gutgeschrieben werden (das Monats-Soll selbst bleibt fest).
                     </p>
@@ -1119,7 +1119,7 @@ export default function UserForm({
                       <div className="col-span-5 text-xs text-gray-500 mt-1">
                         Summe: {formatFixedDe((formData.hours_monday + formData.hours_tuesday + formData.hours_wednesday + formData.hours_thursday + formData.hours_friday), 1)}h/Woche
                         {formData.weekly_hours > 0 && (formData.hours_monday + formData.hours_tuesday + formData.hours_wednesday + formData.hours_thursday + formData.hours_friday) !== formData.weekly_hours && (
-                          <span className="text-amber-600 ml-2">
+                          <span className="text-amber-700 ml-2">
                             (Gesamtwochenstunden: {formData.weekly_hours}h – bitte anpassen!)
                           </span>
                         )}

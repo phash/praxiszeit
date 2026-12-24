@@ -191,7 +191,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
                       onClick={() => handleYearChange(c.year)}
                     >
                       <td className="py-1.5 pr-4 font-medium">{c.year}</td>
-                      <td className={`py-1.5 pr-4 ${c.overtime_hours >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      <td className={`py-1.5 pr-4 ${c.overtime_hours >= 0 ? 'text-green-700' : 'text-red-600'}`}>
                         {c.overtime_hours >= 0 ? '+' : ''}{formatFixedDe(c.overtime_hours, 1)}h
                       </td>
                       <td className="py-1.5">{formatFixedDe(c.vacation_days, 1)} Tage</td>

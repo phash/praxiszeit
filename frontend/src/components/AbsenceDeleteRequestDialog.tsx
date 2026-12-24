@@ -77,9 +77,9 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
           aria-labelledby="absence-delete-cr-title"
           className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
         >
-          <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-amber-500 text-white rounded-t-xl">
+          <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-amber-500 text-gray-900 rounded-t-xl">
             <h2 id="absence-delete-cr-title" className="text-lg font-bold">Änderungsantrag: Löschung beantragen</h2>
-            <button type="button" onClick={onClose} aria-label="Schließen" className="hover:bg-white/20 rounded-lg p-1 transition">
+            <button type="button" onClick={onClose} aria-label="Schließen" className="hover:bg-black/10 rounded-lg p-1 transition">
               <X size={20} aria-hidden="true" />
             </button>
           </div>
@@ -105,7 +105,7 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
 
             <div>
               <label htmlFor="absence-delete-cr-reason" className="block text-sm font-medium text-gray-700 mb-1">
-                Begründung <span className="text-red-500">*</span>
+                Begründung <span className="text-red-600">*</span>
               </label>
               <textarea
                 id="absence-delete-cr-reason"
@@ -132,7 +132,7 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition disabled:opacity-50"
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-lg transition disabled:opacity-50"
               >
                 {submitting ? 'Wird gesendet …' : 'Antrag stellen'}
               </button>

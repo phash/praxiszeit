@@ -99,7 +99,7 @@ export default function SetPasswordModal({ userId, userName, onClose }: SetPassw
               {PASSWORD_RULE_HINT}
             </p>
             {newPassword.length > 0 && newPassword.length < 10 && (
-              <p id="pw-error" role="alert" className="text-xs text-red-500 mt-1">Mindestens 10 Zeichen erforderlich</p>
+              <p id="pw-error" role="alert" className="text-xs text-red-600 mt-1">Mindestens 10 Zeichen erforderlich</p>
             )}
           </div>
 
