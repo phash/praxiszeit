@@ -41,3 +41,33 @@ keine konkrete fremde Ressource referenzieren — z. B. ein Nicht-Admin, der üb
 einen Query-Parameter fremde Daten filtern oder eine Ressource für einen anderen
 Nutzer anlegen will (`require_admin`, `absences.py`-`user_id`-Filter/-Anlage).
 
+## Sitzungen (Audit 2026-12)
+
+- Access-Token 30 Minuten (`ACCESS_TOKEN_EXPIRE_MINUTES`), danach holt das
+  Frontend über `POST /api/auth/refresh` ein neues.
+- Das Refresh-Cookie (`HttpOnly`, Pfad `/api/auth/refresh`, `SameSite=lax`,
+  mit HTTPS `Secure`) wird **bei jedem Refresh neu ausgestellt**. Es läuft nach
+  `REFRESH_TOKEN_IDLE_HOURS` (Vorgabe 12) ohne Refresh ab — Leerlaufgrenze, etwa
+  wenn am gemeinsam genutzten Praxis-PC niemand abmeldet — und nie später als
+  `REFRESH_TOKEN_EXPIRE_DAYS` (Vorgabe 7) nach der Anmeldung (absolute Grenze,
+  im Token als Anmeldezeitpunkt mitgeführt).
+- Bewusst ohne Serverzustand: ein älteres, noch nicht abgelaufenes Cookie
+  derselben Anmeldung bleibt bis zu seinem eigenen Ablauf nutzbar (mehrere
+  Browser-Tabs). Eine Wiederverwendungserkennung gibt es nicht; Abmelden,
+  Passwortwechsel, 2FA-Ein- und -Ausschalten und Deaktivieren entwerten alle
+  Sitzungen (`token_version`).
+
+## Passwortregel (Audit 2026-12)
+
+Eine Regel für alle Wege, die ein Passwort setzen (`app/core/password_policy.py`):
+mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, höchstens 128
+Zeichen, kein gängiges Passwort (eingebettete Liste aus SecLists, MIT-Lizenz)
+und kein naheliegendes Wort (Praxis, Monate, Jahreszeiten, Wochentage, Name,
+Benutzername, E-Mail, Praxisname). Geprüft wird nur beim Setzen; bestehende
+Passwörter bleiben gültig.
+
+## Eingabeprüfung (Audit 2026-12)
+
+`app/core/input_guard.py` beantwortet NUL-Zeichen, nicht-endliche Zahlen
+(`NaN`, `Infinity`) und Datumswerte außerhalb 01.01.1900–31.12.2100 an allen
+API-Routen mit 422. Validierungsfehler (422) spiegeln die Eingabe nicht zurück.
