@@ -486,7 +486,7 @@ export default function Layout() {
       </DialogFocusTrap>
 
       {/* Main Content */}
-      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-hidden lg:pt-0 pt-16 pb-20 lg:pb-0 bg-background" tabIndex={-1}>
+      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-auto lg:pt-0 pt-16 pb-20 lg:pb-0 bg-background" tabIndex={-1}>
         <ImpersonationBanner />
         <TrialBanner />
         {/* Log-Audit 2026-11-15 (Punkt 7): Sicherung fehlgeschlagen/veraltet, nur Admins */}

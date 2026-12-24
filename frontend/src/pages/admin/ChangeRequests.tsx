@@ -483,7 +483,7 @@ export default function AdminChangeRequests() {
           aria-label="Mitarbeitende filtern"
           value={selectedUser}
           onChange={(e) => setSelectedUser(e.target.value)}
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+          className="max-w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
         >
           <option value="">Alle Mitarbeiter</option>
           {users.map((u) => (

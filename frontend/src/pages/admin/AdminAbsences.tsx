@@ -807,37 +807,42 @@ export default function AdminAbsences() {
             const isExpanded = expandedEmployees[emp.id];
             return (
               <div key={emp.id} className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden">
-                <button
-                  onClick={() => toggleEmployee(emp.id)}
-                  className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition"
-                >
-                  <div className="flex items-center space-x-3">
-                    <span className="font-semibold text-gray-900">
-                      {emp.first_name} {emp.last_name}
-                    </span>
-                    {empAbsences.length > 0 && (
-                      <span className="text-sm text-gray-500">
-                        {empAbsences.length} {empAbsences.length === 1 ? 'Eintrag' : 'Einträge'}
+                {/* R1-C-09/R1-C-01: Kopf als Zeile mit zwei getrennten Knöpfen (kein Knopf im
+                    Knopf); lange Namen brechen um, „+ Eintragen“ bleibt sichtbar. */}
+                <div className="flex items-center gap-2 pr-4 sm:pr-6 hover:bg-gray-50 transition">
+                  <button
+                    onClick={() => toggleEmployee(emp.id)}
+                    aria-expanded={!!isExpanded}
+                    className="flex-1 min-w-0 pl-4 sm:pl-6 py-4 flex items-center justify-between gap-2 text-left"
+                  >
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                      <span className="font-semibold text-gray-900 break-words min-w-0">
+                        {emp.first_name} {emp.last_name}
                       </span>
-                    )}
-                    {empAbsences.length === 0 && (
-                      <span className="text-sm text-gray-400">Keine Abwesenheiten</span>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={e => {
-                        e.stopPropagation();
-                        setSelectedEmployee(emp.id);
-                        setShowForm(true);
-                      }}
-                      className="text-xs bg-primary text-white px-2 py-1 rounded-sm hover:bg-primary-dark transition"
-                    >
-                      + Eintragen
-                    </button>
-                    {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
-                  </div>
-                </button>
+                      {empAbsences.length > 0 && (
+                        <span className="text-sm text-gray-500">
+                          {empAbsences.length} {empAbsences.length === 1 ? 'Eintrag' : 'Einträge'}
+                        </span>
+                      )}
+                      {empAbsences.length === 0 && (
+                        <span className="text-sm text-gray-400">Keine Abwesenheiten</span>
+                      )}
+                    </span>
+                    {isExpanded
+                      ? <ChevronUp size={16} className="text-gray-400 shrink-0" aria-hidden="true" />
+                      : <ChevronDown size={16} className="text-gray-400 shrink-0" aria-hidden="true" />}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedEmployee(emp.id);
+                      setShowForm(true);
+                    }}
+                    aria-label={`Abwesenheit für ${emp.first_name} ${emp.last_name} eintragen`}
+                    className="shrink-0 text-xs bg-primary text-white px-2 py-1 min-h-6 rounded-sm hover:bg-primary-dark transition"
+                  >
+                    + Eintragen
+                  </button>
+                </div>
 
                 {isExpanded && empAbsences.length > 0 && (
                   <div className="border-t border-gray-200">

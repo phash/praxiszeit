@@ -73,7 +73,7 @@ interface StepIndicatorProps {
 
 function StepIndicator({ step }: StepIndicatorProps) {
   return (
-    <div className="flex items-center mb-8">
+    <div className="flex flex-wrap items-center gap-y-2 mb-8">
       {WIZARD_STEPS.map((s, idx) => {
         const isActive = step === s.key;
         const isDone =
@@ -93,7 +93,7 @@ function StepIndicator({ step }: StepIndicatorProps) {
               </span>
             </div>
             {idx < WIZARD_STEPS.length - 1 && (
-              <div className="h-0.5 w-10 bg-gray-200 mx-3" />
+              <div className="h-0.5 w-6 sm:w-10 bg-gray-200 mx-2 sm:mx-3" />
             )}
           </div>
         );

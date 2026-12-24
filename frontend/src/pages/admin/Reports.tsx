@@ -425,8 +425,9 @@ export default function Reports() {
             Abwesenheiten und einer Zusammenfassung.
           </p>
 
-          <div className="flex items-end space-x-4">
-            <div className="flex-1">
+          {/* R1-C-01: Exportknöpfe brechen auf schmalen Bildschirmen unter das Feld um */}
+          <div className="flex flex-wrap items-end gap-3 sm:gap-4">
+            <div className="flex-1 min-w-[12rem]">
               <label htmlFor="monthly-export-month" className="block text-sm font-medium text-gray-700 mb-2">
                 Monat auswählen
               </label>

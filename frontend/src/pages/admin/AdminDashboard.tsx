@@ -1054,12 +1054,13 @@ export default function AdminDashboard() {
       {/* Yearly Absences Overview */}
       <div className="mt-8">
         <HiddenStaffHint count={hiddenYearly} />
-        <div className="flex items-center justify-between mb-4">
+        {/* R1-C-01: Kopfzeile bricht auf Handy/Tablet um statt abzuschneiden */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
             <h2 className="text-2xl font-bold text-gray-900">Jahresübersicht</h2>
             <HandbookHint hintId="admin-year-closing" />
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="year-select" className="sr-only">Jahr auswählen</label>
             <input
               id="year-select"

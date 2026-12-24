@@ -195,7 +195,7 @@ export default function AbsenceReasonsManager() {
       ) : (
         <ul className="divide-y divide-gray-100">
           {reasons.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 py-2">
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <input
                 type="color"
                 value={r.color || '#888888'}
@@ -208,7 +208,7 @@ export default function AbsenceReasonsManager() {
                 defaultValue={r.name}
                 aria-label={`Name des Grundes „${r.name}“`}
                 onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== r.name) saveRow(r, { name: v }); }}
-                className={`flex-1 rounded border-gray-200 text-sm ${r.is_active ? '' : 'text-gray-400 line-through'}`}
+                className={`flex-1 min-w-[8rem] rounded border-gray-200 text-sm ${r.is_active ? '' : 'text-gray-400 line-through'}`}
               />
               <span className="text-xs text-gray-500 shrink-0 w-36">{api.BEHAVIOR_LABELS[r.base_behavior]}</span>
               <label className="flex items-center gap-1 text-xs text-gray-600 shrink-0" title="Aktiv">

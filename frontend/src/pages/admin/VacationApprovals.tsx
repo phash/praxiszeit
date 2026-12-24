@@ -377,7 +377,7 @@ export default function VacationApprovals() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex space-x-3">
+                      <div className="flex flex-wrap gap-3">
                         <button
                           onClick={() => handleApprove(vr.id)}
                           disabled={busyId === vr.id}
