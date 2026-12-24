@@ -119,7 +119,14 @@ services:
     # Geprueft: promtool check config gruen; 3.12.0 legt TSDB an, 3.13.4 startet
     # auf demselben Volume. Bei Bumps auf der 3.13-Linie bleiben; die naechste
     # LTS ist fuer 2027-06 angekuendigt.
-    image: prom/prometheus:v3.13.5
+    # 2026-12-24 (Audit R1-A-03): v3.13.5 -> v3.13.7. 3.13.6 ist das
+    # Sicherheits-Release (Go 1.26.11, x/net, grpc, Open Redirect in /graph),
+    # wurde aber nie als Docker-Image veroeffentlicht (Multi-Arch-Buildfehler);
+    # 3.13.7 = 3.13.6 + Buildfix. Seitdem Version UND Manifest-Digest
+    # (tests/test_docker_image_pins.py). Bump:
+    #   docker buildx imagetools inspect prom/prometheus:<tag> | sed -n 's/^Digest: *//p'
+    # danach promtool check config + Start auf vorhandenem Volume.
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
