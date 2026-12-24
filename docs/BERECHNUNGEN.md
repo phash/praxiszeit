@@ -317,14 +317,26 @@ späteren Kappung mehr erfasst. Steht am Tag eine Abwesenheit (Misch-Tag), klemm
 angeglichener Abwesenheit eine Protokollzeile unter der Quelle `credit_override`.
 
 **ArbZG:** §3 und §4 rechnen hart auf der angerechneten Zeit; ein Lückensegment ≥ 15 Min zählt für
-§4 als Pausenabschnitt (`validate_daily_break(…, uncredited_segments=…)`). Zusätzlich weiche
+§4 als Pausenabschnitt (`validate_daily_break(…, uncredited_segments=…)`). Zur §4-Tagesprüfung gehört
+Satz 3 (nie länger als 6 h am Stück ohne Pause, R1-D-02, `continuous_work_violations`): Einträge mit
+weniger als 15 Min Abstand bilden einen Arbeitsblock; eine erfasste Pause teilt ihren Eintrag in so
+viele Abschnitte, wie sie 15-Minuten-Stücke hat (ein Lückensegment ≥ 15 in einen weiteren), jeweils
+so günstig gelegen wie möglich — ihre genaue Lage ist nicht erfasst. Beispiel: 07:30–14:30 ohne
+Pause + 15:00–15:05 → Fehler, obwohl der Abstand von 30 Min die Tagespause deckt; 08:00–12:00 +
+12:30–17:00 → in Ordnung. Der XLS-Import legt dafür zuerst je nötigem Abschnitt 15 Min in die Zeile
+mit der meisten Arbeit, danach die Tagespause nach Satz 1; kann er die Pause nicht unterbringen (sie
+gehörte in einen stehenden Eintrag), übernimmt er den Tag nicht. Der Bericht „Höchstarbeitszeit und
+Pausenausnahmen" führt solche Tage unter „Pause zu kurz" (Spalte „Am Stück > 6 h"). Zusätzlich weiche
 Hinweise auf der Anwesenheit laut Stempel (`presence_minutes` = `(raw_end or end) −
 (raw_start or start) − Pause`, beim Auto-Close bis zum wirksamen Ende): `PRESENCE_DAILY_HOURS`
 (> 10 h), `PRESENCE_BREAK` (> 6 h ohne ausreichende erfasste Pause), `PRESENCE_WEEKLY_HOURS`
 (> 48 h je Kalenderwoche) – jeweils nur, wenn die harte Prüfung auf angerechneter Zeit nicht schon
 gegriffen hat (`presence_service`); `BREAK_IN_GAP`, wenn Pause **und** Lücke am selben Eintrag
 abgezogen werden. §5 rechnet gegen die Rohstempel; beim automatisch geschlossenen Eintrag ab dem
-wirksamen Ende (`work_window_service.presence_end`, 23:59 ist kein Stempel, P18). Die
+wirksamen Ende (`work_window_service.presence_end`, 23:59 ist kein Stempel, P18). Die weiche Warnung
+`REST_TIME_WARNING` (unter 11 h) kommt seit R1-D-01 an jedem Schreibweg aus derselben Prüfung
+`rest_time_service.rest_time_warnings`: zum letzten Arbeitsende eines Vortags, wenn der Eintrag den
+Tag beginnt, und zum ersten Beginn des nächsten Arbeitstags, wenn er ihn beendet (H:MM, abgerundet). Die
 24-Wochen-Auswertung (§3 ArbZG, Admin → Berichte) zeigt neben dem Durchschnitt der angerechneten Zeit je Werktag zusätzlich die
 „Anwesenheit laut Stempel" (Σ `presence_minutes`, `presence_hours`/`presence_average` und je
 Kalenderwoche `presence_weeks`); diesen Wert ändert keine Neukappung – außer bei automatisch
