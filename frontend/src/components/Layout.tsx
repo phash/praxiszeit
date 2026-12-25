@@ -600,6 +600,17 @@ export default function Layout() {
             style={{ opacity: sheetClosing ? 0 : 1 }}
             onClick={handleSheetDismiss}
           />
+          {/* R4-C-03 (WCAG 2.4.3): aria-modal braucht eine Fokusfalle; Esc und Fokus-Rückgabe an den
+              Stempel-Knopf regelt handleSheetDismiss/handleStampSuccess. */}
+          <DialogFocusTrap
+            focusTrapOptions={{
+              initialFocus: () => sheetRef.current ?? false,
+              fallbackFocus: () => sheetRef.current ?? document.body,
+              allowOutsideClick: true,
+              escapeDeactivates: false,
+              returnFocusOnDeactivate: false,
+            }}
+          >
           <div
             ref={sheetRef}
             role="dialog"
@@ -630,6 +641,7 @@ export default function Layout() {
               <StampWidget variant="sheet" onSuccess={handleStampSuccess} />
             </div>
           </div>
+          </DialogFocusTrap>
         </>
       )}
 

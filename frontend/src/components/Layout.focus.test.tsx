@@ -90,3 +90,32 @@ describe('Layout: Hilfe/Cheat-Sheet/Schnellstart aus dem Handy-Menü', () => {
     expect(document.querySelector('[aria-label="Dokumentation"]')).toHaveAttribute('aria-hidden', 'false');
   });
 });
+
+// Audit R4-C-03 (WCAG 2.4.3): das Stempeluhr-Overlay (Handy/Tablet) war aria-modal ohne
+// Fokusfalle — nach drei Tab-Schritten lag der Fokus auf der abgedunkelten Seite.
+describe('Layout: Stempeluhr-Overlay', () => {
+  it('liegt in einer eingeschalteten Fokusfalle', async () => {
+    mount();
+    fireEvent.click(await screen.findByLabelText('Stempeluhr öffnen'));
+    const sheet = screen.getByRole('dialog', { name: 'Stempeluhr' });
+    const trap = sheet.closest('[data-testid="focus-trap"]');
+    expect(trap).not.toBeNull();
+    expect(trap).toHaveAttribute('data-active', 'true');
+  });
+
+  it('Esc schließt und gibt den Fokus an den Stempel-Knopf zurück', async () => {
+    mount();
+    const fab = await screen.findByLabelText('Stempeluhr öffnen');
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(fab);
+      expect(screen.getByRole('dialog', { name: 'Stempeluhr' })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(screen.queryByRole('dialog', { name: 'Stempeluhr' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByLabelText('Stempeluhr öffnen'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
