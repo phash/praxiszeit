@@ -1263,7 +1263,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 <button
                                   onClick={() => isAdminView ? void handleAdminDelete(day) : handleEmployeeDelete(day)}
                                   disabled={saving}
-                                  className="p-2.5 text-red-400 hover:text-red-600 disabled:opacity-50"
+                                  className="p-2.5 text-red-600 hover:text-red-800 disabled:opacity-50"
                                   title="Löschen"
                                 >
                                   <Trash2 size={15} />
@@ -1299,7 +1299,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                       {!isAdminView && mayRequestAbsenceDeletion(day, a) && (
                                         <button
                                           onClick={() => requestAbsenceDeletion(day, a)}
-                                          className="p-1.5 text-red-300 hover:text-red-600"
+                                          className="p-1.5 text-red-600 hover:text-red-800"
                                           title={`Löschung beantragen: ${TYPE_LABELS[a.type] || a.type}`}
                                           aria-label={`Löschung beantragen: ${TYPE_LABELS[a.type] || a.type}`}
                                         >
@@ -1313,7 +1313,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               {isAdminView && (
                                 <button
                                   onClick={() => startAdd(day)}
-                                  className="p-1.5 text-blue-400 hover:text-blue-600"
+                                  className="p-1.5 text-blue-600 hover:text-blue-800"
                                   title="Weiteren Eintrag hinzufügen"
                                 >
                                   <Plus size={13} />
@@ -1322,7 +1322,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               {!isAdminView && day.time_entries.length === 0 && day.absences.length === 0 && (
                                 <button
                                   onClick={() => startEdit(day)}
-                                  className="p-2 text-blue-400 hover:text-blue-600"
+                                  className="p-2 text-blue-600 hover:text-blue-800"
                                   title="Eintrag anlegen"
                                 >
                                   <Plus size={14} />

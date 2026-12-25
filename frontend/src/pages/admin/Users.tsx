@@ -1129,7 +1129,7 @@ user.id !== currentUserId ? (
                     {!user.is_active && user.username.startsWith('deleted_') && (
                       <button
                         onClick={() => handlePurge(user.id, `${user.first_name} ${user.last_name}`)}
-                        className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition"
+                        className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 hover:text-red-800 transition"
                         aria-label="Endgültig löschen (DSGVO Art. 17)"
                         title="Endgültig löschen"
                       >
