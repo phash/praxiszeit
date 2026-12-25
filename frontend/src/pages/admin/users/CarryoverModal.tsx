@@ -9,7 +9,11 @@ import { formatFixedDe } from '../../../utils/formatters';
 import DecimalInput from '../../../components/DecimalInput';
 import VacationSupplementList from './VacationSupplementList';
 import type { SupplementCurrent } from './VacationSupplementModal';
+import { isTenthStep } from '../../../utils/vacationMinimum';
 import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
+
+/** R4-B3-01: wortgleich zu ``schemas/year_carryover.CARRYOVER_STEP_DETAIL`` (422 des Servers). */
+export const CARRYOVER_STEP_HINT = 'Resturlaub nur in Schritten von 0,1 Tagen (z. B. 2,5).';
 
 interface YearCarryover {
   id: string;
@@ -78,8 +82,10 @@ export default function CarryoverModal({
     });
   };
 
+  const vacationStepOk = isTenthStep(formData.vacation_days);
+
   const handleSubmit = async () => {
-    if (submitting) return;
+    if (submitting || !vacationStepOk) return;
     setSubmitting(true);
     try {
       const saved = await apiClient.put(
@@ -162,12 +168,17 @@ export default function CarryoverModal({
             <label htmlFor="co-vacation" className="block text-sm font-medium text-gray-700 mb-1">Resturlaub aus Vorjahr (Tage)</label>
             <DecimalInput
               id="co-vacation"
-              step="0.5"
+              step="0.1"
               value={formData.vacation_days}
               emptyAs={0}
               onValue={(n) => setFormData({ ...formData, vacation_days: n ?? 0 })}
+              aria-invalid={!vacationStepOk || undefined}
+              aria-describedby={!vacationStepOk ? 'co-vacation-step' : undefined}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
             />
+            {!vacationStepOk && (
+              <p id="co-vacation-step" className="text-xs text-red-700 mt-1" role="alert">{CARRYOVER_STEP_HINT}</p>
+            )}
             <p className="text-xs text-gray-500 mt-1">
               Wird zum Jahresurlaub {formData.year} addiert
             </p>
@@ -175,7 +186,7 @@ export default function CarryoverModal({
 
           <button
             onClick={handleSubmit}
-            disabled={submitting}
+            disabled={submitting || !vacationStepOk}
             className="w-full bg-primary hover:bg-primary-dark text-white px-4 py-3 rounded-lg flex items-center justify-center space-x-2 transition mb-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save size={18} />
