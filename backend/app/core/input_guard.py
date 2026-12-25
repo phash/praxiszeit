@@ -18,10 +18,16 @@ teils ohne Anmeldung auslösbar):
 Bausteine (alle in :func:`register_input_guards`):
 
 - :class:`InputGuardMiddleware` (reines ASGI) lehnt 1.–3. vor jeder Route ab.
+  NUL und einzelne UTF-16-Surrogate (Runde 2, R2-E2-03: nicht als UTF-8
+  speicher- oder ausgebbar) prüft sie NACH dem Parsen in jeder Zeichenkette
+  und jedem Schlüssel, gleich in welcher Kodierung der Rumpf kam.
   Datumsgrenze :data:`DATE_MIN`–:data:`DATE_MAX` für jede Zeichenkette, die
   genau wie ein Datum (``JJJJ-MM-TT``, optional mit Uhrzeit) oder ein Monat
-  (``JJJJ-MM``) aussieht — in Query-Parametern und JSON-Rümpfen. Andere
-  Inhaltstypen (Datei-Uploads) bleiben unangetastet.
+  (``JJJJ-MM``) aussieht — aber nur unter einem Namen, der auf ein Datum deutet
+  (:func:`is_date_key`, R2-F-02: eine Notiz oder Suche „0815-12“ ist kein
+  Datum), sowie ohne Namen (Listen/Werte auf oberster Ebene, Schlüssel von
+  Objekten). Typisierte Datumsfelder begrenzt zusätzlich ``PlausibleDate``.
+  Andere Inhaltstypen (Datei-Uploads) bleiben unangetastet.
 - :func:`validation_error_handler` ersetzt den FastAPI-Standardhandler:
   gleiches Format (``{"detail": [{"type", "loc", "msg", "ctx"?}]}``, das
   Frontend liest ``detail[].msg``), aber ohne ``input`` (spiegelte sonst auch
@@ -58,6 +64,7 @@ DATE_MIN = date(1900, 1, 1)
 DATE_MAX = date(2100, 12, 31)
 
 NUL_DETAIL = "Die Eingabe enthält ein unzulässiges Steuerzeichen."
+UNICODE_DETAIL = "Die Eingabe enthält ein ungültiges Zeichen."
 NON_FINITE_DETAIL = "Die Eingabe enthält eine ungültige Zahl."
 DATE_RANGE_DETAIL = (
     f"Datum außerhalb des zulässigen Bereichs "
@@ -70,6 +77,26 @@ _DATE_LIKE = re.compile(r"^([+-]?\d{4,6})-(\d{2})(?:-(\d{2})(?:[Tt ][0-9:.+\-Zz]
 # Ein ``\u0000`` im JSON-Text — nur, wenn der Rückstrich davor nicht selbst
 # maskiert ist (``\\u0000`` ist der harmlose Text „\u0000").
 _JSON_NUL = re.compile(rb"(?<!\\)(?:\\\\)*\\u0000")
+
+# Einzelne (unpaarige) UTF-16-Surrogate — nur über ``\\uD800``-Escapes im JSON
+# erzeugbar, nicht als UTF-8 kodierbar (``UnicodeEncodeError`` beim Speichern
+# oder beim Ausgeben einer Meldung, die die Eingabe zitiert).
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+# R2-F-02: Namensbestandteile (getrennt an ``_``, ``-`` und Groß-/Kleinschreibung),
+# die auf ein Datum oder einen Monat deuten. Lieber einer zu viel — ein
+# zusätzlicher Name macht die Prüfung nur strenger.
+_DATE_TOKENS = frozenset({
+    "date", "dates", "day", "days", "month", "months", "week", "weeks", "year", "years",
+    "from", "to", "until", "since", "before", "after", "start", "end", "begin",
+    "deadline", "monday", "effective", "valid", "anchor", "period", "cutoff", "at", "on",
+})
+# Freitext-Namen: dort ist ein „Datum" Teil des Textes, nie eine Datumseingabe.
+_FREE_TEXT_TOKENS = frozenset({
+    "note", "notes", "reason", "search", "q", "query", "description", "name", "label",
+    "comment", "title", "department", "message", "text",
+})
+_KEY_TOKEN = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
 
 _BODY_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -109,24 +136,46 @@ def _parse_float(text: str) -> float:
     return value
 
 
-def _walk_date_candidates(obj, depth: int = 0):
-    """Alle Zeichenketten des Rumpfs, die ein Datum sein könnten — außer den
-    Werten von Passwortfeldern (ein Passwort darf zufällig wie ein Datum
-    aussehen und muss trotzdem bis zur Passwortprüfung kommen)."""
-    # Rekursionstiefe begrenzen: ``json.loads`` selbst steigt bei ~1000 aus.
-    if depth > 200:
-        return
-    if isinstance(obj, str):
-        yield obj
-    elif isinstance(obj, dict):
-        for k, v in obj.items():
-            yield k
-            if isinstance(k, str) and "password" in k.lower():
-                continue
-            yield from _walk_date_candidates(v, depth + 1)
-    elif isinstance(obj, list):
-        for v in obj:
-            yield from _walk_date_candidates(v, depth + 1)
+def is_date_key(name: str | None) -> bool:
+    """True, wenn ein Feld-/Parametername auf ein Datum deutet (R2-F-02).
+
+    Freitext-Namen (``note``, ``*_reason``, ``search``, ``*_name`` …) nie;
+    Passwortfelder nie (ein Passwort darf wie ein Datum aussehen und muss bis
+    zur Passwortprüfung kommen). Wächter ``test_input_guard_r2`` prüft, dass
+    jeder Datumsname der App darunter fällt."""
+    if not name:
+        return False
+    if "password" in name.lower():
+        return False
+    tokens = {t.lower() for t in _KEY_TOKEN.findall(name)}
+    if tokens & _FREE_TEXT_TOKENS:
+        return False
+    return bool(tokens & _DATE_TOKENS) or "date" in name.lower()
+
+
+def _walk_strings(obj):
+    """``(name, text)`` für jede Zeichenkette des Rumpfs — Werte UND Schlüssel,
+    in jeder Tiefe (iterativ, ohne Rekursionsgrenze). ``name`` ist der
+    Schlüssel, unter dem der Wert steht (Listen erben ihn); Schlüssel selbst
+    und Werte ohne Namen kommen mit ``None``."""
+    stack = [(None, obj)]
+    while stack:
+        name, node = stack.pop()
+        if isinstance(node, str):
+            yield name, node
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                yield None, k
+                stack.append((k, v))
+        elif isinstance(node, list):
+            for v in node:
+                stack.append((name, v))
+
+
+def _date_checked(name: str | None) -> bool:
+    if name is None:
+        return True
+    return is_date_key(name)
 
 
 def check_query_and_path(path: str, query_string: bytes) -> None:
@@ -134,6 +183,8 @@ def check_query_and_path(path: str, query_string: bytes) -> None:
     # ``scope["path"]`` ist schon dekodiert: ``%00`` steht hier als U+0000.
     if "\x00" in path:
         raise _Reject("nul", "path", NUL_DETAIL)
+    if _SURROGATE.search(path):
+        raise _Reject("unicode", "path", UNICODE_DETAIL)
     if not query_string:
         return
     raw = query_string.decode("latin-1")
@@ -142,17 +193,24 @@ def check_query_and_path(path: str, query_string: bytes) -> None:
     for key, value in parse_qsl(raw, keep_blank_values=True):
         if "\x00" in key or "\x00" in value:  # pragma: no cover — oben abgefangen
             raise _Reject("nul", "query", NUL_DETAIL)
-        if _year_out_of_range(value.strip()):
+        if _SURROGATE.search(key) or _SURROGATE.search(value):
+            raise _Reject("unicode", "query", UNICODE_DETAIL)
+        # R2-F-02: nur Parameter mit Datumsnamen (``month``, ``date_from`` …);
+        # eine Suche „0815-12" ist kein Datum.
+        if is_date_key(key) and _year_out_of_range(value.strip()):
             raise _Reject("date_range", "query", DATE_RANGE_DETAIL)
 
 
 def check_json_body(body: bytes) -> None:
-    """Wirft :class:`_Reject` für NUL, nicht-endliche Zahlen und Datumsränder.
+    """Wirft :class:`_Reject` für NUL, einzelne Surrogate, nicht-endliche
+    Zahlen und Datumsränder.
 
     Kein gültiges JSON → nichts tun; die Route meldet den Syntaxfehler selbst.
     """
     if not body:
         return
+    # Schneller Weg für den Normalfall (UTF-8); der Lauf über die geparsten
+    # Zeichenketten unten erfasst auch UTF-16/32-kodierte Rümpfe (R2-E1-03).
     if _JSON_NUL.search(body):
         raise _Reject("nul", "body", NUL_DETAIL)
     try:
@@ -161,8 +219,12 @@ def check_json_body(body: bytes) -> None:
         raise
     except Exception:  # noqa: BLE001 — kaputtes JSON beantwortet FastAPI
         return
-    for text in _walk_date_candidates(parsed):
-        if _year_out_of_range(text):
+    for name, text in _walk_strings(parsed):
+        if "\x00" in text:
+            raise _Reject("nul", "body", NUL_DETAIL)
+        if _SURROGATE.search(text):
+            raise _Reject("unicode", "body", UNICODE_DETAIL)
+        if _date_checked(name) and _year_out_of_range(text):
             raise _Reject("date_range", "body", DATE_RANGE_DETAIL)
 
 
@@ -177,7 +239,10 @@ def _is_json(headers) -> bool:
 
 
 def _rejection_response(rej: _Reject) -> JSONResponse:
-    type_ = {"nul": "string_nul", "non_finite": "finite_number", "date_range": "date_range"}[rej.kind]
+    type_ = {
+        "nul": "string_nul", "unicode": "string_unicode",
+        "non_finite": "finite_number", "date_range": "date_range",
+    }[rej.kind]
     return JSONResponse(
         status_code=422,
         content={"detail": [{"type": type_, "loc": [rej.loc], "msg": rej.detail}]},
@@ -270,6 +335,10 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     errors = []
     for err in exc.errors():
         item = {k: v for k, v in err.items() if k not in ("input", "url")}
+        # R1-C-06: Pydantic setzt vor jede Meldung eines eigenen Validators
+        # „Value error, " — die (deutschen) Meldungen erscheinen ohne Präfix.
+        if isinstance(item.get("msg"), str):
+            item["msg"] = item["msg"].removeprefix("Value error, ")
         errors.append(item)
     return JSONResponse(status_code=422, content={"detail": _finite(jsonable_encoder(errors))})
 
@@ -288,6 +357,9 @@ async def value_error_handler(request: Request, exc: ValueError):
     text = str(exc)
     if _NUL_VALUE_ERROR in text:
         detail = NUL_DETAIL
+    elif isinstance(exc, UnicodeEncodeError) and exc.reason == "surrogates not allowed":
+        # Netz hinter der Middleware (R2-E2-03), etwa für Formularfelder.
+        detail = UNICODE_DETAIL
     elif _YEAR_OUT_OF_RANGE.match(text):
         detail = DATE_RANGE_DETAIL
     else:

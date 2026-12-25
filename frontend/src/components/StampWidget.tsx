@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { LogIn, LogOut, Play, Square, Check } from 'lucide-react';
-import apiClient from '../api/client';
+import apiClient, { BACKGROUND_REQUEST } from '../api/client';
+import type { AxiosRequestConfig } from 'axios';
 import { useToast } from '../contexts/ToastContext';
 import { useAuthStore } from '../stores/authStore';
 import { trackHoursToday } from '../utils/contractToday';
@@ -99,9 +100,9 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
   // #540 (A2-7): Antrag für das tatsächliche Ende eines automatisch geschlossenen Eintrags.
   const [crEntry, setCrEntry] = useState<AutoClosedEntry | null>(null);
 
-  const fetchStatus = useCallback(async () => {
+  const fetchStatus = useCallback(async (config?: AxiosRequestConfig) => {
     try {
-      const res = await apiClient.get('/time-entries/clock-status');
+      const res = await apiClient.get('/time-entries/clock-status', config);
       setStatus(res.data);
       const base = res.data.elapsed_minutes ?? 0;
       elapsedBase.current = { minutes: base, at: Date.now() };
@@ -121,7 +122,8 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchStatus();
+      // R2-E1-01: Rückkehr in den Tab ist keine Nutzeraktion → kein Refresh.
+      if (document.visibilityState === 'visible') fetchStatus(BACKGROUND_REQUEST);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);

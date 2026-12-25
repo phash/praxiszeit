@@ -3,6 +3,7 @@ Service für den Import historischer Zeiterfassungsdaten aus TimeRec-XLS-Dateien
 Dateiformat: Sheet "Zeiterfassung", Spalten: Datum, Tag, Total, Ein, Aus, Tagesnotiz
 """
 import logging
+import math
 import uuid
 import xlrd
 from bisect import bisect_left
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, computed_field
 
 from app.models import TimeEntry, TimeEntryAuditLog, User
-from app.schemas.validators import MinuteTime
+from app.schemas.validators import MinuteTime, PlausibleDate
 from app.services.arbzg_utils import is_night_work
 from app.services import entry_guard_service, mixed_day_service, presence_service, work_window_service
 from app.services.timezone_service import hours_between, now_local, today_local
@@ -26,6 +27,12 @@ EXCEL_EPOCH = datetime(1899, 12, 30)
 MAX_DAILY_NET_HOURS = 10.0   # §3 ArbZG
 MIN_REST_HOURS = 11.0        # §5 ArbZG
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+# Audit 2026-12 (R2-E2-07): die Vorschau rechnet je Zeile — eine große Datei
+# liefe über die Proxy-Frist hinaus weiter. Ein Jahr mit geteilten Diensten
+# (~500 Zeilen) passt.
+MAX_DATA_ROWS = 1000
+# Excel-Seriennummer des 01.01.10000 — größere Werte laufen in ``timedelta`` über.
+_SERIAL_MAX = 2958466
 
 # Spec 2026-10-08 P3: Hinweis in der Vorschau, wenn die Zeile einen anerkannten
 # Eintrag überschreibt — die neuen Zeiten werden dann ungekappt angerechnet.
@@ -75,7 +82,8 @@ class ImportedEntryIn(BaseModel):
     Spec 2026-10-08 E11 / 7.1 („``ImportedEntry``-Eingabe"): Felder, die der
     Server selbst ableitet (``uncredited_minutes`` usw.), gibt es hier nicht —
     ein mitgeschickter Wert fällt beim Einlesen weg (Pydantic ``extra=ignore``)."""
-    date: date
+    # Audit 2026-12 (R2-E1-02): Datumsgrenze wie überall (auch als Zahl geschickt).
+    date: PlausibleDate
     # Gesamtreview 1.20 (B1): ``/confirm`` nimmt die Zeilen vom Client — wie die
     # Datei (``parse_xls`` schneidet Sekunden ab) minutengenau (``MinuteTime``).
     start_time: MinuteTime
@@ -115,6 +123,24 @@ class ImportResult(BaseModel):
     skipped: int
     overwritten: int
     warnings: list[str]
+
+
+def _checked_serial(cell, row_number: int, label: str) -> float:
+    """Zeitzelle der Datei (Audit 2026-12, R2-E2-04): endliche Zahl im
+    Kalenderbereich, sonst ``ValueError`` mit deutscher Meldung (Router → 400).
+
+    Leer oder Text (z. B. ein in TimeRec noch offener Eintrag) und Zahlen
+    außerhalb des Kalenders endeten sonst als 500 bzw. mit roher Meldung."""
+    value = cell.value
+    if cell.ctype not in (xlrd.XL_CELL_NUMBER, xlrd.XL_CELL_DATE) \
+            or isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or not 0 <= value < _SERIAL_MAX:
+        raise ValueError(
+            f"Zeile {row_number}: {label} ist keine gültige Zeitangabe "
+            "(leer, Text oder außerhalb des Kalenders, z. B. ein noch offener Eintrag). "
+            "Bitte die Zeile in der Datei korrigieren oder entfernen."
+        )
+    return float(value)
 
 
 def _excel_serial_to_datetime(serial: float) -> datetime:
@@ -696,6 +722,12 @@ def parse_xls(
         ) from e
     finally:
         wb.release_resources()
+    data_rows = sum(1 for i in range(ws.nrows) if _cell(ws, i, 3).ctype == 3)
+    if data_rows > MAX_DATA_ROWS:
+        raise ValueError(
+            f"Die Datei enthält {data_rows} Zeiteinträge, höchstens {MAX_DATA_ROWS} "
+            "sind je Import möglich. Bitte kleinere Zeiträume exportieren und einzeln importieren."
+        )
     rows = _read_rows(ws, db, user, user_id, user_tenant, grace)
     if not rows:
         raise ValueError("Keine Datenzeilen im Sheet 'Zeiterfassung' gefunden")
@@ -957,12 +989,12 @@ def _read_rows(ws, db: Session, user, user_id, user_tenant, grace: int) -> list:
         if _cell(ws, row_idx, 3).ctype != 3:
             continue
 
-        ein_serial = _cell(ws, row_idx, 3).value
-        aus_serial = _cell(ws, row_idx, 4).value
+        ein_cell = _cell(ws, row_idx, 3)
+        aus_cell = _cell(ws, row_idx, 4)
         notiz_raw = _cell(ws, row_idx, 5).value
 
-        ein_dt = _excel_serial_to_datetime(ein_serial)
-        aus_dt = _excel_serial_to_datetime(aus_serial)
+        ein_dt = _excel_serial_to_datetime(_checked_serial(ein_cell, row_idx + 1, "Beginn"))
+        aus_dt = _excel_serial_to_datetime(_checked_serial(aus_cell, row_idx + 1, "Ende"))
         note = str(notiz_raw).strip() if notiz_raw is not None and str(notiz_raw).strip() else None
 
         entry_date = ein_dt.date()

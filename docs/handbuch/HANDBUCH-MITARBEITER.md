@@ -55,7 +55,7 @@ Am PC steht die Navigation links. Auf dem Smartphone liegt sie unten am Bildschi
 3. `Abwesenheiten`: Teamkalender, Urlaub und andere Abwesenheiten eintragen.
 4. `Profil`: Ihre Daten, Ihre Arbeitszeit, Passwort und 2FA.
 
-> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. Ohne Nutzung meldet PraxisZeit Sie nach 12 Stunden selbst ab (die Praxis kann die Dauer einstellen), spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
+> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. Nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt (die Praxis kann die Dauer einstellen): Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
 
 > **Gut zu wissen:** Das ?-Symbol neben einem Feld erklärt es kurz und führt zum passenden Abschnitt.
 
@@ -481,7 +481,7 @@ Klicken Sie in der Karte **Passwort ändern** auf `Ändern`.
 ![Karte „Passwort ändern“ mit den Feldern Aktuelles Passwort, Neues Passwort und Passwort bestätigen sowie dem Knopf „Speichern“](img/ma-passwort-aendern.webp)
 
 1. **Aktuelles Passwort** eingeben.
-2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und der eigene Name werden abgelehnt – gut sind mehrere zufällige Wörter.
+2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die den eigenen Namen oder Benutzernamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter.
 3. Unter **Passwort bestätigen** das neue Passwort wiederholen.
 4. Klicken Sie auf `Speichern`.
 

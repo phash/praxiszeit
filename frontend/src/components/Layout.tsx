@@ -8,7 +8,8 @@ import { useSystemStore } from '../stores/systemStore';
 import TrialBanner from './TrialBanner';
 import BetaBadge from './BetaBadge';
 import ImpersonationBanner from './ImpersonationBanner';
-import apiClient from '../api/client';
+import apiClient, { BACKGROUND_REQUEST } from '../api/client';
+import type { AxiosRequestConfig } from 'axios';
 import { isAuthPollFailure, AUTH_REFRESHED_EVENT } from '../utils/polling';
 import BackupStatusBanner from './BackupStatusBanner';
 import {
@@ -96,10 +97,13 @@ export default function Layout() {
   // Hintergrund-Tab pausieren und beim Zurückkehren nachladen.
   useEffect(() => {
     if (user?.role !== 'admin') return;
-    const fetchCounts = async () => {
+    // R2-E1-01: nur der Aufruf beim Einblenden/Seitenwechsel geht auf eine
+    // Nutzeraktion zurück; Intervall und Rückkehr in den Tab sind Hintergrund
+    // (BACKGROUND_REQUEST: kein Refresh, 401 pausiert bis zur nächsten Aktion).
+    const fetchCounts = async (config?: AxiosRequestConfig) => {
       if (pollPausedRef.current) return;
       try {
-        const res = await apiClient.get('/admin/change-requests/pending-count');
+        const res = await apiClient.get('/admin/change-requests/pending-count', config);
         setPendingCRCount(res.data.count);
       } catch (err) {
         if (isAuthPollFailure(err)) {
@@ -108,7 +112,7 @@ export default function Layout() {
         }
       }
       try {
-        const res = await apiClient.get('/admin/vacation-requests/pending-count');
+        const res = await apiClient.get('/admin/vacation-requests/pending-count', config);
         setPendingVRCount(res.data.count);
       } catch (err) {
         if (isAuthPollFailure(err)) pollPausedRef.current = true;
@@ -116,10 +120,10 @@ export default function Layout() {
     };
     fetchCounts();
     const interval = setInterval(() => {
-      if (!document.hidden) fetchCounts();
+      if (!document.hidden) fetchCounts(BACKGROUND_REQUEST);
     }, 60000);
     const onVisible = () => {
-      if (!document.hidden) fetchCounts();
+      if (!document.hidden) fetchCounts(BACKGROUND_REQUEST);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -131,10 +135,10 @@ export default function Layout() {
   // Clock status for FAB appearance
   useEffect(() => {
     if (!userTracksHours) return;
-    const checkStatus = async () => {
+    const checkStatus = async (config?: AxiosRequestConfig) => {
       if (pollPausedRef.current) return;
       try {
-        const res = await apiClient.get('/time-entries/clock-status');
+        const res = await apiClient.get('/time-entries/clock-status', config);
         setIsClockedIn(res.data.is_clocked_in);
       } catch (err) {
         if (isAuthPollFailure(err)) pollPausedRef.current = true;
@@ -142,10 +146,10 @@ export default function Layout() {
     };
     checkStatus();
     const interval = setInterval(() => {
-      if (!document.hidden) checkStatus();
+      if (!document.hidden) checkStatus(BACKGROUND_REQUEST);
     }, 60000);
     const onVisible = () => {
-      if (!document.hidden) checkStatus();
+      if (!document.hidden) checkStatus(BACKGROUND_REQUEST);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {

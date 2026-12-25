@@ -10,6 +10,7 @@ vi.mock('../api/client', () => ({
   getAccessToken: vi.fn(),
   setImpersonating: vi.fn(),
   tryRefreshSession: vi.fn(),
+  BACKGROUND_REQUEST: { background: true },
 }));
 
 function linkFor(role: 'admin' | 'employee') {

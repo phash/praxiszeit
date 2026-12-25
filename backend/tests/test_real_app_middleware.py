@@ -97,7 +97,7 @@ ADMIN_USERNAME = settings.ADMIN_USERNAME
 ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 
 EMPLOYEE_USERNAME = "realapp_employee"
-EMPLOYEE_PASSWORD = "RealApp2026!Employee"
+EMPLOYEE_PASSWORD = "Kiesel-Laterne-46Abend"
 
 # Jeder Test bekommt eine eigene Client-IP, damit die (scharf gelassene)
 # Ratenbegrenzung nicht quer durch die Datei schlaegt.

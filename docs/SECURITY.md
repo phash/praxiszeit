@@ -51,6 +51,14 @@ Nutzer anlegen will (`require_admin`, `absences.py`-`user_id`-Filter/-Anlage).
   wenn am gemeinsam genutzten Praxis-PC niemand abmeldet — und nie später als
   `REFRESH_TOKEN_EXPIRE_DAYS` (Vorgabe 7) nach der Anmeldung (absolute Grenze,
   im Token als Anmeldezeitpunkt mitgeführt).
+- Leerlauf heißt: keine Nutzeraktion. Abfragen des Frontends ohne Nutzeraktion
+  (Zähler und Stempelstatus im Minutentakt, Neuladen bei Rückkehr in den Tab
+  oder bei Fensterfokus) laufen als Hintergrundabfrage (`BACKGROUND_REQUEST` in
+  `frontend/src/api/client.ts`): ein 401 darauf löst keinen Refresh aus, die
+  Abfragen pausieren bis zur nächsten Aktion. Eine offen stehende Seite
+  verlängert die Sitzung damit nicht mehr; nach Ablauf der Leerlaufgrenze führt
+  der nächste Klick zur Anmeldung. Ein vollständiges Neuladen der Seite (F5,
+  Kiosk-Neuladen) holt wie eine Aktion ein neues Token.
 - Bewusst ohne Serverzustand: ein älteres, noch nicht abgelaufenes Cookie
   derselben Anmeldung bleibt bis zu seinem eigenen Ablauf nutzbar (mehrere
   Browser-Tabs). Eine Wiederverwendungserkennung gibt es nicht; Abmelden,
@@ -63,11 +71,18 @@ Eine Regel für alle Wege, die ein Passwort setzen (`app/core/password_policy.py
 mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, höchstens 128
 Zeichen, kein gängiges Passwort (eingebettete Liste aus SecLists, MIT-Lizenz)
 und kein naheliegendes Wort (Praxis, Monate, Jahreszeiten, Wochentage, Name,
-Benutzername, E-Mail, Praxisname). Geprüft wird nur beim Setzen; bestehende
-Passwörter bleiben gültig.
+Benutzername, E-Mail, Praxisname). Name, Benutzername, E-Mail und Praxisname
+zählen ab vier Zeichen auch als Teil des Passworts („Petra-Schulz-77“).
+Verglichen wird in Unicode-Normalform (NFKC); gehasht wird das Passwort wie
+eingegeben. Geprüft wird nur beim Setzen; bestehende Passwörter bleiben gültig.
 
 ## Eingabeprüfung (Audit 2026-12)
 
 `app/core/input_guard.py` beantwortet NUL-Zeichen, nicht-endliche Zahlen
 (`NaN`, `Infinity`) und Datumswerte außerhalb 01.01.1900–31.12.2100 an allen
-API-Routen mit 422. Validierungsfehler (422) spiegeln die Eingabe nicht zurück.
+API-Routen mit 422, ebenso einzelne UTF-16-Surrogate (in jeder Zeichenkette des
+Rumpfs, gleich in welcher Kodierung). Die Datumsgrenze gilt für Felder und
+Parameter mit Datumsnamen; Freitext und Suche („0815-12“) bleiben frei.
+Validierungsfehler (422) spiegeln die Eingabe nicht zurück und tragen kein
+„Value error, “-Präfix. Der XLS-Import meldet ungültige Zeitzellen mit
+Zeilennummer (400) und nimmt höchstens 1000 Zeiteinträge je Datei.

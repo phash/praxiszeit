@@ -659,8 +659,8 @@ export const mitarbeitende: Handbook = {
           tone: 'info',
           text:
             'Unten links in der Seitenleiste: [[Hilfe]] öffnet die Hilfe zur aktuellen Seite; darüber stehen [[Mitarbeiter-Handbuch]] und [[Cheat-Sheet]]. ' +
-            '[[Abmelden]] beendet Ihre Sitzung. Ohne Nutzung meldet PraxisZeit Sie nach 12 Stunden selbst ab (die Praxis kann die Dauer einstellen), ' +
-            'spätestens nach 7 Tagen ist eine neue Anmeldung nötig.',
+            '[[Abmelden]] beendet Ihre Sitzung. Nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt ' +
+            '(die Praxis kann die Dauer einstellen): Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.',
         },
         {
           kind: 'tip',
@@ -1407,7 +1407,7 @@ export const mitarbeitende: Handbook = {
           shot: 'ma-passwort-aendern',
           steps: [
             { n: 1, text: '**Aktuelles Passwort** eingeben.' },
-            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und der eigene Name werden abgelehnt – gut sind mehrere zufällige Wörter.' },
+            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die den eigenen Namen oder Benutzernamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter.' },
             { n: 3, text: 'Unter **Passwort bestätigen** das neue Passwort wiederholen.' },
             { text: 'Klicken Sie auf [[Speichern]].' },
           ],
