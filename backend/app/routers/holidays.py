@@ -9,6 +9,7 @@ from app.models import User
 from app.models.public_holiday import PublicHoliday
 from app.schemas.holiday import HolidayCreate, HolidayUpdate, HolidayResponse, HolidayWriteResponse
 from app.services import admin_change_audit, calculation_service, holiday_service, work_window_service
+from app.services.holiday_gap_service import absence_gap_hint
 
 router = APIRouter(prefix="/api/holidays", tags=["holidays"])
 
@@ -194,6 +195,8 @@ def update_holiday(
             work_window_service.stale_clamp_hint(
                 db, current_user.tenant_id, {old_date, holiday.date}
             ),
+            # R3-B2-02: der alte Tag liegt evtl. mitten in einer Abwesenheit.
+            absence_gap_hint(db, current_user.tenant_id, {old_date}),
         )
     return response
 
@@ -224,6 +227,8 @@ def delete_holiday(
             db, current_user.tenant_id, {year}
         ),
         work_window_service.stale_clamp_hint(db, current_user.tenant_id, {day}),
+        # R3-B2-02: Tag mitten in einer Abwesenheit jetzt ohne Buchung → nennen.
+        absence_gap_hint(db, current_user.tenant_id, {day}),
     )
     if warning:
         return JSONResponse(status_code=200, content={"warning": warning})
