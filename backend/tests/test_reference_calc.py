@@ -64,39 +64,24 @@ def ref_app():
     """App mit eigener SQLite-Datenbank (Engine der App), Bootstrap über den echten Lifespan.
 
     SQLite-Anpassungen nur für die Dauer des Moduls: ``SET LOCAL app.*`` (RLS-Kontext, nur PostgreSQL)
-    wird übersprungen, Commits ohne fsync, PostgreSQL-UUID-Spalten speichern als Text (sonst NUMERIC-Affinität: die
-    Mandanten-ID …0001 käme als Zahl 1 zurück). Danach Tabellen, Spaltentypen, Uhr und
-    Dependency-Overrides wie vorher."""
-    import uuid as _uuid
+    wird übersprungen, Commits ohne fsync, die Login-Grenze (slowapi, prozessweit) ist aus — das Modul
+    meldet sich weit öfter als 5-mal je Minute an. Danach Tabellen, Uhr, Login-Grenze und
+    Dependency-Overrides wie vorher.
+
+    R5-F-01: KEIN Tausch der Spaltentypen (früher PostgreSQL-UUID → eigener 32-Hex-Typ). SQLAlchemy
+    merkt sich beim ersten Gebrauch die Bindeparameter mit dem damaligen Spaltentyp
+    (``Mapper._get_clause``, Lazy-Loader) — je nach Reihenfolge fanden danach dieser Test oder die
+    folgenden Testdateien ihre Zeilen nicht mehr. ``conftest.py`` speichert PostgreSQL-UUIDs auf SQLite
+    ohnehin prozessweit als 36-Zeichen-Text (keine NUMERIC-Wandlung)."""
     from fastapi.testclient import TestClient
-    from sqlalchemy import CHAR, event
-    from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-    from sqlalchemy.types import TypeDecorator
+    from sqlalchemy import event, inspect
     import app.database as DB
     import app.main as M
+    from app.core.limiter import limiter
     from app.services.holiday_service import invalidate_holiday_cache
 
     if DB.engine.url.get_backend_name() != "sqlite":
         pytest.skip("Referenzrechner-Test läuft gegen SQLite")
-
-    class _Guid(TypeDecorator):
-        impl = CHAR(32)
-        cache_ok = True
-
-        def __init__(self, as_uuid=True):
-            super().__init__()
-            self.as_uuid = as_uuid
-
-        def process_bind_param(self, value, dialect):
-            if value is None:
-                return None
-            return (value if isinstance(value, _uuid.UUID) else _uuid.UUID(str(value))).hex
-
-        def process_result_value(self, value, dialect):
-            if value is None:
-                return None
-            u = value if isinstance(value, _uuid.UUID) else _uuid.UUID(str(value))
-            return u if self.as_uuid else str(u)
 
     def _skip_set_local(cursor, statement, parameters, context):
         return True if statement.lstrip().upper().startswith("SET LOCAL") else None
@@ -106,12 +91,7 @@ def ref_app():
         dbapi_conn.execute("PRAGMA synchronous=OFF")
         dbapi_conn.execute("PRAGMA journal_mode=MEMORY")
 
-    swapped = []
-    for table in DB.Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, PG_UUID):
-                swapped.append((col, col.type))
-                col.type = _Guid(as_uuid=getattr(col.type, "as_uuid", True))
+    had_tables = bool(inspect(DB.engine).get_table_names())
     overrides = dict(M.app.dependency_overrides)
     M.app.dependency_overrides.clear()
     event.listen(DB.engine, "do_execute", _skip_set_local)
@@ -119,6 +99,7 @@ def ref_app():
     DB.engine.dispose()
     mp = pytest.MonkeyPatch()
     try:
+        mp.setattr(limiter, "enabled", False)  # R5-E1-03: nur für die Moduldauer
         _freeze_clock(mp)
         invalidate_holiday_cache()
         DB.Base.metadata.drop_all(DB.engine)
@@ -128,11 +109,11 @@ def ref_app():
             yield M.app, client
     finally:
         DB.Base.metadata.drop_all(DB.engine)
+        if had_tables:  # vorher angelegte (leere) Tabellen der App-Datenbank wiederherstellen
+            DB.Base.metadata.create_all(DB.engine)
         DB.engine.dispose()
         event.remove(DB.engine, "do_execute", _skip_set_local)
         event.remove(DB.engine, "connect", _fast_sqlite)
-        for col, typ in swapped:
-            col.type = typ
         mp.undo()
         invalidate_holiday_cache()
         M.app.dependency_overrides.clear()
