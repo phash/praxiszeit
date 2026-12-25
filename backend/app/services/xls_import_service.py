@@ -204,13 +204,31 @@ def _satz1_break_minutes(
         return []
     base = list(base) if base is not None else [0] * len(rows)
     own = [break_block_for_new(s, e, b, segs) for (s, e, segs), b in zip(rows, base)]
-    # Bedarf wie bisher aus der angerechneten Zeit OHNE Automatik-Pause (die
+    # Obergrenze des Bedarfs aus der angerechneten Zeit OHNE Automatik-Pause (die
     # Satz-3-Abschnitte senken ihn nicht), Deckung mit ihnen.
     credited, _ = daily_break_figures(
         list(kept) + [break_block_for_new(s, e, 0, segs) for s, e, segs in rows])
     _, covered = daily_break_figures(list(kept) + own)
     required = 45 if credited > 9 * 60 else 30 if credited > 6 * 60 else 0
-    rest = max(0, required - covered)
+    rest_max = max(0, required - covered)
+    if not rest_max:
+        return list(base)
+    # R4-D-02: die Pause senkt die angerechnete Zeit und damit ggf. den Bedarf
+    # (§ 4 S. 1 i. V. m. § 2 Abs. 1 ArbZG) — 08:00–17:15 braucht 30, nicht 45 Min.
+    # Deshalb die KLEINSTE Pause, mit der dieselbe Tagesprüfung wie bei den
+    # manuellen Wegen besteht (``_day_break_shortfall`` = ``validate_daily_break``).
+    for rest in range(0, rest_max):
+        breaks = _place_break_rest(own, base, rest)
+        if not _day_break_shortfall(
+                [(s, e, segs, b) for (s, e, segs), b in zip(rows, breaks)], kept):
+            return breaks
+    return _place_break_rest(own, base, rest_max)
+
+
+def _place_break_rest(own: Sequence[BreakBlock], base: Sequence[int], rest: int) -> list:
+    """Verteilt ``rest`` Minuten Pause auf die Importzeilen (Regeln siehe
+    ``_satz1_break_minutes``): zuerst Zeilen mit vorhandenem Abschnitt, dann so
+    wenige Zeilen wie möglich, je Stück mindestens 15 Min, längste zuerst."""
     breaks = list(base)
     if not rest:
         return breaks

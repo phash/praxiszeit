@@ -324,7 +324,12 @@ viele Abschnitte, wie sie 15-Minuten-Stücke hat (ein Lückensegment ≥ 15 in e
 so günstig gelegen wie möglich — ihre genaue Lage ist nicht erfasst. Beispiel: 07:30–14:30 ohne
 Pause + 15:00–15:05 → Fehler, obwohl der Abstand von 30 Min die Tagespause deckt; 08:00–12:00 +
 12:30–17:00 → in Ordnung. Der XLS-Import legt dafür zuerst je nötigem Abschnitt 15 Min in die Zeile
-mit der meisten Arbeit, danach die Tagespause nach Satz 1; kann er die Pause nicht unterbringen (sie
+mit der meisten Arbeit, danach die Tagespause nach Satz 1 — die **kleinste** Pause, mit der dieselbe
+Tagesprüfung wie bei der Erfassung von Hand besteht (`validate_daily_break`; die Pause senkt die
+angerechnete Zeit und damit den Bedarf, R4-D-02). Eine Zeile ohne weitere Einträge am Tag: Spanne
+≤ 6:00 h → 0, 6:01–6:15 → 15 (Satz-3-Abschnitt, danach ≤ 6 h Arbeit), 6:16–6:29 → Spanne − 6 h,
+6:30–9:30 → 30, 9:31–9:44 → Spanne − 9 h, ab 9:45 → 45 (bis 1.28.2 aus der Spanne ohne Pause:
+6:01 → 30, 9:01 → 45); kann er die Pause nicht unterbringen (sie
 gehörte in einen stehenden Eintrag), übernimmt er den Tag nicht. Der Bericht „Höchstarbeitszeit und
 Pausenausnahmen" führt solche Tage unter „Pause zu kurz" (Spalte „Am Stück > 6 h"). Zusätzlich weiche
 Hinweise auf der Anwesenheit laut Stempel (`presence_minutes` = `(raw_end or end) −
