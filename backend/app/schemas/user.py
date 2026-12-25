@@ -271,6 +271,24 @@ class UserUpdate(BaseModel):
     def reject_legacy_window_fields(cls, data):
         return strip_legacy_window_fields(data)
 
+    # Audit 2026-12 (R3-E2-02): Felder, die in ``users`` NOT NULL sind, dürfen
+    # nicht explizit ``null`` sein — sonst schreibt ``update_user`` per setattr
+    # NULL (IntegrityError → 500). Weglassen = beibehalten (Muster
+    # ``TimeEntryUpdate.reject_explicit_null``). ``is_active`` verwirft der
+    # Router, die historisierten Felder lehnt er mit 400 ab — beide nicht hier.
+    @field_validator(
+        'username', 'role', 'first_name', 'last_name', 'calendar_color',
+        'is_hidden', 'exempt_from_arbzg', 'is_night_worker',
+        'receives_company_closures',
+    )
+    @classmethod
+    def reject_explicit_null(cls, v, info):
+        if v is None:
+            raise ValueError(
+                f"{info.field_name} darf nicht leer sein – zum Beibehalten weglassen"
+            )
+        return v
+
     @model_validator(mode='after')
     def check_work_day_order(self):
         return validate_employment_order(self)  # #219: shared
