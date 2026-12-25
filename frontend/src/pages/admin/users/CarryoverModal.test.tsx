@@ -32,3 +32,17 @@ describe('CarryoverModal', () => {
     expect(ot.value).toBe('-3.5');
   });
 });
+
+describe('CarryoverModal: Abschnitt „Ergänzter Urlaub“ (R3-F-02)', () => {
+  it('zeigt die Liste nur, wenn der Bearbeiten-Weg angeboten wird', async () => {
+    const { unmount } = render(
+      <CarryoverModal userId="u1" userName="Maria Muster" onClose={() => {}} onSaved={() => {}} />,
+    );
+    await screen.findByRole('dialog');
+    expect(screen.queryByTestId('vacation-supplement-list')).toBeNull();
+    unmount();
+    render(<CarryoverModal userId="u1" userName="Maria Muster" onClose={() => {}} onSaved={() => {}}
+      onEditSupplement={() => {}} />);
+    expect(await screen.findByText('Kein ergänzter Urlaub eingetragen.')).toBeInTheDocument();
+  });
+});

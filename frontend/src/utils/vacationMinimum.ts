@@ -14,6 +14,15 @@ export interface StatutoryVacationWarning {
   text: string;
 }
 
+/** Hinweis im Dialog; der Server lehnt dasselbe mit 422 ab (``SUPPLEMENT_STEP_DETAIL``). */
+export const SUPPLEMENT_STEP_HINT =
+  'Ergänzter Urlaub nur in Schritten von 0,1 Tagen (z. B. 2,5), höchstens 100 Tage.';
+
+/** R3-B1-01: Urlaub rechnet auf 0,1 Tage — Hundertstel nimmt der Server nicht an. */
+export function isTenthStep(n: number): boolean {
+  return Number.isFinite(n) && Math.abs(Math.round(n * 10) - n * 10) < 1e-6;
+}
+
 export const VACATION_MINIMUM_TOAST_SUFFIX =
   ' Über „Urlaub ergänzen“ in der Benutzerverwaltung lassen sich die fehlenden Tage für dieses Jahr eintragen.';
 

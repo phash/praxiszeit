@@ -75,6 +75,46 @@ describe('VacationSupplementModal (R2-D-01)', () => {
   });
 });
 
+describe('VacationSupplementModal: Bearbeiten und Schrittweite (R3-F-02, R3-B1-01)', () => {
+  beforeEach(() => {
+    put.mockReset();
+    Object.values(toast).forEach((f) => f.mockReset());
+  });
+
+  it('Bearbeiten setzt den GESAMTWERT, nicht bisher + Eingabe', async () => {
+    put.mockResolvedValue({ data: { year: 2026, days: 4, warnings: [], warning: null } });
+    const onSaved = vi.fn();
+    render(<VacationSupplementModal userId="u1" userName="Petra Schulz"
+      current={{ year: 2026, days: 6.7, note: 'Tarif' }} onClose={vi.fn()} onSaved={onSaved} />);
+    expect(screen.getByRole('dialog', { name: 'Ergänzten Urlaub ändern 2026: Petra Schulz' })).toBeInTheDocument();
+    const input = screen.getByLabelText('Ergänzter Urlaub 2026 insgesamt (Tage)') as HTMLInputElement;
+    expect(input.value).toBe('6.7');
+    await userEvent.clear(input);
+    await userEvent.type(input, '4');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(put).toHaveBeenCalledWith('/admin/users/u1/vacation-supplements/2026', { days: 4, note: 'Tarif' });
+    expect(onSaved).toHaveBeenCalledWith([]);
+  });
+
+  it('Hundertstel: Meldung, aria-invalid, kein Speichern', async () => {
+    renderModal();
+    const input = screen.getByLabelText('Zusätzliche Urlaubstage für 2026');
+    await userEvent.clear(input);
+    await userEvent.type(input, '0.25');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Schritten von 0,1 Tagen');
+    expect(screen.getByRole('button', { name: 'Urlaub ergänzen' })).toBeDisabled();
+  });
+
+  it('zeigt den Hinweis zur Neuaufteilung der Betriebsferien', async () => {
+    put.mockResolvedValue({ data: { year: 2026, days: 7.7, warnings: [],
+      warning: 'Betriebsferien neu aufgeteilt: 2 Schließtage jetzt Urlaub statt Überstundenausgleich.' } });
+    renderModal();
+    await userEvent.click(screen.getByRole('button', { name: 'Urlaub ergänzen' }));
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Betriebsferien neu aufgeteilt'));
+  });
+});
+
 describe('showVacationMinimumWarnings', () => {
   it('zeigt je Warnung den Servertext mit Verweis auf „Urlaub ergänzen“', () => {
     const t = { warning: vi.fn() };

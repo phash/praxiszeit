@@ -7,6 +7,9 @@ import { getErrorMessage } from '../../../utils/errorMessage';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
 import { formatFixedDe } from '../../../utils/formatters';
 import DecimalInput from '../../../components/DecimalInput';
+import VacationSupplementList from './VacationSupplementList';
+import type { SupplementCurrent } from './VacationSupplementModal';
+import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 
 interface YearCarryover {
   id: string;
@@ -23,9 +26,15 @@ interface CarryoverModalProps {
   userName: string;
   onClose: () => void;
   onSaved: () => void;
+  /** R3-F-02: Abschnitt „Ergänzter Urlaub“ — Dialog zum Ändern/Ergänzen öffnen. */
+  onEditSupplement?: (current: SupplementCurrent) => void;
+  /** R3-F-02: nach dem Entfernen einer Ergänzung (Warnungen laut Server). */
+  onSupplementChanged?: (warnings: StatutoryVacationWarning[]) => void;
 }
 
-export default function CarryoverModal({ userId, userName, onClose, onSaved }: CarryoverModalProps) {
+export default function CarryoverModal({
+  userId, userName, onClose, onSaved, onEditSupplement, onSupplementChanged,
+}: CarryoverModalProps) {
   const titleId = useId();
   const toast = useToast();
   const [carryovers, setCarryovers] = useState<YearCarryover[]>([]);
@@ -202,6 +211,14 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
                 </tbody>
               </table>
             </div>
+          )}
+
+          {onEditSupplement && (
+            <VacationSupplementList
+              userId={userId}
+              onEdit={onEditSupplement}
+              onChanged={(ws) => onSupplementChanged?.(ws)}
+            />
           )}
 
           <button
