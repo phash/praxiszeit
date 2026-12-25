@@ -84,6 +84,14 @@ export const helpContent: Record<string, HelpEntry> = {
           </div>
         </section>
         <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Ruhezeit (§5 ArbZG)</h3>
+          <p className="text-sm text-gray-600">Weniger als 11 Stunden zwischen Arbeitsende und nächstem Arbeitsbeginn ergeben eine Warnung (z. B. „Nur 10:30 h Ruhezeit seit dem Arbeitsende am …"): beim Einstempeln, Eintragen, Bearbeiten (nur wenn sich Datum oder Zeiten ändern) und beim Antrag, zum Vortag und zum nächsten Arbeitstag. Gespeichert wird trotzdem.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Sonn- und Feiertage</h3>
+          <p className="text-sm text-gray-600">An Sonn- und Feiertagen fragen Formular, Antrag und Stempelkarte (beim Ausstempeln) nach dem Ausnahmegrund, z. B. „Notdienst". Nach dem Speichern eines Eintrags bzw. dem Ausstempeln erscheint „Sonntagsarbeit eingetragen (§9 ArbZG)" bzw. „Feiertagsarbeit eingetragen (§9 ArbZG)"; fehlt der Grund, bittet der Hinweis darum (§10 ArbZG).</p>
+        </section>
+        <section>
           <h3 className="font-semibold text-gray-800 mb-2">Nicht angerechnete Zeit</h3>
           <p className="text-sm text-gray-600">Zeit vor, nach oder zwischen Ihren Arbeitszeit-Blöcken steht unter dem Eintrag als „nicht angerechnet". Haben Sie dort gearbeitet: am Eintrag <span className="font-medium">„Anrechnung beantragen"</span> (für heute erst nach Arbeitsende).</p>
         </section>
@@ -120,11 +128,12 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>Speichern</li>
           </ol>
           <p className="text-sm text-gray-600 mt-2">Vergangene Tage nur per Antrag: Zeiterfassung → Journal, über das „+" (Eintrag anlegen) in der Zeile des Tages. Dort wählen Sie die Art: Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund. Urlaub für vergangene Tage trägt die Verwaltung ein.</p>
+          <p className="text-sm text-gray-600 mt-2">Haben Sie an einem der Tage schon gestempelt (z. B. heute), ersetzt die Abwesenheit diese Zeiteinträge; ist ein Eintrag des Tages von der Verwaltung anerkannt, trägt die Verwaltung die Abwesenheit ein. Für einen Tag mit Arbeit und Abwesenheit (z. B. vormittags gearbeitet, dann krank) trägt die Verwaltung den Rest des Tages ein.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Abwesenheitstypen</h3>
           <ul className="space-y-1 text-sm text-gray-600">
-            <li>🔵 <span className="font-medium">Urlaub</span> – zieht vom Urlaubskonto ab</li>
+            <li>🔵 <span className="font-medium">Urlaub</span> – zieht vom Urlaubskonto ab (ein Tag, der nachträglich Feiertag wird, kostet keinen Urlaubstag mehr)</li>
             <li>🔴 <span className="font-medium">Krank</span> – keine Urlaubswirkung</li>
             <li>🟠 <span className="font-medium">Fortbildung (außer Haus)</span> – gilt als Arbeitszeit</li>
             <li>🟣 <span className="font-medium">Überstundenausgleich</span> – Abbau von Überstunden</li>
@@ -187,8 +196,9 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>Auf <span className="font-medium">„Speichern"</span> klicken</li>
           </ol>
           <div className="mt-2 text-xs bg-blue-50 border border-blue-200 rounded-sm p-2 text-blue-700">
-            Anforderungen: mind. 10 Zeichen, Groß- + Kleinbuchstabe, mindestens eine Ziffer.
+            Anforderungen: mind. 10 Zeichen (höchstens 128), Groß- + Kleinbuchstabe, mindestens eine Ziffer. Abgelehnt werden gängige Passwörter (z. B. „Sommer2026!") und Passwörter mit Ihrem Namen, Benutzernamen, Ihrer E-Mail-Adresse oder dem Praxisnamen – gut sind mehrere zufällige Wörter.
           </div>
+          <p className="text-sm text-gray-600 mt-2">Nach dem Ändern bleiben Sie hier angemeldet; andere Sitzungen (z. B. auf dem Smartphone) werden abgemeldet.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Kalenderfarbe</h3>
@@ -200,7 +210,11 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Sicherheit und Daten</h3>
-          <p className="text-sm text-gray-600">Unter „Zwei-Faktor-Authentifizierung (2FA)" richten Sie einen zweiten Faktor per Authenticator-App ein (dafür fragt PraxisZeit Ihr Passwort ab). „Meine Daten exportieren" lädt Ihre gespeicherten Daten herunter (DSGVO Art. 15/20).</p>
+          <p className="text-sm text-gray-600">Unter „Zwei-Faktor-Authentifizierung (2FA)" richten Sie einen zweiten Faktor per Authenticator-App ein (dafür fragt PraxisZeit Ihr Passwort ab). Beim Einschalten werden Ihre anderen Sitzungen abgemeldet. „Meine Daten exportieren" lädt Ihre gespeicherten Daten herunter (DSGVO Art. 15/20), auch Jahresüberträge und ergänzten Urlaub.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Automatische Abmeldung</h3>
+          <p className="text-sm text-gray-600">In der Regel nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie ab, auch wenn die Seite offen bleibt; spätestens nach 7 Tagen ist eine neue Anmeldung nötig.</p>
         </section>
       </div>
     ),
@@ -213,7 +227,7 @@ export const helpContent: Record<string, HelpEntry> = {
       <div className="space-y-4">
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Teamübersicht</h3>
-          <p className="text-sm text-gray-600">Monats- bzw. Wochenübersicht aller aktiven Mitarbeitenden mit Wochenstunden, Soll, Ist, Saldo, Überstunden kumuliert und Urlaub. Umschalter „Monat"/„Woche"; die Soll-Basis „bis heute" (Standard, kein Anfangs-Minus) lässt sich auf „Monatsende" bzw. „volle Woche" stellen. Die Suche filtert nach Namen.</p>
+          <p className="text-sm text-gray-600">Monats- bzw. Wochenübersicht aller aktiven Mitarbeitenden mit Wochenstunden, Soll, Ist, Saldo, Überstunden kumuliert und Urlaub. Umschalter „Monat"/„Woche"; die Soll-Basis „bis heute" (Standard, kein Anfangs-Minus) lässt sich auf „Monatsende" bzw. „volle Woche" stellen. Die Suche filtert nach Namen. Bei Personen ohne Stundenzählung im gewählten Zeitraum steht „—" statt Soll, Ist, Saldo und Überstunden.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Ampel (Jahresübersicht, Resturlaub)</h3>
@@ -258,6 +272,10 @@ export const helpContent: Record<string, HelpEntry> = {
           <p className="text-sm text-gray-600">Im Abschnitt „Urlaub und Abrechnung" des Dialogs stehen „Urlaubsanspruch pro Jahr ab diesem Datum" (Vorschlag über „Vorschlag übernehmen (N)"), Stundenzählung und Minijob-Einstellungen; Minijob-Änderungen gelten immer ab dem Monatsersten.</p>
         </section>
         <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Ein-/Austritt verschieben, Arbeitszeit ändern</h3>
+          <p className="text-sm text-gray-600">Liegen Betriebsferien im neu abgedeckten Beschäftigungszeitraum bzw. an Tagen, die durch eine Arbeitszeit-Änderung (Anlegen oder Löschen) ein Soll bekommen, bucht PraxisZeit diese Schließtage nach und meldet „Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht: N Schließtage" bzw. „Betriebsferien an Tagen mit neuem Soll nachgebucht: N Schließtage" (abgeschlossene Jahre nur Hinweis). Beim Verkürzen des Zeitraums entfallen Schließtag-Buchungen außerhalb. Wird der Eintritt vor die erste Zeile des Arbeitszeit-Verlaufs verlegt, legt PraxisZeit ab dem neuen Eintritt die Zeile „Automatisch erfasster Ausgangswert …" mit dem bisher frühesten Vertrag an.</p>
+        </section>
+        <section>
           <h3 className="font-semibold text-gray-800 mb-2">Hinweis „Mindesturlaub“</h3>
           <p className="text-sm text-gray-600">Liegt der Jahresurlaub einer Person unter dem gesetzlichen Mindesturlaub (laufendes oder nächstes Jahr, z. B. nach Ein- oder Austritt), steht oben ein gelber Kasten mit eingetragenem und gesetzlichem Wert und dem Grund. PraxisZeit rechnet unverändert weiter. Mit „Urlaub ergänzen" tragen Sie die fehlenden Tage (änderbarer Vorschlag) für genau dieses Jahr ein; gespeichert wird erst nach Bestätigung, mit Protokollzeile. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarif) kennt PraxisZeit nicht; keine Rechtsberatung. Ergänzten Urlaub ansehen, ändern oder entfernen: „Vorjahresübernahme" → Abschnitt „Ergänzter Urlaub". Ausführlich im Handbuch: „Was bedeutet der Hinweis „Mindesturlaub“?".</p>
         </section>
@@ -286,7 +304,7 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Eintragen und ändern</h3>
-          <p className="text-sm text-gray-600">Über „+" legen Sie einen Eintrag an, der Stift ändert ihn; beides wirkt sofort und nur bis einschließlich heute. Zur Wahl stehen Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges und eigene Gründe, an Wochenenden und Feiertagen nur Arbeit. Urlaub tragen Sie unter „Abwesenheiten" ein.</p>
+          <p className="text-sm text-gray-600">Über „+" legen Sie einen Eintrag an, der Stift ändert ihn; beides wirkt sofort und nur bis einschließlich heute. Zur Wahl stehen Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges und eigene Gründe, an Wochenenden und Feiertagen nur Arbeit. Urlaub tragen Sie unter „Abwesenheiten" ein. Lehnt die Pausenregel (§4 ArbZG) einen Eintrag ab, fragt PraxisZeit beim Anlegen wie beim Bearbeiten nach einer Begründung für die Ausnahme (nur, wenn sie in den Einstellungen erlaubt ist).</p>
           <p className="text-sm text-gray-600 mt-2">Mitarbeitende stellen für vergangene Tage im eigenen Journal über „+" einen Änderungsantrag. Er erscheint unter „Änderungsanträge".</p>
         </section>
         <section>
@@ -318,7 +336,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>📋 <span className="font-medium">Sonntagsarbeit (§11):</span> Freie Sonntage + Ersatzruhetage</li>
             <li>📋 <span className="font-medium">Nachtarbeit (§6):</span> Nachtarbeitnehmer-Tracking</li>
             <li>📋 <span className="font-medium">24-Wochen-Durchschnitt (§3):</span> Ø angerechnet / Werktag und Anwesenheit laut Stempel</li>
-            <li>📋 <span className="font-medium">Höchstarbeitszeit und Pausenausnahmen (§3/§4):</span> Tage &gt; 10 h, Wochen &gt; 48 h, Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause ohne anerkannte Ausnahme</li>
+            <li>📋 <span className="font-medium">Höchstarbeitszeit und Pausenausnahmen (§3/§4):</span> Tage &gt; 10 h, Wochen &gt; 48 h, Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause ohne anerkannte Ausnahme (Spalte „Am Stück &gt; 6 h" für mehr als 6 Stunden ohne Pause)</li>
           </ul>
         </section>
         <section>
@@ -488,7 +506,7 @@ export const helpContent: Record<string, HelpEntry> = {
       <div className="space-y-4">
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Wofür</h3>
-          <p className="text-sm text-gray-600">Übernimmt frühere Zeiteinträge aus einer TimeRec-Datei (.xls, höchstens 5 MB) für eine Person. Abwesenheiten werden nicht importiert.</p>
+          <p className="text-sm text-gray-600">Übernimmt frühere Zeiteinträge aus einer TimeRec-Datei (.xls, höchstens 5 MB und 1000 Zeiteinträge) für eine Person. Größere Dateien in kleineren Zeiträumen exportieren und einzeln importieren. Abwesenheiten werden nicht importiert.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Ablauf</h3>
@@ -496,7 +514,8 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Vorschau lesen</h3>
-          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen.</p>
+          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen. Ist eine Zelle unlesbar (z. B. leeres Ende eines offenen Eintrags), nennt die Vorschau die Zeile, und die Datei wird nicht übernommen.</p>
+          <p className="text-sm text-gray-600 mt-2">Ohne Pausenangabe zieht der Import die kleinste Pause ab, mit der der Tag die Pausenregel besteht; bei mehr als 6 Stunden am Stück zuerst 15 Minuten im betroffenen Eintrag.</p>
         </section>
       </div>
     ),
@@ -539,6 +558,10 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Verkürzte Tage</h3>
           <p className="text-sm text-gray-600">Einzelne Tage (z. B. Rosenmontag) mit Bezeichnung und „Höchstens (Stunden)" (0,25–12). Der 24. und 31.12. laufen nur über die Sondertage-Einstellung. Mitarbeitende sehen „verkürzter Tag (max. 4 h)" im Kalender und auf der Stempelkarte.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Feiertage</h3>
+          <p className="text-sm text-gray-600">Bundesland wählen und speichern. „Speichern" geht auch ohne Änderung: Es legt fehlende gesetzliche Feiertage für alle Jahre mit Daten an, auch für abgeschlossene (mit Hinweis). Eine Feiertagsänderung bucht betroffene Betriebsferien neu (in abgeschlossenen Jahren erscheint nur ein Hinweis); liegt ein weggefallener Feiertag in einer Abwesenheit, nennt der Hinweis Person und Datum.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Willkommens-Tour</h3>
