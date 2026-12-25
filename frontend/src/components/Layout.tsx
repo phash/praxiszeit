@@ -485,8 +485,10 @@ export default function Layout() {
       </aside>
       </DialogFocusTrap>
 
-      {/* Main Content */}
-      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-auto lg:pt-0 pt-16 pb-20 lg:pb-0 bg-background" tabIndex={-1}>
+      {/* Main Content. Audit R2-C-05 (WCAG 2.4.11): unter lg liegen Kopfleiste
+          und untere Navigation fest über dem Scrollbereich — die Scroll-Polster
+          sorgen dafür, dass ein per Tab erreichtes Element nicht darunter landet. */}
+      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-auto lg:pt-0 pt-16 pb-20 lg:pb-0 scroll-pt-20 scroll-pb-[calc(5rem_+_env(safe-area-inset-bottom))] lg:scroll-pt-0 lg:scroll-pb-0 bg-background" tabIndex={-1}>
         <ImpersonationBanner />
         <TrialBanner />
         {/* Log-Audit 2026-11-15 (Punkt 7): Sicherung fehlgeschlagen/veraltet, nur Admins */}
