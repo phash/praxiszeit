@@ -1,0 +1,90 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+const put = vi.fn();
+const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
+vi.mock('../../../api/client', () => ({ default: { put: (...a: unknown[]) => put(...a) } }));
+vi.mock('../../../contexts/ToastContext', () => ({ useToast: () => toast }));
+
+import VacationSupplementModal from './VacationSupplementModal';
+import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
+import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
+
+const WARNING: StatutoryVacationWarning = {
+  year: 2026,
+  entered_days: 13.3,
+  statutory_days: 20,
+  missing_days: 6.7,
+  supplement_days: 1,
+  reason_code: 'full_exit',
+  reason: 'Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub',
+  text: 'Urlaub 2026: eingetragen 13,3 Tage, gesetzlicher Mindesturlaub 20 Tage – es fehlen 6,7 Tage. Hinweis ohne Rechtsberatung.',
+};
+
+function renderModal(onSaved = vi.fn(), onClose = vi.fn()) {
+  render(<VacationSupplementModal userId="u1" userName="Petra Schulz" warning={WARNING}
+    onClose={onClose} onSaved={onSaved} />);
+  return { onSaved, onClose };
+}
+
+describe('VacationSupplementModal (R2-D-01)', () => {
+  beforeEach(() => {
+    put.mockReset();
+    Object.values(toast).forEach((f) => f.mockReset());
+  });
+
+  it('zeigt Hinweis und Werte vom Server, Vorschlag = fehlende Tage', () => {
+    renderModal();
+    expect(screen.getByRole('dialog', { name: 'Urlaub ergänzen 2026: Petra Schulz' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByText(WARNING.text)).toBeInTheDocument();
+    expect((screen.getByLabelText('Zusätzliche Urlaubstage für 2026') as HTMLInputElement).value).toBe('6.7');
+  });
+
+  it('speichert erst nach Bestätigung, Gesamtwert = bisher ergänzt + Eingabe', async () => {
+    put.mockResolvedValue({ data: { year: 2026, days: 7.7, warnings: [] } });
+    const { onSaved, onClose } = renderModal();
+    expect(put).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Urlaub ergänzen' }));
+    expect(put).toHaveBeenCalledWith('/admin/users/u1/vacation-supplements/2026', {
+      days: 7.7, note: 'Ergänzung auf den gesetzlichen Mindesturlaub',
+    });
+    expect(onSaved).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('Vorschlag ist änderbar; bleibt eine Unterschreitung, kommt der Hinweis erneut', async () => {
+    put.mockResolvedValue({ data: { year: 2026, days: 3, warnings: [{ ...WARNING, missing_days: 4.7 }] } });
+    renderModal();
+    const input = screen.getByLabelText('Zusätzliche Urlaubstage für 2026');
+    await userEvent.clear(input);
+    await userEvent.type(input, '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Urlaub ergänzen' }));
+    expect(put.mock.calls[0][1]).toMatchObject({ days: 3 });
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('Abbrechen speichert nichts; leeres Feld sperrt den Knopf', async () => {
+    const { onClose } = renderModal();
+    await userEvent.clear(screen.getByLabelText('Zusätzliche Urlaubstage für 2026'));
+    expect(screen.getByRole('button', { name: 'Urlaub ergänzen' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe('showVacationMinimumWarnings', () => {
+  it('zeigt je Warnung den Servertext mit Verweis auf „Urlaub ergänzen“', () => {
+    const t = { warning: vi.fn() };
+    showVacationMinimumWarnings(t, { vacation_minimum_warnings: [WARNING] });
+    expect(t.warning).toHaveBeenCalledTimes(1);
+    expect(t.warning.mock.calls[0][0]).toContain(WARNING.text);
+    expect(t.warning.mock.calls[0][0]).toContain('„Urlaub ergänzen“');
+    showVacationMinimumWarnings(t, { vacation_minimum_warnings: [] });
+    showVacationMinimumWarnings(t, '');
+    showVacationMinimumWarnings(t, undefined);
+    expect(t.warning).toHaveBeenCalledTimes(1);
+  });
+});

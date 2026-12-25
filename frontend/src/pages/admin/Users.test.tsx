@@ -704,3 +704,40 @@ describe('Bestehende „Gleichmäßig"-Verträge mit weniger als 5 Arbeitstagen'
     expect(screen.queryByText(/Tagessoll prüfen/)).toBeNull();
   });
 });
+
+describe('R2-D-01: Mindesturlaub-Hinweis mit „Urlaub ergänzen“', () => {
+  const warning = {
+    year: 2026, entered_days: 13.3, statutory_days: 20, missing_days: 6.7, supplement_days: 0,
+    reason_code: 'full_exit', reason: 'Austritt nach dem 30.06.',
+    text: 'Urlaub 2026: eingetragen 13,3 Tage, gesetzlicher Mindesturlaub 20 Tage – es fehlen 6,7 Tage.',
+  };
+  let warnings: (typeof warning)[] = [];
+  beforeEach(() => {
+    warnings = [warning];
+    getMock.mockImplementation((url: string) => Promise.resolve({
+      data: String(url).includes('users-overview')
+        ? [{ user_id: 'u1', track_hours: true, vacation: { remaining_days: 13.3, budget_days: 13.3 },
+          overtime: { overtime: 0 }, vacation_minimum_warnings: warnings }]
+        : [makeUser()],
+    }));
+  });
+
+  it('zeigt Hinweis + Kennzeichen; Ergänzen speichert erst nach Bestätigung, danach ist der Hinweis weg', async () => {
+    putMock.mockImplementation(() => {
+      warnings = [];
+      return Promise.resolve({ data: { year: 2026, days: 6.7, warnings: [] } });
+    });
+    renderPage();
+    const banner = await screen.findByTestId('vacation-minimum-banner');
+    expect(within(banner).getByText(/es fehlen 6,7 Tage/)).toBeInTheDocument();
+    expect(screen.getAllByText('Mindesturlaub')).toHaveLength(2); // Tabelle + mobile Karte
+    fireEvent.click(within(banner).getByRole('button', { name: 'Urlaub ergänzen 2026: Jane Doe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Urlaub ergänzen 2026: Jane Doe' });
+    expect(putMock).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Urlaub ergänzen' }));
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith(
+      '/admin/users/u1/vacation-supplements/2026', expect.objectContaining({ days: 6.7 })));
+    await waitFor(() => expect(screen.queryByTestId('vacation-minimum-banner')).toBeNull());
+    expect(screen.queryByText('Mindesturlaub')).toBeNull();
+  });
+});
