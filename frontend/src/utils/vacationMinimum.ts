@@ -25,7 +25,6 @@ export function isTenthStep(n: number): boolean {
   return Number.isFinite(n) && Math.abs(Math.round(n * 10) - n * 10) < 1e-6;
 }
 
-
 interface WarnToast {
   warning: (message: string) => void;
 }
