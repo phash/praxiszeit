@@ -2,13 +2,18 @@
 
 import hashlib
 from datetime import date
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
-from app.models import User, YearCarryover
+from app.models import User, VacationSupplement, YearCarryover
 from app.middleware.auth import require_admin
+from app.routers.admin_helpers import lock_user_row
+from app.schemas.vacation_supplement import (
+    VacationSupplementResponse, VacationSupplementSet, VacationSupplementSetResponse,
+)
 from app.schemas.year_carryover import YearCarryoverCreate, YearCarryoverResponse
 from app.services import admin_change_audit, calculation_service
 from app.services.timezone_service import today_local
@@ -120,6 +125,100 @@ def upsert_carryover(
     db.commit()
     db.refresh(carryover)
     return carryover
+
+
+# ---- R2-D-01: „Urlaub ergänzen“ -------------------------------------------------
+
+SUPPLEMENT_CLOSED_YEAR_DETAIL = (
+    "Für {year} ist der Jahresabschluss bereits gemacht. Ergänzter Urlaub ist nur für "
+    "offene Jahre möglich (sonst bitte den Übertrag anpassen)."
+)
+SUPPLEMENT_OUTSIDE_WINDOW_DETAIL = (
+    "{year} liegt außerhalb des Beschäftigungszeitraums (erster/letzter Arbeitstag)."
+)
+
+
+@router.get("/users/{user_id}/vacation-supplements", response_model=List[VacationSupplementResponse])
+def list_vacation_supplements(
+    user_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Ergänzter Urlaub der Person je Jahr (absteigend)."""
+    user = _user_in_tenant(db, user_id, current_user)
+    return db.query(VacationSupplement).filter(
+        VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
+        VacationSupplement.user_id == user.id,
+    ).order_by(VacationSupplement.year.desc()).all()
+
+
+def _user_in_tenant(db: Session, user_id: str, current_user: User) -> User:
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.tenant_id == current_user.tenant_id,  # F-026
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
+    return user
+
+
+@router.put("/users/{user_id}/vacation-supplements/{year}", response_model=VacationSupplementSetResponse)
+def set_vacation_supplement(
+    user_id: str,
+    year: int,
+    data: VacationSupplementSet,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """R2-D-01: ergänzten Urlaub GENAU dieses Jahres setzen (Gesamtwert, 0 = entfernen).
+
+    Die Tage kommen ungekürzt zum Jahresanspruch (``vacation_entitlement_days``) und
+    wirken damit in Konto, Budget, Planung, Berichten, Exporten und Jahresabschluss.
+    Nur offene Jahre im Beschäftigungsfenster; je Änderung eine Protokollzeile."""
+    user = _user_in_tenant(db, user_id, current_user)
+    if year < 2000 or year > 2100:
+        raise HTTPException(status_code=400, detail=f"Ungültiges Jahr: {year} (erlaubt 2000–2100)")
+    # Ankersperre: parallele Ergänzungen derselben Person nacheinander.
+    lock_user_row(db, current_user.tenant_id, user.id)
+    db.refresh(user)
+    if calculation_service.closed_years_in_range(db, current_user.tenant_id, [year]):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail=SUPPLEMENT_CLOSED_YEAR_DETAIL.format(year=year))
+    if calculation_service._entitlement_window(user, year) is None:
+        raise HTTPException(status_code=400, detail=SUPPLEMENT_OUTSIDE_WINDOW_DETAIL.format(year=year))
+
+    row = db.query(VacationSupplement).filter(
+        VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.year == year,
+    ).first()
+    before = admin_change_audit.supplement_state(row)
+    days = Decimal(str(data.days)).quantize(Decimal("0.01"))
+    if days == 0:
+        if row is not None:
+            db.delete(row)
+            row = None
+    elif row is None:
+        row = VacationSupplement(tenant_id=current_user.tenant_id, user_id=user.id, year=year,
+                                 days=days, note=data.note, updated_by=current_user.id)
+        db.add(row)
+    else:
+        row.days, row.note, row.updated_by = days, data.note, current_user.id
+    db.flush()
+    admin_change_audit.log_supplement(
+        db, user_id=user.id, tenant_id=current_user.tenant_id, changed_by=current_user.id,
+        year=year, before=before, after=admin_change_audit.supplement_state(row),
+    )
+    db.commit()
+    if row is not None:
+        db.refresh(row)
+    return VacationSupplementSetResponse(
+        year=year,
+        days=float(row.days) if row is not None else 0.0,
+        note=row.note if row is not None else None,
+        updated_at=row.updated_at if row is not None else None,
+        warnings=calculation_service.statutory_vacation_warnings(db, user, today_local()),
+    )
 
 
 def _manual_carryover_count(db: Session, tenant_id, next_year: int) -> int:

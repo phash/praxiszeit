@@ -6,6 +6,7 @@ from typing import Any, List, Literal, Optional
 from datetime import date, datetime, time
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
+from app.schemas.vacation_supplement import StatutoryVacationWarning
 
 from app.schemas.validators import (
     WEEK_SUM_TOLERANCE, quantize_agreed_hours, quantize_one_decimal, validate_week_blocks,
@@ -375,6 +376,9 @@ class WorkingHoursChangeResponse(WorkingHoursChangeBase):
     # erzeugte Row, BEVOR sie zurückgegeben wird.
     adjusted_absences: int = 0
     warning: Optional[str] = None
+    # R2-D-01: Mindesturlaub nach der Änderung unterschritten (transientes Attribut
+    # wie ``warning``; GET-Listing → leer).
+    vacation_minimum_warnings: List[StatutoryVacationWarning] = []
     # Spec 11.1: Anzahl neu gekappter bzw. übersprungener Zeiteinträge (Toast).
     # Gleiches Muster wie ``adjusted_absences``: transientes Attribut, sonst 0.
     adjusted_time_entries: int = 0

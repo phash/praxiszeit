@@ -2046,3 +2046,12 @@ def test_namen_mit_grossbuchstaben_oder_doppelt_werden_abgelehnt(srv):
     assert srv.check_restored_identifiers(func)
     pol = {**ok, "policies": [{"table": "users", "name": "Tenant_Isolation"}]}
     assert srv.check_restored_identifiers(pol)
+
+
+def test_migration_081_vacation_supplements_ist_in_den_restore_pruefungen(srv):
+    """R2-D-01: die neue Tabelle samt Zeilenschutz lesen die Restore-Pruefungen
+    aus der Migration (``expected_db_tables``/``expected_db_rls``)."""
+    assert "vacation_supplements" in srv.expected_db_tables(_VERSIONS, "081_vacation_supplements")
+    assert "vacation_supplements" not in srv.expected_db_tables(_VERSIONS, "080_wh_change_rotation")
+    rls = srv.expected_db_rls(_VERSIONS, "081_vacation_supplements")["vacation_supplements"]
+    assert rls["enable"] and rls["force"] and set(rls["policies"]) == {"tenant_isolation"}

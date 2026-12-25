@@ -75,6 +75,7 @@ from app.models import (
     ImpersonationSession,
     ReducedDay,
     SignupToken,
+    VacationSupplement,
     TimeEntry,
     TimeEntryAuditLog,
     User,
@@ -131,6 +132,8 @@ SEEDED_USER_FK_COLUMNS = frozenset({
     ("time_entries", "user_id"),
     ("time_entry_audit_logs", "changed_by"),
     ("time_entry_audit_logs", "user_id"),
+    ("vacation_supplements", "updated_by"),
+    ("vacation_supplements", "user_id"),
     ("vacation_requests", "last_modified_by"),
     ("vacation_requests", "reviewed_by"),
     ("vacation_requests", "user_id"),
@@ -186,7 +189,7 @@ def _wipe(engine):
         "time_entry_audit_logs", "change_requests", "vacation_requests",
         "absences", "time_entries", "working_hours_changes", "year_carryovers",
         "company_closures", "signup_tokens", "impersonation_sessions",
-        "security_events", "reduced_days",
+        "security_events", "reduced_days", "vacation_supplements",
         "system_settings",  # #537: gesiegeltes Kettenende (audit_chain_head)
     ]
     with engine.connect() as conn:
@@ -315,6 +318,12 @@ def welt(pg_engine):
     # ── Verkuerzter Tag (Teil B): gehoert dem Mandanten, nur created_by -> SET NULL ──
     db.add(ReducedDay(tenant_id=TENANT_ID, date=LONG_AGO, label="x",
                       max_hours=Decimal("4"), created_by=VICTIM_ID))
+
+    # ── Ergaenzter Urlaub (R2-D-01): eigene Zeile CASCADE, als Bearbeiter SET NULL ──
+    db.add(VacationSupplement(tenant_id=TENANT_ID, user_id=VICTIM_ID, year=LONG_AGO.year,
+                              days=Decimal("2"), updated_by=ADMIN_ID))
+    db.add(VacationSupplement(tenant_id=TENANT_ID, user_id=ADMIN_ID, year=LONG_AGO.year,
+                              days=Decimal("1"), updated_by=VICTIM_ID))
 
     # ── Fehlerprotokoll: haengt allein an der Loeschregel SET NULL ──
     db.add(ErrorLog(tenant_id=TENANT_ID, level="ERROR", logger="test",
@@ -447,6 +456,13 @@ class TestEndloeschung:
             SecurityEvent.tenant_id == TENANT_ID).one()
         assert ereignis.subject_user_id is None
         assert ereignis.actor == "cli:test@host"
+
+    def test_ergaenzter_urlaub_geht_mit_und_bleibt_ohne_bearbeiter(self, welt):
+        """R2-D-01: eigene Ergaenzung geloescht, fremde bleibt ohne Bearbeiter."""
+        db, victim, admin = welt
+        admin_users.purge_user(str(VICTIM_ID), db=db, current_user=admin)
+        rows = db.query(VacationSupplement).filter(VacationSupplement.tenant_id == TENANT_ID).all()
+        assert [(r.user_id, r.updated_by) for r in rows] == [(ADMIN_ID, None)]
 
     def test_verkuerzter_tag_bleibt_ohne_ersteller(self, welt):
         """reduced_days.created_by: ON DELETE SET NULL -- die Zeile bleibt."""

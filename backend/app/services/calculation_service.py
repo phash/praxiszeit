@@ -2,7 +2,7 @@ import logging
 from datetime import date, datetime, timedelta
 from app.services.timezone_service import today_local
 from app.services.date_filters import date_in_year, date_in_month, date_in_range
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 from calendar import monthrange
 from typing import Any, Dict, List, NamedTuple, Optional
 from sqlalchemy.orm import Session
@@ -3739,6 +3739,19 @@ def _month_share(start: date, end: date) -> Decimal:
     return Decimal(str(full)) + partial
 
 
+def _entitlement_window(user: User, year: int):
+    """Beschäftigungsfenster im Jahr ``(start, end)`` oder ``None`` (Jahr ganz außerhalb)."""
+    window_start = date(year, 1, 1)
+    window_end = date(year, 12, 31)
+    if user.first_work_day and user.first_work_day > window_start:
+        window_start = user.first_work_day
+    if user.last_work_day and user.last_work_day < window_end:
+        window_end = user.last_work_day
+    if window_start > window_end:
+        return None
+    return window_start, window_end
+
+
 def vacation_entitlement_days(
     db: Session,
     user: User,
@@ -3747,19 +3760,47 @@ def vacation_entitlement_days(
 ) -> Decimal:
     """Teil A: Urlaubsanspruch des Jahres OHNE Übertrag — die EINZIGE Rechenstelle.
 
+    = vertraglicher Anteil (``contract_entitlement_days``) + von der Verwaltung
+    ergänzter Urlaub GENAU dieses Jahres (``vacation_supplement_days``, R2-D-01
+    „Urlaub ergänzen“, nicht anteilig gekürzt). Ohne Ergänzung bitgleich zum
+    vertraglichen Anteil. Der gesetzliche Mindesturlaub wird hier bewusst NICHT
+    eingerechnet (Entscheidung 2026-12-25: nur warnen, ``statutory_vacation_shortfall``).
+    Jahr ganz außerhalb des Fensters → 0 (Fix #1), auch mit Ergänzung."""
+    contract = contract_entitlement_days(db, user, year, wh_changes)
+    if _entitlement_window(user, year) is None:
+        return contract
+    supplement = vacation_supplement_days(db, user, year)
+    return contract + supplement if supplement else contract
+
+
+def vacation_supplement_days(db: Session, user: User, year: int) -> Decimal:
+    """R2-D-01: ergänzter Urlaub (``VacationSupplement``) der Person im Jahr, sonst 0."""
+    from app.models.vacation_supplement import VacationSupplement
+    days = db.query(VacationSupplement.days).filter(
+        VacationSupplement.tenant_id == user.tenant_id,  # F-026
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.year == year,
+    ).scalar()
+    return Decimal(str(days)) if days else Decimal('0')
+
+
+def contract_entitlement_days(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """Vertraglicher Anspruch des Jahres ohne Ergänzung — die Rechnung vor R2-D-01.
+
     Segmente = Abschnitte gleichen ``vacation_days`` laut Vertragsverlauf
     (``get_schedule_for_date``: keine Zeile → User-Zeile, vor der ersten Zeile →
     erste Zeile), geschnitten mit dem Beschäftigungsfenster.
     Anspruch = Σ Wert × Monatsanteil ÷ 12, gerundet auf 0,1. Genau ein Segment:
     Altlogik ``_legacy_window_pro_rata`` (ganzes Jahr → Wert ungerundet)."""
-    window_start = date(year, 1, 1)
-    window_end = date(year, 12, 31)
-    if user.first_work_day and user.first_work_day > window_start:
-        window_start = user.first_work_day
-    if user.last_work_day and user.last_work_day < window_end:
-        window_end = user.last_work_day
-    if window_start > window_end:
+    window = _entitlement_window(user, year)
+    if window is None:
         return Decimal('0')
+    window_start, window_end = window
     if wh_changes is None:
         wh_changes = user_wh_changes(db, user)  # F-026
 
@@ -3784,6 +3825,230 @@ def vacation_entitlement_days(
         Decimal('0'),
     )
     return total.quantize(Decimal('0.1'))
+
+
+STATUTORY_VACATION_WEEKS = Decimal('4')  # § 3 BUrlG: 24 Werktage = 4 Wochen
+
+
+def statutory_work_days_per_week(schedule: Schedule) -> Decimal:
+    """Arbeitstage je Woche für den gesetzlichen Mindesturlaub (R2-D-01), aus dem
+    Vertrags-Snapshot: Wechsel alle N Wochen (#613) → Tage mit Soll im Zyklus ÷ N;
+    ohne Stundenzählung → ``work_days_per_week``; Tagesplan → Wochentage mit Soll
+    > 0; gleichmäßig → ``work_days_per_week``, 0 bei 0 Wochenstunden (kein
+    Arbeitstag, z. B. Elternzeit — der eingetragene Anspruch bleibt dann maßgeblich)."""
+    if not schedule.track_hours:
+        return Decimal(max(0, int(schedule.work_days_per_week or 0)))
+    if schedule.rotation is not None:
+        weeks = schedule.rotation.rotation.weeks
+        days = sum(1 for w in weeks for h in w.day_hours if h and h > 0)
+        return Decimal(days) / Decimal(len(weeks)) if weeks else Decimal('0')
+    if schedule.use_daily_schedule:
+        return Decimal(sum(1 for h in schedule.day_hours if h and h > 0))
+    if not schedule.weekly_hours or schedule.weekly_hours <= 0:
+        return Decimal('0')
+    return Decimal(max(0, int(schedule.work_days_per_week or 0)))
+
+
+def _months_later_minus_one_day(start: date, months: int) -> date:
+    """Ende einer Frist von ``months`` Monaten ab ``start`` (Beginn zählt mit,
+    §§ 187 Abs. 2, 188 Abs. 2/3 BGB): Tag vor dem gleichnamigen Tag, fehlt er im
+    Zielmonat, dessen letzter Tag (31.08. + 1 Monat → 30.09.)."""
+    total = start.month - 1 + months
+    y, m = start.year + total // 12, total % 12 + 1
+    last = monthrange(y, m)[1]
+    if start.day > last:
+        return date(y, m, last)
+    return date(y, m, start.day) - timedelta(days=1)
+
+
+def _full_months(start: date, end: date) -> int:
+    """Volle Monate des Bestehens in [start, end], gezählt ab ``start`` (§ 5 Abs. 1)."""
+    n = 0
+    while _months_later_minus_one_day(start, n + 1) <= end:
+        n += 1
+    return n
+
+
+class StatutoryMinimum(NamedTuple):
+    """Gesetzlicher Mindesturlaub eines Jahres (``statutory_vacation_minimum``)."""
+    days: Decimal          # auf 0,1 nach oben
+    reason_code: str       # Schlüssel aus ``STATUTORY_VACATION_REASONS``
+
+
+# Begründungen der Warnung (Wortlaut im Hinweis; Handbuch „Urlaub ergänzen“).
+STATUTORY_VACATION_REASONS = {
+    "full_year": "ganzes Jahr beschäftigt: mindestens vier Wochen (§ 3 BUrlG)",
+    "full_entry": ("Eintritt bis 30.06.: Wartezeit von sechs Monaten im Eintrittsjahr erfüllt, "
+                   "voller gesetzlicher Jahresurlaub (§§ 3, 4 BUrlG)"),
+    "full_exit": ("Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher "
+                  "Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)"),
+    "full_entry_exit": ("Eintritt bis 30.06. und Austritt nach erfüllter Wartezeit in der zweiten "
+                        "Jahreshälfte: voller gesetzlicher Jahresurlaub (§§ 3–5 BUrlG)"),
+    "partial_entry": ("Eintritt ab 01.07.: Wartezeit im Eintrittsjahr nicht erfüllt, Teilurlaub "
+                      "1/12 je vollem Monat, Bruchteile ab 0,5 aufgerundet (§ 5 Abs. 1 a, Abs. 2 BUrlG)"),
+    "partial_exit_waiting": ("Austritt vor erfüllter Wartezeit: Teilurlaub 1/12 je vollem Monat, "
+                             "Bruchteile ab 0,5 aufgerundet (§ 5 Abs. 1 b, Abs. 2 BUrlG)"),
+    "partial_exit_first_half": ("Austritt bis 30.06. nach erfüllter Wartezeit: Teilurlaub 1/12 je vollem "
+                                "Monat, Bruchteile ab 0,5 aufgerundet (§ 5 Abs. 1 c, Abs. 2 BUrlG)"),
+}
+
+
+def statutory_vacation_minimum(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Optional[StatutoryMinimum]:
+    """R2-D-01: gesetzlicher Mindesturlaub des Jahres nach BUrlG §§ 3–5 — reine
+    PRÜFfunktion, fließt in keine Rechnung ein (nur ``statutory_vacation_shortfall``).
+
+    - § 3: 24 Werktage = 4 Wochen × Arbeitstage je Woche
+      (``statutory_work_days_per_week``); wechseln die Arbeitstage im Fenster,
+      nach Kalendertagen gemittelt.
+    - § 4: der volle Anspruch entsteht erst NACH sechs Monaten Bestand — Wartezeit
+      endet ``_months_later_minus_one_day(Eintritt, 6)``; ohne Eintrittsdatum gilt
+      sie als erfüllt. Eintritt genau am 01.07. → Ende 31.12. → im Eintrittsjahr
+      KEIN Vollurlaub (BAG 17.11.2015, 9 AZR 179/15, Leitsatz).
+    - § 5 Abs. 1: 1/12 je vollem Monat des Bestehens im Jahr nur, wenn a) der
+      volle Anspruch im Eintrittsjahr nicht mehr entsteht (Wartezeitende ≥ 31.12.),
+      b) vor Entstehen des vollen Anspruchs ausgeschieden wird (Austritt ≤
+      Wartezeitende), c) nach erfüllter Wartezeit bis einschließlich 30.06.
+      ausgeschieden wird (BAG a. a. O.: Ausscheiden zum 30.06. = erste Hälfte).
+      Sonst voller Anspruch, auch bei Ein- und Austritt im selben Jahr.
+    - § 5 Abs. 2: nur beim Teilurlaub Bruchteile ab 0,5 auf volle Tage; kleinere
+      Bruchteile bleiben stehen. Volle Ansprüche werden nicht gerundet (4,5-Tage-
+      Woche → 18). Ergebnis auf 0,1 nach oben (Raster der App).
+
+    ``None``: Jahr ganz außerhalb des Fensters oder kein Arbeitstag (Elternzeit,
+    0-Stunden-Vertrag) — dann keine Warnung. Urlaub eines Vorarbeitgebers (§ 6)
+    und Zusatzurlaub (SGB IX, JArbSchG, Tarif) kennt PraxisZeit nicht."""
+    window = _entitlement_window(user, year)
+    if window is None:
+        return None
+    window_start, window_end = window
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+
+    boundaries = sorted({c.effective_from for c in wh_changes
+                         if window_start < c.effective_from <= window_end})
+    weighted = Decimal('0')
+    for seg_start, next_start in zip([window_start] + boundaries, boundaries + [None]):
+        seg_end = next_start - timedelta(days=1) if next_start else window_end
+        days = Decimal((seg_end - seg_start).days + 1)
+        schedule = get_schedule_for_date(db, user, seg_start, wh_changes=wh_changes)
+        weighted += statutory_work_days_per_week(schedule) * days
+    work_days = weighted / Decimal((window_end - window_start).days + 1)
+    full = STATUTORY_VACATION_WEEKS * work_days
+    if full <= 0:
+        return None
+
+    fwd, lwd = user.first_work_day, user.last_work_day
+    wait_end = _months_later_minus_one_day(fwd, 6) if fwd else None
+    year_end = date(year, 12, 31)
+    entered = bool(fwd and fwd.year == year)
+    leaves = bool(lwd and lwd.year == year)
+    if entered and wait_end >= year_end:
+        reason = "partial_entry"                                         # § 5 Abs. 1 a
+    elif leaves and wait_end is not None and lwd <= wait_end:
+        reason = "partial_exit_waiting"                                  # b
+    elif leaves and lwd <= date(year, 6, 30):
+        reason = "partial_exit_first_half"                               # c
+    elif entered and leaves:
+        reason = "full_entry_exit"
+    elif entered:
+        reason = "full_entry"
+    elif leaves:
+        reason = "full_exit"
+    else:
+        reason = "full_year"
+    if reason.startswith("partial"):
+        value = full * Decimal(_full_months(window_start, window_end)) / Decimal('12')
+        if value - int(value) >= Decimal('0.5'):
+            value = Decimal(int(value) + 1)                              # § 5 Abs. 2
+    else:
+        value = full
+    return StatutoryMinimum(value.quantize(Decimal('0.1'), rounding=ROUND_CEILING), reason)
+
+
+def statutory_minimum_vacation_days(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """Tageszahl von ``statutory_vacation_minimum`` (0 ohne Arbeitstage/außerhalb)."""
+    minimum = statutory_vacation_minimum(db, user, year, wh_changes)
+    return minimum.days if minimum else Decimal('0')
+
+
+def _de_days(value: Decimal) -> str:
+    text = f"{value:.1f}".replace(".", ",")
+    return text[:-2] if text.endswith(",0") else text
+
+
+def statutory_vacation_shortfall(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Optional[Dict]:
+    """R2-D-01 — DIE Regel der Mindesturlaub-Warnung (nur Verwaltung, nur Hinweis).
+
+    Vergleicht den eingetragenen Jahresanspruch (``vacation_entitlement_days``:
+    Vertrag + ergänzter Urlaub, ohne Übertrag) mit ``statutory_vacation_minimum``.
+    ``None`` = keine Unterschreitung. Sonst die Felder der Warnung samt Text; das
+    Frontend rechnet nichts nach. Ändert keine Zahl."""
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    minimum = statutory_vacation_minimum(db, user, year, wh_changes)
+    if minimum is None:
+        return None
+    entered = vacation_entitlement_days(db, user, year, wh_changes)
+    missing = (minimum.days - entered).quantize(Decimal('0.1'), rounding=ROUND_CEILING)
+    if missing <= 0:
+        return None
+    reason = STATUTORY_VACATION_REASONS[minimum.reason_code]
+    text = (
+        f"Urlaub {year}: eingetragen {_de_days(entered)} Tage, gesetzlicher Mindesturlaub "
+        f"{_de_days(minimum.days)} Tage – es fehlen {_de_days(missing)} Tage. Grund: {reason}. "
+        "Zusatzurlaub (z. B. Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub eines "
+        "früheren Arbeitgebers im selben Jahr (§ 6 BUrlG) kennt PraxisZeit nicht. "
+        "Hinweis ohne Rechtsberatung."
+    )
+    return {
+        "year": year,
+        "entered_days": float(entered),
+        "statutory_days": float(minimum.days),
+        "missing_days": float(missing),
+        "supplement_days": float(vacation_supplement_days(db, user, year)),
+        "reason_code": minimum.reason_code,
+        "reason": reason,
+        "text": text,
+    }
+
+
+def statutory_vacation_warnings(
+    db: Session,
+    user: User,
+    today: date,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    closed_years: Optional[set] = None,
+) -> List[Dict]:
+    """R2-D-01: Warnungen für das laufende und das nächste Jahr, ohne Jahre mit
+    Jahresabschluss (``closed_years_in_range``; ``closed_years`` = Preload)."""
+    years = [today.year, today.year + 1]
+    if closed_years is None:
+        closed_years = set(closed_years_in_range(db, user.tenant_id, years))
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    result = []
+    for year in years:
+        if year in closed_years:
+            continue
+        shortfall = statutory_vacation_shortfall(db, user, year, wh_changes)
+        if shortfall:
+            result.append(shortfall)
+    return result
 
 
 def get_vacation_account(
