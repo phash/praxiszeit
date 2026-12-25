@@ -467,13 +467,18 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         // (handleAdminSave). Vorher meldete dieselbe Kappung auf demselben
         // Bildschirm je nach Aktion mal etwas und mal nichts: ein NEUER Eintrag
         // wurde stumm gekappt, erst die spätere Korrektur sagte es.
-        const res = await apiClient.post(`/admin/users/${userId}/time-entries`, {
+        // R2-C-02: §4-Pausen-Ausnahme wie beim Bearbeiten (#200) — Begründung
+        // erfragen und einmal erneut senden; abgeschaltet → nur der Hinweis.
+        const payload = {
           date: dateStr,
           start_time: editState.startTime,
           end_time: editState.endTime,
           break_minutes: Math.min(parseInt(editState.breakMinutes, 10) || 0, 480),
           ...(day && needsSundayReason(day) ? { sunday_exception_reason: editState.sundayReason.trim() } : {}),
-        });
+        };
+        const res = await submitWithBreakWaiver(async (extra) =>
+          apiClient.post(`/admin/users/${userId}/time-entries`, { ...payload, ...extra }),
+        );
         showArbzgWarnings(toast, res.data?.warnings);
       } else {
         const hasExistingEntries = day && day.time_entries.length > 0;
