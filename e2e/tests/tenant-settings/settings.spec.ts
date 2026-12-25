@@ -54,9 +54,14 @@ test.describe('Admin Einstellungen', () => {
     }
   });
 
-  test('Speichern-Button ist disabled wenn Wert unveraendert', async ({ adminPage }) => {
+  // Audit 2026-12 (R1-B1-01): das Bundesland ist auch unverändert speicherbar —
+  // erneutes Speichern legt fehlende Feiertage aller Jahre mit Daten an
+  // (Settings.tsx, Settings.test.tsx). Vorher war der Knopf hier gesperrt.
+  test('Speichern-Button bleibt bei unverändertem Bundesland aktiv (R1-B1-01)', async ({ adminPage, adminApi }) => {
+    const current: string = (await adminApi.get('/holidays/states')).current_state;
+    await expect(adminPage.locator('#holiday-state')).toHaveValue(current);
     const saveBtn = adminPage.locator('button', { hasText: 'Speichern' }).first();
-    await expect(saveBtn).toBeDisabled();
+    await expect(saveBtn).toBeEnabled();
   });
 
   test('Urlaubsgenehmigung-Toggle speichert Einstellung', async ({ adminPage, adminApi }) => {
