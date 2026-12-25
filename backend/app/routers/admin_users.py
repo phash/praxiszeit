@@ -2360,10 +2360,15 @@ def _freeze_contract_before_earlier_start(db: Session, user: User, tenant_id,
     Vor der ältesten Zeile löst ``get_schedule_for_date`` die User-Zeile auf (=
     heutiger Vertrag). Ohne diese Zeile rechneten die neu abgedeckten Tage mit
     dem heutigen statt mit dem bei Eintritt gültigen Vertrag (BERECHNUNGEN TZ-E,
-    Lückenzeile). Bezugstag ist der bisherige Beginn, wenn er schon vor der
-    ältesten Zeile lag (dort galt bisher die User-Zeile — sie wird nur
-    festgehalten), sonst die älteste Zeile selbst. Ohne Verlauf: nichts zu tun,
-    alle Tage rechnen ohnehin mit der User-Zeile."""
+    Lückenzeile). Bezugstag ist immer der bisher früheste gedeckte Tag
+    (``old_coverage``): ``get_schedule_for_date`` liefert dort den Vertrag, der am
+    bisherigen Beginn tatsächlich galt — vor der ältesten Zeile die User-Zeile,
+    sonst die Verlaufszeile samt Wechsel (#613) und Blöcken. R5-B1-01: die älteste
+    Zeile selbst ist oft die Ankerzeile am Vortag der ersten Änderung mit den
+    Anlagewerten, die am bisherigen Eintritt nie galten. Nur ohne bisherigen
+    Beginn (``old_coverage`` None) die älteste Zeile bzw. bei künftiger ältester
+    Zeile der Tag davor. Ohne Verlauf: nichts zu tun, alle Tage rechnen ohnehin
+    mit der User-Zeile."""
     earliest = _earliest_row(db, user, tenant_id)
     if earliest is None:
         return
@@ -2372,7 +2377,7 @@ def _freeze_contract_before_earlier_start(db: Session, user: User, tenant_id,
         return
     if old_coverage is not None and new_coverage >= old_coverage:
         return
-    if old_coverage is not None and old_coverage < earliest.effective_from:
+    if old_coverage is not None:
         ref = old_coverage
     elif earliest.effective_from <= today_local():
         ref = earliest.effective_from

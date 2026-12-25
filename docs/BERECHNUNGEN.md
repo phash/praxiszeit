@@ -2035,9 +2035,12 @@ gültige Verlaufszeile — ohne Basis- bzw. Lückenzeile verschob sich ihr Soll 
 Jahressaldo, Urlaubsverbrauch), ohne dass Vorschau, Schutzpaket oder Protokoll es sahen.
 Basis- und Lückenzeile ändern keine Rechnung, sie halten sie nur fest. Dasselbe gilt, wenn
 `first_work_day` vor die älteste Verlaufszeile vorverlegt wird (`PUT /api/admin/users/{id}`,
-R4-B1-01): eine Zeile ab dem neuen Beginn hält den Vertrag des bisher frühesten gedeckten Tages
-fest (die älteste Zeile; lag der Beginn schon davor oder liegt sie in der Zukunft, die
-User-Zeile) — sonst rechneten die neuen Tage mit dem heutigen Vertrag. Die User-Zeile
+R4-B1-01): eine Zeile ab dem neuen Beginn hält den Vertrag am bisherigen Beginn fest
+(`get_schedule_for_date(bisheriger Beginn)`, bisheriger Beginn = frühester von altem Eintritt,
+ältestem Zeiteintrag und ältester Abwesenheit; samt Wechsel und Arbeitszeit-Blöcken) — sonst
+rechneten die neuen Tage mit dem heutigen Vertrag. Nicht die älteste Zeile selbst: das ist oft
+die automatisch angelegte Ausgangszeile am Vortag der ersten Änderung mit den Werten der
+Anlage, die am bisherigen Beginn nie galten (R5-B1-01). Die User-Zeile
 spiegelt die gültige Verlaufszeile erst nach Prüfung und Protokoll (Spec 9.3 Schritt 10),
 damit Vorschau und Speichern denselben Zustand bewerten.
 
