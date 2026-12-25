@@ -1558,6 +1558,13 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
+            '**Ersten oder letzten Arbeitstag nachträglich verschoben?** Eingetragene Betriebsferien folgen sofort: Schließtage im neu hinzugekommenen Zeitraum bucht PraxisZeit nach (auch vergangene, außer an Tagen mit erfasster Arbeitszeit und in abgeschlossenen Jahren) und meldet „Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht …“; Schließtage außerhalb des verkürzten Zeitraums entfallen. ' +
+            'Liegt der neue erste Arbeitstag vor der ersten Arbeitszeit-Änderung, gilt für die neuen Tage der Vertrag bei Eintritt (Zeile „Automatisch erfasster Ausgangswert …“ im Arbeitszeitverlauf), nicht der heutige.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
             '**Zwei getrennte Haken:** „Stundenzählung aktiv“ entscheidet nur, ob Soll und Ist geführt werden; mit § 18 ArbZG hat das nichts zu tun. ' +
             'Die § 18-Ausnahme ist eine eigene Einstellung – beide lassen sich frei kombinieren. ' +
             'Wer aus einem anderen System kommt, trägt den bisherigen Stand unter **Anfangssaldo Überstunden** und **Übertrag Urlaubstage** ein.',
@@ -2910,7 +2917,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Die Pause rechnet der Import je Tag:** Mehrere Zeilen desselben Tages (z. B. ein geteilter Dienst) und dort schon vorhandene Einträge zählen zusammen; ein Abstand von mindestens 15 Minuten zwischen zwei Einträgen deckt die Pausenpflicht ab. ' +
-            'Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages. Läuft ein Block länger als 6 Stunden ohne Pause (§ 4 Satz 3), bekommt er zuerst einen Abschnitt von 15 Minuten. Reicht das nicht, übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.',
+            'Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages, und zwar die kleinste Pause, mit der die Prüfung wie bei der Erfassung von Hand besteht: 08:00–17:15 ohne Pause bekommt 30 Minuten (danach 8:45 h Arbeit), erst ab 9:45 h Spanne 45 Minuten; zwischen 9:30 und 9:45 h so viel, dass 9 h Arbeit bleiben. Läuft ein Block länger als 6 Stunden ohne Pause (§ 4 Satz 3), bekommt er zuerst einen Abschnitt von 15 Minuten. Reicht das nicht, übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.',
         },
         {
           kind: 'tip',

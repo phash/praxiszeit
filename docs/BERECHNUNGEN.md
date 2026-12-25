@@ -324,7 +324,12 @@ viele Abschnitte, wie sie 15-Minuten-Stücke hat (ein Lückensegment ≥ 15 in e
 so günstig gelegen wie möglich — ihre genaue Lage ist nicht erfasst. Beispiel: 07:30–14:30 ohne
 Pause + 15:00–15:05 → Fehler, obwohl der Abstand von 30 Min die Tagespause deckt; 08:00–12:00 +
 12:30–17:00 → in Ordnung. Der XLS-Import legt dafür zuerst je nötigem Abschnitt 15 Min in die Zeile
-mit der meisten Arbeit, danach die Tagespause nach Satz 1; kann er die Pause nicht unterbringen (sie
+mit der meisten Arbeit, danach die Tagespause nach Satz 1 — die **kleinste** Pause, mit der dieselbe
+Tagesprüfung wie bei der Erfassung von Hand besteht (`validate_daily_break`; die Pause senkt die
+angerechnete Zeit und damit den Bedarf, R4-D-02). Eine Zeile ohne weitere Einträge am Tag: Spanne
+≤ 6:00 h → 0, 6:01–6:15 → 15 (Satz-3-Abschnitt, danach ≤ 6 h Arbeit), 6:16–6:29 → Spanne − 6 h,
+6:30–9:30 → 30, 9:31–9:44 → Spanne − 9 h, ab 9:45 → 45 (bis 1.28.2 aus der Spanne ohne Pause:
+6:01 → 30, 9:01 → 45); kann er die Pause nicht unterbringen (sie
 gehörte in einen stehenden Eintrag), übernimmt er den Tag nicht. Der Bericht „Höchstarbeitszeit und
 Pausenausnahmen" führt solche Tage unter „Pause zu kurz" (Spalte „Am Stück > 6 h"). Zusätzlich weiche
 Hinweise auf der Anwesenheit laut Stempel (`presence_minutes` = `(raw_end or end) −
@@ -810,7 +815,8 @@ Mindesturlaub = Anzeige auf 0,1 kaufmännisch gerundet (R3-D-01; der gesetzliche
             künstlich aufgerundet, § 5 Abs. 2 rundet erst ab 0,5 auf volle Tage)
 Hinweis   = wenn  ungerundeter Mindesturlaub − Jahresanspruch (Vertrag + ergänzt, ohne Übertrag) ≥ 0,05;
             eine kleinere Lücke ist reine 0,1-Rundung des Anspruchs (3,3 gegen 3,33)
-Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
+Vorschlag = angezeigter Mindesturlaub − Jahresanspruch (R4-D-03: dieselben Zahlen wie im Text;
+            schließt die Lücke, es bleibt höchstens die Rundung unter 0,05)
 ```
 
 | Fall (5-Tage-Woche) | Vertrag | PraxisZeit | Gesetz | Hinweis |
@@ -824,6 +830,7 @@ Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
 | Austritt 31.08. | 20 | 13,3 | 20 | ja, 6,7 |
 | Eintritt 01.03., Austritt 31.07. (vor Wartezeitende) | 20 | 8,3 | 8,3 (5/12 = 8,33) | nein (Rundung) |
 | Austritt 28.02. | 20 | 3,3 | 3,3 (2/12 = 3,33) | nein (Rundung) |
+| Austritt 28.02. | 19 | 3,2 | 3,3 (2/12 = 3,33) | ja, 0,1 (bis 1.28.2: 0,2) |
 | ganzes Jahr | 15 | 15 | 20 | ja, 5 |
 
 - **Wer sieht es:** nur die Verwaltung — Benutzerübersicht (`users-overview` →
@@ -841,7 +848,9 @@ Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
   (Jahr, Tage, Notiz, zuletzt geändert am/von) und lässt sich dort für offene Jahre ändern (Gesamtwert)
   oder nach Rückfrage entfernen; jede Änderung schreibt eine Protokollzeile. Abgeschlossene Jahre:
   nur Anzeige (409 beim Speichern, dann den Übertrag anpassen). Er steht im eigenen Datenauszug
-  (`/api/auth/me/export` → `urlaub_ergaenzt`, dazu `uebertraege`). Mehr oder weniger ergänztes Budget
+  (Profil „Meine Daten exportieren“, `/api/me/data-export` → `subject.vacation_supplements`, dazu
+  `subject.year_carryovers`; ebenso `/api/auth/me/export` → `urlaub_ergaenzt`/`uebertraege`, eine
+  Quelle `lifecycle_service.vacation_supplement_export_rows`/`year_carryover_export_rows`). Mehr oder weniger ergänztes Budget
   teilt bei eingeschaltetem #314-Schalter die Betriebsferien neu auf (§9.4).
 
 ### 8.2 Verbrauch (Tagesprinzip)
@@ -877,7 +886,11 @@ Budget überschreiten). Die drei Feiertagswege nennen stattdessen im Hinweis der
 Person mit Datum („Ein weggefallener Feiertag liegt mitten in einer Abwesenheit …“,
 `holiday_gap_service.absence_gap_hint`, ohne Art der Abwesenheit). Erkannt wird ein Tag mit
 Tagessoll > 0 ohne Abwesenheit und ohne Zeiteintrag, an dessen vorherigem und nächstem Arbeitstag
-dieselbe Abwesenheitsart liegt. Betriebsferien bucht PraxisZeit selbst nach (§9.3).
+**der Person** dieselbe Abwesenheitsart liegt — Arbeitstag = Tagessoll > 0 laut Vertrag zum Datum,
+kein Feiertag, kein freier Sondertag, im Beschäftigungszeitraum (R4-B2-02: bei Tagesplan, Blöcken
+oder Wechsel zählen die freien Werktage nicht als Nachbar; eine Mo/Mi/Fr-Kraft mit Urlaub Mo–Fr
+wird beim weggefallenen Mittwoch genannt). Liegt der Tag am Anfang oder Ende der Abwesenheit, gibt
+es keinen Hinweis. Betriebsferien bucht PraxisZeit selbst nach (§9.3).
 
 Seit #205 zählt der Verbrauch tagebasiert über das Feld `half_day`, nicht mehr als
 `hours ÷ Tagessoll` — eine spätere Änderung des Tagessolls verschiebt ihn nicht. Nur
@@ -1049,7 +1062,15 @@ per Flag abwählen).
 - als `free` konfigurierten Sondertagen (24./31.12. — ein soll-freier Tag darf keinen
   Urlaubstag kosten)
 - Tagen außerhalb `[first_work_day, last_work_day]` (#298 — künftige oder bereits
-  ausgetretene MA werden übersprungen, kein „genommener Urlaub" vor dem Eintritt)
+  ausgetretene MA werden übersprungen, kein „genommener Urlaub" vor dem Eintritt). Wird das
+  Fenster später verschoben (`PUT /api/admin/users/{id}`, R4-B2-01), folgen die Betriebsferien
+  in derselben Transaktion (`closure_split_service.rebook_closures_for_window_change`): neu
+  abgedeckte Schließtage werden über `rebook_freed_closure_days` nachgebucht (gleiche Regeln
+  wie hier, ein Zeiteintrag gewinnt), auch die vergangener Schließungen offener Jahre;
+  Schließtag-Zeilen außerhalb des verkürzten Fensters entfallen (Summenzeile im
+  Änderungsprotokoll). Abgeschlossene Jahre bleiben unverändert, nur Warnung (§11). Danach die
+  #314-Neuaufteilung (§9.4). So hängt das Ergebnis nicht von der Reihenfolge ab, in der
+  Schließung und Fenster eingetragen wurden
 - Tagen, an denen der MA bereits **irgendeine** Abwesenheit hat (eine Fremd-Absence wird
   nie überschrieben). Fällt diese Abwesenheit später weg (Antrag zurückgezogen/storniert,
   Abwesenheit gelöscht, Änderungsantrag löscht oder verschiebt sie), bucht
@@ -2012,7 +2033,11 @@ mit dem bisher aufgelösten Vertrag davor (gleicher Hinweistext wie die Basis-Ze
 ohne Verlaufszeile lösen über die User-Zeile auf; die spiegelt nach dem Speichern die
 gültige Verlaufszeile — ohne Basis- bzw. Lückenzeile verschob sich ihr Soll (Konto,
 Jahressaldo, Urlaubsverbrauch), ohne dass Vorschau, Schutzpaket oder Protokoll es sahen.
-Basis- und Lückenzeile ändern keine Rechnung, sie halten sie nur fest. Die User-Zeile
+Basis- und Lückenzeile ändern keine Rechnung, sie halten sie nur fest. Dasselbe gilt, wenn
+`first_work_day` vor die älteste Verlaufszeile vorverlegt wird (`PUT /api/admin/users/{id}`,
+R4-B1-01): eine Zeile ab dem neuen Beginn hält den Vertrag des bisher frühesten gedeckten Tages
+fest (die älteste Zeile; lag der Beginn schon davor oder liegt sie in der Zukunft, die
+User-Zeile) — sonst rechneten die neuen Tage mit dem heutigen Vertrag. Die User-Zeile
 spiegelt die gültige Verlaufszeile erst nach Prüfung und Protokoll (Spec 9.3 Schritt 10),
 damit Vorschau und Speichern denselben Zustand bewerten.
 

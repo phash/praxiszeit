@@ -91,3 +91,30 @@ def test_xls_rest_warning_reads_hm(db, test_user):
     entries = parse_xls(data, test_user.id, db)
     texts = [w for e in entries for w in e.arbzg_warnings if "§5" in w]
     assert texts and all("Ruhezeit 10:59 h" in w for w in texts), texts
+
+
+# ---- R4-D-04: MiLoG-Warntexte ebenfalls H:MM ------------------------------------
+
+def test_milog_texts_use_hours_minutes():
+    from app.services import milog_service as ms
+    over = ms.monthly_exceeded_warning_text(
+        {"month_actual": 43 + 0.2 / 60, "agreed": 43.0, "year": 2026, "month": 3})
+    assert "Erfasste Stunden 43:01 h" in over and "(43:00 h)" in over
+    acc = ms.milog_50_warning_text(
+        {"account_hours": 21.5 + 0.1 / 60, "cap": 21.5, "caveat": "Hinweis"})
+    assert "(21:31 h)" in acc and "Grenze 21:30 h" in acc
+    due = ms.settlement_warning_text(
+        {"oldest_month": 1, "oldest_year": 2026, "hours": 7.25, "overdue": True})
+    assert "(7:15 h)" in due
+
+
+def test_format_hours_hm_up_rounds_up():
+    from app.core.hours_format import format_hours_hm_up
+    assert format_hours_hm_up(43 + 0.2 / 60) == "43:01"
+    assert format_hours_hm_up(43.0) == "43:00"
+    assert format_hours_hm_up(8 + 1 / 60) == "8:01"
+
+
+def test_no_decimal_hours_in_milog_texts():
+    src = (_APP / "services/milog_service.py").read_text(encoding="utf-8")
+    assert ":.1f}h" not in src and ":.1f} h" not in src

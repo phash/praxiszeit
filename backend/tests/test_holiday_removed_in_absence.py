@@ -114,3 +114,49 @@ def test_state_change_names_removed_holiday(db, test_user, client):
     assert r.status_code == 200, r.text
     assert "(04.06.2026)" in (r.json().get("warning") or "")
     assert "2026-06-04" not in _days(db, test_user)
+
+
+def _part_timer(client, name, **kw):
+    body = dict(username=name, first_name="Tara", last_name=name.capitalize(), vacation_days=30,
+                password="Kiefernzapfen-73Q-h", role="employee", first_work_day="2020-01-01", **kw)
+    r = client.post("/api/admin/users", json=body)
+    assert r.status_code in (200, 201), r.text
+    return r.json()["user"]
+
+
+@pytest.mark.parametrize("kind", ["tagesplan", "bloecke"])
+def test_part_time_neighbours_are_own_workdays(db, client, kind):
+    """R4-B2-02: Mo/Mi/Fr-Kraft, Urlaub Mo–Fr, Feiertag Mi gelöscht. Di und Do
+    haben kein Soll und damit keine Zeile — Nachbarn sind Mo und Fr der Person."""
+    from tests.work_blocks_fixtures import block_week
+    if kind == "tagesplan":
+        kw = dict(weekly_hours=24, work_days_per_week=3, use_daily_schedule=True,
+                  hours_monday=8, hours_tuesday=0, hours_wednesday=8, hours_thursday=0, hours_friday=8)
+    else:
+        kw = dict(work_blocks=block_week(mon=[("08:00", "16:00")], wed=[("08:00", "16:00")],
+                                         fri=[("08:00", "16:00")]))
+    u = _part_timer(client, f"tara{kind}", **kw)
+    r = client.post("/api/holidays/", json={"name": "Stadtfest", "date": "2026-11-11"})
+    assert r.status_code == 201, r.text
+    hid = r.json()["id"]
+    r = client.post("/api/absences/", json={"user_id": u["id"], "date": "2026-11-09",
+                                            "end_date": "2026-11-13", "type": "vacation", "hours": 8})
+    assert r.status_code == 201, r.text
+
+    r = client.delete(f"/api/holidays/{hid}")
+    assert r.status_code == 200, r.text  # 204 = kein Hinweis
+    assert f"Tara {u['last_name']} (11.11.2026)" in (r.json().get("warning") or "")
+
+
+def test_part_time_free_day_is_no_gap(db, client):
+    """Fällt der Feiertag auf einen freien Tag der Person (Do), gibt es keine Lücke."""
+    u = _part_timer(client, "taradonn", weekly_hours=24, work_days_per_week=3, use_daily_schedule=True,
+                    hours_monday=8, hours_tuesday=0, hours_wednesday=8, hours_thursday=0, hours_friday=8)
+    r = client.post("/api/holidays/", json={"name": "Stadtfest", "date": "2026-11-12"})
+    hid = r.json()["id"]
+    r = client.post("/api/absences/", json={"user_id": u["id"], "date": "2026-11-09",
+                                            "end_date": "2026-11-13", "type": "vacation", "hours": 8})
+    assert r.status_code == 201, r.text
+    r = client.delete(f"/api/holidays/{hid}")
+    assert r.status_code in (200, 204), r.text
+    assert "Taradonn" not in ((r.json().get("warning") or "") if r.content else "")

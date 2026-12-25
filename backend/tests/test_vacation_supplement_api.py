@@ -7,6 +7,8 @@ Jahresanspruch (Konto, Planung, Jahresabschluss) und nur in ihrem Jahr.
 from datetime import date, time
 from decimal import Decimal
 
+import json
+
 import pytest
 
 from app.middleware.auth import get_current_user
@@ -219,3 +221,21 @@ def test_own_data_export_contains_supplements(db, test_user, client):
     assert (sup["year"], sup["days"], sup["note"]) == (2026, 6.7, "Mindesturlaub") and sup["updated_at"]
     (co,) = data["uebertraege"]
     assert (co["year"], co["vacation_days"], co["overtime_hours"], co["source"]) == (2026, 2.0, 1.5, "manual")
+
+
+def test_self_service_data_export_contains_carryovers_and_supplements(db, test_user, client):
+    """R4-B3-03: der Knopf „Meine Daten“ (``/api/me/data-export``, Art. 15) enthält
+    Überträge und Ergänzungen mit denselben Feldern wie ``/auth/me/export``."""
+    _leaver(db, test_user)
+    assert client.put(_supplement_url(test_user), json={"days": 6.7, "note": "Mindesturlaub"}).status_code == 200
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=test_user.id, year=2026,
+                         overtime_hours=7.25, vacation_days=3.75, source="manual"))
+    db.commit()
+    test_app.dependency_overrides[get_current_user] = lambda: test_user
+    from app.services import lifecycle_service
+    payload = lifecycle_service.build_self_export_payload(db, test_user)
+    subject = json.loads(lifecycle_service.export_as_json_bytes(payload))["subject"]
+    art20 = client.get("/api/auth/me/export").json()
+    assert subject["year_carryovers"] == art20["uebertraege"] == [
+        {"year": 2026, "overtime_hours": 7.25, "vacation_days": 3.75, "source": "manual"}]
+    assert subject["vacation_supplements"] == art20["urlaub_ergaenzt"]

@@ -48,7 +48,7 @@ def _run(db, user, admin, entries, overwrite=False):
 
 @pytest.mark.parametrize("start, end, segments, expected", [
     (time(8), time(18), [150], 0),        # K1: Lücke deckt §4 (heute 45 → Doppelabzug)
-    (time(8), time(17, 30), [10], 45),    # Segment < 15 deckt nichts
+    (time(8), time(17, 30), [10], 30),    # Segment < 15 deckt nichts; 9:20 − 30 ≤ 9 h (R4-D-02)
     (time(8), time(17), [20], 15),        # Rest 10 Min → auf 15 aufgerundet (§4 Satz 2)
     (time(8), time(16, 1), [], 30),       # ohne Blöcke wie bisher
 ])

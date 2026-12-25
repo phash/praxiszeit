@@ -85,7 +85,7 @@ describe('showArbzgWarnings', () => {
   it('#377 shows MILOG_ACCOUNT_50 detail without the code prefix', () => {
     const toast = mockToast();
     showArbzgWarnings(toast, [
-      'MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats (20.0h) über 50 % der vereinbarten Monatszeit (Grenze 16.5h, § 2 Abs. 2 MiLoG; sofern zur Mindestlohnhöhe vergütet).',
+      'MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats (20:00 h) über 50 % der vereinbarten Monatszeit (Grenze 16:30 h, § 2 Abs. 2 MiLoG; sofern zur Mindestlohnhöhe vergütet).',
     ]);
     const msg = toast.warning.mock.calls[0][0];
     expect(msg).toContain('§ 2 Abs. 2 MiLoG');
@@ -94,17 +94,17 @@ describe('showArbzgWarnings', () => {
 
   it('#377 maps MILOG_SETTLEMENT_DUE', () => {
     const toast = mockToast();
-    showArbzgWarnings(toast, ['MILOG_SETTLEMENT_DUE: Konto-Stunden aus 01/2025 (9.0h) überfällig — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG).']);
+    showArbzgWarnings(toast, ['MILOG_SETTLEMENT_DUE: Konto-Stunden aus 01/2025 (9:00 h) überfällig — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG).']);
     expect(toast.warning.mock.calls[0][0]).toContain('überfällig');
   });
 
   it('#377 Baustein 2b shows MILOG_MONTHLY_EXCEEDED detail without the code prefix', () => {
     const toast = mockToast();
     showArbzgWarnings(toast, [
-      'MILOG_MONTHLY_EXCEEDED: Monatsarbeitszeit (60.0h) übersteigt die vereinbarte Monatszeit (Grenze 55.0h, § 2 Abs. 2 MiLoG).',
+      'MILOG_MONTHLY_EXCEEDED: Erfasste Stunden 60:00 h im 03/2026 übersteigen die vereinbarte Monatsarbeitszeit (55:00 h). Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).',
     ]);
     const msg = toast.warning.mock.calls[0][0];
-    expect(msg).toContain('§ 2 Abs. 2 MiLoG');
+    expect(msg).toContain('60:00 h');
     expect(msg).not.toContain('MILOG_MONTHLY_EXCEEDED');
   });
 
