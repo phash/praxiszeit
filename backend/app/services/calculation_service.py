@@ -3989,6 +3989,11 @@ def _de_days(value: Decimal) -> str:
     return text[:-2] if text.endswith(",0") else text
 
 
+def _de_day_count(value: Decimal) -> str:
+    """„1 Tag“ / „3,3 Tage“ (R4-D-03)."""
+    return "1 Tag" if value == 1 else f"{_de_days(value)} Tage"
+
+
 def statutory_vacation_shortfall(
     db: Session,
     user: User,
@@ -4014,11 +4019,17 @@ def statutory_vacation_shortfall(
     gap = minimum.exact - entered
     if gap < Decimal('0.05'):
         return None
-    missing = gap.quantize(Decimal('0.1'), rounding=ROUND_CEILING)
+    # R4-D-03: „fehlt“ = ANGEZEIGTER gesetzlicher Wert − eingetragen (sonst „3,3 gegen
+    # 3,2 – es fehlen 0,2“). Er schließt die Lücke: danach bleibt höchstens die
+    # Rundungslücke unter 0,05. Rückfall (eingetragen nicht im 0,1-Raster): aufrunden.
+    missing = (minimum.days - entered).quantize(Decimal('0.1'), rounding=ROUND_CEILING)
+    if missing <= 0 or entered + missing <= minimum.exact - Decimal('0.05'):
+        missing = gap.quantize(Decimal('0.1'), rounding=ROUND_CEILING)
     reason = STATUTORY_VACATION_REASONS[minimum.reason_code]
+    missing_text = "es fehlt 1 Tag" if missing == 1 else f"es fehlen {_de_days(missing)} Tage"
     text = (
-        f"Urlaub {year}: eingetragen {_de_days(entered)} Tage, gesetzlicher Mindesturlaub "
-        f"{_de_days(minimum.days)} Tage – es fehlen {_de_days(missing)} Tage. Grund: {reason}. "
+        f"Urlaub {year}: eingetragen {_de_day_count(entered)}, gesetzlicher Mindesturlaub "
+        f"{_de_day_count(minimum.days)} – {missing_text}. Grund: {reason}. "
         "Zusatzurlaub (z. B. Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub eines "
         "früheren Arbeitgebers im selben Jahr (§ 6 BUrlG) kennt PraxisZeit nicht. "
         "Hinweis ohne Rechtsberatung."

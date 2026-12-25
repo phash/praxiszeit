@@ -4,7 +4,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
 import { formatFixedDe } from '../../../utils/formatters';
-import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
+import { vacationMinimumToastText, type StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 import type { SupplementCurrent } from './VacationSupplementModal';
 
 /** ``GET /api/admin/users/{id}/vacation-supplements`` (R3-F-02). */
@@ -62,7 +62,7 @@ export default function VacationSupplementList({ userId, onEdit, onChanged }: Pr
       toast.success(`Ergänzter Urlaub ${year} entfernt`);
       const after = (res?.data?.warnings as StatutoryVacationWarning[] | undefined) ?? [];
       const rest = after.find((w) => w.year === year);
-      if (rest) toast.warning(rest.text);
+      if (rest) toast.warning(vacationMinimumToastText(rest)); // R4-C-05: kurzer Hinweis wie nach dem Anlegen
       showResponseWarning(toast, res?.data);
       setConfirmYear(null);
       onChanged(after);

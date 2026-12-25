@@ -7,7 +7,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { formatFixedDe } from '../../../utils/formatters';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
-import { isTenthStep, SUPPLEMENT_STEP_HINT } from '../../../utils/vacationMinimum';
+import { isTenthStep, SUPPLEMENT_STEP_HINT, vacationMinimumToastText } from '../../../utils/vacationMinimum';
 import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 
 /** R3-F-02: bestehende Ergänzung eines Jahres (Bearbeiten = Gesamtwert). */
@@ -69,7 +69,7 @@ export default function VacationSupplementModal({ userId, userName, warning, cur
         : `Urlaub ${year} um ${formatFixedDe(days ?? 0, 1)} Tage ergänzt`);
       const after = (res?.data?.warnings as StatutoryVacationWarning[] | undefined) ?? [];
       const rest = after.find((w) => w.year === year);
-      if (rest) toast.warning(rest.text);
+      if (rest) toast.warning(vacationMinimumToastText(rest)); // R4-C-05: kurzer Hinweis wie nach dem Anlegen
       showResponseWarning(toast, res?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
       onSaved(after);
       onClose();

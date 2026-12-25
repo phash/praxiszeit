@@ -243,12 +243,13 @@ def test_presence_hints_see_the_whole_day(db, test_user):
     erfasste Ruhepause" — obwohl der Tag die Pause bekommt.
 
     R1-D-02: nach 6:05 h am Stück (Zeile 2) braucht es schon dort einen
-    Abschnitt (§ 4 Satz 3) — 15 Min an Zeile 2, der Rest der 45 an Zeile 3."""
+    Abschnitt (§ 4 Satz 3) — 15 Min an Zeile 2, der Rest an Zeile 3. R4-D-02: die
+    kleinste Pause, nach der höchstens 9 h Arbeit bleiben (9:35 h − 35 Min), nicht 45."""
     rows = parse_xls(
         _xls((_mon(8), _mon(11)), (_mon(11, 5), _mon(14, 10)), (_mon(14, 15), _mon(17, 45))),
         test_user.id, db,
     )
-    assert [r.break_minutes for r in rows] == [0, 15, 30]
+    assert [r.break_minutes for r in rows] == [0, 15, 20]
     assert [_presence(r) for r in rows] == [[], [], []], [r.arbzg_warnings for r in rows]
 
 
@@ -275,17 +276,17 @@ def test_auto_pause_never_exceeds_the_row(db, test_user, test_admin):
     an einem 20-Minuten-Eintrag (§16-Beleg mit einer Pause, die nicht
     hineinpasst). Bleibt dagegen ein Rest, übernimmt der Import den Tag nicht
     (Gesamtreview B11, ``test_gesamtreview_b11_xls_break.py``)."""
-    # R1-D-02: zuerst § 4 Satz 3 (15 Min), danach der Rest nach Satz 1 bis zur
-    # Länge der Zeile — wie bisher 20.
+    # R1-D-02: zuerst § 4 Satz 3 (15 Min). R4-D-02: danach bleiben 5:55 h Arbeit,
+    # Satz 1 verlangt nichts mehr — die kleinste ausreichende Pause sind 15 Min.
     _entry(db, test_user, time(8), time(13, 50))
     [row] = parse_xls(_xls((_mon(13, 50), _mon(14, 10))), test_user.id, db)
     assert row.has_conflict is False
-    assert row.break_minutes == 20
+    assert row.break_minutes == 15
     assert _hard(row) == [], row.arbzg_warnings
 
     _run(db, test_user, test_admin, [row])
     new = db.query(TimeEntry).filter(TimeEntry.start_time == time(13, 50)).one()
-    assert new.break_minutes == 20
+    assert new.break_minutes == 15
 
 
 def test_auto_pause_spreads_over_rows_longest_first(db, test_user):

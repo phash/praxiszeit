@@ -56,4 +56,21 @@ describe('VacationSupplementList (R3-F-02)', () => {
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(onChanged).toHaveBeenCalledWith([]);
   });
+
+  // R4-C-05: bleibt nach dem Entfernen eine Unterschreitung, kommt der kurze Hinweis, nicht der volle Rechtstext.
+  it('Entfernen mit verbleibender Unterschreitung zeigt den kurzen Hinweis', async () => {
+    const warning = {
+      year: THIS_YEAR, entered_days: 13.3, statutory_days: 20, missing_days: 6.7, supplement_days: 0,
+      reason_code: 'full_exit', reason: 'Austritt nach dem 30.06.',
+      text: `Urlaub ${THIS_YEAR}: eingetragen 13,3 Tage … Hinweis ohne Rechtsberatung.`,
+    };
+    put.mockResolvedValue({ data: { year: THIS_YEAR, days: 0, warnings: [warning] } });
+    render(<VacationSupplementList userId="u1" onEdit={vi.fn()} onChanged={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: `Ergänzten Urlaub ${THIS_YEAR} entfernen` }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ja, entfernen' }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    const msg = toast.warning.mock.calls[0][0] as string;
+    expect(msg).toContain('es fehlen 6,7 Tage');
+    expect(msg).not.toContain('Rechtsberatung');
+  });
 });

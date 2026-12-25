@@ -72,6 +72,10 @@ export default function Layout() {
   const [pendingVRCount, setPendingVRCount] = useState(0);
   const fabRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  // R4-C-01: Wurde Hilfe/Cheat-Sheet/Schnellstart aus dem Handy-Menü geöffnet, ist der
+  // Auslöser nach dem Schließen des Menüs unsichtbar — der Fokus geht dann auf „Menü öffnen“.
+  const panelReturnRef = useRef<HTMLElement | null>(null);
   // Log-Audit 2026-11-15 (Punkt 17, NET-3): nach einem 401/403, den der Client
   // nicht per Refresh retten konnte, pausiert das Polling (vorher ~1400 Abfragen
   // mit 401 nach Ablauf der Sitzung). Weiter geht es beim nächsten Seitenwechsel
@@ -205,6 +209,15 @@ export default function Layout() {
     }
   }, [isStampSheetOpen]);
 
+  // R4-C-01 (WCAG 2.4.3/2.4.11): Panels aus dem Menü öffnen nie über dem offenen Handy-Menü —
+  // dessen Fokusfalle hielte den Fokus sonst unsichtbar unter dem Panel fest.
+  const openFromMenu = (open: () => void) => {
+    panelReturnRef.current = sidebarOpen ? menuButtonRef.current : null;
+    setSidebarOpen(false);
+    open();
+  };
+  const panelReturnFocus = () => panelReturnRef.current;
+
   const handleLogout = async () => {
     // authStore.logout() now handles the backend /auth/logout call, clears
     // the in-memory access token, drops persist storage and wipes caches.
@@ -285,6 +298,7 @@ export default function Layout() {
           {isBeta && <BetaBadge />}
         </div>
         <button
+          ref={menuButtonRef}
           onClick={() => setSidebarOpen(true)}
           className="p-2 rounded-xl hover:bg-muted transition"
           aria-label="Menü öffnen"
@@ -420,7 +434,7 @@ export default function Layout() {
           <div className="mb-2 flex flex-col gap-1">
             {user?.role === 'admin' && (
               <button
-                onClick={() => { setDrawerTab('schnellstart'); setDrawerOpen(true); }}
+                onClick={() => openFromMenu(() => { setDrawerTab('schnellstart'); setDrawerOpen(true); })}
                 className="flex items-center space-x-2 px-4 py-1.5 text-xs text-gray-500 hover:text-primary hover:bg-gray-50 rounded-lg transition-colors w-full text-left"
               >
                 <Rocket size={13} />
@@ -428,7 +442,7 @@ export default function Layout() {
               </button>
             )}
             <button
-              onClick={() => { setDrawerTab('cheatsheet'); setDrawerOpen(true); }}
+              onClick={() => openFromMenu(() => { setDrawerTab('cheatsheet'); setDrawerOpen(true); })}
               className="flex items-center space-x-2 px-4 py-1.5 text-xs text-gray-500 hover:text-primary hover:bg-gray-50 rounded-lg transition-colors w-full text-left"
             >
               <BookOpen size={13} />
@@ -453,7 +467,7 @@ export default function Layout() {
           </Link>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setHelpOpen(true)}
+              onClick={() => openFromMenu(() => setHelpOpen(true))}
               className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 rounded-lg transition-colors"
               aria-label="Hilfe öffnen"
             >
@@ -586,6 +600,20 @@ export default function Layout() {
             style={{ opacity: sheetClosing ? 0 : 1 }}
             onClick={handleSheetDismiss}
           />
+          {/* R4-C-03 (WCAG 2.4.3): aria-modal braucht eine Fokusfalle; Esc und Fokus-Rückgabe an den
+              Stempel-Knopf regelt handleSheetDismiss/handleStampSuccess. */}
+          <DialogFocusTrap
+            // Beim Schließen sofort aus: sonst holt die Falle den Fokus vom Stempel-Knopf zurück ins
+            // noch eingeblendete Overlay, das danach verschwindet (Fokus fiele auf <body>).
+            active={!sheetClosing}
+            focusTrapOptions={{
+              initialFocus: () => sheetRef.current ?? false,
+              fallbackFocus: () => sheetRef.current ?? document.body,
+              allowOutsideClick: true,
+              escapeDeactivates: false,
+              returnFocusOnDeactivate: false,
+            }}
+          >
           <div
             ref={sheetRef}
             role="dialog"
@@ -616,16 +644,18 @@ export default function Layout() {
               <StampWidget variant="sheet" onSuccess={handleStampSuccess} />
             </div>
           </div>
+          </DialogFocusTrap>
         </>
       )}
 
-      <HelpPanel isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpPanel isOpen={helpOpen} onClose={() => setHelpOpen(false)} returnFocus={panelReturnFocus} />
 
       <DocDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         isAdmin={user?.role === 'admin'}
         initialTab={drawerTab}
+        returnFocus={panelReturnFocus}
       />
 
       <OnboardingModal />

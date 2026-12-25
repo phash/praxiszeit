@@ -624,3 +624,12 @@ def test_jeder_fall_hat_eine_nachrechnung():
     case_ids = {c["id"] for c in DATA["cases"]}
     assert case_ids <= checked, f"ohne Nachrechnung: {sorted(case_ids - checked)}"
     assert len(case_ids) == len(DATA["cases"]), "doppelte ids im JSON"
+
+
+def test_refcalc_copy_matches_handbook():
+    """``tests/refcalc/rechenbeispiele.json`` ist eine Kopie für den Referenzrechner-Test im reinen
+    Backend-Container (``test_reference_calc.py``). Nach jeder Änderung der Handbuch-Datei:
+    ``cp frontend/src/handbuch/content/rechenbeispiele.json backend/tests/refcalc/``."""
+    copy = Path(__file__).resolve().parent / "refcalc" / "rechenbeispiele.json"
+    assert copy.read_bytes() == JSON_PATH.read_bytes(), (
+        "Kopie veraltet: cp frontend/src/handbuch/content/rechenbeispiele.json backend/tests/refcalc/")

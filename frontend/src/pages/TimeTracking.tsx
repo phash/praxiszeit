@@ -597,7 +597,7 @@ export default function TimeTracking() {
 
       toast.success(editingId ? 'Zeiteintrag erfolgreich aktualisiert' : 'Zeiteintrag erfolgreich erstellt');
       const saved: TimeEntry = response.data;
-      showArbzgWarnings(toast, saved.warnings);
+      showArbzgWarnings(toast, saved.warnings, saved);
       fetchEntries();
       resetForm();
     } catch (error: any) {
