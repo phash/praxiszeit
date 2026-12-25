@@ -811,6 +811,12 @@ def admin_credit_override(
     response.warnings = (
         credit_override_service.override_warnings(db, owner, entry) if changed else []
     )
+    # R3-B3-01: Anerkennen erhöht das Ist — im abgeschlossenen Jahr nur melden (Fix #5).
+    _closed_warn = (
+        mixed_day_service.closed_year_warning(db, current_user.tenant_id, [entry.date]) if changed else None
+    )
+    if _closed_warn:
+        response.warnings.append(_closed_warn)
     return response
 
 
@@ -870,6 +876,11 @@ def admin_bulk_credit_override(
         for w in credit_override_service.override_warnings(db, user, entry):
             if w not in warnings:
                 warnings.append(w)
+    # R3-B3-01: wie beim Einzel-Anerkennen — abgeschlossenes Jahr nur melden.
+    _closed_warn = mixed_day_service.closed_year_warning(
+        db, current_user.tenant_id, [e.date for e in recognized])
+    if _closed_warn:
+        warnings.append(_closed_warn)
     return BulkCreditOverrideResponse(recognized=len(recognized), already=already, warnings=warnings)
 
 
