@@ -570,7 +570,7 @@ export default function AdminChangeRequests() {
                 <button
                   onClick={() => setBulkRejectMode(true)}
                   disabled={bulkProcessing}
-                  className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 disabled:opacity-50 text-red-700 text-sm rounded-lg transition"
+                  className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 disabled:opacity-50 text-red-700 hover:text-red-800 text-sm rounded-lg transition"
                 >
                   <X size={16} /> {selectedIds.size} ablehnen
                 </button>
@@ -870,7 +870,7 @@ export default function AdminChangeRequests() {
                         <button
                           onClick={() => setRejectingId(cr.id)}
                               disabled={busyId !== null}
-                          className="flex items-center space-x-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-sm rounded-lg transition"
+                          className="flex items-center space-x-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 hover:text-red-800 text-sm rounded-lg transition"
                         >
                           <X size={16} />
                           <span>Ablehnen</span>

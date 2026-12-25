@@ -467,13 +467,18 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         // (handleAdminSave). Vorher meldete dieselbe Kappung auf demselben
         // Bildschirm je nach Aktion mal etwas und mal nichts: ein NEUER Eintrag
         // wurde stumm gekappt, erst die spätere Korrektur sagte es.
-        const res = await apiClient.post(`/admin/users/${userId}/time-entries`, {
+        // R2-C-02: §4-Pausen-Ausnahme wie beim Bearbeiten (#200) — Begründung
+        // erfragen und einmal erneut senden; abgeschaltet → nur der Hinweis.
+        const payload = {
           date: dateStr,
           start_time: editState.startTime,
           end_time: editState.endTime,
           break_minutes: Math.min(parseInt(editState.breakMinutes, 10) || 0, 480),
           ...(day && needsSundayReason(day) ? { sunday_exception_reason: editState.sundayReason.trim() } : {}),
-        });
+        };
+        const res = await submitWithBreakWaiver(async (extra) =>
+          apiClient.post(`/admin/users/${userId}/time-entries`, { ...payload, ...extra }),
+        );
         showArbzgWarnings(toast, res.data?.warnings);
       } else {
         const hasExistingEntries = day && day.time_entries.length > 0;
@@ -987,7 +992,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       </div>
 
       {loading && <LoadingSpinner />}
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-red-600">{error}</p>}
       {saveError && (
         <div role="alert" className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
           {saveError}
@@ -1260,7 +1265,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 <button
                                   onClick={() => isAdminView ? void handleAdminDelete(day) : handleEmployeeDelete(day)}
                                   disabled={saving}
-                                  className="p-2.5 text-red-400 hover:text-red-600 disabled:opacity-50"
+                                  className="p-2.5 text-red-600 hover:text-red-800 disabled:opacity-50"
                                   title="Löschen"
                                 >
                                   <Trash2 size={15} />
@@ -1296,7 +1301,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                       {!isAdminView && mayRequestAbsenceDeletion(day, a) && (
                                         <button
                                           onClick={() => requestAbsenceDeletion(day, a)}
-                                          className="p-1.5 text-red-300 hover:text-red-600"
+                                          className="p-1.5 text-red-600 hover:text-red-800"
                                           title={`Löschung beantragen: ${TYPE_LABELS[a.type] || a.type}`}
                                           aria-label={`Löschung beantragen: ${TYPE_LABELS[a.type] || a.type}`}
                                         >
@@ -1310,7 +1315,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               {isAdminView && (
                                 <button
                                   onClick={() => startAdd(day)}
-                                  className="p-1.5 text-blue-400 hover:text-blue-600"
+                                  className="p-1.5 text-blue-600 hover:text-blue-800"
                                   title="Weiteren Eintrag hinzufügen"
                                 >
                                   <Plus size={13} />
@@ -1319,7 +1324,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                               {!isAdminView && day.time_entries.length === 0 && day.absences.length === 0 && (
                                 <button
                                   onClick={() => startEdit(day)}
-                                  className="p-2 text-blue-400 hover:text-blue-600"
+                                  className="p-2 text-blue-600 hover:text-blue-800"
                                   title="Eintrag anlegen"
                                 >
                                   <Plus size={14} />

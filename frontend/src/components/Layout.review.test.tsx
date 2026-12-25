@@ -76,4 +76,18 @@ describe('Layout Arbeitsbereich', () => {
     expect(main.className).toContain('overflow-x-auto');
     expect(main.className).not.toContain('overflow-x-hidden');
   });
+
+  // Audit R2-C-05 (WCAG 2.4.11): unter lg liegen Kopfleiste (h-16) und untere
+  // Navigation (h-16 + Stempel-Knopf + Safe-Area) fest über dem Scrollbereich.
+  // Der Fokus darf dort nicht landen: Scroll-Polster halten Tab-Ziele frei.
+  // Wirkung im Browser belegt ~/work/pzaudit/r2ui/focus.mjs (390×844, 960×540).
+  it('Scroll-Polster halten Fokusziele unter festen Leisten frei (nur unter lg)', async () => {
+    mount(true);
+    await screen.findByLabelText('Stempeluhr öffnen');
+    const cls = document.getElementById('main-content')!.className.split(/\s+/);
+    expect(cls).toContain('scroll-pt-20');
+    expect(cls).toContain('scroll-pb-[calc(5rem_+_env(safe-area-inset-bottom))]');
+    expect(cls).toContain('lg:scroll-pt-0');
+    expect(cls).toContain('lg:scroll-pb-0');
+  });
 });

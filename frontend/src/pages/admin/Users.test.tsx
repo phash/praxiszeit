@@ -741,3 +741,28 @@ describe('R2-D-01: Mindesturlaub-Hinweis mit „Urlaub ergänzen“', () => {
     expect(screen.queryByText('Mindesturlaub')).toBeNull();
   });
 });
+
+// Audit R2-C-04 (WCAG 2.5.8): die Symbolknöpfe der Aktionsspalte waren 16×16 px.
+// Jeder Knopf braucht ein Klickziel von mindestens 24×24 px (min-w-6 min-h-6).
+describe('Audit R2-C-04: Klickziele der Benutzertabelle', () => {
+  it.each([
+    ['aktiv mit 2FA', { totp_enabled: true }],
+    ['deaktiviert', { is_active: false, deactivated_at: '2020-01-01T00:00:00Z' }],
+    ['anonymisiert', { is_active: false, username: 'deleted_abc', deactivated_at: '2020-01-01T00:00:00Z' }],
+  ])('%s: alle Aktionsknöpfe mindestens 24×24', async (_label, overrides) => {
+    getMock.mockImplementation((url: string) => {
+      if (String(url) === '/admin/users') return Promise.resolve({ data: [makeUser(overrides as Partial<User>)] });
+      return Promise.resolve({ data: [] });
+    });
+    renderPage();
+    const cell = (await screen.findAllByText('Doe, Jane'))
+      .map((el) => el.closest('tr'))
+      .find((tr): tr is HTMLTableRowElement => !!tr)!
+      .querySelector('td:last-child')!;
+    const buttons = Array.from(cell.querySelectorAll('button'));
+    expect(buttons.length).toBeGreaterThanOrEqual(5);
+    for (const b of buttons) {
+      expect(b.className.split(/\s+/), b.title).toEqual(expect.arrayContaining(['min-w-6', 'min-h-6']));
+    }
+  });
+});

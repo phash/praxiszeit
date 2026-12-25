@@ -337,7 +337,7 @@ export default function VacationApprovals() {
                   <div className="border-t border-gray-200 pt-4">
                     <button
                       onClick={() => handleCancelApproved(vr)}
-                      className="flex items-center space-x-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-sm rounded-lg transition"
+                      className="flex items-center space-x-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 hover:text-red-800 text-sm rounded-lg transition"
                     >
                       <Trash2 size={16} />
                       <span>Urlaub stornieren</span>
@@ -396,7 +396,7 @@ export default function VacationApprovals() {
                         </button>
                         <button
                           onClick={() => setRejectingId(vr.id)}
-                          className="flex items-center space-x-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-sm rounded-lg transition"
+                          className="flex items-center space-x-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 hover:text-red-800 text-sm rounded-lg transition"
                         >
                           <X size={16} />
                           <span>Ablehnen</span>

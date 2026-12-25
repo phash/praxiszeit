@@ -192,7 +192,7 @@ export default function WhDeletePanel({
       </h4>
       {dpError ? (
         <div>
-          <p className="font-medium text-red-700">{dpError}</p>
+          <p role="alert" className="font-medium text-red-700">{dpError}</p>
           {retryButton}
         </div>
       ) : !dp ? (
