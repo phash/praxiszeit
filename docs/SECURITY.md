@@ -8,8 +8,8 @@ Version aktualisieren.
 
 | Version | Unterstützt        |
 | ------- | ------------------ |
-| 1.20.x  | :white_check_mark: |
-| < 1.20  | :x:                |
+| 1.29.x  | :white_check_mark: |
+| < 1.29  | :x:                |
 
 ## Sicherheitslücke melden
 
@@ -46,7 +46,7 @@ Nutzer anlegen will (`require_admin`, `absences.py`-`user_id`-Filter/-Anlage).
 - Access-Token 30 Minuten (`ACCESS_TOKEN_EXPIRE_MINUTES`), danach holt das
   Frontend über `POST /api/auth/refresh` ein neues.
 - Das Refresh-Cookie (`HttpOnly`, Pfad `/api/auth/refresh`, `SameSite=lax`,
-  mit HTTPS `Secure`) wird **bei jedem Refresh neu ausgestellt**. Es läuft nach
+  `Secure` bei `COOKIE_SECURE=true`) wird **bei jedem Refresh neu ausgestellt**. Es läuft nach
   `REFRESH_TOKEN_IDLE_HOURS` (Vorgabe 12) ohne Refresh ab — Leerlaufgrenze, etwa
   wenn am gemeinsam genutzten Praxis-PC niemand abmeldet — und nie später als
   `REFRESH_TOKEN_EXPIRE_DAYS` (Vorgabe 7) nach der Anmeldung (absolute Grenze,
@@ -75,6 +75,8 @@ Benutzername, E-Mail, Praxisname). Name, Benutzername, E-Mail und Praxisname
 zählen ab vier Zeichen auch als Teil des Passworts („Petra-Schulz-77“).
 Verglichen wird in Unicode-Normalform (NFKC); gehasht wird das Passwort wie
 eingegeben. Geprüft wird nur beim Setzen; bestehende Passwörter bleiben gültig.
+Für das Start-Konto aus der Konfiguration (`[admin] password` bzw.
+`ADMIN_PASSWORD`) gibt es beim ersten Anlegen nur einen Hinweis im Protokoll.
 
 ## Eingabeprüfung (Audit 2026-12)
 
@@ -86,3 +88,10 @@ Parameter mit Datumsnamen; Freitext und Suche („0815-12“) bleiben frei.
 Validierungsfehler (422) spiegeln die Eingabe nicht zurück und tragen kein
 „Value error, “-Präfix. Der XLS-Import meldet ungültige Zeitzellen mit
 Zeilennummer (400) und nimmt höchstens 1000 Zeiteinträge je Datei.
+
+## Browser-Cache (Audit 2026-12)
+
+Antworten unter `/api/` tragen `Cache-Control: no-store` (gesetzt im Backend,
+Docker und nativ; nginx reicht den Kopf durch). Personendaten und Exporte
+bleiben so nicht im Browser-Cache eines gemeinsam genutzten Praxis-PCs. Eine
+Route mit eigenem `Cache-Control` behält ihren Wert.

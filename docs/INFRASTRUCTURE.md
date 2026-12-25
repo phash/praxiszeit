@@ -47,7 +47,7 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d
 | `ssl/nginx-ssl.conf` | HTTPS (Produktion) |
 
 Routing:
-- `/api/*` → Backend (proxy_pass)
+- `/api/*` → Backend (proxy_pass); die Antworten tragen `Cache-Control: no-store` (setzt das Backend, nginx reicht durch)
 - `/grafana/*` → Grafana (nur private IPs: 10.x, 172.16.x, 192.168.x)
 - `/assets/*` → Statische Dateien (immutable cache)
 - `/*` → SPA Fallback (index.html)

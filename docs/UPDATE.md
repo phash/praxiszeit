@@ -30,6 +30,34 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.29.0
+>
+> Zwei Migrationen laufen beim ersten Start automatisch: `080_wh_change_rotation`
+> (Arbeitszeit im Wechsel alle N Wochen, eine neue, leere Spalte in
+> `working_hours_changes`) und `081_vacation_supplements` (neue Tabelle für
+> „Urlaub ergänzen“). Das Update geht aus 1.28.2 oder älter ohne Zwischenschritte.
+> **Zurück auf 1.28.x nur über das Backup** von vor dem Update: ein
+> Schema-Downgrade bricht ab, sobald eine Arbeitszeit im Wechsel oder ergänzter
+> Urlaub eingetragen ist. Außerdem neu:
+> - **Einige angezeigte Zahlen ändern sich** (Korrekturen, meist nur in
+>   Sonderfällen) — was wen betrifft: [Was sich bei Ihren Zahlen ändern kann](#was-sich-bei-ihren-zahlen-ändern-kann).
+> - **Automatische Abmeldung** nach 12 Stunden ohne Nutzung (spätestens 7 Tage
+>   nach der Anmeldung). Docker: änderbar über `REFRESH_TOKEN_IDLE_HOURS` in der
+>   `.env`; nativ fest 12 Stunden. Wer beim Update angemeldet ist, bleibt angemeldet; die 7-Tage-Grenze
+>   zählt für ihn weiter ab seiner ursprünglichen Anmeldung.
+> - **Strengere Passwortregel** für neue Passwörter (keine gängigen Passwörter,
+>   kein Praxisname, Monat oder eigener Name, höchstens 128 Zeichen). Bestehende
+>   Passwörter bleiben gültig.
+> - **E-Mail-Adressen** werden überall gleich geprüft; interne Adressen wie
+>   `admin@praxis.local` sind erlaubt. Eine ungültige Adresse für das Start-Konto
+>   in der Konfiguration bleibt leer (Hinweis im Protokoll) und lässt sich im
+>   Profil nachtragen.
+> - **macOS** wird nicht mehr angeboten — siehe [Native → macOS](#macos).
+> - **Docker:** Basis-Images und Python-Pakete sind fest eingetragen (Version +
+>   Prüfsumme); nginx 1.31.11, Grafana 13.4.1 (migriert beim ersten Start einmalig
+>   seine eigene Datenbank, Dashboard und Datenquelle bleiben), Prometheus 3.13.7.
+>   Der Update-Ablauf unten bleibt gleich.
+
 > ### Update auf 1.28.2
 >
 > Korrekturversion ohne Migration (Datenbank bleibt auf `079`). Mitarbeitende
@@ -61,6 +89,61 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 > bricht bei einem fremden, nicht leeren Ordner vor jeder Änderung ab – für ein
 > Update den Ordner der bestehenden Installation angeben (enthält
 > `praxiszeit-server.py` bzw. `config/praxiszeit.conf`).
+
+---
+
+## Was sich bei Ihren Zahlen ändern kann
+
+Mit 1.29.0 korrigiert PraxisZeit einige Rechenfälle. Die meisten Praxen merken
+davon nichts: betroffen sind nur bestimmte Konstellationen, und vieles ändert
+sich erst, wenn Sie etwas Neues speichern. Die Liste hilft Ihnen, eine
+veränderte Zahl einzuordnen.
+
+**Zwei Grundregeln:**
+
+- **Überträge abgeschlossener Jahre ändern sich nie von selbst.** Ein
+  Jahresabschluss ist eingefroren: Überträge ins Folgejahr bleiben, wie sie sind.
+  Die Anzeige eines abgeschlossenen Jahres kann sich durch die Korrekturen unten
+  trotzdem ändern; dann können Sie den Jahresabschluss bei Bedarf erneut
+  ausführen. PraxisZeit weist darauf hin, wenn eine Änderung einen Übertrag
+  veralten lässt.
+- **Der neue Hinweis „Mindesturlaub“ ändert keine Zahl.** Urlaubsanspruch,
+  Resturlaub, Prüfungen, Exporte und Jahresabschluss bleiben, wie sie sind. Erst
+  wenn die Verwaltung über „Urlaub ergänzen“ selbst Tage einträgt, steigt der
+  Anspruch der Person in diesem Jahr.
+
+### Sofort nach dem Update (oder beim ersten Start)
+
+| Was | Wer ist betroffen | Was ändert sich | Was tun |
+|---|---|---|---|
+| **Feiertage in früheren Jahren** | Nur Praxen mit Zeiten, Abwesenheiten oder einem Eintrittsdatum in einem Jahr, für das noch gar keine gesetzlichen Feiertage angelegt waren (z. B. nachgetragener Dezember des Vorjahres, XLS-Import alter Monate). | Beim ersten Start legt PraxisZeit die fehlenden Feiertage an (danach jede Nacht um 03:05). An jedem nachgetragenen Feiertag ohne Abwesenheit sinkt das Soll um das Tagessoll der Person; Monatssaldo und Überstundenkonto steigen um denselben Betrag (Beispiel Vollzeit, Dezember 2025 in Hessen: 168 h statt 184 h Soll). Lag an dem Tag Urlaub, kostet er keinen Urlaubstag mehr; der Saldo bleibt dann gleich (ebenso an einem Kranktag: Soll und Gutschrift entfallen zusammen). | Nichts. Abgeschlossene Jahre füllt der automatische Lauf nicht; dort bei Bedarf **Einstellungen → Feiertage → Speichern** (auch ohne Änderung des Bundeslands), danach den Jahresabschluss erneut ausführen. |
+| **Urlaub an einem nachträglich freien Tag** | Personen mit Urlaub auf einem Tag, der nach der Buchung Feiertag wurde (eigener Feiertag, Bundesland-Wechsel, nachgetragene Feiertage), oder auf einem 24./31.12., der auf „Frei“ steht. | „Genommen“ sinkt, der Resturlaub steigt um 1 Tag je solchem Tag (0,5 bei einem halben Tag), die Urlaubsstunden entsprechend. Ausnahme: steht der 24./31.12. auf „Frei“ mit Anrechnung „Urlaub“, kostet der Tag genau einen Urlaubstag — ein dort gebuchter halber Urlaubstag zählt dann 1 statt 0,5 Tage. Die Abwesenheit bleibt im Kalender stehen. | Nichts. |
+| **Festes Monats-Soll (Minijob)** | Personen mit festem Monats-Soll. | Überstundenkonto, Jahressaldo und Verlauf rechnen auf die Minute statt mit gerundeten Monatswerten; das verschiebt sie um wenige Hundertstelstunden (z. B. 34,28 statt 34,32 h nach 11 Monaten). Im Wochenbericht ergibt die Summe der Wochen jetzt genau das Monats-Soll. | Nichts. |
+| **Bericht „Höchstarbeitszeit und Pausenausnahmen“** | Tage mit mehr als 6 Stunden am Stück ohne Pause. | Sie erscheinen jetzt unter „Pause zu kurz“ (Spalte „Am Stück > 6 h“), auch rückwirkend für ältere Tage. Zeiten, Salden, Urlaub und Soll ändern sich nicht. | Nichts. |
+| **Mitarbeitende ohne Stundenzählung** | Personen, die nie eine Stundenzählung hatten. | Monats- und Wochenbericht, Monatsjournal und die Summenzeilen der Exporte zeigen Ist und Saldo 0 statt der gestempelten Zeit; das Admin-Dashboard zeigt „—“. Die Zeiteinträge selbst bleiben sichtbar. Überstundenkonto, Urlaub und Jahresabschlüsse ändern sich nicht. | Nichts. |
+
+### Erst, wenn Sie nach dem Update etwas speichern
+
+Hier ändert das Update selbst nichts. Die Korrektur greift beim nächsten
+passenden Speichern — sie lässt sich aber auch gezielt auslösen.
+
+| Was | Wer ist betroffen | Wann und wie viel | Was tun |
+|---|---|---|---|
+| **Abwesenheit und Arbeit am selben Tag** | Tage mit Abwesenheit (z. B. Krank) und Zeiteintrag. | Wird der Zeiteintrag geändert, gelöscht, ausgestempelt, per Antrag geändert, automatisch geschlossen oder per XLS-Import ergänzt, rechnet PraxisZeit die Gutschrift der Abwesenheit auf den nicht gearbeiteten Rest des Tagessolls neu (Beispiel: Tagessoll 8 h, Eintrag 08:00–14:00, Krank 2 h, Ende auf 09:00 korrigiert → Krank jetzt 7 h statt Tagessaldo −5 h). | Nichts. |
+| **Betriebsferien, in denen ein Feiertag weggefallen ist** | Praxen mit Betriebsferien, in denen früher ein Feiertag lag, der inzwischen entfallen ist (eigener Feiertag gelöscht oder verschoben, Bundesland gewechselt). | Je weggefallenem Feiertag kommt eine Schließtag-Buchung je Teilnehmer:in hinzu (Monatssaldo und Überstundenkonto + Tagessoll; zählt die Schließung als Urlaub, 1 Urlaubstag weniger). Künftige Feiertagsänderungen buchen die betroffenen Tage sofort mit. | Für den Altbestand die Betriebsferien einmal unverändert speichern: **Abwesenheiten → Betriebsferien → Stift „Betriebsferien bearbeiten“ → „Änderungen speichern“**. |
+| **„Überzählige Betriebsferien als Überstundenabbau“** | Nur Praxen mit diesem Schalter (Einstellungen → Betriebsferien & Urlaub, Standard aus), deren Aufteilung Urlaub/Überstundenausgleich nach einer früheren Änderung nicht mehr stimmt — nach einer Feiertagsänderung oder einer Änderung des Urlaubsanspruchs (Urlaubs- oder Arbeitstage per Arbeitszeit-Änderung, von Hand eingetragener Übertrag, Jahresabschluss, erster/letzter Arbeitstag). | Beim nächsten Auslöser im Jahr (Privaturlaub, Speichern einer Schließung, Feiertagsänderung, eine der genannten Anspruchsänderungen) wird neu aufgeteilt. Je umgebuchtem Schließtag ändert sich der Resturlaub um 1 Tag und das Überstundenkonto um ein Tagessoll — in die eine oder andere Richtung. | Sofort richtig: die Betriebsferien des Jahres einmal unverändert speichern (wie oben). |
+| **Ein- oder Austritt verschoben** | Personen mit Teilnahme an Betriebsferien, deren erster Arbeitstag vorverlegt oder letzter Arbeitstag nach hinten verschoben wird, wenn im neuen Zeitraum Betriebsferien liegen. | Beim Speichern der Person werden diese Schließtage gebucht (Urlaub bzw. Überstundenausgleich statt vollem Soll). Beim Verkürzen entfallen Schließtag-Buchungen außerhalb des neuen Zeitraums. | Wurde der Zeitraum schon vor dem Update erweitert: die betroffene Schließung einmal unverändert speichern. |
+| **Eintritt vor die erste Arbeitszeit-Änderung vorverlegt** | Personen mit Arbeitszeitverlauf, deren erster Arbeitstag vor die älteste Verlaufszeile verlegt wird. | Beim Speichern legt PraxisZeit ab dem neuen Eintritt eine Zeile „Automatisch erfasster Ausgangswert …“ mit dem bisher frühesten Vertrag an. Die neuen Tage rechnen damit statt mit dem heutigen Vertrag (z. B. 30 statt 40 Wochenstunden). | Wurde der Eintritt schon vor dem Update so vorverlegt: im Dialog „Arbeitszeit anpassen…“ eine Änderung ab dem Eintritt mit den damaligen Werten anlegen. |
+| **Arbeitszeit-Änderung bei eingetragenen Betriebsferien** | Personen mit Teilnahme an Betriebsferien, bei denen eine neue oder gelöschte Arbeitszeit-Änderung einen Schließtag zum Arbeitstag macht. | Je solchem Tag eine Schließtag-Buchung (Urlaub bzw. Überstundenausgleich statt vollem Tagessoll). Die Vorschau im Dialog zeigt es vorher. | Fehlt so ein Tag aus einer früheren Änderung: die betroffene Schließung einmal unverändert speichern. |
+| **XLS-Import ohne Pausenangabe** | Nur künftige Importe mit einer Tagesspanne von 6:01–6:30 h oder 9:01–9:45 h. | Bis zu 15 Minuten mehr Ist je solchem Tag, weil der Import nur noch die nötige Pause abzieht. Bereits importierte Einträge bleiben. | Nichts. |
+| **XLS-Import: mehr als 6 Stunden am Stück** | Nur künftige Importe mit einem Zeitblock über 6 h ohne Pause. | Die automatische Pause setzt dort zuerst 15 Minuten an (bis zu 15 Minuten weniger Ist je Tag). Gehört die Pause in einen schon vorhandenen Eintrag, wird der Tag nicht übernommen („Bitte den Tag von Hand erfassen“). Bereits importierte Einträge bleiben. | Einen übersprungenen Tag von Hand erfassen. |
+| **Zeiteinträge, die ohne Oberfläche mit nur einer Uhrzeit bearbeitet wurden** | Nur Einträge ganz vor oder hinter den Arbeitszeit-Blöcken, die über die Schnittstelle mit nur einem neuen Beginn oder Ende geändert wurden (die Formulare schicken immer beide Zeiten). | Beim nächsten Speichern des Eintrags oder einer Arbeitszeit-Änderung, die diesen Wochentag neu kappt, sinkt das Ist des Tages um die zu viel angerechnete Zeit außerhalb der Blöcke. | Nichts. |
+
+Neu gebucht oder umgebucht wird nur in Jahren ohne Jahresabschluss. Berührt eine
+Änderung ein abgeschlossenes Jahr, bucht PraxisZeit dort nichts um, sondern zeigt
+den Hinweis auf den veralteten Übertrag. Hintergrund zu den Regeln:
+[So rechnet PraxisZeit](https://praxiszeit.mr-development.de/anleitung/berechnungen)
+und [CHANGELOG](../CHANGELOG.md).
 
 ---
 

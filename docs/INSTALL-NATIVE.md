@@ -95,8 +95,8 @@ Deinstallation: `uninstall-service.bat` ausfuehren (Datenbank wird beibehalten).
 Ab 1.29.0 gibt es keine macOS-Pakete mehr. Eine bestehende Installation (bis
 1.28.x) bekommt keine Updates. Zum Umzug auf Linux, Windows oder Docker auf dem
 Mac eine Sicherung ziehen und den Schlüssel mitnehmen, dann auf dem neuen
-Rechner neu installieren und die Sicherung dort einspielen
-([BACKUP.md](BACKUP.md)):
+Rechner neu installieren, den Schlüssel eintragen und erst danach die Sicherung
+einspielen ([BACKUP.md](BACKUP.md)):
 
 ```bash
 # Auf dem Mac (Dienstkonto _praxiszeit, Ordner /usr/local/praxiszeit)
@@ -106,10 +106,12 @@ sudo ls -la /usr/local/praxiszeit/data/backups/
 # secret_key aus /usr/local/praxiszeit/config/praxiszeit.conf mitnehmen
 ```
 
-Mit demselben SECRET_KEY auf dem neuen Rechner (Linux: `secret_key` in
+Auf dem neuen Rechner PraxisZeit installieren, **vor dem Einspielen** den
+mitgenommenen Schlüssel eintragen (Linux: `secret_key` in
 `config/praxiszeit.conf`, Windows: `config/.secret-key`, Docker: `SECRET_KEY` in
-der `.env`) spielt sich die Sicherung ohne `--force-unverified` ein, und die
-Zwei-Faktor-Anmeldung bleibt gültig.
+der `.env`), den Dienst neu starten und erst dann die Sicherung einspielen. Dann
+spielt sie sich ohne `--force-unverified` ein, und die Zwei-Faktor-Anmeldung
+bleibt gültig.
 
 ---
 
@@ -350,12 +352,13 @@ restore-backup.bat data\backups\<datei>.sql.gz --force-unverified
 
 ## Release-Pakete selber bauen
 
-Voraussetzungen zum Bauen: Linux mit Python 3.12+, Node.js 20+, curl, rsync, zip.
-PostgreSQL fuer **Linux** wird beim Build automatisch als
-`theseus-rs/postgresql-binaries` 18 geladen (SHA256-verifiziert) — kein manueller
-Download noetig. Nur fuer **Windows** wird der EDB-Installer (.exe) gebuendelt
-(direkter Link `https://get.enterprisedb.com/postgresql/…-windows-x64.exe`, kein
-Webformular); mit `--skip-download` wird der Cache aus `~/Downloads/` genutzt.
+Voraussetzungen zum Bauen: Linux mit Docker, Python 3.12+, curl, rsync, zip; Node.js 22
+(Host-Node ab 26 bricht den Frontend-Schritt — dann das Frontend per Docker vorbauen,
+siehe [BUILD.md](BUILD.md)); fuer die Windows-`setup.exe` das .NET-10-SDK.
+Alle Downloads laedt der Build selbst, versioniert und SHA256-verifiziert: PostgreSQL
+fuer **Linux** als `theseus-rs/postgresql-binaries` 18, fuer **Windows** den
+EDB-Installer (.exe, direkter Link, kein Webformular), dazu Python-Standalone, NSSM
+und VC++-Redist. Mit `--skip-download` wird der Cache `build/cache/` genutzt.
 
 ```bash
 # Alle ausgelieferten Plattformen bauen (Linux, Windows, Docker; macOS seit 1.29.0 nicht mehr)

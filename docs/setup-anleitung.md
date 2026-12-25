@@ -133,9 +133,9 @@ ls -lh dist/praxiszeit-1.4.4-linux-x64.tar.gz
 ```
 
 Voraussetzungen für den Eigen-Build:
-- Linux mit Python 3.12+, Node.js 20+, `curl`, `rsync`, `zip`
+- Linux mit Docker, Python 3.12+, Node.js 22 (ab Node 26 bricht der Frontend-Schritt, siehe [BUILD.md](BUILD.md)), `curl`, `rsync`, `zip`
 - Etwa **3 GB freier Speicher** während des Builds (PostgreSQL-Binaries, Python-Standalone, Node-Modules)
-- Bei Windows-Cross-Build: PostgreSQL-Installer müssen manuell von <https://www.enterprisedb.com/downloads/postgres-postgresql-downloads> in `~/Downloads/` abgelegt werden
+- Alle Downloads (PostgreSQL für Linux und den Windows-Installer, Python-Standalone, NSSM, VC++-Redist) lädt der Build selbst, versioniert und SHA256-geprüft, in `build/cache/` — nichts muss von Hand nach `~/Downloads/`
 - Frontend-Version in `frontend/package.json` muss zur `--version` passen, sonst bricht der Build mit „Version-Drift" ab. Bei Drift: `cd frontend && npm version 1.4.4 --no-git-tag-version`
 
 > **Build-Exit-Code 1 am Ende ist kosmetisch** (letzte Zeile schreibt einen False-Wert); Erfolg = `dist/praxiszeit-X.Y.Z-linux-x64.tar.gz` existiert.
