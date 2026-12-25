@@ -169,14 +169,32 @@ def test_resplit_treats_later_holiday_closure_day_as_free(db, mk):
     assert by_date() == {date(2027, 8, 2): AbsenceType.VACATION, date(2027, 8, 3): AbsenceType.VACATION,
                          date(2027, 8, 4): AbsenceType.OVERTIME}
 
-    r = client.post("/api/holidays/", json={"date": "2027-08-02", "name": "Stadtfest"})
-    assert r.status_code == 201, r.text
-    # Re-Split ohne Neubuchung (wie nach einer Privaturlaubs-Änderung): die Zeile am
-    # neuen Feiertag bleibt stehen, kostet aber nichts mehr.
-    from app.services import closure_split_service
+    # Re-Split ohne Neubuchung (wie nach einer Privaturlaubs-Änderung oder dem
+    # nächtlichen Feiertags-Nachtrag): die Zeile am neuen Feiertag bleibt stehen,
+    # kostet aber nichts mehr.
+    from app.models import PublicHoliday
+    from app.services import closure_split_service, holiday_service
+    db.add(PublicHoliday(date=date(2027, 8, 2), name="Stadtfest", year=2027,
+                         tenant_id=DEFAULT_TENANT_ID, is_custom=True, source="admin"))
+    db.commit()
+    holiday_service.invalidate_holiday_cache()
     closure_split_service.resplit_year_closures(db, DEFAULT_TENANT_ID, 2027)
     db.commit()
     db.expire_all()
     assert by_date() == {date(2027, 8, 2): AbsenceType.VACATION, date(2027, 8, 3): AbsenceType.VACATION,
                          date(2027, 8, 4): AbsenceType.VACATION}
+    assert cs.get_vacation_account(db, _u(db, uid), 2027)["remaining_days"] == 0.0
+
+    # R2-B2-01/-02: über die Feiertags-Route bucht PraxisZeit die Schließtage an
+    # dem Datum neu — die Zeile am Feiertag entfällt, die Aufteilung bleibt.
+    hid = client.get("/api/holidays/?year=2027").json()
+    hid = next(h["id"] for h in hid if h["date"] == "2027-08-02")
+    assert client.delete(f"/api/holidays/{hid}").status_code in (200, 204)
+    db.expire_all()
+    assert by_date() == {date(2027, 8, 2): AbsenceType.VACATION, date(2027, 8, 3): AbsenceType.VACATION,
+                         date(2027, 8, 4): AbsenceType.OVERTIME}
+    r = client.post("/api/holidays/", json={"date": "2027-08-02", "name": "Stadtfest"})
+    assert r.status_code == 201, r.text
+    db.expire_all()
+    assert by_date() == {date(2027, 8, 3): AbsenceType.VACATION, date(2027, 8, 4): AbsenceType.VACATION}
     assert cs.get_vacation_account(db, _u(db, uid), 2027)["remaining_days"] == 0.0
