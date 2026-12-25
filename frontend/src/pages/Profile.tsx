@@ -474,7 +474,7 @@ export default function Profile() {
         {showPasswordForm && (
           <form onSubmit={handlePasswordChange} className="space-y-4">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              <div id="pw-error" role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                 {error}
               </div>
             )}
@@ -498,12 +498,13 @@ export default function Profile() {
               <label htmlFor="pw-new" className="block text-sm font-medium text-gray-700 mb-1">Neues Passwort</label>
               <PasswordInput
                 id="pw-new"
+                aria-describedby={error ? 'pw-new-hint pw-error' : 'pw-new-hint'}
                 value={passwordData.new_password}
                 onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p id="pw-new-hint" className="text-xs text-gray-500 mt-1">
                 {PASSWORD_RULE_HINT}
               </p>
             </div>
@@ -588,13 +589,13 @@ export default function Profile() {
               </p>
 
               {totpMessage && (
-                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm mb-4 flex items-center gap-2">
-                  <CheckCircle size={16} />
+                <div role="status" className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm mb-4 flex items-center gap-2">
+                  <CheckCircle size={16} aria-hidden="true" />
                   {totpMessage}
                 </div>
               )}
               {totpError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
+                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
                   {totpError}
                 </div>
               )}
@@ -682,7 +683,7 @@ export default function Profile() {
                   </p>
                   <div className="flex justify-center">
                     <div className="bg-white p-3 rounded-lg shadow-xs inline-block">
-                      <QRCodeSVG value={totpSetupData.otpauth_uri} size={180} />
+                      <QRCodeSVG value={totpSetupData.otpauth_uri} size={180} title="QR-Code für die Authenticator-App" />
                     </div>
                   </div>
                   <div>

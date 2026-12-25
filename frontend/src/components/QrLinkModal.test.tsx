@@ -27,4 +27,9 @@ describe('QrLinkModal (ui-21)', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('R2-C-07: QR-Bild hat einen zugänglichen Namen', () => {
+    render(<QrLinkModal open onClose={vi.fn()} url="https://example.invalid" />);
+    expect(screen.getByRole('img', { name: 'QR-Code zum Öffnen auf dem Smartphone' })).toBeInTheDocument();
+  });
 });

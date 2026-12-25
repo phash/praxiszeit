@@ -985,7 +985,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       </div>
 
       {loading && <LoadingSpinner />}
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-red-600">{error}</p>}
       {saveError && (
         <div role="alert" className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
           {saveError}
