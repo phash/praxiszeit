@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, computed_field
 
 from app.core.hours_format import format_hours_hm, format_rest_hm
+from app.core.input_guard import DATE_MAX, DATE_MIN
 from app.models import TimeEntry, TimeEntryAuditLog, User
 from app.schemas.validators import MinuteTime, PlausibleDate
 from app.services.arbzg_utils import is_night_work
@@ -999,6 +1000,15 @@ def _read_rows(ws, db: Session, user, user_id, user_tenant, grace: int) -> list:
         note = str(notiz_raw).strip() if notiz_raw is not None and str(notiz_raw).strip() else None
 
         entry_date = ein_dt.date()
+        # R3-E1-01/R3-E2-04: dieselbe Datumsgrenze wie überall (``PlausibleDate``),
+        # aber als deutsche Meldung mit Zeile — sonst scheiterte erst der Bau der
+        # Vorschauzeile mit roher Pydantic-Meldung.
+        if not DATE_MIN <= entry_date <= DATE_MAX:
+            raise ValueError(
+                f"Zeile {row_idx + 1}: Datum {entry_date.strftime('%d.%m.%Y')} liegt außerhalb des "
+                f"zulässigen Bereichs ({DATE_MIN.strftime('%d.%m.%Y')}–{DATE_MAX.strftime('%d.%m.%Y')}). "
+                "Bitte die Zeile in der Datei korrigieren oder entfernen."
+            )
         # Sekunden auf 0 setzen (XLS hat keine Sekunden)
         file_start = ein_dt.time().replace(second=0, microsecond=0)
         file_end = aus_dt.time().replace(second=0, microsecond=0)
