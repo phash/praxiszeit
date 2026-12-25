@@ -14,8 +14,10 @@ hier nicht.
 
 Erkannt wird eine Lücke, wenn die Person am weggefallenen Tag ein Tagessoll > 0
 hat (Snapshot, Beschäftigungsfenster), dort weder Abwesenheit noch Zeiteintrag
-trägt und am vorherigen UND nächsten Arbeitstag (Mo–Fr ohne Feiertag) eine
-Abwesenheit desselben Typs liegt. Die Art der Abwesenheit wird bewusst nicht
+trägt und am vorherigen UND nächsten Arbeitstag DER PERSON (Tagessoll > 0 laut
+Snapshot, kein Feiertag, kein freier Sondertag, im Beschäftigungsfenster — R4-B2-02:
+Tagesplan, Blöcke und Wechsel haben freie Werktage ohne Zeile) eine Abwesenheit
+desselben Typs liegt. Die Art der Abwesenheit wird bewusst nicht
 genannt (Art. 9 DSGVO: Krank).
 """
 from datetime import date, timedelta
@@ -24,17 +26,24 @@ from typing import Iterable, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.models import Absence, PublicHoliday, TimeEntry, User
-from app.services import calculation_service
+from app.services import calculation_service, special_days_service
 
 GAP_HINT_MAX = 10
 _SEARCH_DAYS = 10  # so weit links/rechts nach dem Nachbar-Arbeitstag suchen
 
 
-def _neighbour(d: date, step: int, holidays: set) -> Optional[date]:
+def _neighbour(db: Session, user: User, d: date, step: int, off_days: set, wh) -> Optional[date]:
+    """Vorheriger (``step=-1``) bzw. nächster Arbeitstag der Person: Tagessoll > 0
+    laut Snapshot, kein Feiertag/freier Sondertag, im Beschäftigungsfenster."""
     cur = d
     for _ in range(_SEARCH_DAYS):
         cur = cur + timedelta(days=step)
-        if cur.weekday() < 5 and cur not in holidays:
+        if cur.weekday() >= 5 or cur in off_days:
+            continue
+        if not calculation_service._within_employment_window(user, cur):
+            return None
+        schedule = calculation_service.get_schedule_for_date(db, user, cur, wh_changes=wh)
+        if calculation_service.get_daily_target_for_date(user, cur, schedule) > 0:
             return cur
     return None
 
@@ -73,16 +82,20 @@ def absence_gaps(db: Session, tenant_id, removed_dates: Iterable[date]) -> List[
             TimeEntry.date.in_(days),
         ).all()
     }
+    off_days = holidays | special_days_service.free_special_days_in_range(db, tenant_id, lo, hi)
+    wh_by_user = calculation_service.wh_changes_by_user(db, tenant_id, list(users.keys()))
     gaps: List[Tuple[User, date]] = []
     for d in days:
         if d in holidays:
             continue  # (noch/wieder) Feiertag — keine Lücke
-        prev_d, next_d = _neighbour(d, -1, holidays), _neighbour(d, 1, holidays)
-        if prev_d is None or next_d is None:
-            continue
         for uid, per_day in by_user.items():
             user = users.get(uid)
             if user is None or per_day.get(d) or (uid, d) in worked:
+                continue
+            wh = wh_by_user.get(uid, [])
+            prev_d = _neighbour(db, user, d, -1, off_days, wh)
+            next_d = _neighbour(db, user, d, 1, off_days, wh)
+            if prev_d is None or next_d is None:
                 continue
             left = {r.type for r in per_day.get(prev_d, []) if r.closure_id is None}
             right = {r.type for r in per_day.get(next_d, []) if r.closure_id is None}
@@ -90,7 +103,7 @@ def absence_gaps(db: Session, tenant_id, removed_dates: Iterable[date]) -> List[
                 continue
             if not calculation_service._within_employment_window(user, d):
                 continue
-            schedule = calculation_service.get_schedule_for_date(db, user, d)
+            schedule = calculation_service.get_schedule_for_date(db, user, d, wh_changes=wh)
             if calculation_service.get_daily_target_for_date(user, d, schedule) <= 0:
                 continue
             gaps.append((user, d))

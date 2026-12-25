@@ -877,7 +877,11 @@ Budget überschreiten). Die drei Feiertagswege nennen stattdessen im Hinweis der
 Person mit Datum („Ein weggefallener Feiertag liegt mitten in einer Abwesenheit …“,
 `holiday_gap_service.absence_gap_hint`, ohne Art der Abwesenheit). Erkannt wird ein Tag mit
 Tagessoll > 0 ohne Abwesenheit und ohne Zeiteintrag, an dessen vorherigem und nächstem Arbeitstag
-dieselbe Abwesenheitsart liegt. Betriebsferien bucht PraxisZeit selbst nach (§9.3).
+**der Person** dieselbe Abwesenheitsart liegt — Arbeitstag = Tagessoll > 0 laut Vertrag zum Datum,
+kein Feiertag, kein freier Sondertag, im Beschäftigungszeitraum (R4-B2-02: bei Tagesplan, Blöcken
+oder Wechsel zählen die freien Werktage nicht als Nachbar; eine Mo/Mi/Fr-Kraft mit Urlaub Mo–Fr
+wird beim weggefallenen Mittwoch genannt). Liegt der Tag am Anfang oder Ende der Abwesenheit, gibt
+es keinen Hinweis. Betriebsferien bucht PraxisZeit selbst nach (§9.3).
 
 Seit #205 zählt der Verbrauch tagebasiert über das Feld `half_day`, nicht mehr als
 `hours ÷ Tagessoll` — eine spätere Änderung des Tagessolls verschiebt ihn nicht. Nur
