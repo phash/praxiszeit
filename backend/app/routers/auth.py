@@ -150,6 +150,9 @@ class UpdateProfileRequest(BaseModel):
     def validate_email_format(cls, v):
         if v is None or (isinstance(v, str) and v.strip() == ''):
             return v
+        # R2-E2-02: Zahl/Objekt/Liste/Bool → 422 (validate_email wirft sonst TypeError → 500).
+        if not isinstance(v, str):
+            raise ValueError('Ungültiges E-Mail-Format.')
         from email_validator import validate_email, EmailNotValidError
         try:
             validate_email(v, check_deliverability=False)
