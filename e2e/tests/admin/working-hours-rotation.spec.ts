@@ -92,6 +92,9 @@ test.describe('Arbeitszeit im Wechsel (#613)', () => {
       expect(rotRow.rotation.weeks[1].hours).toEqual([6, 6, 6, 6, 6]);
       expect(rotRow.weekly_hours).toBe(25);
 
+      // Werktag ohne Feiertag? (25./26.12., Ostermontag … haben kein Soll —
+      // die Stempelkarte zeigt dann kein „x von y h heute“.)
+      let workday = false;
       // „Meine Arbeitszeit" der Person
       const { page, context, api } = await loginAs(browser, `e2e_rot_${unique}`, password);
       try {
@@ -104,7 +107,7 @@ test.describe('Arbeitszeit im Wechsel (#613)', () => {
         const status = await api.get('/time-entries/clock-status');
         const holidays = await api.get(`/holidays/?year=${today().slice(0, 4)}`).catch(() => []);
         const wd = new Date(`${today()}T12:00:00Z`).getUTCDay();
-        const workday = wd >= 1 && wd <= 5 && !holidays.some((h: any) => h.date === today());
+        workday = wd >= 1 && wd <= 5 && !holidays.some((h: any) => h.date === today());
         expect(status.today_target_hours).toBe(workday ? 6 : 0);
       } finally {
         await context.close();
@@ -113,9 +116,11 @@ test.describe('Arbeitszeit im Wechsel (#613)', () => {
       // Stempelkarte (Smartphone-Ansicht): „0:00 von 6:00 h heute"
       const mobile = await loginAs(browser, `e2e_rot_${unique}`, password, true);
       try {
-        const wd = new Date(`${today()}T12:00:00Z`).getUTCDay();
-        if (wd >= 1 && wd <= 5) {
-          await expect(mobile.page.getByText(/von 6:00 h heute|von 0:00 h heute/)).toBeVisible({ timeout: 10000 });
+        if (workday) {
+          await expect(mobile.page.getByText(/von 6:00 h heute/)).toBeVisible({ timeout: 10000 });
+        } else {
+          await expect(mobile.page.getByRole('button', { name: /Stempeluhr öffnen/ })).toBeVisible({ timeout: 10000 });
+          await expect(mobile.page.getByText(/h heute/)).toHaveCount(0);
         }
       } finally {
         await mobile.context.close();
