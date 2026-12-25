@@ -36,6 +36,7 @@ from app.routers.admin_helpers import (
 )
 from app.services.date_filters import date_in_year
 from app.middleware.auth import require_admin
+from app.schemas.validators import EMPLOYMENT_ORDER_DETAIL, employment_order_violated
 from app.schemas.user import AdminUserUpdateResponse, UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
 from app.schemas.working_hours_change import (
     EFFECTIVE_FROM_RANGE_DETAIL, WorkingHoursChangeCreate, WorkingHoursChangeDelete, WorkingHoursChangePreview,
@@ -1660,13 +1661,45 @@ def create_user(
     # so the admin never needs the data-destroying closure re-save workaround.
     _enroll_user_in_open_closures(db, new_user, current_user)
     db.commit()
+    closure_hint = _book_past_closures_for_new_user(db, new_user, current_user)
 
     calculation_service.attach_work_blocks_today(db, [new_user], today_local())
     return UserCreateResponse(
         user=UserResponse.model_validate(new_user),
         vacation_minimum_warnings=calculation_service.statutory_vacation_warnings(
             db, new_user, today_local()),
+        warning=closure_hint,
     )
+
+
+def _book_past_closures_for_new_user(db: Session, user: User, current_user: User) -> Optional[str]:
+    """R5-B2-02: Anlegen mit Eintritt in der Vergangenheit bucht die Betriebsferien
+    offener Jahre im Beschäftigungsfenster genau wie das spätere Vorverlegen des
+    Eintritts (``rebook_closures_for_window_change`` mit leerem altem Fenster;
+    abgeschlossene Jahre nur Hinweis, #314-Re-Split inklusive) — der Endzustand
+    hängt nicht von der Reihenfolge der Eingaben ab. ``_enroll_user_in_open_closures``
+    hat laufende/künftige Schließungen schon gebucht; sie zählen nicht doppelt.
+    Ohne ``first_work_day`` bleibt es bei #290 (laufende und künftige): ein
+    unbekannter Eintritt bucht keine Vergangenheit.
+
+    Best-effort wie die #290-Aufnahme: das Konto ist schon committet, ein Fehler
+    rollt nur die Nachbuchung zurück (Reparatur: Schließung neu speichern)."""
+    first = user.first_work_day
+    if not (first and first < today_local() and user.receives_company_closures and user.is_active):
+        return None
+    try:
+        _lock_and_reload(db, current_user, user)
+        empty = {"first_work_day": first, "last_work_day": first - timedelta(days=1)}
+        new = {"first_work_day": user.first_work_day, "last_work_day": user.last_work_day}
+        hint = rebook_closures_for_window_change(
+            db, current_user.tenant_id, user, empty, new, current_user)
+        db.commit()
+        db.refresh(user)
+        return hint
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.warning("past closure booking failed for new user %s", user.id, exc_info=True)
+        return None
 
 
 @router.put("/users/{user_id}", response_model=AdminUserUpdateResponse)
@@ -1750,23 +1783,6 @@ def update_user(
         if _email and _email != user.email:
             _check_email_format(_email)
 
-    # Release-Review 1.16.0: Beschäftigungsfenster ebenfalls
-    # gegen den EFFEKTIVEN Zustand prüfen, nicht nur gegen den Payload.
-    # `validate_employment_order` im Schema sieht nur die mitgeschickten
-    # Felder: ein Partial-PUT mit ausschliesslich `last_work_day` kommt an ihm vorbei
-    # (first_work_day ist dort None) und schreibt first > last in die DB. Danach
-    # wirft der `UserResponse`-Validator beim SERIALISIEREN — also erst in der
-    # Antwort und anschliessend bei jedem weiteren Endpoint, der den Nutzer
-    # ausliefert (500, Benutzerliste unbenutzbar). Deshalb: gesendeter Wert,
-    # sonst der gespeicherte — der effektive Zustand nach dem PUT.
-    _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
-    _eff_first, _eff_last = _eff('first_work_day'), _eff('last_work_day')
-    if _eff_first and _eff_last and _eff_first > _eff_last:
-        raise HTTPException(
-            status_code=400,
-            detail="Erster Arbeitstag darf nicht nach dem letzten Arbeitstag liegen.",
-        )
-
     # VULN-010: invalidate existing JWTs when role is changed
     role_changed = False
     old_role = user.role
@@ -1818,6 +1834,17 @@ def update_user(
     # ab — Ankersperre VOR dem ersten Schreiben, danach den gesperrten Stand lesen.
     if any(f in update_data for f in ('first_work_day', 'last_work_day')):
         _lock_and_reload(db, current_user, user)
+        # Release-Review 1.16.0 / R5-B3-01: Beschäftigungsfenster gegen den
+        # EFFEKTIVEN Zustand prüfen (gesendeter Wert, sonst der gespeicherte) —
+        # `validate_employment_order` im Schema sieht nur die mitgeschickten
+        # Felder, ein Teil-PUT mit nur `last_work_day` kam an ihm vorbei. Gleiche
+        # Regel wie das Schema (erster < letzter, auch kein Ein-Tages-Fenster),
+        # NACH der Sperre (ein paralleles PUT des anderen Felds ist dann sichtbar),
+        # nur wenn ein Fensterfeld gesendet wurde: ein Altbestand mit verletzter
+        # Regel sperrt andere Änderungen nicht und bleibt korrigierbar.
+        _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
+        if employment_order_violated(_eff('first_work_day'), _eff('last_work_day')):
+            raise HTTPException(status_code=400, detail=EMPLOYMENT_ORDER_DETAIL)
 
     # A1-17: § 18, Nachtarbeit und Beschaeftigungsfenster nachweisbar aendern
     # (gleiche Transaktion; vor dem Zuweisen, damit die alten Werte lesbar sind).
@@ -2360,10 +2387,15 @@ def _freeze_contract_before_earlier_start(db: Session, user: User, tenant_id,
     Vor der ältesten Zeile löst ``get_schedule_for_date`` die User-Zeile auf (=
     heutiger Vertrag). Ohne diese Zeile rechneten die neu abgedeckten Tage mit
     dem heutigen statt mit dem bei Eintritt gültigen Vertrag (BERECHNUNGEN TZ-E,
-    Lückenzeile). Bezugstag ist der bisherige Beginn, wenn er schon vor der
-    ältesten Zeile lag (dort galt bisher die User-Zeile — sie wird nur
-    festgehalten), sonst die älteste Zeile selbst. Ohne Verlauf: nichts zu tun,
-    alle Tage rechnen ohnehin mit der User-Zeile."""
+    Lückenzeile). Bezugstag ist immer der bisher früheste gedeckte Tag
+    (``old_coverage``): ``get_schedule_for_date`` liefert dort den Vertrag, der am
+    bisherigen Beginn tatsächlich galt — vor der ältesten Zeile die User-Zeile,
+    sonst die Verlaufszeile samt Wechsel (#613) und Blöcken. R5-B1-01: die älteste
+    Zeile selbst ist oft die Ankerzeile am Vortag der ersten Änderung mit den
+    Anlagewerten, die am bisherigen Eintritt nie galten. Nur ohne bisherigen
+    Beginn (``old_coverage`` None) die älteste Zeile bzw. bei künftiger ältester
+    Zeile der Tag davor. Ohne Verlauf: nichts zu tun, alle Tage rechnen ohnehin
+    mit der User-Zeile."""
     earliest = _earliest_row(db, user, tenant_id)
     if earliest is None:
         return
@@ -2372,7 +2404,7 @@ def _freeze_contract_before_earlier_start(db: Session, user: User, tenant_id,
         return
     if old_coverage is not None and new_coverage >= old_coverage:
         return
-    if old_coverage is not None and old_coverage < earliest.effective_from:
+    if old_coverage is not None:
         ref = old_coverage
     elif earliest.effective_from <= today_local():
         ref = earliest.effective_from

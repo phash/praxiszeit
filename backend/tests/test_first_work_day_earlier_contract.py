@@ -100,3 +100,62 @@ def test_future_oldest_row_keeps_current_contract(db, c):
     u = _u(db, uid)
     d = date(2026, 3, 2)
     assert float(cs.get_daily_target_for_date(u, d, cs.get_schedule_for_date(db, u, d))) == 6.0
+
+
+# ── R5-B1-01/B2-01: Quelle der Basiszeile = Vertrag am bisher frühesten Tag ──
+# Die älteste Zeile ist oft die Ankerzeile am Vortag der ersten Änderung — sie
+# trägt die Anlagewerte, die am bisherigen Eintritt nie galten.
+
+def _day(db, uid, d):
+    u = _u(db, uid)
+    return float(cs.get_daily_target_for_date(u, d, cs.get_schedule_for_date(db, u, d)))
+
+
+@pytest.mark.parametrize("change_from, expected", [("2026-09-07", 4.0), ("2026-09-14", 8.0)])
+def test_new_days_get_contract_at_old_entry(db, c, change_from, expected):
+    """Änderung genau ab Eintritt (20 h): neue Tage 4,0 h, nicht 8,0 h der
+    Anlagewerte; Änderung nach Eintritt: am Eintritt galten noch 40 h."""
+    uid = _user(c, f"fentry{change_from[-2:]}", weekly_hours=40, first_work_day="2026-09-07")
+    r = c.post(f"/api/admin/users/{uid}/working-hours-changes", json={
+        "effective_from": change_from, "weekly_hours": 20, "work_days_per_week": 5,
+        "use_daily_schedule": False, **RETRO_REASON})
+    assert r.status_code == 201, r.text
+    at_entry = _day(db, uid, date(2026, 9, 7))
+    assert at_entry == expected
+    octo = float(cs.get_monthly_target(db, _u(db, uid), 2026, 10))
+
+    r = c.put(f"/api/admin/users/{uid}", json={"first_work_day": "2026-08-03"})
+    assert r.status_code == 200, r.text
+    assert _day(db, uid, date(2026, 8, 10)) == at_entry
+    assert float(cs.get_monthly_target(db, _u(db, uid), 2026, 10)) == octo  # Bestand unverändert
+
+
+def test_new_days_keep_rotation_at_old_entry(db, c):
+    """#613: galt am bisherigen Eintritt ein Wechsel, läuft er rückwärts weiter."""
+    uid = _user(c, "frot", weekly_hours=40, first_work_day="2026-09-07")
+    rot = {"anchor": "2026-09-07", "weeks": [{"hours": [5, 0, 0, 0, 0]}, {"hours": [9.75, 0, 0, 0, 0]}]}
+    r = c.post(f"/api/admin/users/{uid}/working-hours-changes", json={
+        "effective_from": "2026-09-07", "rotation": rot, **RETRO_REASON})
+    assert r.status_code == 201, r.text
+    r = c.put(f"/api/admin/users/{uid}", json={"first_work_day": "2026-08-03"})
+    assert r.status_code == 200, r.text
+    assert _day(db, uid, date(2026, 8, 10)) == 5.0    # 4 Wochen vor dem Anker = Woche 1
+    assert _day(db, uid, date(2026, 8, 3)) == 9.75    # 5 Wochen vor dem Anker = Woche 2
+    assert _day(db, uid, date(2026, 8, 4)) == 0.0
+
+
+def test_new_days_keep_blocks_at_old_entry(db, c):
+    """Blöcke des Vertrags am bisherigen Eintritt werden mit eingefroren."""
+    from tests.work_blocks_fixtures import block_week
+    uid = _user(c, "fblk", weekly_hours=40, first_work_day="2026-09-07")
+    week = block_week(mon=[("08:00", "12:00")], tue=[("08:00", "12:00")])
+    r = c.post(f"/api/admin/users/{uid}/working-hours-changes", json={
+        "effective_from": "2026-09-07", "blocks": week, **RETRO_REASON})
+    assert r.status_code == 201, r.text
+    entry_sched = cs.get_schedule_for_date(db, _u(db, uid), date(2026, 9, 7))
+    r = c.put(f"/api/admin/users/{uid}", json={"first_work_day": "2026-08-03"})
+    assert r.status_code == 200, r.text
+    new_sched = cs.get_schedule_for_date(db, _u(db, uid), date(2026, 8, 10))
+    assert new_sched.blocks == entry_sched.blocks
+    assert _day(db, uid, date(2026, 8, 10)) == 4.0
+    assert _day(db, uid, date(2026, 8, 12)) == 0.0

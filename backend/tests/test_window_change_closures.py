@@ -150,3 +150,92 @@ def test_non_participant_gets_nothing(db, c):
     r = c.put(f"/api/admin/users/{uid}", json={"last_work_day": "2027-03-31"})
     assert r.status_code == 200, r.text
     assert _rows(db, uid, *JAN) == []
+
+
+# ── R5-B2-02: Anlegen mit vergangenem Eintritt = Vorverlegen ─────────────────
+AUG = (date(2026, 8, 1), date(2026, 8, 31))
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_create_with_past_entry_books_like_moving_the_entry(db, c, on):
+    """Gleicher Endzustand unabhängig von der Reihenfolge: Person nach einer
+    vergangenen Schließung (offenes Jahr) anlegen = Eintritt später vorverlegen."""
+    _toggle(db, on)
+    _closure(c, "2026-08-03", "2026-08-07", name="Sommerpause")
+    moved = _user(c, "wcrmv", first_work_day="2026-09-01")
+    r = c.put(f"/api/admin/users/{moved}", json={"first_work_day": "2026-07-01"})
+    assert r.status_code == 200, r.text
+
+    body = dict(username="wcrdi", first_name="Wanda", last_name="Direkt", weekly_hours=40,
+                vacation_days=30, work_days_per_week=5, password=PW, role="employee",
+                first_work_day="2026-07-01")
+    r = c.post("/api/admin/users", json=body)
+    assert r.status_code in (200, 201), r.text
+    direct = r.json()["user"]["id"]
+    assert "5 Schließtage" in (r.json().get("warning") or "")
+    assert _rows(db, direct, *AUG) == _rows(db, moved, *AUG)
+    assert [t for _, t in _rows(db, direct, *AUG)] == ["vacation"] * 5
+    for uid in (direct, moved):
+        assert float(cs.get_monthly_target(db, db.get(User, uuid.UUID(uid)), 2026, 8)) == float(
+            cs.get_monthly_target(db, db.get(User, uuid.UUID(moved)), 2026, 8))
+
+
+def test_create_with_past_entry_closed_year_only_reported(db, c):
+    _closure(c, "2025-08-04", "2025-08-08", name="Sommerpause 2025")
+    ref = _user(c, "wcrclref", first_work_day="2025-01-01")
+    db.add(YearCarryover(user_id=uuid.UUID(ref), tenant_id=DEFAULT_TENANT_ID, year=2026,
+                         overtime_hours=0, vacation_days=0, source="year_closing"))
+    db.commit()
+    db.query(Absence).filter(Absence.user_id == uuid.UUID(ref)).delete()
+    db.commit()
+    body = dict(username="wcrcl", first_name="Wanda", last_name="Zu", weekly_hours=40,
+                vacation_days=30, work_days_per_week=5, password=PW, role="employee",
+                first_work_day="2025-01-01")
+    r = c.post("/api/admin/users", json=body)
+    assert r.status_code in (200, 201), r.text
+    uid = r.json()["user"]["id"]
+    assert _rows(db, uid, date(2025, 8, 1), date(2025, 8, 31)) == []
+    assert "2025" in (r.json().get("warning") or "")
+
+
+def test_create_with_future_entry_unchanged(db, c):
+    """Eintritt heute oder später: nur die bisherige Aufnahme in laufende und
+    künftige Betriebsferien (#290), kein Hinweis."""
+    _closure(c, "2026-08-03", "2026-08-07", name="Sommerpause")
+    _closure(c, "2027-01-04", "2027-01-08")
+    body = dict(username="wcrfu", first_name="Wanda", last_name="Bald", weekly_hours=40,
+                vacation_days=30, work_days_per_week=5, password=PW, role="employee",
+                first_work_day="2026-12-01")
+    r = c.post("/api/admin/users", json=body)
+    assert r.status_code in (200, 201), r.text
+    uid = r.json()["user"]["id"]
+    assert _rows(db, uid, *AUG) == []
+    assert len(_rows(db, uid, *JAN)) == 5
+    assert r.json().get("warning") is None
+
+
+# ── R5-C-03/R5-B3: Hinweis auf entfernte Schließtage; R5-E1-02 Protokoll ─────
+def _closure_audit(db, uid):
+    from app.models import TimeEntryAuditLog
+    db.expire_all()
+    return [(r.action, r.changed_by is not None) for r in db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.user_id == uuid.UUID(uid),
+        TimeEntryAuditLog.source == "company_closure",
+    ).order_by(TimeEntryAuditLog.created_at)]
+
+
+def test_shorter_window_reports_removed_days_and_logs_at_person(db, c, test_admin):
+    uid = _user(c, "wshrep", last_work_day="2027-03-31")
+    _closure(c, "2027-01-04", "2027-01-08")
+    r = c.put(f"/api/admin/users/{uid}", json={"last_work_day": "2026-12-31"})
+    assert r.status_code == 200, r.text
+    assert "entfernt: 5 Schließtage" in (r.json().get("warning") or "")
+    assert ("delete", True) in _closure_audit(db, uid)
+
+
+def test_rebooking_logs_at_person(db, c):
+    uid = _user(c, "wrblog", first_work_day="2026-09-01")
+    _closure(c, "2026-08-03", "2026-08-07", name="Sommerpause")
+    r = c.put(f"/api/admin/users/{uid}", json={"first_work_day": "2026-07-01"})
+    assert r.status_code == 200, r.text
+    assert ("create", True) in _closure_audit(db, uid)

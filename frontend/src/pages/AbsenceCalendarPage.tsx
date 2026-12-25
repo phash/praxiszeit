@@ -27,6 +27,7 @@ import { Link } from 'react-router-dom';
 import VacationPlanningCard from '../components/VacationPlanningCard';
 import {
   CHANGE_REQUEST_JOURNAL_PATH, PAST_DAY_ABSENCE_HINT, mayBookAbsenceDirectly, mayDeleteAbsenceByDate, todayBerlin,
+  maxSpanEnd,
 } from '../utils/absenceRules';
 
 interface VacationRequest {
@@ -717,6 +718,7 @@ export default function AbsenceCalendarPage() {
                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                     required={isDateRange}
                     min={formData.date}
+                    max={maxSpanEnd(formData.date)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                   />
                 </div>

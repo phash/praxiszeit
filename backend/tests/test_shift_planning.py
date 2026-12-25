@@ -269,6 +269,27 @@ class TestSlots:
         assert r.json()["weekday"] == 3
         assert r.json()["start_time"] == "14:00"
 
+    @pytest.mark.parametrize("bad", ["08:00+05:00", "08:00Z", 480])
+    def test_slot_time_with_zone_or_number_is_422(self, enabled, admin_client, bad):
+        """R5-E2-02: Uhrzeit mit Zeitzone oder als Zahl → 422, auf beiden Wegen."""
+        ws = _mk_workstation(admin_client)
+        pid = _mk_plan(admin_client)
+        body = {"workstation_id": ws, "weekday": 0, "start_time": bad, "end_time": "12:00", "min_staff": 0}
+        r = admin_client.post(f"{BASE}/plans/{pid}/slots", json=body)
+        assert r.status_code == 422, r.text
+        assert "Uhrzeit ohne Zeitzone" in r.text
+        sid = _mk_slot(admin_client, pid, ws)
+        r = admin_client.put(f"{BASE}/slots/{sid}", json={**body, "start_time": "08:00", "end_time": bad})
+        assert r.status_code == 422, r.text
+
+    def test_slot_seconds_are_dropped(self, enabled, admin_client):
+        ws = _mk_workstation(admin_client)
+        pid = _mk_plan(admin_client)
+        r = admin_client.post(f"{BASE}/plans/{pid}/slots", json={
+            "workstation_id": ws, "weekday": 0, "start_time": "08:00:30", "end_time": "12:00", "min_staff": 0})
+        assert r.status_code in (200, 201), r.text
+        assert r.json()["start_time"] == "08:00"
+
 
 # ─── assignments ─────────────────────────────────────────────────────
 

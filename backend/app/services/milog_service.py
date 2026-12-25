@@ -20,7 +20,7 @@ from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 
-from app.core.hours_format import format_hours_hm, format_hours_hm_up
+from app.core.hours_format import format_hours_hm, format_hours_hm_over
 from app.models import YearCarryover
 from app.services import calculation_service
 
@@ -109,7 +109,7 @@ def milog_50_check(db, user, year: int, month: int, up_to_date: date = None,
 def milog_50_warning_text(chk: dict) -> str:
     """Stabiler Warncode + Detailtext für das `warnings`-Muster (wie ArbZG)."""
     return (
-        f"MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats ({format_hours_hm_up(chk['account_hours'])} h) "
+        f"MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats ({format_hours_hm_over(chk['account_hours'], chk['cap'])} h) "
         f"über 50 % der vereinbarten Monatszeit (Grenze {format_hours_hm(chk['cap'])} h, § 2 Abs. 2 MiLoG; "
         f"{chk['caveat']})."
     )
@@ -152,7 +152,7 @@ def monthly_exceeded_check(db, user, year: int, month: int, up_to_date: date = N
 
 def monthly_exceeded_warning_text(chk: dict) -> str:
     """Stabiler Warncode + Detailtext (wie milog_50_warning_text)."""
-    return (f"MILOG_MONTHLY_EXCEEDED: Erfasste Stunden {format_hours_hm_up(chk['month_actual'])} h im "
+    return (f"MILOG_MONTHLY_EXCEEDED: Erfasste Stunden {format_hours_hm_over(chk['month_actual'], chk['agreed'])} h im "
             f"{chk['month']:02d}/{chk['year']} übersteigen die vereinbarte Monatsarbeitszeit "
             f"({format_hours_hm(chk['agreed'])} h). Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).")
 

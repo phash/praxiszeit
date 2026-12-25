@@ -4,6 +4,7 @@ import apiClient from '../api/client';
 import { useToast } from '../contexts/ToastContext';
 import { getErrorMessage } from '../utils/errorMessage';
 import { parseHours } from '../utils/formatters';
+import { maxSpanEnd } from '../utils/absenceRules';
 import { ABSENCE_TYPE_LABELS, type AbsenceType } from '../constants/absenceTypes';
 
 const EDITABLE_ABSENCE_TYPES: ReadonlyArray<Exclude<AbsenceType, 'sick'>> = [
@@ -166,6 +167,7 @@ export default function VacationRequestEditModal({
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     min={date}
+                    max={maxSpanEnd(date)}
                     required={isDateRange}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                   />

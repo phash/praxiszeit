@@ -1067,10 +1067,14 @@ per Flag abwählen).
   in derselben Transaktion (`closure_split_service.rebook_closures_for_window_change`): neu
   abgedeckte Schließtage werden über `rebook_freed_closure_days` nachgebucht (gleiche Regeln
   wie hier, ein Zeiteintrag gewinnt), auch die vergangener Schließungen offener Jahre;
-  Schließtag-Zeilen außerhalb des verkürzten Fensters entfallen (Summenzeile im
-  Änderungsprotokoll). Abgeschlossene Jahre bleiben unverändert, nur Warnung (§11). Danach die
-  #314-Neuaufteilung (§9.4). So hängt das Ergebnis nicht von der Reihenfolge ab, in der
-  Schließung und Fenster eingetragen wurden
+  Schließtag-Zeilen außerhalb des verkürzten Fensters entfallen. Beides steht als Summenzeile je
+  Schließung im Änderungsprotokoll der Person, die Antwort nennt die Zahl („… nachgebucht: n
+  Schließtage“ bzw. „… entfernt: n Schließtage“). Abgeschlossene Jahre bleiben unverändert, nur
+  Warnung (§11). Danach die #314-Neuaufteilung (§9.4). So hängt das Ergebnis nicht von der
+  Reihenfolge ab, in der Schließung und Fenster eingetragen wurden. Dasselbe gilt beim
+  **Anlegen** einer Person mit erstem Arbeitstag in der Vergangenheit (`POST /api/admin/users`,
+  R5-B2-02): gleicher Helfer mit leerem altem Fenster, gleicher Hinweis. Ohne ersten Arbeitstag
+  bucht das Anlegen nur laufende und künftige Schließungen (#290)
 - Tagen, an denen der MA bereits **irgendeine** Abwesenheit hat (eine Fremd-Absence wird
   nie überschrieben). Fällt diese Abwesenheit später weg (Antrag zurückgezogen/storniert,
   Abwesenheit gelöscht, Änderungsantrag löscht oder verschiebt sie), bucht
@@ -2035,9 +2039,12 @@ gültige Verlaufszeile — ohne Basis- bzw. Lückenzeile verschob sich ihr Soll 
 Jahressaldo, Urlaubsverbrauch), ohne dass Vorschau, Schutzpaket oder Protokoll es sahen.
 Basis- und Lückenzeile ändern keine Rechnung, sie halten sie nur fest. Dasselbe gilt, wenn
 `first_work_day` vor die älteste Verlaufszeile vorverlegt wird (`PUT /api/admin/users/{id}`,
-R4-B1-01): eine Zeile ab dem neuen Beginn hält den Vertrag des bisher frühesten gedeckten Tages
-fest (die älteste Zeile; lag der Beginn schon davor oder liegt sie in der Zukunft, die
-User-Zeile) — sonst rechneten die neuen Tage mit dem heutigen Vertrag. Die User-Zeile
+R4-B1-01): eine Zeile ab dem neuen Beginn hält den Vertrag am bisherigen Beginn fest
+(`get_schedule_for_date(bisheriger Beginn)`, bisheriger Beginn = frühester von altem Eintritt,
+ältestem Zeiteintrag und ältester Abwesenheit; samt Wechsel und Arbeitszeit-Blöcken) — sonst
+rechneten die neuen Tage mit dem heutigen Vertrag. Nicht die älteste Zeile selbst: das ist oft
+die automatisch angelegte Ausgangszeile am Vortag der ersten Änderung mit den Werten der
+Anlage, die am bisherigen Beginn nie galten (R5-B1-01). Die User-Zeile
 spiegelt die gültige Verlaufszeile erst nach Prüfung und Protokoll (Spec 9.3 Schritt 10),
 damit Vorschau und Speichern denselben Zustand bewerten.
 
