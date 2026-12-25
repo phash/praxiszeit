@@ -4,6 +4,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
 from app.core import password_policy
+from app.core.email_rules import email_format_error, normalize_email
 from app.models.user import UserRole
 from app.schemas.validators import (
     PlausibleDate,
@@ -97,6 +98,17 @@ class UserCreate(UserBase):
     work_blocks: Optional[List[DayBlocksIn]] = None
     # Spec 11.4 (E26): gesetzt vom before-Validator, nie serialisiert.
     legacy_window_fields_sent: bool = Field(False, exclude=True)
+
+    # Audit 2026-12 (R3-E2-03): dieselbe lockere Regel wie Verwaltung und
+    # Profil (``app.core.email_rules``) — nur hier im Schreibschema, nie in
+    # ``UserBase`` (Leseschemas tragen auch Bestandsadressen ohne Prüfung).
+    @field_validator('email', mode='before')
+    @classmethod
+    def check_email(cls, v):
+        v = normalize_email(v)
+        if v is not None and (err := email_format_error(v)):
+            raise ValueError(err)
+        return v
 
     @model_validator(mode='before')
     @classmethod

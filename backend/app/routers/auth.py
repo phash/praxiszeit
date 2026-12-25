@@ -5,6 +5,7 @@ from urllib.parse import quote
 from app.core.limiter import limiter, _get_real_ip
 from app.core.db_errors import _CONTROL_CHARS
 from app.core import password_policy, totp_crypto
+from app.core.email_rules import EMAIL_FORMAT_DETAIL, email_format_error, normalize_email
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 from pydantic import BaseModel, Field, field_validator
@@ -148,8 +149,12 @@ class UpdateProfileRequest(BaseModel):
     @field_validator('email', mode='before')
     @classmethod
     def validate_email_format(cls, v):
-        if v is None or (isinstance(v, str) and v.strip() == ''):
-            return v
+        # R2-E2-02: Zahl/Objekt/Liste/Bool → 422. Das FORMAT prüft
+        # ``update_profile`` nur bei einer geänderten Adresse (R3-E2-03): eine
+        # Bestandsadresse darf das Speichern des Namens nie sperren.
+        if v is not None and not isinstance(v, str):
+            raise ValueError(EMAIL_FORMAT_DETAIL)
+        return v
         # R2-E2-02: Zahl/Objekt/Liste/Bool → 422 (validate_email wirft sonst TypeError → 500).
         if not isinstance(v, str):
             raise ValueError('Ungültiges E-Mail-Format.')
@@ -996,8 +1001,11 @@ def update_profile(
     if profile_data.last_name is not None:
         current_user.last_name = profile_data.last_name
     if profile_data.email is not None:
-        new_email = profile_data.email if profile_data.email.strip() else None
+        new_email = normalize_email(profile_data.email)
         if new_email != old_email:
+            # R3-E2-03: nur die geänderte Adresse prüfen, gleiche Regel wie die Verwaltung.
+            if new_email is not None and (err := email_format_error(new_email)):
+                raise HTTPException(status_code=422, detail=err)
             current_user.email = new_email
             email_changed = True
 

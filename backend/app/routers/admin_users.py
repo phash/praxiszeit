@@ -53,6 +53,7 @@ from app.services.closure_split_service import resplit_year_closures
 from app.services.reclamp_audit import BASELINE_ROW_NOTE
 from app.routers.time_entries import ENTRY_NOT_FOUND
 from app.core import password_policy
+from app.core.email_rules import email_format_error
 from app.core.license import check_employee_limit
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -739,12 +740,9 @@ def _log_account_event(db: Session, current_user: User, event: str, subject: Use
 
 
 def _check_email_format(email: str) -> None:
-    """Gleiche Formatpruefung wie die Selbstaenderung im Profil (``UpdateProfileRequest``)."""
-    from email_validator import validate_email, EmailNotValidError
-    try:
-        validate_email(email, check_deliverability=False)
-    except EmailNotValidError as exc:
-        raise HTTPException(status_code=422, detail=f"Ungültiges E-Mail-Format: {exc}")
+    """R3-E2-03: EINE Regel für Anlegen, Verwaltung und Profil (``app.core.email_rules``)."""
+    if err := email_format_error(email):
+        raise HTTPException(status_code=422, detail=err)
 
 
 ANONYMIZED_USERNAME_PREFIX = "deleted_"
