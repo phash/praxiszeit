@@ -603,6 +603,9 @@ export default function Layout() {
           {/* R4-C-03 (WCAG 2.4.3): aria-modal braucht eine Fokusfalle; Esc und Fokus-Rückgabe an den
               Stempel-Knopf regelt handleSheetDismiss/handleStampSuccess. */}
           <DialogFocusTrap
+            // Beim Schließen sofort aus: sonst holt die Falle den Fokus vom Stempel-Knopf zurück ins
+            // noch eingeblendete Overlay, das danach verschwindet (Fokus fiele auf <body>).
+            active={!sheetClosing}
             focusTrapOptions={{
               initialFocus: () => sheetRef.current ?? false,
               fallbackFocus: () => sheetRef.current ?? document.body,

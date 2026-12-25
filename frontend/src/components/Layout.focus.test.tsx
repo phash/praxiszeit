@@ -111,6 +111,9 @@ describe('Layout: Stempeluhr-Overlay', () => {
       fireEvent.click(fab);
       expect(screen.getByRole('dialog', { name: 'Stempeluhr' })).toBeInTheDocument();
       fireEvent.keyDown(document, { key: 'Escape' });
+      // Falle schon während der Ausblendung aus, sonst zöge sie den Fokus vom Knopf zurück.
+      expect(screen.getByRole('dialog', { name: 'Stempeluhr' }).closest('[data-testid="focus-trap"]'))
+        .toHaveAttribute('data-active', 'false');
       act(() => { vi.advanceTimersByTime(300); });
       expect(screen.queryByRole('dialog', { name: 'Stempeluhr' })).toBeNull();
       expect(document.activeElement).toBe(screen.getByLabelText('Stempeluhr öffnen'));
