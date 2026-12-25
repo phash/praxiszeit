@@ -18,6 +18,8 @@ import WorkingHoursModal from './users/WorkingHoursModal';
 import { contractToday } from './users/workingHoursTexts';
 import { todayBerlin, graceRemainingDays } from '../../utils/absenceRules';
 import UserForm from './users/UserForm';
+import VacationSupplementModal from './users/VacationSupplementModal';
+import type { StatutoryVacationWarning } from '../../utils/vacationMinimum';
 
 import type { ScheduleToday, User } from '../../types/user';
 
@@ -79,6 +81,9 @@ export default function Users() {
   // „Gleichmäßig“ mit < 5 Arbeitstagen: Soll liegt über dem Vertrag
   const [evenScheduleInfo, setEvenScheduleInfo] = useState<Record<string, string>>({});
   const [childSickInfo, setChildSickInfo] = useState<Record<string, { used: number; cap: number }>>({}); // #376 Kind krank §45 SGB V
+  // R2-D-01: Jahresanspruch unter dem gesetzlichen Mindesturlaub (Regel im Backend)
+  const [vacationMinimumInfo, setVacationMinimumInfo] = useState<Record<string, StatutoryVacationWarning[]>>({});
+  const [supplementTarget, setSupplementTarget] = useState<{ user: User; warning: StatutoryVacationWarning } | null>(null);
   const [loading, setLoading] = useState(true);
   // user-06: Zustand des Sammelabrufs /admin/users-overview
   const [overviewStatus, setOverviewStatus] = useState<'loading' | 'ok' | 'error'>('loading');
@@ -136,11 +141,13 @@ export default function Users() {
         const mMap: Record<string, string[]> = {};
         const esMap: Record<string, string> = {};
         const csMap: Record<string, { used: number; cap: number }> = {};
+        const vmMap: Record<string, StatutoryVacationWarning[]> = {};
         overview.data.forEach((row: {
           user_id: string; track_hours: boolean;
           vacation: VacationInfo; overtime: { overtime: number };
           milog_warnings?: string[]; // #377
           even_schedule_warning?: string | null;
+          vacation_minimum_warnings?: StatutoryVacationWarning[]; // R2-D-01
           child_sick_used?: number; child_sick_cap?: number; // #376
         }) => {
           vMap[row.user_id] = row.vacation;
@@ -149,12 +156,14 @@ export default function Users() {
           oMap[row.user_id] = { overtime: row.overtime?.overtime ?? 0, track_hours: row.track_hours };
           mMap[row.user_id] = row.milog_warnings ?? []; // #377
           if (row.even_schedule_warning) esMap[row.user_id] = row.even_schedule_warning;
+          if (row.vacation_minimum_warnings?.length) vmMap[row.user_id] = row.vacation_minimum_warnings;
           csMap[row.user_id] = { used: row.child_sick_used ?? 0, cap: row.child_sick_cap ?? 0 }; // #376
         });
         setVacationInfo(vMap);
         setOvertimeInfo(oMap);
         setMilogInfo(mMap);
         setEvenScheduleInfo(esMap);
+        setVacationMinimumInfo(vmMap);
         setChildSickInfo(csMap);
         setOverviewStatus('ok');
       } catch {
@@ -548,6 +557,39 @@ export default function Users() {
         );
       })()}
 
+      {(() => {
+        // R2-D-01: Hinweis je Person und Jahr, solange die Unterschreitung besteht.
+        const affected = users.filter((u) => vacationMinimumInfo[u.id]?.length);
+        if (affected.length === 0) return null;
+        return (
+          <div role="status" data-testid="vacation-minimum-banner"
+            className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+            <p className="font-medium">Urlaubsanspruch unter dem gesetzlichen Mindesturlaub</p>
+            <p className="mt-1">
+              PraxisZeit rechnet den eingetragenen Urlaub unverändert weiter. Prüfen Sie den Anspruch und ergänzen Sie
+              fehlende Tage bei Bedarf für das betroffene Jahr.
+            </p>
+            <ul className="mt-2 space-y-2">
+              {affected.flatMap((u) => vacationMinimumInfo[u.id].map((w) => (
+                <li key={`${u.id}-${w.year}`} className="flex flex-col sm:flex-row sm:items-start gap-2">
+                  <span className="flex-1">
+                    <span className="font-medium">{`${u.first_name} ${u.last_name}`}</span>: {w.text}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSupplementTarget({ user: u, warning: w })}
+                    className="shrink-0 px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-amber-900 hover:bg-amber-100 transition"
+                    aria-label={`Urlaub ergänzen ${w.year}: ${u.first_name} ${u.last_name}`}
+                  >
+                    Urlaub ergänzen
+                  </button>
+                </li>
+              )))}
+            </ul>
+          </div>
+        );
+      })()}
+
       {/* User Form */}
       {showForm && (
         <div ref={formRef}>
@@ -780,6 +822,12 @@ export default function Users() {
                           <Badge variant="warning">Tagessoll prüfen</Badge>
                         </span>
                       )}
+                      {vacationMinimumInfo[user.id]?.length > 0 && (
+                        <span className="ml-2 inline-block"
+                          title={vacationMinimumInfo[user.id].map((w) => w.text).join('\n')}>
+                          <Badge variant="warning">Mindesturlaub</Badge>
+                        </span>
+                      )}
                       {/* #376 Kind krank §45 SGB V: Jahresverbrauch je MA */}
                       {childSickInfo[user.id]?.used > 0 && (
                         <div
@@ -972,6 +1020,9 @@ user.id !== currentUserId ? (
                         )}
                         {evenScheduleInfo[user.id] && (
                           <Badge variant="warning" size="sm">Tagessoll prüfen</Badge>
+                        )}
+                        {vacationMinimumInfo[user.id]?.length > 0 && (
+                          <Badge variant="warning" size="sm">Mindesturlaub</Badge>
                         )}
                       </div>
                     </div>
@@ -1203,6 +1254,17 @@ user.id !== currentUserId ? (
           userId={setPasswordModal.userId}
           userName={setPasswordModal.userName}
           onClose={() => setSetPasswordModal(null)}
+        />
+      )}
+
+      {/* R2-D-01: Urlaub ergänzen */}
+      {supplementTarget && (
+        <VacationSupplementModal
+          userId={supplementTarget.user.id}
+          userName={`${supplementTarget.user.first_name} ${supplementTarget.user.last_name}`}
+          warning={supplementTarget.warning}
+          onClose={() => setSupplementTarget(null)}
+          onSaved={fetchUsers}
         />
       )}
 

@@ -36,7 +36,7 @@ from app.routers.admin_helpers import (
 )
 from app.services.date_filters import date_in_year
 from app.middleware.auth import require_admin
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
+from app.schemas.user import AdminUserUpdateResponse, UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
 from app.schemas.working_hours_change import (
     EFFECTIVE_FROM_RANGE_DETAIL, WorkingHoursChangeCreate, WorkingHoursChangeDelete, WorkingHoursChangePreview,
     WorkingHoursChangeResponse, effective_from_plausible,
@@ -838,6 +838,9 @@ def users_overview(
     ).all()}
     _wh_by_user = calculation_service.wh_changes_by_user(
         db, current_user.tenant_id, [u.id for u in users])
+    # R2-D-01: abgeschlossene Jahre EINMAL je Anfrage (mandantenweit).
+    _closed_years = set(calculation_service.closed_years_in_range(
+        db, current_user.tenant_id, [today.year, today.year + 1]))
     result = []
     for u in users:
         _uwh = _wh_by_user.get(u.id, [])
@@ -907,6 +910,9 @@ def users_overview(
             milog_warnings=_milog_w,  # #377
             even_schedule_warning=_even_schedule_warning(
                 calculation_service.get_schedule_for_date(db, u, today, wh_changes=_uwh)),
+            # R2-D-01: unabhängig vom angezeigten ``year`` immer laufendes + nächstes Jahr.
+            vacation_minimum_warnings=calculation_service.statutory_vacation_warnings(
+                db, u, today, wh_changes=_uwh, closed_years=_closed_years),
         ))
     return result
 
@@ -1194,6 +1200,13 @@ def anonymize_user(
         Absence.user_id == user.id,
         Absence.tenant_id == current_user.tenant_id,  # F-026
     ).update({Absence.note: None, Absence.reason_id: None}, synchronize_session=False)
+    # R2-D-01: Notiz zu „Urlaub ergänzen“ ist Verwaltungs-Freitext; die Tage
+    # bleiben (Urlaubskonto der Aufbewahrungsjahre, wie bei den Abwesenheiten).
+    from app.models import VacationSupplement
+    db.query(VacationSupplement).filter(
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
+    ).update({VacationSupplement.note: None}, synchronize_session=False)
 
     # Fund F (Abschluss-Review #431): die #415/#431-Vertragshistorie
     # (``working_hours_changes``) bleibt bewusst stehen — sie traegt das
@@ -1462,6 +1475,17 @@ def purge_user(
         | (ImpersonationSession.target_id == user.id),
         ImpersonationSession.tenant_id == current_user.tenant_id,
     ).delete(synchronize_session=False)
+    # R2-D-01: vacation_supplements.user_id ist ON DELETE CASCADE (Postgres),
+    # updated_by ON DELETE SET NULL — explizit für SQLite (FK aus). F-026.
+    from app.models import VacationSupplement
+    db.query(VacationSupplement).filter(
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.tenant_id == current_user.tenant_id,
+    ).delete(synchronize_session=False)
+    db.query(VacationSupplement).filter(
+        VacationSupplement.updated_by == user.id,
+        VacationSupplement.tenant_id == current_user.tenant_id,
+    ).update({VacationSupplement.updated_by: None}, synchronize_session=False)
     db.delete(user)
     db.commit()
 
@@ -1638,11 +1662,13 @@ def create_user(
 
     calculation_service.attach_work_blocks_today(db, [new_user], today_local())
     return UserCreateResponse(
-        user=UserResponse.model_validate(new_user)
+        user=UserResponse.model_validate(new_user),
+        vacation_minimum_warnings=calculation_service.statutory_vacation_warnings(
+            db, new_user, today_local()),
     )
 
 
-@router.put("/users/{user_id}", response_model=UserResponse)
+@router.put("/users/{user_id}", response_model=AdminUserUpdateResponse)
 def update_user(
     user_id: str,
     user_data: UserUpdate,
@@ -1792,6 +1818,11 @@ def update_user(
     admin_change_audit.log_user_fields(db, current_user=current_user, user=user,
                                        update_data=update_data)
 
+    window_changed = any(
+        field in update_data and update_data[field] != getattr(user, field)
+        for field in ('first_work_day', 'last_work_day')
+    )
+
     hidden_changed = (
         'is_hidden' in update_data and update_data['is_hidden'] is not None
         and bool(update_data['is_hidden']) != bool(user.is_hidden)
@@ -1827,6 +1858,11 @@ def update_user(
         _enroll_user_in_open_closures(db, user, current_user)
         db.commit()
     calculation_service.attach_work_blocks_today(db, [user], today_local())
+    # R2-D-01: Ein-/Austritt geändert → Mindesturlaub prüfen (nur Hinweis).
+    user.vacation_minimum_warnings = (
+        calculation_service.statutory_vacation_warnings(db, user, today_local())
+        if window_changed else []
+    )
     return user
 
 
@@ -2622,6 +2658,9 @@ def create_working_hours_change(
     change.adjusted_time_entries = len(impact.logged_changes)
     change.skipped_time_entries = len(impact.reclamp.skipped)
     change.warning = warning
+    # R2-D-01: Vertrag/Urlaubstage geändert → Mindesturlaub prüfen (nur Hinweis).
+    change.vacation_minimum_warnings = calculation_service.statutory_vacation_warnings(
+        db, user, today_local())
     return change
 
 

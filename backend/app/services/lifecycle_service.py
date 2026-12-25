@@ -333,6 +333,13 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
         ShiftSlot.note.isnot(None),
     ).update({ShiftSlot.note: None}, synchronize_session=False)
 
+    # R2-D-01: Notiz zu „Urlaub ergänzen“ (Verwaltungs-Freitext); die Tage bleiben.
+    from app.models import VacationSupplement
+    db.query(VacationSupplement).filter(
+        VacationSupplement.tenant_id == tenant.id,  # F-026
+        VacationSupplement.note.isnot(None),
+    ).update({VacationSupplement.note: None}, synchronize_session=False)
+
     # Release-Review 1.19.0: ``security_events.detail`` nennt das betroffene Konto
     # im Klartext ("... (Konto admin)"). Die ZEILE muss bleiben — sie ist der
     # Nachweis nach Art. 5 Abs. 2, wer wann ein Konto uebernommen hat —, ihr
@@ -568,6 +575,16 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
     # gueltigen Snapshot, nie aus der User-Zeile — sie zieht eine zukunftsdatierte
     # Aenderung erst beim naechsten Schreibvorgang nach und widersprach sonst der
     # Liste ``working_hours_changes`` im selben Export.
+    from app.models import VacationSupplement
+    supplements = (
+        db.query(VacationSupplement)
+        .filter(
+            VacationSupplement.user_id == u.id,
+            VacationSupplement.tenant_id == u.tenant_id,  # F-026
+        )
+        .order_by(VacationSupplement.year.asc())
+        .all()
+    )
     from app.services import calculation_service
     from app.services.timezone_service import today_local
     sched = calculation_service.schedule_display_json(
@@ -646,6 +663,16 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
                 "created_at": h.created_at.isoformat() if h.created_at else None,
             }
             for h in history
+        ],
+        # R2-D-01: ergänzter Urlaub je Jahr („Urlaub ergänzen“); Numeric → float().
+        "vacation_supplements": [
+            {
+                "year": v.year,
+                "days": float(v.days),
+                "note": v.note,
+                "updated_at": v.updated_at.isoformat() if v.updated_at else None,
+            }
+            for v in supplements
         ],
     }
 

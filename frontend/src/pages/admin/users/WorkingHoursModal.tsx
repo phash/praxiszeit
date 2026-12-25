@@ -8,6 +8,7 @@ import HandbookHint from '../../../components/HandbookHint';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { parseHours, deHoursExact, formatDayNumber, formatDayPlan, formatDecimalDe } from '../../../utils/formatters';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
+import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
 import { blocksOf, deriveTargets, emptyWeek, formatBlocksText, validateWeekBlocks } from '../../../utils/workBlocks';
 import type { WeekBlocks } from '../../../types/workBlocks';
 import { DEFAULT_VACATION_DAYS, MAX_VACATION_DAYS } from './workingHoursTypes';
@@ -747,10 +748,11 @@ export default function WorkingHoursModal({
       resetFormTo(freshChanges);
       const created: {
         adjusted_time_entries?: number; skipped_time_entries?: number; adjusted_absences?: number;
-        warning?: string | null;
+        warning?: string | null; vacation_minimum_warnings?: unknown;
       } = res.data ?? {};
       toast.success(savedMessage(created));
       showResponseWarning(toast, created);
+      showVacationMinimumWarnings(toast, created); // R2-D-01
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Fehler beim Speichern'));
     } finally {

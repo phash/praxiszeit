@@ -23,6 +23,7 @@ import type { User } from '../../../types/user';
 import type { RotationDisplay } from '../../../types/rotation';
 import type { WeekBlocks } from '../../../types/workBlocks';
 import { PASSWORD_RULE_HINT } from '../../../utils/passwordRule';
+import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
 
 // Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
 // `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
@@ -385,7 +386,7 @@ export default function UserForm({
         } = payload;
         // P4.4: nur beim Bearbeiten (UserCreate kennt das Feld nicht); leer → null = Standard.
         const updateData = { ...rest, vacation_carryover_deadline: vacation_carryover_deadline || null, ...stepUp };
-        await apiClient.put(`/admin/users/${editUser.id}`, updateData);
+        const updated = await apiClient.put(`/admin/users/${editUser.id}`, updateData);
         // #158/#383: nur schreiben, wenn (a) die Felder erfolgreich für EIN Jahr
         // geladen sind (loadedCarryoverYear !== null) — sonst würde ein Ladefehler
         // die Felder auf 0 clobbern — UND (b) ein Saldo gesetzt ist oder bereits
@@ -412,6 +413,7 @@ export default function UserForm({
           setCurrentUser(meRes.data);
         }
         toast.success('Benutzer erfolgreich aktualisiert');
+        showVacationMinimumWarnings(toast, updated?.data); // R2-D-01
       } else {
         // Spec 4.2: der Server leitet aus `work_blocks` erneut ab und
         // überschreibt; die mitgeschickten Werte halten den Payload in sich stimmig.
@@ -436,6 +438,7 @@ export default function UserForm({
           await writeCarryover(newId, carryoverYear);
         }
         toast.success('Benutzer erfolgreich erstellt');
+        showVacationMinimumWarnings(toast, res?.data); // R2-D-01
       }
       onSaved();
       return true;

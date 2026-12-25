@@ -11,6 +11,7 @@ from app.schemas.validators import (
     validate_employment_order, validate_week_blocks,
 )
 from app.schemas.working_hours_change import DayBlocksIn
+from app.schemas.vacation_supplement import StatutoryVacationWarning
 from app.services import work_blocks_service
 
 
@@ -472,6 +473,14 @@ class AdminSetPassword(BaseModel):
 
 class UserCreateResponse(BaseModel):
     user: UserResponse
+    # R2-D-01: Mindesturlaub unterschritten (laufendes/nächstes Jahr) — nur Verwaltung.
+    vacation_minimum_warnings: List[StatutoryVacationWarning] = []
+
+
+class AdminUserUpdateResponse(UserResponse):
+    """``PUT /api/admin/users/{id}``: ``UserResponse`` + Mindesturlaub-Warnung (R2-D-01).
+    Eigenes Schema, damit ``/me`` und andere Leseflächen das Feld nie tragen."""
+    vacation_minimum_warnings: List[StatutoryVacationWarning] = []
 
 
 class ChangePasswordRequest(BaseModel):

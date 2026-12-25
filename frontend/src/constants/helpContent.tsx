@@ -258,6 +258,10 @@ export const helpContent: Record<string, HelpEntry> = {
           <p className="text-sm text-gray-600">Im Abschnitt „Urlaub und Abrechnung" des Dialogs stehen „Urlaubsanspruch pro Jahr ab diesem Datum" (Vorschlag über „Vorschlag übernehmen (N)"), Stundenzählung und Minijob-Einstellungen; Minijob-Änderungen gelten immer ab dem Monatsersten.</p>
         </section>
         <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Hinweis „Mindesturlaub“</h3>
+          <p className="text-sm text-gray-600">Liegt der Jahresurlaub einer Person unter dem gesetzlichen Mindesturlaub (laufendes oder nächstes Jahr, z. B. nach Ein- oder Austritt), steht oben ein gelber Kasten mit eingetragenem und gesetzlichem Wert und dem Grund. PraxisZeit rechnet unverändert weiter. Mit „Urlaub ergänzen" tragen Sie die fehlenden Tage (änderbarer Vorschlag) für genau dieses Jahr ein; gespeichert wird erst nach Bestätigung, mit Protokollzeile. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarif) kennt PraxisZeit nicht; keine Rechtsberatung. Ausführlich im Handbuch: „Was bedeutet der Hinweis „Mindesturlaub“?".</p>
+        </section>
+        <section>
           <h3 className="font-semibold text-gray-800 mb-2">Mitarbeiter deaktivieren</h3>
           <div className="text-sm bg-amber-50 border border-amber-200 rounded-sm p-2 text-amber-800">
             ⚠️ Ausgeschiedene Mitarbeitende nicht löschen, sondern in ihrer Zeile auf „Deaktivieren" klicken: Anmelden ist dann nicht mehr möglich, die Daten bleiben erhalten (§16 ArbZG: 2 Jahre aufbewahren). „Reaktivieren" holt das Konto zurück; „Inaktive anzeigen" blendet deaktivierte Konten ein. Den letzten aktiven Admin kann man nicht deaktivieren.
