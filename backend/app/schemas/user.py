@@ -58,9 +58,10 @@ class UserBase(BaseModel):
     department: Optional[str] = Field(None, max_length=100)  # #162: Abteilung/Bereich
     child_sick_days_per_year: Optional[int] = Field(None, ge=0, le=70)  # #376 §45 SGB V; None = Tenant-Default
 
-    @model_validator(mode='after')
-    def check_work_day_order(self):
-        return validate_employment_order(self)  # #219: shared
+    # R5-B3-01: die Reihenfolge erster < letzter Arbeitstag prüft nur
+    # ``UserCreate`` (bzw. ``UserUpdate``) — nie die Antwortschemas, sonst wirft
+    # ein Bestand mit erster = letzter Arbeitstag beim Lesen 500 (``/auth/me``,
+    # ``GET /admin/users/{id}``) und ist nicht mehr korrigierbar.
 
     @model_validator(mode='after')
     def check_fixed_monthly_target_requirements(self):
@@ -85,6 +86,10 @@ def _strip_username_input(v):
 
 
 class UserCreate(UserBase):
+    @model_validator(mode='after')
+    def check_work_day_order(self):
+        return validate_employment_order(self)  # #219: shared; R5-B3-01: nur Eingabe
+
     first_work_day: Optional[PlausibleDate] = None  # Audit 2026-12 (R1-E2-03)
     last_work_day: Optional[PlausibleDate] = None
     password: str = Field(..., min_length=10)

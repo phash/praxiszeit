@@ -36,6 +36,7 @@ from app.routers.admin_helpers import (
 )
 from app.services.date_filters import date_in_year
 from app.middleware.auth import require_admin
+from app.schemas.validators import EMPLOYMENT_ORDER_DETAIL, employment_order_violated
 from app.schemas.user import AdminUserUpdateResponse, UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
 from app.schemas.working_hours_change import (
     EFFECTIVE_FROM_RANGE_DETAIL, WorkingHoursChangeCreate, WorkingHoursChangeDelete, WorkingHoursChangePreview,
@@ -1782,23 +1783,6 @@ def update_user(
         if _email and _email != user.email:
             _check_email_format(_email)
 
-    # Release-Review 1.16.0: Beschäftigungsfenster ebenfalls
-    # gegen den EFFEKTIVEN Zustand prüfen, nicht nur gegen den Payload.
-    # `validate_employment_order` im Schema sieht nur die mitgeschickten
-    # Felder: ein Partial-PUT mit ausschliesslich `last_work_day` kommt an ihm vorbei
-    # (first_work_day ist dort None) und schreibt first > last in die DB. Danach
-    # wirft der `UserResponse`-Validator beim SERIALISIEREN — also erst in der
-    # Antwort und anschliessend bei jedem weiteren Endpoint, der den Nutzer
-    # ausliefert (500, Benutzerliste unbenutzbar). Deshalb: gesendeter Wert,
-    # sonst der gespeicherte — der effektive Zustand nach dem PUT.
-    _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
-    _eff_first, _eff_last = _eff('first_work_day'), _eff('last_work_day')
-    if _eff_first and _eff_last and _eff_first > _eff_last:
-        raise HTTPException(
-            status_code=400,
-            detail="Erster Arbeitstag darf nicht nach dem letzten Arbeitstag liegen.",
-        )
-
     # VULN-010: invalidate existing JWTs when role is changed
     role_changed = False
     old_role = user.role
@@ -1850,6 +1834,17 @@ def update_user(
     # ab — Ankersperre VOR dem ersten Schreiben, danach den gesperrten Stand lesen.
     if any(f in update_data for f in ('first_work_day', 'last_work_day')):
         _lock_and_reload(db, current_user, user)
+        # Release-Review 1.16.0 / R5-B3-01: Beschäftigungsfenster gegen den
+        # EFFEKTIVEN Zustand prüfen (gesendeter Wert, sonst der gespeicherte) —
+        # `validate_employment_order` im Schema sieht nur die mitgeschickten
+        # Felder, ein Teil-PUT mit nur `last_work_day` kam an ihm vorbei. Gleiche
+        # Regel wie das Schema (erster < letzter, auch kein Ein-Tages-Fenster),
+        # NACH der Sperre (ein paralleles PUT des anderen Felds ist dann sichtbar),
+        # nur wenn ein Fensterfeld gesendet wurde: ein Altbestand mit verletzter
+        # Regel sperrt andere Änderungen nicht und bleibt korrigierbar.
+        _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
+        if employment_order_violated(_eff('first_work_day'), _eff('last_work_day')):
+            raise HTTPException(status_code=400, detail=EMPLOYMENT_ORDER_DETAIL)
 
     # A1-17: § 18, Nachtarbeit und Beschaeftigungsfenster nachweisbar aendern
     # (gleiche Transaktion; vor dem Zuweisen, damit die alten Werte lesbar sind).

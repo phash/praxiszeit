@@ -112,12 +112,25 @@ def validate_vr_absence_type(v, *, allow_none: bool):
     return v
 
 
+# R5-B3-01: dieselbe Regel und derselbe Wortlaut im Schema (422) und im Teil-PUT
+# gegen den zusammengesetzten Endzustand (400, ``admin_users.update_user``).
+EMPLOYMENT_ORDER_DETAIL = "Erster Arbeitstag muss vor dem letzten Arbeitstag liegen."
+
+
+def employment_order_violated(first_work_day, last_work_day) -> bool:
+    """Erster < letzter Arbeitstag (#193): ``True``, wenn beide gesetzt sind und
+    der erste nicht VOR dem letzten liegt (ein Ein-Tages-Fenster ist unzulässig)."""
+    return bool(first_work_day and last_work_day and first_work_day >= last_work_day)
+
+
 def validate_employment_order(model: Any) -> Any:
     """Erster < letzter Arbeitstag (#193). Die Soll-Fenster-Prüfung (#201)
-    entfällt mit Migration 073 — Blöcke werden im Verlauf validiert (PR3)."""
-    if model.first_work_day and model.last_work_day:
-        if model.first_work_day >= model.last_work_day:
-            raise ValueError("Erster Arbeitstag muss vor dem letzten Arbeitstag liegen")
+    entfällt mit Migration 073 — Blöcke werden im Verlauf validiert (PR3).
+
+    Nur in EINGABE-Schemas (``UserCreate``, ``UserUpdate``), nie in Antwortschemas:
+    Bestand, der die Regel verletzt, muss lesbar und korrigierbar bleiben (R5-B3-01)."""
+    if employment_order_violated(model.first_work_day, model.last_work_day):
+        raise ValueError(EMPLOYMENT_ORDER_DETAIL.rstrip("."))
     return model
 
 
