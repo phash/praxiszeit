@@ -55,7 +55,7 @@ Am PC steht die Navigation links. Auf dem Smartphone liegt sie unten am Bildschi
 3. `Abwesenheiten`: Teamkalender, Urlaub und andere Abwesenheiten eintragen.
 4. `Profil`: Ihre Daten, Ihre Arbeitszeit, Passwort und 2FA.
 
-> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. Ohne Nutzung meldet PraxisZeit Sie nach 12 Stunden selbst ab (die Praxis kann die Dauer einstellen), spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
+> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. Nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt (die Praxis kann die Dauer einstellen): Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
 
 > **Gut zu wissen:** Das ?-Symbol neben einem Feld erklärt es kurz und führt zum passenden Abschnitt.
 

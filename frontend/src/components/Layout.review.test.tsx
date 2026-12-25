@@ -12,6 +12,7 @@ vi.mock('../api/client', () => ({
   getAccessToken: vi.fn(),
   setImpersonating: vi.fn(),
   tryRefreshSession: vi.fn(),
+  BACKGROUND_REQUEST: { background: true },
 }));
 
 let clocked = false;

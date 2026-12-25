@@ -20,6 +20,7 @@ vi.mock('../api/client', () => ({
     put: vi.fn(),
     delete: vi.fn(),
   },
+  BACKGROUND_REQUEST: { background: true },
 }));
 const toast = { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() };
 vi.mock('../contexts/ToastContext', () => ({ useToast: () => toast }));

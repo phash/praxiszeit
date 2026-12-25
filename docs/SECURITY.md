@@ -51,6 +51,14 @@ Nutzer anlegen will (`require_admin`, `absences.py`-`user_id`-Filter/-Anlage).
   wenn am gemeinsam genutzten Praxis-PC niemand abmeldet — und nie später als
   `REFRESH_TOKEN_EXPIRE_DAYS` (Vorgabe 7) nach der Anmeldung (absolute Grenze,
   im Token als Anmeldezeitpunkt mitgeführt).
+- Leerlauf heißt: keine Nutzeraktion. Abfragen des Frontends ohne Nutzeraktion
+  (Zähler und Stempelstatus im Minutentakt, Neuladen bei Rückkehr in den Tab
+  oder bei Fensterfokus) laufen als Hintergrundabfrage (`BACKGROUND_REQUEST` in
+  `frontend/src/api/client.ts`): ein 401 darauf löst keinen Refresh aus, die
+  Abfragen pausieren bis zur nächsten Aktion. Eine offen stehende Seite
+  verlängert die Sitzung damit nicht mehr; nach Ablauf der Leerlaufgrenze führt
+  der nächste Klick zur Anmeldung. Ein vollständiges Neuladen der Seite (F5,
+  Kiosk-Neuladen) holt wie eine Aktion ein neues Token.
 - Bewusst ohne Serverzustand: ein älteres, noch nicht abgelaufenes Cookie
   derselben Anmeldung bleibt bis zu seinem eigenen Ablauf nutzbar (mehrere
   Browser-Tabs). Eine Wiederverwendungserkennung gibt es nicht; Abmelden,

@@ -14,6 +14,7 @@ vi.mock('../api/client', () => ({
   getAccessToken: vi.fn(),
   setImpersonating: vi.fn(),
   tryRefreshSession: vi.fn(),
+  BACKGROUND_REQUEST: { background: true },
 }));
 
 let authFails = true;
@@ -83,5 +84,23 @@ describe('Layout-Polling nach Auth-Fehler', () => {
     const first = pendingCalls();
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(pendingCalls()).toBe(first * 2);
+  });
+
+  // R2-E1-01: nur der erste Aufruf (Einblenden/Seitenwechsel) darf die Sitzung
+  // erneuern; Intervall und Rückkehr in den Tab laufen als Hintergrundabfrage.
+  it('Intervall und Rückkehr in den Tab fragen als Hintergrundabfrage', async () => {
+    authFails = false;
+    mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    const first = h.get.mock.calls.filter(([u]) => /pending-count|clock-status/.test(String(u)));
+    expect(first.length).toBe(3);
+    first.forEach(([, cfg]) => expect(cfg?.background).not.toBe(true));
+    h.get.mockClear();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    const later = h.get.mock.calls.filter(([u]) => /pending-count|clock-status/.test(String(u)));
+    expect(later.length).toBe(6);
+    later.forEach(([, cfg]) => expect(cfg).toEqual({ background: true }));
   });
 });

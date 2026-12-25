@@ -659,8 +659,8 @@ export const mitarbeitende: Handbook = {
           tone: 'info',
           text:
             'Unten links in der Seitenleiste: [[Hilfe]] öffnet die Hilfe zur aktuellen Seite; darüber stehen [[Mitarbeiter-Handbuch]] und [[Cheat-Sheet]]. ' +
-            '[[Abmelden]] beendet Ihre Sitzung. Ohne Nutzung meldet PraxisZeit Sie nach 12 Stunden selbst ab (die Praxis kann die Dauer einstellen), ' +
-            'spätestens nach 7 Tagen ist eine neue Anmeldung nötig.',
+            '[[Abmelden]] beendet Ihre Sitzung. Nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt ' +
+            '(die Praxis kann die Dauer einstellen): Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.',
         },
         {
           kind: 'tip',
