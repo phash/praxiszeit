@@ -1053,7 +1053,15 @@ per Flag abwählen).
 - als `free` konfigurierten Sondertagen (24./31.12. — ein soll-freier Tag darf keinen
   Urlaubstag kosten)
 - Tagen außerhalb `[first_work_day, last_work_day]` (#298 — künftige oder bereits
-  ausgetretene MA werden übersprungen, kein „genommener Urlaub" vor dem Eintritt)
+  ausgetretene MA werden übersprungen, kein „genommener Urlaub" vor dem Eintritt). Wird das
+  Fenster später verschoben (`PUT /api/admin/users/{id}`, R4-B2-01), folgen die Betriebsferien
+  in derselben Transaktion (`closure_split_service.rebook_closures_for_window_change`): neu
+  abgedeckte Schließtage werden über `rebook_freed_closure_days` nachgebucht (gleiche Regeln
+  wie hier, ein Zeiteintrag gewinnt), auch die vergangener Schließungen offener Jahre;
+  Schließtag-Zeilen außerhalb des verkürzten Fensters entfallen (Summenzeile im
+  Änderungsprotokoll). Abgeschlossene Jahre bleiben unverändert, nur Warnung (§11). Danach die
+  #314-Neuaufteilung (§9.4). So hängt das Ergebnis nicht von der Reihenfolge ab, in der
+  Schließung und Fenster eingetragen wurden
 - Tagen, an denen der MA bereits **irgendeine** Abwesenheit hat (eine Fremd-Absence wird
   nie überschrieben). Fällt diese Abwesenheit später weg (Antrag zurückgezogen/storniert,
   Abwesenheit gelöscht, Änderungsantrag löscht oder verschiebt sie), bucht
@@ -2016,7 +2024,11 @@ mit dem bisher aufgelösten Vertrag davor (gleicher Hinweistext wie die Basis-Ze
 ohne Verlaufszeile lösen über die User-Zeile auf; die spiegelt nach dem Speichern die
 gültige Verlaufszeile — ohne Basis- bzw. Lückenzeile verschob sich ihr Soll (Konto,
 Jahressaldo, Urlaubsverbrauch), ohne dass Vorschau, Schutzpaket oder Protokoll es sahen.
-Basis- und Lückenzeile ändern keine Rechnung, sie halten sie nur fest. Die User-Zeile
+Basis- und Lückenzeile ändern keine Rechnung, sie halten sie nur fest. Dasselbe gilt, wenn
+`first_work_day` vor die älteste Verlaufszeile vorverlegt wird (`PUT /api/admin/users/{id}`,
+R4-B1-01): eine Zeile ab dem neuen Beginn hält den Vertrag des bisher frühesten gedeckten Tages
+fest (die älteste Zeile; lag der Beginn schon davor oder liegt sie in der Zukunft, die
+User-Zeile) — sonst rechneten die neuen Tage mit dem heutigen Vertrag. Die User-Zeile
 spiegelt die gültige Verlaufszeile erst nach Prüfung und Protokoll (Spec 9.3 Schritt 10),
 damit Vorschau und Speichern denselben Zustand bewerten.
 
