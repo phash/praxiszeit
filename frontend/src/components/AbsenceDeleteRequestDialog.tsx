@@ -70,7 +70,7 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, initialFocus: false }}>
+      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true }}>
         <div
           role="dialog"
           aria-modal="true"
