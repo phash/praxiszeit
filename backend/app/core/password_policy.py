@@ -10,7 +10,10 @@ Geprüft wird die **Normalform**: Kleinschreibung (NFKC), Ziffern und
 Sonderzeichen am Anfang und Ende entfernt, einfache Ersetzungen
 (``@``→a, ``0``→o, ``3``→e, ``$``→s …) zurückgenommen — „Sommer2026!“,
 „P@ssw0rt123“ und „Praxis-Zeit2026“ fallen also wie „sommer“, „passwort“,
-„praxiszeit“ unter die Liste. Eine lange Passphrase bleibt erlaubt.
+„praxiszeit“ unter die Liste. Eine lange Passphrase bleibt erlaubt — außer
+sie enthält den eigenen Namen, Benutzernamen, die E-Mail oder den Praxisnamen
+(ab vier Zeichen, auch als Teil: „Petra-Schulz-77“). Die Normalform (NFKC)
+dient nur dem Vergleich; gehasht wird das Passwort wie eingegeben.
 
 Wirkung nur beim SETZEN (Anlegen, Passwort setzen durch die Verwaltung,
 eigenes Passwort ändern, ``reset-admin-password``). Bestehende Passwörter
@@ -76,6 +79,7 @@ _EDGE_LOOSE = re.compile(r"^[a-zäöüß]{0,2}[\W\d_]+|[\W\d_]+[a-zäöüß]{0,2
 _NON_LETTERS = re.compile(r"[^a-zäöüß]")
 _MIN_FORM = 4  # Listeneinträge: kürzere Formen wären zu allgemein
 _MIN_CONTEXT_FORM = 3  # Kontextwörter: auch kurze Namen und „Mai“
+_MIN_SUBSTRING_FORM = 4  # Kontextwörter als Teil des Passworts: erst ab vier Zeichen
 
 
 def _lower(text: str) -> str:
@@ -144,13 +148,16 @@ def practice_name(db, tenant_id) -> Optional[str]:
     """Praxisname des Mandanten (wie auf Ausdrucken), ``None`` wenn unbekannt."""
     if db is None or tenant_id is None:
         return None
-    try:
-        from app.models.tenant import Tenant
-        from app.services.practice_name_service import practice_display_name
+    from app.models.tenant import Tenant
+    from app.services import practice_name_service
 
-        tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
-        return practice_display_name(tenant)
-    except Exception:  # noqa: BLE001 — Kontext ist Zusatz, nie Grund für einen 500
+    # Audit 2026-12 (R2-F-03): Datenbankfehler gehen hoch — ein geschluckter
+    # Fehler ließe auf PostgreSQL eine abgebrochene Transaktion zurück, an der
+    # der folgende Schreibvorgang mit einem verdeckten Fehler scheitert.
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    try:
+        return practice_name_service.practice_display_name(tenant)
+    except Exception:  # noqa: BLE001 — Anzeige-Kontext ist Zusatz, nie Grund für einen 500
         return None
 
 
@@ -180,7 +187,31 @@ def password_rule_error(password: str, context: Iterable[str] = ()) -> Optional[
         ctx |= normal_forms(word, _MIN_CONTEXT_FORM)
     if short_forms & ctx:
         return COMMON_DETAIL
+    # Audit 2026-12 (R2-E2-06): Name, Benutzername, E-Mail und Praxisname auch
+    # als TEIL des Passworts („Petra-Schulz-77“), ab vier Zeichen.
+    haystack = _haystack(password)
+    for word in context:
+        for form in _substring_forms(word):
+            if any(form in h for h in haystack):
+                return COMMON_DETAIL
     return None
+
+
+def _haystack(password: str) -> set[str]:
+    low = _lower(password[:MAX_LENGTH])
+    return normal_forms(password, 1) | {low.translate(_LEET), low.translate(_SYMBOLS).translate(_LEET)}
+
+
+def _substring_forms(word: str) -> set[str]:
+    """Formen eines Kontextworts für die Teilstring-Prüfung (mindestens
+    :data:`_MIN_SUBSTRING_FORM` Zeichen; ohne die Nur-Buchstaben-Form, die bei
+    Benutzernamen mit Ziffern zu allgemein würde)."""
+    low = _lower(str(word)[:MAX_LENGTH])
+    forms = set()
+    for start in (low, low.translate(_SYMBOLS)):
+        base = _EDGE.sub("", start)
+        forms |= {start, base, base.translate(_LEET)}
+    return {f for f in forms if len(f) >= _MIN_SUBSTRING_FORM}
 
 
 def validate_password(password: str, context: Iterable[str] = ()) -> str:
