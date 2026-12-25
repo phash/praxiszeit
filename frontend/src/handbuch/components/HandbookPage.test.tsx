@@ -249,3 +249,35 @@ describe('HandbookPage internal link handler', () => {
     expect(container.querySelector('a[href="/handbuch/so-rechnet#x"]')).not.toBeNull();
   });
 });
+
+// R3-C-02: Die Seitenleiste klebte ohne Höhengrenze (Admin-Handbuch 3757 px bei 900 px
+// Fenster) — Kapitel ab ~23 waren erst am Seitenende erreichbar. Sie ist jetzt auf das
+// Fenster begrenzt und scrollt selbst; der Fokus eines Links scrollt sie mit.
+// R3-C-03 (WCAG 2.4.7): fokussierte Schritte zeigten nur amber-50 (1,04:1) — jetzt mit
+// sichtbarem Umriss, und sie bleiben in der Tab-Folge (Fokus hebt den Bildmarker hervor).
+// jsdom rechnet kein CSS; das Verhalten im Browser belegt die Playwright-Probe.
+describe('HandbookPage Tastatur und Fokus (R3-C-02/R3-C-03)', () => {
+  it('Seitenleiste: auf die Fensterhöhe begrenzt und eigenes Scrollen', () => {
+    const { container } = render(<HandbookPage {...props} />);
+    const nav = container.querySelector('nav[aria-label="Kapitelverzeichnis (Seitenleiste)"]');
+    expect(nav).not.toBeNull();
+    expect(nav).toHaveClass('sticky', 'max-h-[calc(100vh-2.5rem)]', 'overflow-y-auto', 'overscroll-contain');
+  });
+
+  it('Kapitel-Links zeigen einen sichtbaren Fokusumriss', () => {
+    const { container } = render(<HandbookPage {...props} />);
+    const links = container.querySelectorAll('nav[aria-label="Kapitelverzeichnis (Seitenleiste)"] a');
+    expect(links.length).toBeGreaterThan(1);
+    links.forEach((a) => expect(a).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-amber-700'));
+  });
+
+  it('nummerierte Schritte bleiben tabbar und zeigen einen sichtbaren Fokusumriss', () => {
+    const { container } = render(<HandbookPage {...props} />);
+    const steps = container.querySelectorAll('li[data-n]');
+    expect(steps.length).toBe(3);
+    steps.forEach((li) => {
+      expect(li).toHaveAttribute('tabindex', '0');
+      expect(li).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-solid', 'focus-visible:outline-amber-700');
+    });
+  });
+});

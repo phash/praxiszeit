@@ -915,7 +915,7 @@ export default function AdminDashboard() {
                 filteredAndSortedReport.map((emp) => (
                   <tr
                     key={emp.user_id}
-                    className="hover:bg-gray-50 cursor-pointer focus:outline-hidden focus:bg-blue-50"
+                    className="hover:bg-gray-50 cursor-pointer focus:outline-hidden focus:bg-blue-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     onClick={() => fetchEmployeeDetails(emp)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fetchEmployeeDetails(emp); } }}
                     tabIndex={0}
@@ -1001,7 +1001,7 @@ export default function AdminDashboard() {
               {filteredAndSortedReport.map((emp) => (
                 <div
                   key={emp.user_id}
-                  className="p-4 hover:bg-gray-50 cursor-pointer transition focus:outline-hidden focus:bg-blue-50"
+                  className="p-4 hover:bg-gray-50 cursor-pointer transition focus:outline-hidden focus:bg-blue-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary"
                   onClick={() => fetchEmployeeDetails(emp)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fetchEmployeeDetails(emp); } }}
                   tabIndex={0}

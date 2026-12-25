@@ -8,7 +8,6 @@ vi.mock('../../../api/client', () => ({ default: { put: (...a: unknown[]) => put
 vi.mock('../../../contexts/ToastContext', () => ({ useToast: () => toast }));
 
 import VacationSupplementModal from './VacationSupplementModal';
-import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
 import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 
 const WARNING: StatutoryVacationWarning = {
@@ -115,16 +114,4 @@ describe('VacationSupplementModal: Bearbeiten und Schrittweite (R3-F-02, R3-B1-0
   });
 });
 
-describe('showVacationMinimumWarnings', () => {
-  it('zeigt je Warnung den Servertext mit Verweis auf „Urlaub ergänzen“', () => {
-    const t = { warning: vi.fn() };
-    showVacationMinimumWarnings(t, { vacation_minimum_warnings: [WARNING] });
-    expect(t.warning).toHaveBeenCalledTimes(1);
-    expect(t.warning.mock.calls[0][0]).toContain(WARNING.text);
-    expect(t.warning.mock.calls[0][0]).toContain('„Urlaub ergänzen“');
-    showVacationMinimumWarnings(t, { vacation_minimum_warnings: [] });
-    showVacationMinimumWarnings(t, '');
-    showVacationMinimumWarnings(t, undefined);
-    expect(t.warning).toHaveBeenCalledTimes(1);
-  });
-});
+// showVacationMinimumWarnings: src/utils/vacationMinimum.test.ts

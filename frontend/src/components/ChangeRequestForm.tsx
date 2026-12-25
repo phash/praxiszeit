@@ -196,7 +196,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, initialFocus: false }}>
+      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true }}>
       {/* Gesamtreview 1.20 (Fund 16): als modaler Dialog angekündigt, Name = Überschrift. */}
       <div
         role="dialog"
