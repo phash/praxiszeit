@@ -150,12 +150,30 @@ def list_vacation_supplements(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
-    """Ergänzter Urlaub der Person je Jahr (absteigend)."""
+    """Ergänzter Urlaub der Person je Jahr (absteigend), mit letzter Änderung
+    (wer/wann) und Kennzeichen „Jahr abgeschlossen“ (R3-F-02)."""
     user = _user_in_tenant(db, user_id, current_user)
-    return db.query(VacationSupplement).filter(
+    rows = db.query(VacationSupplement).filter(
         VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
         VacationSupplement.user_id == user.id,
     ).order_by(VacationSupplement.year.desc()).all()
+    editor_ids = {r.updated_by for r in rows if r.updated_by is not None}
+    editors = {
+        u.id: f"{(u.first_name or '').strip()} {(u.last_name or '').strip()}".strip() or u.username
+        for u in db.query(User).filter(
+            User.tenant_id == current_user.tenant_id,  # F-026
+            User.id.in_(list(editor_ids)),
+        ).all()
+    } if editor_ids else {}
+    closed = set(calculation_service.closed_years_in_range(
+        db, current_user.tenant_id, {r.year for r in rows}))
+    return [
+        VacationSupplementResponse(
+            year=r.year, days=float(r.days), note=r.note, updated_at=r.updated_at,
+            updated_by_name=editors.get(r.updated_by), closed=r.year in closed,
+        )
+        for r in rows
+    ]
 
 
 def _user_in_tenant(db: Session, user_id: str, current_user: User) -> User:
@@ -199,7 +217,7 @@ def set_vacation_supplement(
         VacationSupplement.year == year,
     ).first()
     before = admin_change_audit.supplement_state(row)
-    days = Decimal(str(data.days)).quantize(Decimal("0.01"))
+    days = Decimal(str(data.days)).quantize(Decimal("0.1"))  # Schema: nur 0,1-Schritte
     if days == 0:
         if row is not None:
             db.delete(row)
