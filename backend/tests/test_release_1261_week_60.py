@@ -16,7 +16,7 @@ from tests.test_work_blocks_validation import EXACT_60_UNEVEN
 
 NEW_USER = {
     "username": "sechzig", "first_name": "Sechzig", "last_name": "Stunden",
-    "vacation_days": 30, "password": "SechzigStd2025!",
+    "vacation_days": 30, "password": "Kiesel-Laterne-47Abend",
 }
 
 
