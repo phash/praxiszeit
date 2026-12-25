@@ -1509,6 +1509,10 @@ def create_time_entry(
             warnings.append(milog_service.monthly_exceeded_warning_text(_mx))
 
     response = TimeEntryResponse.model_validate(entry)
+    # R2-F-04: Tag in einem abgeschlossenen Jahr → Übertrag veraltet (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(db, current_user.tenant_id, [entry.date])
+    if _closed_warn:
+        warnings.append(_closed_warn)
     _enrich_response(response, entry, current_user, db, warnings=warnings)
     return response
 
@@ -2146,6 +2150,11 @@ def update_time_entry(
             update_warnings.append(milog_service.monthly_exceeded_warning_text(_mx))
 
     response = TimeEntryResponse.model_validate(entry)
+    # R2-F-04: alter oder neuer Tag in einem abgeschlossenen Jahr (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(
+        db, current_user.tenant_id, [orig_snapshot["date"], entry.date])
+    if _closed_warn:
+        update_warnings.append(_closed_warn)
     _enrich_response(response, entry, current_user, db, warnings=update_warnings)
     return response
 

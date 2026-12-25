@@ -1505,6 +1505,11 @@ def _execute_import_inner(
     db.add(summary_log)
     db.commit()
 
+    # R2-F-04: übernommene Tage in einem abgeschlossenen Jahr → Übertrag veraltet.
+    _closed_warn = mixed_day_service.closed_year_warning(db, tenant_id, written_days)
+    if _closed_warn:
+        all_warnings.append(_closed_warn)
+
     return ImportResult(
         imported=imported,
         skipped=skipped,

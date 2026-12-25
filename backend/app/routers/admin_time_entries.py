@@ -1,6 +1,7 @@
 """Admin sub-router: Admin Time Entry CRUD + Audit Log."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.services.date_filters import date_in_year, date_in_month
@@ -317,6 +318,10 @@ def admin_create_time_entry(
     admin_create_warnings.extend(presence_service.presence_warnings(
         db, user, entry.date, break_check_passed=not break_waiver_active, entry=entry,
     ))
+    # R2-F-04: Tag in einem abgeschlossenen Jahr → Übertrag veraltet (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(db, current_user.tenant_id, [entry.date])
+    if _closed_warn:
+        admin_create_warnings.append(_closed_warn)
     response = TimeEntryResponse.model_validate(entry)
     response.warnings = admin_create_warnings
     return response
@@ -763,6 +768,11 @@ def admin_update_time_entry(
             break_check_passed=break_error is None, entry=entry,
         ))
 
+    # R2-F-04: alter oder neuer Tag in einem abgeschlossenen Jahr (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(
+        db, current_user.tenant_id, [_prev_date, entry.date])
+    if _closed_warn:
+        admin_update_warnings.append(_closed_warn)
     response = TimeEntryResponse.model_validate(entry)
     response.warnings = admin_update_warnings
     return response
@@ -909,6 +919,10 @@ def admin_delete_time_entry(
     mixed_day_service.reclamp_days(db, owner, [deleted_date], changed_by=current_user.id,
                                    source="manual")
     db.commit()
+    # R2-F-04: wie delete_closure — abgeschlossenes Jahr → 200 + {"warning"}.
+    _closed_warn = mixed_day_service.closed_year_warning(db, current_user.tenant_id, [deleted_date])
+    if _closed_warn:
+        return JSONResponse(status_code=200, content={"warning": _closed_warn})
     return None
 
 
