@@ -308,3 +308,26 @@ def test_entitlement_and_account_unchanged_for_many_constellations(db, default_t
                     acc = cs.get_vacation_account(db, u, year)
                     assert acc["entitlement_days"] == float(before)
     assert n >= 200
+
+
+def test_missing_matches_displayed_values(db, default_tenant):
+    """R4-D-03: „fehlt“ = angezeigter gesetzlicher Wert − eingetragen. Austritt
+    28.02. nach erfüllter Wartezeit: gesetzlich 20 × 2/12 = 3,33 (Anzeige 3,3),
+    Vertrag 19 Tage → 3,2. Bisher „es fehlen 0,2 Tage“ (3,33 − 3,2 aufgerundet)."""
+    u = _user(db, "aus0228", vacation_days=19, first=D(2020, 1, 1), last=D(2026, 2, 28))
+    s = cs.statutory_vacation_shortfall(db, u, 2026)
+    assert (s["entered_days"], s["statutory_days"], s["missing_days"]) == (3.2, 3.3, 0.1)
+    assert "es fehlen 0,1 Tage" in s["text"]
+    # Der Vorschlag schließt die Lücke: danach keine Warnung mehr.
+    from app.models import VacationSupplement
+    db.add(VacationSupplement(tenant_id=DEFAULT_TENANT_ID, user_id=u.id, year=2026, days=Decimal("0.1")))
+    db.commit()
+    assert cs.statutory_vacation_shortfall(db, u, 2026) is None
+
+
+def test_one_day_is_singular(db, default_tenant):
+    """R4-D-03: „es fehlt 1 Tag“, nicht „es fehlen 1 Tage“."""
+    u = _user(db, "voll19", vacation_days=19, first=D(2020, 1, 1))
+    text = cs.statutory_vacation_shortfall(db, u, 2026)["text"]
+    assert "eingetragen 19 Tage" in text and "Mindesturlaub 20 Tage" in text
+    assert "es fehlt 1 Tag." in text

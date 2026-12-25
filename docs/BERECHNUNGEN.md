@@ -815,7 +815,8 @@ Mindesturlaub = Anzeige auf 0,1 kaufmännisch gerundet (R3-D-01; der gesetzliche
             künstlich aufgerundet, § 5 Abs. 2 rundet erst ab 0,5 auf volle Tage)
 Hinweis   = wenn  ungerundeter Mindesturlaub − Jahresanspruch (Vertrag + ergänzt, ohne Übertrag) ≥ 0,05;
             eine kleinere Lücke ist reine 0,1-Rundung des Anspruchs (3,3 gegen 3,33)
-Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
+Vorschlag = angezeigter Mindesturlaub − Jahresanspruch (R4-D-03: dieselben Zahlen wie im Text;
+            schließt die Lücke, es bleibt höchstens die Rundung unter 0,05)
 ```
 
 | Fall (5-Tage-Woche) | Vertrag | PraxisZeit | Gesetz | Hinweis |
@@ -829,6 +830,7 @@ Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
 | Austritt 31.08. | 20 | 13,3 | 20 | ja, 6,7 |
 | Eintritt 01.03., Austritt 31.07. (vor Wartezeitende) | 20 | 8,3 | 8,3 (5/12 = 8,33) | nein (Rundung) |
 | Austritt 28.02. | 20 | 3,3 | 3,3 (2/12 = 3,33) | nein (Rundung) |
+| Austritt 28.02. | 19 | 3,2 | 3,3 (2/12 = 3,33) | ja, 0,1 (bis 1.28.2: 0,2) |
 | ganzes Jahr | 15 | 15 | 20 | ja, 5 |
 
 - **Wer sieht es:** nur die Verwaltung — Benutzerübersicht (`users-overview` →
