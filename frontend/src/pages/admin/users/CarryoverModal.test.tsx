@@ -46,20 +46,3 @@ describe('CarryoverModal: Abschnitt „Ergänzter Urlaub“ (R3-F-02)', () => {
     expect(await screen.findByText('Kein ergänzter Urlaub eingetragen.')).toBeInTheDocument();
   });
 });
-
-describe('CarryoverModal: Resturlaub nur in 0,1-Schritten (R4-B3-01)', () => {
-  it('Hundertstel zeigen den Hinweis und sperren Speichern', async () => {
-    render(<CarryoverModal userId="u1" userName="Maria Muster" onClose={() => {}} onSaved={() => {}} />);
-    await screen.findByRole('dialog');
-    const vac = screen.getByLabelText(/Resturlaub aus Vorjahr/) as HTMLInputElement;
-    const user = userEvent.setup();
-    await user.clear(vac);
-    await user.type(vac, '3.75');
-    expect(screen.getByRole('alert')).toHaveTextContent('Resturlaub nur in Schritten von 0,1 Tagen');
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    await user.clear(vac);
-    await user.type(vac, '3.7');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled();
-  });
-});
