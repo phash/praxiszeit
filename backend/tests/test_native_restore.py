@@ -641,9 +641,7 @@ def test_backup_md_nativ_haelt_den_dienst_an_und_startet_ihn_neu():
         ("sudo systemctl stop praxiszeit",
          "sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore",
          "sudo systemctl start praxiszeit"),
-        ("sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist",
-         "sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore",
-         "sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist"),
+        # macOS-Zeilen entfallen seit 1.29.0 (macOS wird nicht mehr angeboten).
     ):
         assert stop in section and restore in section and start in section, section
         assert section.index(stop) < section.index(restore) < section.index(start), section
@@ -667,9 +665,7 @@ def test_update_md_rollback_legt_app_vor_dem_alten_paket_beiseite():
         ("sudo systemctl stop praxiszeit",
          "sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore",
          "sudo mv /opt/praxiszeit/app /opt/praxiszeit/app.neu-$(date +%F)"),
-        ("sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist",
-         "sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore",
-         "sudo mv /usr/local/praxiszeit/app /usr/local/praxiszeit/app.neu-$(date +%F)"),
+        # macOS-Zeilen entfallen seit 1.29.0 (macOS wird nicht mehr angeboten).
     ):
         assert stop in section and restore in section and move in section, section
         assert section.index(stop) < section.index(restore) < section.index(move), section

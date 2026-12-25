@@ -1272,7 +1272,7 @@ group_restore() {
   # app/ – ohne Beiseitelegen fand die alte Version 073 und wandte sie erneut an.
   f=docs/UPDATE.md
   need "$f" 'sudo mv /opt/praxiszeit/app /opt/praxiszeit/app.neu-$(date +%F)'
-  need "$f" 'sudo mv /usr/local/praxiszeit/app /usr/local/praxiszeit/app.neu-$(date +%F)'
+  # macOS-Zeile entfaellt seit 1.29.0 (macOS wird nicht mehr angeboten).
   need "$f" 'ren app app.neu'
   forbid "$f" 'Andersherum scheitert schon der'
   need docs/NATIVE-BETRIEB.md '**`app/` beiseitelegen**'

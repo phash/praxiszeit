@@ -4,15 +4,14 @@ Laufzeit-/Installations-/Betriebs-Regeln des **nativen** Einzelinstanz-Servers (
 
 Übergreifende Pitfalls: [docs/NATIVE-WINDOWS-PITFALLS.md](NATIVE-WINDOWS-PITFALLS.md) · [docs/INSTALL-NATIVE.md](INSTALL-NATIVE.md).
 
+> **macOS wird seit 1.29.0 nicht mehr angeboten** (Entscheidung 2026-12-25). Laufzeitcode und `installer/macos/` bleiben im Repo; die macOS-Hinweise unten beschreiben den Stand bis 1.28.x und gelten nur für einen bewusst gebauten macOS-Tarball (`build-release.sh --macos-only`).
+
 ## Modus & SSL
 - **Native-Modus:** `SERVE_FRONTEND=True` → FastAPI liefert Frontend (nginx entfällt), `False` (Default) = Docker.
 - **Self-signed SSL-Cert = End-Entity-Server-Cert in ALLEN 4 Generatoren (1.8.7):** Browser brauchen **RSA** (NICHT ed25519 — für TLS-Server-Certs nicht unterstützt → harte Ablehnung OHNE „Erweitert") + `basicConstraints=CA:FALSE` + `keyUsage` + `extendedKeyUsage=serverAuth` + Hostname im SAN. ⚠️ **Vier Stellen synchron halten:** `installer/linux/install.sh`, `ssl/generate-cert.sh`, `tools/generate-self-signed-cert.py` UND `_ensure_self_signed_cert()` in `praxiszeit-server.py` (Laufzeit-Auto-Generator = Default-Pfad für native Windows/macOS, wird leicht übersehen). macOS-Installer erzeugt gar kein Cert (HTTP).
 - **SECRET_KEY persistieren:** Muss in `config/.secret-key` gespeichert werden, sonst Session-Verlust bei Restart.
 - **cookie_secure:** Muss `false` sein ohne SSL, sonst lehnt Browser das Refresh-Cookie ab.
 - **Nach Native-Update:** im Browser Hard-Refresh (`Ctrl+F5`) oder Service-Worker unregister, sonst bleibt das alte Frontend-Bundle im Cache.
-
-## Python-Abhängigkeiten (macOS Intel)
-- **Intel-Macs laufen auf einer älteren cryptography-Linie (Audit R2-A-01):** `requirements.txt` pinnt für `sys_platform == "darwin" and platform_machine == "x86_64"` cryptography 48.0.1 und bcrypt 5.0.0 (letzte Versionen mit Intel-Wheel); alle anderen Ziele und Docker bleiben auf der laufenden Linie. `install.sh` wählt die Zeile über die Marker im Lock selbst. Künftige Korrekturen dieser Linie gibt es nicht mehr — bekannte Meldungen betreffen ungenutzte Funktionen (Stand und Prüfregel: [BUILD-RELEASE.md](BUILD-RELEASE.md#python-abhängigkeiten-je-plattform)). Neue Krypto-Nutzung im Code (z. B. `cryptography.x509.verification`, PKCS#7) muss diese Linie mitbedenken.
 
 ## PostgreSQL (Native)
 - **`psql/pg_dump immer mit `-w`:** sonst Endlos-Hänger an der Passwort-Abfrage im Dienst-/Headless-Kontext statt sauberem Fehler.

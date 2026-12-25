@@ -44,7 +44,6 @@ PraxisZeit ist eine **Arbeitszeiterfassung speziell für Arzt- und Therapie-Prax
 | Update-Hinweis im Admin-Dashboard | ✅ (Windows, Linux) | — |
 | Mehrere Instanzen parallel | — | ✅ |
 | Windows als Server | ✅ einzige Option | — |
-| macOS als Server | ✅ Native | — |
 | Cloud-Hosting / Reverse-Proxy davor | — | ✅ |
 
 **Faustregel:** Wer eine eigene Praxis betreibt und nicht selbst Docker administriert, wählt die **Native-Installation**. Wer einen IT-Dienstleister hat oder mehrere Mandanten hosten will, wählt **Docker**.
@@ -66,12 +65,11 @@ PraxisZeit ist eine **Arbeitszeiterfassung speziell für Arzt- und Therapie-Prax
 |---|---|---|
 | Native Linux | Ubuntu 24.04 / Linux Mint 22 | Debian 12+, Fedora 40+ |
 | Native Windows | Windows 11 / Server 2022 | Windows 10 (22H2), Server 2019 |
-| Native macOS | macOS 14+ (Sonoma) | macOS 13 (Ventura) |
 | Docker | Ubuntu 24.04 / Linux Mint 22 | jede Linux-Distro mit Docker Engine ≥ 24 |
 
 ### Berechtigungen
 
-- **Linux/macOS:** Lokaler Benutzer mit `sudo`-Recht (für Installation)
+- **Linux:** Lokaler Benutzer mit `sudo`-Recht (für Installation)
 - **Windows:** Administrator-Konto (für Installation und Dienst-Registrierung)
 
 ### Netzwerk-Ports
@@ -94,11 +92,12 @@ Es gibt drei Wege zum Installations-Paket — die Wahl hängt von der Plattform 
 |---|---|---|
 | **Windows x64** | Shop (`…-setup-windows-x64.exe` oder `…-windows-x64.zip`) | Download über praxiszeit.mr-development.de |
 | **Linux x64** | Shop (`…-linux-x64.tar.gz`) | Download über praxiszeit.mr-development.de **ODER** Docker (Variante C) |
-| **macOS x64 / arm64** | Shop (`…-macos-x64.tar.gz` / `…-macos-arm64.tar.gz`) | Download über praxiszeit.mr-development.de |
 | **Docker** | Docker-Bundle (`…-docker.tar.gz`) oder Quellcode | siehe Variante C, Kapitel 6 |
 
 > **Hinweis:** Releases werden zentral über den Shop **praxiszeit.mr-development.de**
-> ausgeliefert (alle Plattformen). Ein Eigen-Build aus dem `master`-Branch ist
+> ausgeliefert (alle Plattformen). macOS-Pakete entfallen ab 1.29.0; eine
+> bestehende Mac-Installation zieht auf Linux, Windows oder Docker um
+> ([INSTALL-NATIVE.md](INSTALL-NATIVE.md#umzug-von-einer-macos-installation)). Ein Eigen-Build aus dem `master`-Branch ist
 > weiterhin via `tools/build-release.sh` möglich (siehe 3.4).
 
 ### 3.2 Windows: GUI-Installer oder ZIP
@@ -113,11 +112,11 @@ Get-FileHash praxiszeit-<VERSION>-windows-x64.zip -Algorithm SHA256
 # Vergleichen mit dem Wert unter der Download-Schaltfläche im Shop
 ```
 
-### 3.3 Linux/macOS: Paket aus dem Shop
+### 3.3 Linux: Paket aus dem Shop
 
-Das Linux-Paket liegt nur im Shop, die macOS-Pakete zusätzlich bei den GitHub-Releases. Ein Eigen-Build (3.4) ist nicht nötig.
+Das Linux-Paket liegt nur im Shop. Ein Eigen-Build (3.4) ist nicht nötig.
 
-### 3.4 Selber bauen (Linux/macOS oder neuere Versionen als Release)
+### 3.4 Selber bauen (Linux oder neuere Versionen als Release)
 
 ```bash
 git clone https://github.com/phash/praxiszeit.git
@@ -136,7 +135,7 @@ ls -lh dist/praxiszeit-1.4.4-linux-x64.tar.gz
 Voraussetzungen für den Eigen-Build:
 - Linux mit Python 3.12+, Node.js 20+, `curl`, `rsync`, `zip`
 - Etwa **3 GB freier Speicher** während des Builds (PostgreSQL-Binaries, Python-Standalone, Node-Modules)
-- Bei macOS- oder Windows-Cross-Build: PostgreSQL-Installer müssen manuell von <https://www.enterprisedb.com/downloads/postgres-postgresql-downloads> in `~/Downloads/` abgelegt werden
+- Bei Windows-Cross-Build: PostgreSQL-Installer müssen manuell von <https://www.enterprisedb.com/downloads/postgres-postgresql-downloads> in `~/Downloads/` abgelegt werden
 - Frontend-Version in `frontend/package.json` muss zur `--version` passen, sonst bricht der Build mit „Version-Drift" ab. Bei Drift: `cd frontend && npm version 1.4.4 --no-git-tag-version`
 
 > **Build-Exit-Code 1 am Ende ist kosmetisch** (letzte Zeile schreibt einen False-Wert); Erfolg = `dist/praxiszeit-X.Y.Z-linux-x64.tar.gz` existiert.
@@ -446,7 +445,7 @@ first_name = "Admin"
 last_name = "Praxis"
 
 [security]
-# secret_key = ""                     # Linux/macOS: setzt der Installer; leer = auto-generiert in config/.secret-key (Windows)
+# secret_key = ""                     # Linux: setzt der Installer; leer = auto-generiert in config/.secret-key (Windows)
 login_rate_limit = "5/minute"
 cookie_secure = true                  # MUSS false sein, wenn ohne SSL!
 
@@ -559,9 +558,6 @@ systemctl status praxiszeit-backup.timer
 systemctl list-timers | grep praxiszeit
 # Manuell sofort: sudo systemctl start praxiszeit-backup.service
 ```
-macOS: statt des systemd-Timers ein LaunchDaemon (`de.praxiszeit.backup`, täglich
-03:00, Protokoll in `/Library/Logs/PraxisZeit/backup.log`):
-`sudo launchctl list | grep de.praxiszeit.backup`.
 
 Retention erhöhen für ArbZG-Konformität:
 ```toml
@@ -578,9 +574,6 @@ die Abhängigkeiten der Anwendung):
 ```bash
 # Linux
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py backup
-
-# macOS (Dienstkonto mit Unterstrich, anderer Installationsordner)
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py backup
 
 # Windows
 cd C:\PraxisZeit
@@ -608,7 +601,7 @@ mit `--force-unverified` einspielen ([BACKUP.md – Signatur](BACKUP.md#signatur
 
 **Native (Windows):** `restore-backup.bat` aus dem Installer-Verzeichnis ausführen (fordert die Eingabe „LOESCHEN" zur Bestätigung).
 
-**Native (Linux/macOS, ab 1.20.0):** Dienst anhalten, Backup mit dem
+**Native (Linux, ab 1.20.0):** Dienst anhalten, Backup mit dem
 Prozessmanager einspielen, Dienst wieder starten:
 ```bash
 sudo systemctl stop praxiszeit
@@ -617,8 +610,7 @@ sudo systemctl start praxiszeit
 ```
 Erst dieser Start hebt ein Backup einer älteren Version per Migration auf den
 Stand der installierten Version. Scheitert das Einspielen, bleibt die bisherige
-Datenbank unverändert. macOS (`_praxiszeit`, `launchctl unload`/`load`) und
-Einzelheiten: [BACKUP.md → Restore → Native](BACKUP.md#restore-wiederherstellung).
+Datenbank unverändert. Einzelheiten: [BACKUP.md → Restore → Native](BACKUP.md#restore-wiederherstellung).
 
 **Docker:** mit dem mitgelieferten Script (neben der `docker-compose.yml`; im
 git-Checkout `bash tools/docker/restore.sh …`):
@@ -658,7 +650,7 @@ wiederholen, z. B. `bash restore.sh backups/<datei>.sql.gz --force-unverified`
 
 Im Browser lässt sich ein Update nicht einspielen; das Admin-Dashboard zeigt unter Windows und Linux nur einen Hinweis auf eine neue Version.
 
-**Linux** (macOS: Paket `…-macos-arm64` bzw. `…-macos-x64`, sonst gleich) — neues Paket außerhalb des Installationsverzeichnisses entpacken und den Installer erneut ausführen:
+**Linux** — neues Paket außerhalb des Installationsverzeichnisses entpacken und den Installer erneut ausführen:
 ```bash
 NEW_VERSION=<neue Versionsnummer>
 mkdir -p "praxiszeit-${NEW_VERSION}"
@@ -762,7 +754,6 @@ docker compose ps > praxiszeit-status.txt
 ```
 /opt/praxiszeit/                  (Linux)
 C:\PraxisZeit\                    (Windows)
-/usr/local/praxiszeit/            (macOS)
 │
 ├── bin/
 │   ├── python/                   Python 3.13 (gebündelt)
