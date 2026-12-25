@@ -123,3 +123,114 @@ def test_employee_end_only_collapsed_entry_colliding_start_is_409(emp, db, test_
     db.expire_all()
     e = db.query(TimeEntry).filter(TimeEntry.id == r.json()["id"]).one()
     assert (e.start_time, e.end_time) == (time(7, 0), time(7, 0))
+
+
+# ── weitere Wege und Regeln (R2-B1-01, Gegenprüfung) ─────────────────────
+
+def _collapsed(db, user, **kw):
+    """Zusammengezogener Eintrag 07:00–08:00 vor der Hülle (gespeichert 07:00–07:00)."""
+    e = TimeEntry(tenant_id=user.tenant_id, user_id=user.id, date=DAY,
+                  start_time=time(7, 0), end_time=time(7, 0), raw_start_time=time(7, 0),
+                  raw_end_time=time(8, 0), break_minutes=0, uncredited_minutes=0,
+                  clamp_grace_minutes=kw.pop("clamp_grace_minutes", 15), **kw)
+    db.add(e)
+    db.commit()
+    return e
+
+
+def test_admin_end_only_collapsed_entry_colliding_start_is_409(adm, db, test_user):
+    """Admin-Route: der neu gekappte Beginn (08:45) trifft einen anderen Eintrag → 409."""
+    other = TimeEntry(tenant_id=test_user.tenant_id, user_id=test_user.id, date=DAY,
+                      start_time=time(8, 45), end_time=time(8, 50), break_minutes=0)
+    db.add(other)
+    db.commit()
+    e = _collapsed(db, test_user)
+    r = adm.put(f"/api/admin/time-entries/{e.id}", json={"end_time": "10:00"})
+    assert r.status_code == 409, r.text
+    db.expire_all()
+    e = db.get(TimeEntry, e.id)
+    assert (e.start_time, e.end_time) == (time(7, 0), time(7, 0))
+
+
+def test_employee_partial_update_uses_the_entry_grace(emp, db, test_user):
+    """E80: die Neukappung nimmt den gespeicherten Puffer des Eintrags (30),
+    nicht den aktuellen des Mandanten (15) — auch für die nicht geschickte Seite."""
+    e = _collapsed(db, test_user, clamp_grace_minutes=30)
+    _check(emp.put(f"/api/time-entries/{e.id}", json={"end_time": "10:00"}),
+           ("08:30", "10:00", 1.5), ("07:00", ""))
+
+
+def test_admin_grace_of_entry(adm, db, test_user):
+    e = _collapsed(db, test_user, clamp_grace_minutes=30)
+    _check(adm.put(f"/api/admin/time-entries/{e.id}", json={"end_time": "10:00"}),
+           ("08:30", "10:00", 1.5), ("07:00", ""))
+
+
+def test_employee_end_only_audit_row_names_both_written_sides(emp, db, test_user):
+    """Die Protokollzeile nennt das tatsächlich geschriebene Paar."""
+    from app.models.time_entry_audit_log import TimeEntryAuditLog
+    e = _collapsed(db, test_user)
+    _check(emp.put(f"/api/time-entries/{e.id}", json={"end_time": "10:00"}),
+           ("08:45", "10:00", 1.25), ("07:00", ""))
+    db.expire_all()
+    row = (db.query(TimeEntryAuditLog)
+           .filter(TimeEntryAuditLog.time_entry_id == e.id, TimeEntryAuditLog.action == "update")
+           .order_by(TimeEntryAuditLog.chain_seq.desc()).first())
+    assert row is not None
+    assert (row.old_start_time, row.old_end_time) == (time(7, 0), time(7, 0))
+    assert (row.new_start_time, row.new_end_time) == (time(8, 45), time(10, 0))
+
+
+def test_admin_start_only_on_auto_closed_entry_keeps_flag_and_raw_end(adm, db, test_user):
+    """auto_closed: ein Teil-PUT nur mit Beginn ist keine Ende-Korrektur —
+    Kennzeichen und synthetisches Rohende 23:59 bleiben, das wirksame Ende auch."""
+    e = TimeEntry(tenant_id=test_user.tenant_id, user_id=test_user.id, date=DAY,
+                  start_time=time(10, 0), end_time=time(12, 15), raw_start_time=None,
+                  raw_end_time=time(23, 59), break_minutes=0, uncredited_minutes=0,
+                  clamp_grace_minutes=15, auto_closed=True)
+    db.add(e)
+    db.commit()
+    r = adm.put(f"/api/admin/time-entries/{e.id}", json={"start_time": "09:30"})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    e = db.get(TimeEntry, e.id)
+    assert (e.start_time, e.end_time, e.raw_end_time, e.auto_closed) == (
+        time(9, 30), time(12, 15), time(23, 59), True)
+
+
+def test_cr_update_approval_of_collapsed_entry_clamps_like_a_new_entry(adm, db, test_user):
+    """Antragsgenehmigung (UPDATE) schreibt beide Seiten aus einem Lauf."""
+    from app.models import ChangeRequest
+    from app.models.change_request import ChangeRequestStatus, ChangeRequestType
+    e = _collapsed(db, test_user)
+    cr = ChangeRequest(
+        tenant_id=test_user.tenant_id, user_id=test_user.id, entry_kind="time_entry",
+        request_type=ChangeRequestType.UPDATE, status=ChangeRequestStatus.PENDING,
+        time_entry_id=e.id, proposed_date=DAY, proposed_start_time=time(7, 0),
+        proposed_end_time=time(10, 0), proposed_break_minutes=0, original_date=DAY,
+        original_start_time=time(7, 0), original_end_time=time(7, 0),
+        original_break_minutes=0, reason="Ende vergessen")
+    db.add(cr)
+    db.commit()
+    r = adm.post(f"/api/admin/change-requests/{cr.id}/review", json={"action": "approve"})
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    e = db.get(TimeEntry, e.id)
+    assert (e.start_time, e.end_time, e.raw_start_time, e.raw_end_time) == (
+        time(8, 45), time(10, 0), time(7, 0), None)
+
+
+def test_xls_overwrite_of_collapsed_entry_clamps_like_a_new_entry(db, test_user, test_admin, monkeypatch):
+    """XLS-Überschreiben schreibt beide Seiten aus den Zeiten der Datei."""
+    from app.services.xls_import_service import ImportedEntry, execute_import
+    add_row(db, test_user, date(2026, 1, 1), week=WEEK)
+    _at(monkeypatch, DAY)
+    e = _collapsed(db, test_user)
+    row = ImportedEntry(date=DAY, start_time=time(7, 0), end_time=time(10, 0), break_minutes=0,
+                        note=None, has_conflict=True, arbzg_warnings=[])
+    result = execute_import(test_user.id, [row], overwrite=True, db=db, changed_by_id=test_admin.id,
+                            filename="t.xls", tenant_id=test_user.tenant_id)
+    assert (result.imported, result.overwritten) == (0, 1), result
+    db.expire_all()
+    e = db.get(TimeEntry, e.id)
+    assert (e.start_time, e.end_time, e.raw_start_time) == (time(8, 45), time(10, 0), time(7, 0))
