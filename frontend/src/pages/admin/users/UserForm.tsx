@@ -565,7 +565,12 @@ export default function UserForm({
             <label htmlFor="f-email" className="block text-sm font-medium text-gray-700 mb-1">E-Mail (optional)</label>
             <input
               id="f-email"
-              type="email"
+              // R4-F-01: kein type="email" — die Browser-Prüfung lehnt Umlaute ab, die der Server
+              // annimmt, und sperrt das ganze Formular. Die Formatprüfung macht der Server.
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              spellCheck={false}
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"

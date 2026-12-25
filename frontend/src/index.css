@@ -34,12 +34,6 @@
 
   --radius-2xl: 16px;
   --radius-xl: 12px;
-
-  /* Stacking context tokens — keep modals above ad-hoc dropdowns/tooltips
-     used elsewhere in the app. The numeric value is unchanged from the
-     ad-hoc `z-10000` literal that was inlined in VacationRequestEditModal
-     before this token was formalised. */
-  --z-modal: 10000;
 }
 
 /*
@@ -135,6 +129,16 @@
   0% { opacity: 0; transform: scale(0.5); }
   50% { opacity: 1; transform: scale(1.1); }
   100% { opacity: 0; transform: scale(1); }
+}
+
+/* Toast-Einblendung (R4-C-04: ersetzt `animate-in slide-in-from-right`, das ohne Plugin nie wirkte) */
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.toast-enter {
+  animation: toastSlideIn 200ms ease-out;
 }
 
 @keyframes slideUp {

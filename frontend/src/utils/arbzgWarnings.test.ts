@@ -76,6 +76,33 @@ describe('showArbzgWarnings', () => {
     expect(toast.warning).toHaveBeenCalledTimes(3);
   });
 
+  // R4-C-07: Die Ausnahme regelt § 10 ArbZG (§ 9 ist das Verbot). Mit eingetragenem Grund
+  // fordert der Hinweis ihn nicht noch einmal an.
+  it('Sonn-/Feiertag ohne Grund: Aufforderung nennt § 10', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['SUNDAY_WORK', 'HOLIDAY_WORK']);
+    for (const [msg] of toast.warning.mock.calls) {
+      expect(msg).toContain('§10 ArbZG');
+      expect(msg).toContain('bitte Ausnahmegrund');
+    }
+  });
+
+  it('Sonn-/Feiertag mit eingetragenem Grund: keine Aufforderung', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['SUNDAY_WORK', 'HOLIDAY_WORK'], { sunday_exception_reason: 'Notdienst laut Plan' });
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+    for (const [msg] of toast.warning.mock.calls) {
+      expect(msg).not.toContain('bitte');
+      expect(msg).toContain('Ausnahmegrund (§10 ArbZG) eingetragen');
+    }
+  });
+
+  it('Sonn-/Feiertag aus Verwaltungswegen: Servertext (mit oder ohne Aufforderung) gilt', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['HOLIDAY_WORK: Feiertagsarbeit eingetragen (§9 ArbZG).']);
+    expect(toast.warning.mock.calls[0][0]).toBe('Feiertagsarbeit eingetragen (§9 ArbZG).');
+  });
+
   it('falls back to the raw entry for unknown codes', () => {
     const toast = mockToast();
     showArbzgWarnings(toast, ['§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten']);

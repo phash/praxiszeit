@@ -103,7 +103,7 @@ export default function VacationRequestEditModal({
   };
 
   return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center">
+    <div className="fixed inset-0 z-10000 flex items-center justify-center">
       <div
         className="absolute inset-0 bg-black/50"
         onClick={onClose}
@@ -120,7 +120,7 @@ export default function VacationRequestEditModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-vr-title"
-          className="relative bg-white rounded-xl shadow-2xl max-w-lg w-full mx-4 p-6"
+          className="relative bg-white rounded-xl shadow-2xl max-w-lg w-full mx-4 p-6 max-h-[90vh] overflow-y-auto"
         >
           <h3 id="edit-vr-title" className="text-lg font-semibold text-gray-900 mb-4">
             Antrag bearbeiten
