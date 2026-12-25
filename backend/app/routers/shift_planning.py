@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.validators import PlausibleDate
+from app.schemas.validators import MinuteTime, PlausibleDate
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -156,8 +156,10 @@ class PlanDuplicateIn(BaseModel):
 class SlotIn(BaseModel):
     workstation_id: UUID
     weekday: int
-    start_time: time
-    end_time: time
+    # R5-E2-02: ohne Zeitzone, minutengenau — Offset oder Zahl ergab eine
+    # zonenbehaftete Uhrzeit, der Vergleich mit gespeicherten warf (500).
+    start_time: MinuteTime
+    end_time: MinuteTime
     # Release-Review 1.19.0: ``shift_slots.min_staff`` ist auf PostgreSQL
     # ``smallint`` — 99999 bricht beim COMMIT ab und ergab HTTP 500 (live
     # nachgestellt). Die Obergrenze ersetzt den reinen Negativ-Validator unten.

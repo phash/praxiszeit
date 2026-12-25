@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 from app.models.absence import AbsenceType
-from app.schemas.validators import PlausibleDate, validate_half_day_single_day
+from app.schemas.validators import MinuteTime, PlausibleDate, validate_half_day_single_day
 
 
 class AbsenceBase(BaseModel):
@@ -12,8 +12,9 @@ class AbsenceBase(BaseModel):
     end_date: Optional[date] = None  # End date for ranges (NULL for single day)
     type: AbsenceType
     hours: float = Field(..., ge=0, le=24)  # Hours per day
-    start_time: Optional[time] = None  # NULL = ganzer Tag
-    end_time: Optional[time] = None    # NULL = ganzer Tag
+    # R5-E2-04: minutengenau, ohne Zeitzone (Zahl/Offset → 422 statt still 00:08).
+    start_time: Optional[MinuteTime] = None  # NULL = ganzer Tag
+    end_time: Optional[MinuteTime] = None    # NULL = ganzer Tag
     note: Optional[str] = Field(None, max_length=2000)  # Audit 2026-11-07 (S2-2)
 
 
