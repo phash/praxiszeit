@@ -199,7 +199,7 @@ Das Backend prüft:
 - mindestens **1 Kleinbuchstabe**
 - mindestens **1 Ziffer**
 - **nicht** in der Liste typischer Default-/Beispielpasswörter (z. B. `change`, `secret`, `password`, `12345`, `BITTE_AENDERN…`)
-- kein gängiges Passwort und kein naheliegendes Wort (z. B. `Sommer2026!`, `Praxis2026!`, der eigene Name) — beim Anlegen des Start-Kontos nur ein Hinweis im Log; in der Anwendung (Konto anlegen, Passwort setzen/ändern) wird ein solches Passwort abgelehnt
+- kein gängiges Passwort und kein naheliegendes Wort (z. B. `Sommer2026!`, `Praxis2026!`, der eigene Name, auch als Teil wie `Petra-Schulz-77`) — beim Anlegen des Start-Kontos nur ein Hinweis im Log; in der Anwendung (Konto anlegen, Passwort setzen/ändern) wird ein solches Passwort abgelehnt
 - praktisch **min. 12 Zeichen** — kürzere Passwörter lösen einen Sicherheitshinweis im Log aus
 
 Das `[admin].password` wird beim Start gelesen, um das Admin-Konto anzulegen, **falls noch gar kein Admin-Konto existiert** (auch kein umbenanntes); existiert eines, bleibt der Wert unberührt. Spätere Passwortänderungen erfolgen über das Frontend (Profil → Passwort ändern) — der Wert in der Datei wird dabei **nicht** nachgeführt und ist danach falsch.

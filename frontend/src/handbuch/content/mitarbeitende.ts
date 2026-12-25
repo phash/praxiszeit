@@ -1407,7 +1407,7 @@ export const mitarbeitende: Handbook = {
           shot: 'ma-passwort-aendern',
           steps: [
             { n: 1, text: '**Aktuelles Passwort** eingeben.' },
-            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und der eigene Name werden abgelehnt – gut sind mehrere zufällige Wörter.' },
+            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die den eigenen Namen oder Benutzernamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter.' },
             { n: 3, text: 'Unter **Passwort bestätigen** das neue Passwort wiederholen.' },
             { text: 'Klicken Sie auf [[Speichern]].' },
           ],

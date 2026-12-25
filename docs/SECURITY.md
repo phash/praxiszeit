@@ -71,8 +71,10 @@ Eine Regel für alle Wege, die ein Passwort setzen (`app/core/password_policy.py
 mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, höchstens 128
 Zeichen, kein gängiges Passwort (eingebettete Liste aus SecLists, MIT-Lizenz)
 und kein naheliegendes Wort (Praxis, Monate, Jahreszeiten, Wochentage, Name,
-Benutzername, E-Mail, Praxisname). Geprüft wird nur beim Setzen; bestehende
-Passwörter bleiben gültig.
+Benutzername, E-Mail, Praxisname). Name, Benutzername, E-Mail und Praxisname
+zählen ab vier Zeichen auch als Teil des Passworts („Petra-Schulz-77“).
+Verglichen wird in Unicode-Normalform (NFKC); gehasht wird das Passwort wie
+eingegeben. Geprüft wird nur beim Setzen; bestehende Passwörter bleiben gültig.
 
 ## Eingabeprüfung (Audit 2026-12)
 

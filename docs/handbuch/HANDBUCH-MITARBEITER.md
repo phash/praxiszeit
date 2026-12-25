@@ -481,7 +481,7 @@ Klicken Sie in der Karte **Passwort ändern** auf `Ändern`.
 ![Karte „Passwort ändern“ mit den Feldern Aktuelles Passwort, Neues Passwort und Passwort bestätigen sowie dem Knopf „Speichern“](img/ma-passwort-aendern.webp)
 
 1. **Aktuelles Passwort** eingeben.
-2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und der eigene Name werden abgelehnt – gut sind mehrere zufällige Wörter.
+2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die den eigenen Namen oder Benutzernamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter.
 3. Unter **Passwort bestätigen** das neue Passwort wiederholen.
 4. Klicken Sie auf `Speichern`.
 
