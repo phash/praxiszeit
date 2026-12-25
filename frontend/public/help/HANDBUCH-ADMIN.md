@@ -76,7 +76,7 @@ Auf Ihrem eigenen `Dashboard` steht oben ein gelber Kasten, sobald im Team etwas
 
 Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt alle aktiven, nicht ausgeblendeten Mitarbeitenden, dazu Ausgeschiedene mit Einträgen in diesem Monat.
 
-![Admin-Dashboard, Monatsübersicht Oktober: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank](/help/img/pl-admin-dashboard.webp)
+![Admin-Dashboard, Monatsübersicht des laufenden Monats: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank](/help/img/pl-admin-dashboard.webp)
 
 1. Mit `Monat` und `Woche` schalten Sie zwischen Monats- und Wochenansicht um. Ihre Wahl merkt sich der Browser.
 2. Mit den Pfeilen blättern Sie monats- bzw. wochenweise.
@@ -164,6 +164,8 @@ Die Symbole stehen rechts in der Spalte **Aktionen**; ist das Fenster schmal, sc
 ### Was bedeutet der Hinweis „Mindesturlaub“?
 
 PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. Liegt der eingetragene Anspruch darunter, steht über der Liste ein gelber Kasten, die Person trägt das Kennzeichen **Mindesturlaub**. Der Hinweis erscheint auch direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung.
+
+![Dialog „Urlaub ergänzen“ für Clara Vogt: Hinweis mit eingetragenem und gesetzlichem Urlaub und den fehlenden Tagen, das Feld mit den vorgeschlagenen zusätzlichen Urlaubstagen, die Notiz für das Protokoll und der Knopf „Urlaub ergänzen“](/help/img/pl-urlaub-ergaenzen.webp)
 
 1. Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub“.
 2. Klicken Sie auf `Urlaub ergänzen`. Der Dialog schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.
