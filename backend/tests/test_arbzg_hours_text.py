@@ -108,11 +108,24 @@ def test_milog_texts_use_hours_minutes():
     assert "(7:15 h)" in due
 
 
-def test_format_hours_hm_up_rounds_up():
-    from app.core.hours_format import format_hours_hm_up
-    assert format_hours_hm_up(43 + 0.2 / 60) == "43:01"
-    assert format_hours_hm_up(43.0) == "43:00"
-    assert format_hours_hm_up(8 + 1 / 60) == "8:01"
+def test_format_hours_hm_over_never_shows_limit_over_limit():
+    """Wert über der Grenze: gerundet wie sonst, nur wenn er dabei auf die Grenze
+    (oder darunter) fiele, eine Minute über der Grenze (R4-D-04)."""
+    from app.core.hours_format import format_hours_hm_over
+    assert format_hours_hm_over(43 + 0.2 / 60, 43) == "43:01"
+    assert format_hours_hm_over(43.0, 43) == "43:00"
+    assert format_hours_hm_over(8 + 1 / 60, 8) == "8:01"
+
+
+def test_format_hours_hm_over_no_extra_minute_from_storage_scale():
+    """R5-D-02: 1 Minute = 0,016667 h (6 Stellen gespeichert) — 35:01, nicht 35:02."""
+    from app.core.hours_format import format_hours_hm_over
+    assert format_hours_hm_over(35.016667, 21.5) == "35:01"
+    assert format_hours_hm_over(78.016667, 78) == "78:01"
+    from app.services.milog_service import milog_50_warning_text, monthly_exceeded_warning_text
+    assert "(35:01 h)" in milog_50_warning_text({"account_hours": 35.016667, "cap": 21.5, "caveat": "x"})
+    assert "45:21 h" in monthly_exceeded_warning_text(
+        {"month_actual": 45.35, "agreed": 43.0, "year": 2026, "month": 12})
 
 
 def test_no_decimal_hours_in_milog_texts():
