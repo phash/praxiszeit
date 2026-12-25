@@ -841,7 +841,9 @@ Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
   (Jahr, Tage, Notiz, zuletzt geändert am/von) und lässt sich dort für offene Jahre ändern (Gesamtwert)
   oder nach Rückfrage entfernen; jede Änderung schreibt eine Protokollzeile. Abgeschlossene Jahre:
   nur Anzeige (409 beim Speichern, dann den Übertrag anpassen). Er steht im eigenen Datenauszug
-  (`/api/auth/me/export` → `urlaub_ergaenzt`, dazu `uebertraege`). Mehr oder weniger ergänztes Budget
+  (Profil „Meine Daten exportieren“, `/api/me/data-export` → `subject.vacation_supplements`, dazu
+  `subject.year_carryovers`; ebenso `/api/auth/me/export` → `urlaub_ergaenzt`/`uebertraege`, eine
+  Quelle `lifecycle_service.vacation_supplement_export_rows`/`year_carryover_export_rows`). Mehr oder weniger ergänztes Budget
   teilt bei eingeschaltetem #314-Schalter die Betriebsferien neu auf (§9.4).
 
 ### 8.2 Verbrauch (Tagesprinzip)

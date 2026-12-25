@@ -169,7 +169,7 @@ Mitarbeitende haben folgende Rechte gem. DSGVO:
 
 | Recht | Grundlage | Umsetzung |
 |-------|-----------|-----------|
-| Auskunft | Art. 15 DSGVO | GET /api/me/data-export (vollständig: Stammdaten inkl. ArbZG-Status und Arbeitszeit-Blöcken samt Verlauf, Zeit + §10-Begründung + nicht angerechnete Minuten/Anerkennung, Abwesenheiten, Urlaubs- und Änderungsanträge inkl. Begründung + proposed/original + Antrag auf Anrechnung, Audit-Logs mit old/new-Werten); zusätzlich `art15_meta`-Block mit Pflichtangaben Art. 15 (1)(a-h). Profile-Button "Meine Daten exportieren". Self-Export wird selbst als Audit-Eintrag (source=self_data_export) festgehalten. Diese Audit-Rows bleiben auch nach Anonymisierung erhalten (Rechenschaftspflicht Art. 5 Abs. 2). |
+| Auskunft | Art. 15 DSGVO | GET /api/me/data-export (vollständig: Stammdaten inkl. ArbZG-Status und Arbeitszeit-Blöcken samt Verlauf, Zeit + §10-Begründung + nicht angerechnete Minuten/Anerkennung, Abwesenheiten, ergänzter Urlaub und Jahresüberträge, Urlaubs- und Änderungsanträge inkl. Begründung + proposed/original + Antrag auf Anrechnung, Audit-Logs mit old/new-Werten); zusätzlich `art15_meta`-Block mit Pflichtangaben Art. 15 (1)(a-h). Profile-Button "Meine Daten exportieren". Self-Export wird selbst als Audit-Eintrag (source=self_data_export) festgehalten. Diese Audit-Rows bleiben auch nach Anonymisierung erhalten (Rechenschaftspflicht Art. 5 Abs. 2). |
 | Berichtigung | Art. 16 DSGVO | PUT /api/auth/profile: Name und E-Mail direkt änderbar; Änderungsantrag für Zeiteinträge |
 | Löschung | Art. 17 DSGVO | Anonymisierung + Purge-Prozess (s. Abschnitt 5); POST /anonymize, DELETE /purge |
 | Einschränkung | Art. 18 DSGVO | Deaktivierung des Kontos auf Anfrage (is_active = False) |

@@ -21,7 +21,6 @@ from app.database import get_db, set_superadmin_context
 from app.middleware.csrf import CSRF_COOKIE_NAME
 from app.models import (
     User, TimeEntry, Absence, TimeEntryAuditLog, ImpersonationSession, WorkingHoursChange,
-    VacationSupplement, YearCarryover,
 )
 from app.models.tenant import Tenant
 from app.models.security_event import (
@@ -118,6 +117,7 @@ from app.schemas.user import (
 )
 from app.schemas.work_schedule import MyWorkScheduleResponse
 from app.services import auth_service
+from app.services import lifecycle_service
 from app.services import work_schedule_service
 from app.middleware.auth import get_current_user
 from app.config import settings
@@ -155,15 +155,6 @@ class UpdateProfileRequest(BaseModel):
         # Bestandsadresse darf das Speichern des Namens nie sperren.
         if v is not None and not isinstance(v, str):
             raise ValueError(EMAIL_FORMAT_DETAIL)
-        return v
-        # R2-E2-02: Zahl/Objekt/Liste/Bool → 422 (validate_email wirft sonst TypeError → 500).
-        if not isinstance(v, str):
-            raise ValueError('Ungültiges E-Mail-Format.')
-        from email_validator import validate_email, EmailNotValidError
-        try:
-            validate_email(v, check_deliverability=False)
-        except EmailNotValidError as e:
-            raise ValueError(f'Ungültiges E-Mail-Format: {e}')
         return v
 
 def _lockout_keys(username_lower: str, client_ip: str) -> tuple[tuple, tuple]:
@@ -1053,26 +1044,6 @@ def export_my_data(
     # #431: die Stundenhistorie ist ein vollstaendiger Vertrags-Snapshot je
     # Wirkungsdatum (Soll-relevant) und gehoert damit in den Art.-20-Export.
     # F-026: tenant_id explizit mitfiltern (belt-and-suspenders zu RLS).
-    # R3-E2-08: ergänzter Urlaub und Überträge gehören zum Urlaubsanspruch der
-    # Person (Art. 15) — eigene Zeilen, F-026.
-    vacation_supplements = (
-        db.query(VacationSupplement)
-        .filter(
-            VacationSupplement.user_id == current_user.id,
-            VacationSupplement.tenant_id == current_user.tenant_id,
-        )
-        .order_by(VacationSupplement.year)
-        .all()
-    )
-    carryovers = (
-        db.query(YearCarryover)
-        .filter(
-            YearCarryover.user_id == current_user.id,
-            YearCarryover.tenant_id == current_user.tenant_id,
-        )
-        .order_by(YearCarryover.year)
-        .all()
-    )
     working_hours_changes = (
         db.query(WorkingHoursChange)
         .filter(
@@ -1161,25 +1132,9 @@ def export_my_data(
             }
             for h in working_hours_changes
         ],
-        # R3-E2-08: Numeric → float() (rohes JSONResponse, #383/#408).
-        "urlaub_ergaenzt": [
-            {
-                "year": s.year,
-                "days": float(s.days),
-                "note": s.note,
-                "updated_at": s.updated_at.isoformat() if s.updated_at else None,
-            }
-            for s in vacation_supplements
-        ],
-        "uebertraege": [
-            {
-                "year": c.year,
-                "overtime_hours": float(c.overtime_hours) if c.overtime_hours is not None else None,
-                "vacation_days": float(c.vacation_days) if c.vacation_days is not None else None,
-                "source": c.source,
-            }
-            for c in carryovers
-        ],
+        # R3-E2-08 / R4-B3-03: dieselbe Quelle wie der Art.-15-Export.
+        "urlaub_ergaenzt": lifecycle_service.vacation_supplement_export_rows(db, current_user),
+        "uebertraege": lifecycle_service.year_carryover_export_rows(db, current_user),
     }
 
     return JSONResponse(

@@ -575,16 +575,6 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
     # gueltigen Snapshot, nie aus der User-Zeile — sie zieht eine zukunftsdatierte
     # Aenderung erst beim naechsten Schreibvorgang nach und widersprach sonst der
     # Liste ``working_hours_changes`` im selben Export.
-    from app.models import VacationSupplement
-    supplements = (
-        db.query(VacationSupplement)
-        .filter(
-            VacationSupplement.user_id == u.id,
-            VacationSupplement.tenant_id == u.tenant_id,  # F-026
-        )
-        .order_by(VacationSupplement.year.asc())
-        .all()
-    )
     from app.services import calculation_service
     from app.services.timezone_service import today_local
     sched = calculation_service.schedule_display_json(
@@ -664,17 +654,60 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
             }
             for h in history
         ],
-        # R2-D-01: ergänzter Urlaub je Jahr („Urlaub ergänzen“); Numeric → float().
-        "vacation_supplements": [
-            {
-                "year": v.year,
-                "days": float(v.days),
-                "note": v.note,
-                "updated_at": v.updated_at.isoformat() if v.updated_at else None,
-            }
-            for v in supplements
-        ],
+        # R2-D-01 / R4-B3-03: ergänzter Urlaub und Überträge je Jahr — dieselbe
+        # Quelle wie der Art.-20-Export (``auth.export_my_data``).
+        "vacation_supplements": vacation_supplement_export_rows(db, u),
+        "year_carryovers": year_carryover_export_rows(db, u),
     }
+
+
+def vacation_supplement_export_rows(db: Session, u: User) -> list[dict[str, Any]]:
+    """Ergänzter Urlaub der Person je Jahr („Urlaub ergänzen“) für die
+    Datenauszüge (Art. 15 ``/me/data-export`` und Art. 20 ``/auth/me/export``).
+    Numeric → float() (rohes json.dumps, #383/#408); F-026."""
+    from app.models import VacationSupplement
+    rows = (
+        db.query(VacationSupplement)
+        .filter(
+            VacationSupplement.user_id == u.id,
+            VacationSupplement.tenant_id == u.tenant_id,  # F-026
+        )
+        .order_by(VacationSupplement.year.asc())
+        .all()
+    )
+    return [
+        {
+            "year": v.year,
+            "days": float(v.days),
+            "note": v.note,
+            "updated_at": v.updated_at.isoformat() if v.updated_at else None,
+        }
+        for v in rows
+    ]
+
+
+def year_carryover_export_rows(db: Session, u: User) -> list[dict[str, Any]]:
+    """Jahresüberträge der Person (Überstunden, Resturlaub, Herkunft) für die
+    Datenauszüge — eine Quelle für Art. 15 und Art. 20 (R4-B3-03). F-026."""
+    from app.models import YearCarryover
+    rows = (
+        db.query(YearCarryover)
+        .filter(
+            YearCarryover.user_id == u.id,
+            YearCarryover.tenant_id == u.tenant_id,  # F-026
+        )
+        .order_by(YearCarryover.year.asc())
+        .all()
+    )
+    return [
+        {
+            "year": c.year,
+            "overtime_hours": float(c.overtime_hours) if c.overtime_hours is not None else None,
+            "vacation_days": float(c.vacation_days) if c.vacation_days is not None else None,
+            "source": c.source,
+        }
+        for c in rows
+    ]
 
 
 def _time_entry_dict(te: TimeEntry) -> dict[str, Any]:
