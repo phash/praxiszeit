@@ -505,6 +505,8 @@ class UserCreateResponse(BaseModel):
     user: UserResponse
     # R2-D-01: Mindesturlaub unterschritten (laufendes/nächstes Jahr) — nur Verwaltung.
     vacation_minimum_warnings: List[StatutoryVacationWarning] = []
+    # R5-B2-02: vergangene Betriebsferien offener Jahre nachgebucht / abgeschlossene Jahre.
+    warning: Optional[str] = None
 
 
 class AdminUserUpdateResponse(UserResponse):

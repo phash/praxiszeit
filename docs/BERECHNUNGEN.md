@@ -1067,10 +1067,14 @@ per Flag abwählen).
   in derselben Transaktion (`closure_split_service.rebook_closures_for_window_change`): neu
   abgedeckte Schließtage werden über `rebook_freed_closure_days` nachgebucht (gleiche Regeln
   wie hier, ein Zeiteintrag gewinnt), auch die vergangener Schließungen offener Jahre;
-  Schließtag-Zeilen außerhalb des verkürzten Fensters entfallen (Summenzeile im
-  Änderungsprotokoll). Abgeschlossene Jahre bleiben unverändert, nur Warnung (§11). Danach die
-  #314-Neuaufteilung (§9.4). So hängt das Ergebnis nicht von der Reihenfolge ab, in der
-  Schließung und Fenster eingetragen wurden
+  Schließtag-Zeilen außerhalb des verkürzten Fensters entfallen. Beides steht als Summenzeile je
+  Schließung im Änderungsprotokoll der Person, die Antwort nennt die Zahl („… nachgebucht: n
+  Schließtage“ bzw. „… entfernt: n Schließtage“). Abgeschlossene Jahre bleiben unverändert, nur
+  Warnung (§11). Danach die #314-Neuaufteilung (§9.4). So hängt das Ergebnis nicht von der
+  Reihenfolge ab, in der Schließung und Fenster eingetragen wurden. Dasselbe gilt beim
+  **Anlegen** einer Person mit erstem Arbeitstag in der Vergangenheit (`POST /api/admin/users`,
+  R5-B2-02): gleicher Helfer mit leerem altem Fenster, gleicher Hinweis. Ohne ersten Arbeitstag
+  bucht das Anlegen nur laufende und künftige Schließungen (#290)
 - Tagen, an denen der MA bereits **irgendeine** Abwesenheit hat (eine Fremd-Absence wird
   nie überschrieben). Fällt diese Abwesenheit später weg (Antrag zurückgezogen/storniert,
   Abwesenheit gelöscht, Änderungsantrag löscht oder verschiebt sie), bucht

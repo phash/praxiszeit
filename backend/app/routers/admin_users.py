@@ -1660,13 +1660,45 @@ def create_user(
     # so the admin never needs the data-destroying closure re-save workaround.
     _enroll_user_in_open_closures(db, new_user, current_user)
     db.commit()
+    closure_hint = _book_past_closures_for_new_user(db, new_user, current_user)
 
     calculation_service.attach_work_blocks_today(db, [new_user], today_local())
     return UserCreateResponse(
         user=UserResponse.model_validate(new_user),
         vacation_minimum_warnings=calculation_service.statutory_vacation_warnings(
             db, new_user, today_local()),
+        warning=closure_hint,
     )
+
+
+def _book_past_closures_for_new_user(db: Session, user: User, current_user: User) -> Optional[str]:
+    """R5-B2-02: Anlegen mit Eintritt in der Vergangenheit bucht die Betriebsferien
+    offener Jahre im Beschäftigungsfenster genau wie das spätere Vorverlegen des
+    Eintritts (``rebook_closures_for_window_change`` mit leerem altem Fenster;
+    abgeschlossene Jahre nur Hinweis, #314-Re-Split inklusive) — der Endzustand
+    hängt nicht von der Reihenfolge der Eingaben ab. ``_enroll_user_in_open_closures``
+    hat laufende/künftige Schließungen schon gebucht; sie zählen nicht doppelt.
+    Ohne ``first_work_day`` bleibt es bei #290 (laufende und künftige): ein
+    unbekannter Eintritt bucht keine Vergangenheit.
+
+    Best-effort wie die #290-Aufnahme: das Konto ist schon committet, ein Fehler
+    rollt nur die Nachbuchung zurück (Reparatur: Schließung neu speichern)."""
+    first = user.first_work_day
+    if not (first and first < today_local() and user.receives_company_closures and user.is_active):
+        return None
+    try:
+        _lock_and_reload(db, current_user, user)
+        empty = {"first_work_day": first, "last_work_day": first - timedelta(days=1)}
+        new = {"first_work_day": user.first_work_day, "last_work_day": user.last_work_day}
+        hint = rebook_closures_for_window_change(
+            db, current_user.tenant_id, user, empty, new, current_user)
+        db.commit()
+        db.refresh(user)
+        return hint
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.warning("past closure booking failed for new user %s", user.id, exc_info=True)
+        return None
 
 
 @router.put("/users/{user_id}", response_model=AdminUserUpdateResponse)

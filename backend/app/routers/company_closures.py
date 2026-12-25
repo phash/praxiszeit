@@ -31,13 +31,18 @@ from app.routers.admin_helpers import _create_audit_log, lock_user_rows
 CLOSURE_AUDIT_SOURCE = "company_closure"  # 15 Zeichen
 
 
-def _audit_closure_absence_deletion(db, current_user, closure, count: int, reason: str) -> None:
-    """Summen-Audit für gelöschte Betriebsferien-Abwesenheiten (No-op bei 0)."""
+def _audit_closure_absence_deletion(db, current_user, closure, count: int, reason: str,
+                                    subject_user_id=None) -> None:
+    """Summen-Audit für gelöschte Betriebsferien-Abwesenheiten (No-op bei 0).
+
+    ``subject_user_id``: betrifft die Löschung genau eine Person (Fenster
+    verschoben, R5-E1-02), steht die Zeile in deren Protokoll (``user_id`` =
+    Person, ``changed_by`` = Verwaltung); sonst bei der handelnden Verwaltung."""
     if not count:
         return
     db.add(TimeEntryAuditLog(
         time_entry_id=None,
-        user_id=current_user.id,
+        user_id=subject_user_id or current_user.id,
         changed_by=current_user.id,
         action="delete",
         source=CLOSURE_AUDIT_SOURCE,
@@ -45,6 +50,27 @@ def _audit_closure_absence_deletion(db, current_user, closure, count: int, reaso
             f"Betriebsferien '{closure.name}' "
             f"({closure.start_date.isoformat()}–{closure.end_date.isoformat()}): "
             f"{count} generierte Abwesenheit(en) gelöscht — {reason}"
+        ),
+        tenant_id=current_user.tenant_id,
+    ))
+
+
+def _audit_closure_absence_booking(db, current_user, closure, count: int, reason: str,
+                                   subject_user_id) -> None:
+    """R5-E1-02: Summen-Audit für nachgebuchte Betriebsferien-Abwesenheiten einer
+    Person (No-op bei 0) — Gegenstück zu ``_audit_closure_absence_deletion``."""
+    if not count:
+        return
+    db.add(TimeEntryAuditLog(
+        time_entry_id=None,
+        user_id=subject_user_id,
+        changed_by=current_user.id,
+        action="create",
+        source=CLOSURE_AUDIT_SOURCE,
+        new_note=(
+            f"Betriebsferien '{closure.name}' "
+            f"({closure.start_date.isoformat()}–{closure.end_date.isoformat()}): "
+            f"{count} Abwesenheit(en) nachgebucht — {reason}"
         ),
         tenant_id=current_user.tenant_id,
     ))

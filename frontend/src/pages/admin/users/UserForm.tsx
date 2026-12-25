@@ -441,6 +441,7 @@ export default function UserForm({
           await writeCarryover(newId, carryoverYear);
         }
         toast.success('Benutzer erfolgreich erstellt');
+        showResponseWarning(toast, res?.data); // R5-B2-02: vergangene Betriebsferien nachgebucht
         showVacationMinimumWarnings(toast, res?.data); // R2-D-01
       }
       onSaved();

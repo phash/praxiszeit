@@ -421,7 +421,9 @@ def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: d
     - Abgeschlossene Jahre werden nie angefasst, nur gemeldet (Fix #5).
 
     Rückgabe: Hinweistext (oder None)."""
-    from app.routers.company_closures import _audit_closure_absence_deletion
+    from app.routers.company_closures import (
+        _audit_closure_absence_booking, _audit_closure_absence_deletion,
+    )
 
     closures = db.query(CompanyClosure).filter(
         CompanyClosure.tenant_id == tenant_id,  # F-026
@@ -450,6 +452,7 @@ def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: d
             _audit_closure_absence_deletion(
                 db, acting_user, closure_by_id[cid], n,
                 "Tag außerhalb des geänderten Beschäftigungszeitraums",
+                subject_user_id=user.id,
             )
     if outside:
         db.flush()
@@ -464,22 +467,38 @@ def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: d
             d += timedelta(days=1)
     booked = 0
     if newly:
-        def _count() -> int:
-            return db.query(Absence.id).filter(
+        def _count() -> Dict:
+            out: Dict = {}
+            for (cid,) in db.query(Absence.closure_id).filter(
                 Absence.tenant_id == tenant_id,  # F-026
                 Absence.user_id == user.id,
                 Absence.closure_id.isnot(None),
                 Absence.date.in_(sorted(newly)),
-            ).count()
+            ).all():
+                out[cid] = out.get(cid, 0) + 1
+            return out
         before = _count()
         rebook_freed_closure_days(db, tenant_id, user.id, newly, acting_user)
         db.flush()
-        booked = _count() - before
+        after = _count()
+        for cid, n in after.items():
+            added = n - before.get(cid, 0)
+            booked += added
+            if added and cid in closure_by_id:
+                _audit_closure_absence_booking(
+                    db, acting_user, closure_by_id[cid], added,
+                    "Tag im geänderten Beschäftigungszeitraum", user.id,
+                )
 
     parts = []
     if booked:
         parts.append(
             f"Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht: {_days(booked)}."
+        )
+    if outside:
+        parts.append(
+            f"Betriebsferien außerhalb des geänderten Beschäftigungszeitraums entfernt: "
+            f"{_days(len(outside))}."
         )
     stale = calculation_service.closed_year_warning_text(
         sorted(window_diff_years(closed, old, new)))
