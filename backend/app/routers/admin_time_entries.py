@@ -947,7 +947,7 @@ def list_audit_log(
         "excluding access/system events such as DSGVO read-access markers (#284).",
     ),
     skip: int = Query(0, ge=0, le=1_000_000),  # Audit 2026-11-07 (S2-2): OFFSET-Überlauf → 422
-    limit: int = Query(default=100, le=500),
+    limit: int = Query(default=100, ge=1, le=500),  # R3-E2-01: negativ → 422 statt 500
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
