@@ -76,7 +76,7 @@ export const BROSCHUERE_SHOTS: BroschuereShot[] = [
       prepare: [{ click: { role: 'button', name: 'Nächster Monat', exact: true, within: 'main' } }],
       crop: 'main',
       markers: [],
-      alt: 'Abwesenheitskalender des Teams im November mit farbigen Kürzeln der abwesenden Personen an den Tagen der Teamklausur und dem beschrifteten Feiertag Allerheiligen',
+      alt: 'Abwesenheitskalender des Teams im Folgemonat mit farbigen Kürzeln der abwesenden Personen an den Tagen der Teamklausur und den beschrifteten Feiertagen',
     },
   },
   {

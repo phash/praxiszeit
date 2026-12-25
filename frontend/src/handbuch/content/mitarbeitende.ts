@@ -229,13 +229,13 @@ const shots: ShotDef[] = [
     viewport: 'desktop',
     route: '/absences',
     prepare: [{ waitFor: { css: 'main [data-testid="vacation-plannable"]' } }],
-    crop: { around: ['anspruch', 'verplanbar', 'rest'], pad: 40 },
+    crop: { around: ['anspruch', 'verplanbar', 'rest'], pad: 96 },
     markers: [
       { n: 1, id: 'anspruch', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Anspruch")' }, badge: 'top' },
       { n: 2, id: 'gebucht', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Gebucht")' }, badge: 'top' },
       { n: 3, id: 'beantragt', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Beantragt (offen)")' }, badge: 'top' },
       { n: 4, id: 'rest', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Rest nach Buchungen")' }, badge: 'top' },
-      { n: 5, id: 'verplanbar', locator: { css: 'main [data-testid="vacation-plannable"]' }, badge: 'right' },
+      { n: 5, id: 'verplanbar', locator: { css: 'main [data-testid="vacation-plannable"]' }, badge: 'top' },
     ],
     alt: 'Karte „Urlaub“ über dem Abwesenheitskalender: Anspruch, gebuchte Tage mit Betriebsferien, offene Anträge, Rest nach Buchungen und „Noch verplanbar“',
   },
@@ -396,6 +396,8 @@ const shots: ShotDef[] = [
     persona: 'maria',
     viewport: 'mobile',
     route: '/',
+    // Der Stempel-Knopf heißt erst nach geladenem Stempelstatus „Eingestempelt – …“.
+    prepare: [{ waitFor: { role: 'button', name: 'Eingestempelt – Stempeluhr öffnen', exact: true } }],
     crop: 'full',
     markers: [
       { n: 1, id: 'menue', locator: { role: 'button', name: 'Menü öffnen', exact: true }, badge: 'left' },

@@ -150,6 +150,18 @@ AUSHILFE_WEEKS_BEFORE = 5      # erster Arbeitstag: Montag 5 Wochen vor dem Stic
 AUSHILFE_EXTRA_WEDNESDAYS = 2  # Mittwochs-Einsätze als Aushilfe (4 h)
 
 
+# Mindesturlaub (Shot ``pl-urlaub-ergaenzen``, ``fixture: 'mindesturlaub'``): Eintritt am
+# 01.03. des Stichtag-Jahres mit 20 Urlaubstagen an 5 Tagen. PraxisZeit rechnet anteilig
+# 10/12 = 16,7 Tage; nach erfüllter Wartezeit (Eintritt bis 30.06.) gilt gesetzlich der
+# volle Mindesturlaub von 20 Tagen → Hinweis „Mindesturlaub“ mit „Urlaub ergänzen“.
+# NICHT Teil von ``seed_all`` (sonst stünde der gelbe Kasten in jeder Benutzerliste).
+MINDESTURLAUB = {
+    "username": "clara", "first_name": "Clara", "last_name": "Vogt",
+    "weekly_hours": Decimal("20.0"), "work_days_per_week": 5, "vacation_days": 20,
+    "calendar_color": "#BBF7D0",
+}
+
+
 def team_blocks_effective(stichtag: date) -> date:
     """Erster Montag ≥ Stichtag + 35 Tage. Spiegel: ``{{montag+35d}}`` in
     frontend/src/handbuch/dates.ts."""
@@ -395,7 +407,7 @@ def _apply_blocks(user: User, blocks) -> None:
 
 
 def create_employees(db) -> list:
-    _purge_existing(db, [e["username"] for e in EMPLOYEES] + [AUSHILFE["username"]])
+    _purge_existing(db, [e["username"] for e in EMPLOYEES] + [AUSHILFE["username"], MINDESTURLAUB["username"]])
     created = []
     for emp in EMPLOYEES:
         u = User(
@@ -589,6 +601,32 @@ def create_aushilfe(db, stichtag: date, holiday_dates) -> User:
     db.commit()
     print(f"  ✓ Nina Krüger (ausgeblendet): erster Arbeitstag {first}, Blöcke ab {change_from}, "
           f"{len(spans)} Zeiteinträge")
+    return u
+
+
+def create_mindesturlaub(db, stichtag: date) -> User:
+    """Clara Vogt: Eintritt 01.03. des Stichtag-Jahres, ohne Zeiteinträge."""
+    emp = MINDESTURLAUB
+    first = date(stichtag.year, 3, 1)
+    u = User(
+        tenant_id=TENANT_ID, username=emp["username"],
+        email=f"clara.vogt@{MAIL_DOMAIN}",
+        first_name=emp["first_name"], last_name=emp["last_name"],
+        password_hash=auth_service.hash_password(PASSWORD), role=UserRole.EMPLOYEE,
+        weekly_hours=emp["weekly_hours"], work_days_per_week=emp["work_days_per_week"],
+        vacation_days=emp["vacation_days"], calendar_color=emp["calendar_color"],
+        track_hours=True, is_night_worker=False, exempt_from_arbzg=False,
+        milog_working_time_account=False, is_active=True, is_hidden=False,
+        first_work_day=first, onboarding_completed_at=datetime.now(timezone.utc),
+    )
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    db.add(_snapshot_row(u, first, weekly_hours=emp["weekly_hours"], work_days=emp["work_days_per_week"],
+                         vacation_days=u.vacation_days, note=BASELINE_ROW_NOTE,
+                         created_at=_berlin(first, 9, 0)))
+    db.commit()
+    print(f"  ✓ Clara Vogt: erster Arbeitstag {first}, {emp['vacation_days']} Urlaubstage")
     return u
 
 
@@ -1108,6 +1146,8 @@ def main(argv=None):
     parser.add_argument("--stichtag", help="YYYY-MM-DD (Standard: Mittwoch der Woche vor 14 Tagen)")
     parser.add_argument("--aushilfe", choices=("on", "off"),
                         help="#578: nur die ausgeblendete Aushilfe anlegen (on) bzw. entfernen (off); braucht --stichtag")
+    parser.add_argument("--mindesturlaub", choices=("on", "off"),
+                        help="nur Clara Vogt (Hinweis Mindesturlaub) anlegen (on) bzw. entfernen (off); braucht --stichtag")
     parser.add_argument("--print-stichtag", action="store_true",
                         help="nur den Stichtag berechnen und als STICHTAG=... ausgeben (schreibt nichts außer fehlenden Feiertagen)")
     args = parser.parse_args(argv)
@@ -1136,6 +1176,15 @@ def main(argv=None):
                 create_aushilfe(db, stichtag, holidays)
             else:
                 print("  ✓ Aushilfe entfernt")
+            return
+        if args.mindesturlaub:
+            if not args.stichtag:
+                parser.error("--mindesturlaub braucht --stichtag")
+            _purge_users(db, [MINDESTURLAUB["username"]])
+            if args.mindesturlaub == "on":
+                create_mindesturlaub(db, stichtag)
+            else:
+                print("  ✓ Clara Vogt entfernt")
             return
         if args.print_stichtag:
             print(f"STICHTAG={stichtag}")

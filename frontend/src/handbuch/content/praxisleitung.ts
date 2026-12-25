@@ -115,7 +115,7 @@ const shots: ShotDef[] = [
       // der Pfeil in der letzten Zelle der Zeile (die ganze Zeile ist der Knopf)
       { n: 5, id: 'details', locator: { css: "main tr[aria-label='Details für Hoffmann, Maria anzeigen'] td >> nth=-1" }, badge: 'left' },
     ],
-    alt: 'Admin-Dashboard, Monatsübersicht Oktober: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank',
+    alt: 'Admin-Dashboard, Monatsübersicht des laufenden Monats: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank',
   },
   {
     id: 'pl-mitarbeiter-details',
@@ -1107,6 +1107,25 @@ const shots: ShotDef[] = [
     ],
     alt: 'Dialog „Automatisch füllen“ mit der Zielwoche, der Wahl zwischen „Alle Zuweisungen neu verteilen“ und „Nur Lücken auffüllen“ und dem Knopf „Generieren“',
   },
+  // ── Mindesturlaub: Dialog „Urlaub ergänzen“ (nur geöffnet, nie gespeichert) ──
+  {
+    id: 'pl-urlaub-ergaenzen',
+    fixture: 'mindesturlaub',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { click: { css: "[data-testid='vacation-minimum-banner'] button:has-text('Urlaub ergänzen')" } },
+      { waitFor: { css: "[role='dialog'] #vs-days" } },
+    ],
+    crop: 'dialog',
+    markers: [
+      { n: 1, id: 'hinweis', locator: { css: "[role='dialog'] p.bg-amber-50" }, badge: 'left' },
+      { n: 2, id: 'tage', locator: { css: "[role='dialog'] #vs-days" }, badge: 'left' },
+      { n: 3, id: 'ergaenzen', locator: { role: 'button', name: 'Urlaub ergänzen', exact: true, within: 'dialog' }, badge: 'right' },
+    ],
+    alt: 'Dialog „Urlaub ergänzen“ für Clara Vogt: Hinweis mit eingetragenem und gesetzlichem Urlaub und den fehlenden Tagen, das Feld mit den vorgeschlagenen zusätzlichen Urlaubstagen, die Notiz für das Protokoll und der Knopf „Urlaub ergänzen“',
+  },
   // ── #578: Funktionen aus 1.25.0 ────────────────────────────────────────
   {
     id: 'pl-vertrag-ab-eintritt',
@@ -1438,6 +1457,7 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'mindesturlaub',
           title: 'Was bedeutet der Hinweis „Mindesturlaub“?',
+          shot: 'pl-urlaub-ergaenzen',
           intro:
             'PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. ' +
             'Liegt der eingetragene Anspruch darunter, steht über der Liste ein gelber Kasten, die Person trägt das Kennzeichen **Mindesturlaub**. Der Hinweis erscheint auch direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung.',

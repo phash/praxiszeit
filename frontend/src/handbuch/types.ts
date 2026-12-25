@@ -21,9 +21,10 @@ export interface ShotDef {
   prepare?: PrepareStep[]; crop?: 'full' | 'main' | 'dialog' | { around: string[]; pad: number } | { mainTo: string[]; pad: number };
   markers: MarkerDef[]; alt: string; settings?: Record<string, boolean | string | number>;
   /** Zusatzdaten nur für diesen Shot (#578): `aushilfe` = ausgeblendete Aushilfe Nina Krüger
-   * (`run.sh aushilfe on`). Solche Shots laufen zuletzt, vorher ist die Person entfernt — sonst
+   * (`run.sh aushilfe on`), `mindesturlaub` = Clara Vogt mit Hinweis „Mindesturlaub“
+   * (`run.sh mindesturlaub on`). Solche Shots laufen zuletzt, vorher ist die Person entfernt — sonst
    * zeigten Dashboard und Berichte das Banner „1 ausgeblendete:r Mitarbeiter:in …“. */
-  fixture?: 'aushilfe';
+  fixture?: 'aushilfe' | 'mindesturlaub';
 }
 export interface Step { n?: number; text: Inline }
 export type Block =

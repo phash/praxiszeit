@@ -499,6 +499,9 @@ async function main() {
   try {
     for (const def of defs) {
       if (def.fixture && !active.has(def.fixture)) {
+        // Immer nur eine Zusatzdaten-Gruppe zugleich (orderShots hält Gruppen zusammen).
+        for (const f of active) setFixture(f, false);
+        active.clear();
         setFixture(def.fixture, true);
         active.add(def.fixture);
       }
