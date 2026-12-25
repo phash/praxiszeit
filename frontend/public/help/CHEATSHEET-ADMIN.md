@@ -180,7 +180,7 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 - **AN:** erst Urlaub, dann **Überstundenabbau** (Konto sinkt, darf ins Minus) → **nie** Minus-Urlaub
 - Zuteilung **chronologisch nach Datum** (frühere Schließung zuerst, Überstunden-Tage auf die **letzte** Schließung) – unabhängig von der Eingabereihenfolge; privater Urlaub wird **zuerst** verbraucht
 - Wirkt beim **Anlegen/erneuten Speichern** → bestehende Betriebsferien einmal öffnen + neu speichern
-- **Privaturlaub geht vor:** auch nach eingetragenen Betriebsferien bis zum vollen Jahresanspruch buchbar; die letzten Schließtage werden dann Überstundenausgleich
+- **Privaturlaub geht vor (bei AN):** auch nach eingetragenen Betriebsferien bis zum Urlaubsbudget (Anspruch + Übertrag) buchbar; die letzten Schließtage werden dann Überstundenausgleich
 - **Anspruch geändert** („Urlaub ergänzen", Übertrag, Jahresabschluss, Urlaubs-/Arbeitstage, Ein-/Austritt) → sofort neu aufgeteilt, Meldung „Betriebsferien neu aufgeteilt: …" (abgeschlossene Jahre nie)
 
 **Feiertagsänderung** (eigener Feiertag, Bundesland – auch unverändert erneut gespeichert –, 24./31.12. „frei", verkürzte Tage) → Betriebsferien an diesen Tagen werden neu gebucht (Protokoll „Feiertag geändert, wird neu gebucht" bzw. „Sondertag oder verkürzter Tag geändert, wird neu gebucht"); abgeschlossene Jahre nur Hinweis. Beim Start oder nachts nachgetragene Feiertage teilen nur die Betriebsferien neu auf.
@@ -245,7 +245,7 @@ Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:in
 | Tagesarbeitszeit 10h | > 10h Netto | **Live-Ausstempeln: nur Warnung (keine Sperre)**; manuelle Eingabe/Antrag: **harte Sperre** | §3 |
 | Pausenpflicht | > 6h → 30 Min. / > 9h → 45 Min. über **alle Einträge des Tages**; Lücken < 15 Min. sind keine Pause; **nie > 6 h am Stück** ohne Pause (§4 Satz 3) | **Sperre** an allen Schreibwegen – auch beim Ausstempeln (#499); dokumentierte Ausnahme mit Begründung möglich, sofern erlaubt (s. u.) | §4 |
 | Nachtarbeitnehmer | > 8h täglich | Warnung | §6 |
-| Sonntagsarbeit | Eintrag an So/Feiertag | Warnung + Ausnahmegrund-Pflicht | §9/§10 |
+| Sonn-/Feiertagsarbeit | Eintrag an So/Feiertag | Warnung; ohne Ausnahmegrund (§10) bittet PraxisZeit darum, mit Grund nur Feststellung, gespeichert wird immer | §9/§10 |
 | Wochenstunden | > 48h | Warnung | §3 |
 | Ruhezeitwarnung | < 11h zum Vortag bzw. zum nächsten Arbeitstag – beim Einstempeln, Eintragen, Bearbeiten (auch Verwaltung), Antrag stellen und genehmigen | Warnung (gespeichert wird trotzdem) | §5 |
 

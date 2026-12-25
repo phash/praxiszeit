@@ -288,7 +288,7 @@ Betriebsferien bucht PraxisZeit für alle Teilnehmenden automatisch als Urlaub o
 
 *Beispiel: 3 Tage Resturlaub vor einer Schließung von Montag bis Freitag, Einstellung eingeschaltet. Die Tage werden der Reihe nach gebucht.*
 
-| Tag | Urlaubsbudget vorher (nach Abzug des übrigen Urlaubs im Jahr) | Buchung | Urlaubsbudget nachher |
+| Tag | Resturlaub vorher (nach Abzug des übrigen Urlaubs im Jahr) | Buchung | Resturlaub nachher |
 | --- | --- | --- | --- |
 | Mo | 3 Tage | Urlaub | 2 Tage |
 | Di | 2 Tage | Urlaub | 1 Tag |
@@ -301,9 +301,9 @@ Betriebsferien bucht PraxisZeit für alle Teilnehmenden automatisch als Urlaub o
 | Überstundenkonto nach der Schließung | 2 Tage Überstundenausgleich × 8,00 h | −16,00 h |
 | Einstellung aus | alle 5 Tage als Urlaub | Resturlaub −2 Tage |
 
-Ein Schließtag kostet einen Urlaubstag, an einem halben Feiertag oder einem verkürzten Tag einen halben. PraxisZeit geht die Schließtage des Jahres der Reihe nach durch: Deckt der Resturlaub die Kosten des Tages, wird er Urlaub, sonst Überstundenausgleich. Auf Überstundenausgleich kann deshalb noch ein halber Urlaubstag folgen. Ist die Einstellung eingeschaltet, geht Privaturlaub vor: Er lässt sich bis zum Urlaubsbudget (Anspruch plus Übertrag) buchen, auch wenn die Betriebsferien schon eingetragen sind; die letzten Schließtage werden dann Überstundenausgleich. Bei ausgeschalteter Einstellung zählen eingetragene Betriebsferien wie anderer Urlaub gegen den Resturlaub. Ändert sich später der Jahresanspruch (ergänzter Urlaub, Übertrag, Jahresabschluss, Vertrag, Ein- oder Austritt), teilt PraxisZeit die Schließtage neu auf und meldet das („Betriebsferien neu aufgeteilt: …“) – die Reihenfolge der Eingaben spielt keine Rolle.
+Ein Schließtag kostet einen Urlaubstag, an einem halben Feiertag oder einem verkürzten Tag einen halben. PraxisZeit geht die Schließtage des Jahres der Reihe nach durch: Deckt der Resturlaub die Kosten des Tages, wird er Urlaub, sonst Überstundenausgleich. Auf Überstundenausgleich kann deshalb noch ein halber Urlaubstag folgen. Ist die Einstellung eingeschaltet, geht Privaturlaub vor: Er lässt sich bis zum Urlaubsbudget (Anspruch plus Übertrag) buchen, auch wenn die Betriebsferien schon eingetragen sind; die letzten Schließtage werden dann Überstundenausgleich. Bei ausgeschalteter Einstellung zählen eingetragene Betriebsferien wie anderer Urlaub gegen den Resturlaub. Bei eingeschalteter Einstellung gilt außerdem: Ändert sich später der Jahresanspruch (ergänzter Urlaub, Übertrag, Jahresabschluss, Vertrag, Ein- oder Austritt), teilt PraxisZeit die Schließtage neu auf und meldet das („Betriebsferien neu aufgeteilt: …“) – die Reihenfolge der Eingaben spielt keine Rolle.
 
-| Tag (Resturlaub 1,5 Tage, 24.12. als halber Feiertag, Einstellung eingeschaltet) | Urlaubsbudget vorher | Buchung | Urlaubsbudget nachher |
+| Tag (Resturlaub 1,5 Tage, 24.12. als halber Feiertag, Einstellung eingeschaltet) | Resturlaub vorher | Buchung | Resturlaub nachher |
 | --- | --- | --- | --- |
 | Mo 21.12. | 1,5 Tage | Urlaub | 0,5 Tage |
 | Di 22.12. | 0,5 Tage | Überstundenausgleich | 0,5 Tage |
@@ -337,7 +337,7 @@ An einem Feiertag ist das Soll 0 und ein Urlaubstag kostet nichts; die gesetzlic
 | Urlaub Montag bis Freitag gebucht, danach eigener Feiertag am Mittwoch | der Feiertag kostet keinen Urlaubstag | 4 Tage |
 | Krank an einem Feiertag | kein Soll, keine Gutschrift | Saldo ±0,00 h |
 
-**Nachtrag für frühere Jahre:** PraxisZeit legt die gesetzlichen Feiertage beim Start, jede Nacht um 03:05 und beim Speichern des Bundeslands an – für das laufende und das nächste Jahr und für jedes Jahr vom frühesten bis zum spätesten Datenbestand (Zeiteinträge, Abwesenheiten, Erster Arbeitstag), in dem noch gar keine gesetzlichen Feiertage stehen. Das betrifft vor allem nachgetragene Monate aus dem Vorjahr oder einen XLS-Import alter Monate. Beim Start und nachts bleiben Jahre, die schon gesetzliche Feiertage haben, unverändert; das Speichern des Bundeslands legt die gesetzlichen Feiertage aller Jahre neu an. Eigene Feiertage bleiben immer erhalten. Abgeschlossene Jahre füllt der automatische Lauf nicht; dafür unter `Einstellungen` → `Feiertage` das Bundesland erneut speichern, PraxisZeit weist dann auf den veralteten Übertrag hin.
+**Nachtrag für frühere Jahre:** PraxisZeit legt die gesetzlichen Feiertage beim Start und jede Nacht um 03:05 an – für das laufende und das nächste Jahr und für jedes Jahr vom frühesten bis zum spätesten Datenbestand (Zeiteinträge, Abwesenheiten, Erster Arbeitstag), in dem noch gar keine gesetzlichen Feiertage stehen. Das betrifft vor allem nachgetragene Monate aus dem Vorjahr oder einen XLS-Import alter Monate. Beim Start und nachts bleiben Jahre, die schon gesetzliche Feiertage haben, unverändert; das Speichern des Bundeslands legt die gesetzlichen Feiertage aller Jahre neu an. Eigene Feiertage bleiben immer erhalten. Abgeschlossene Jahre füllt der automatische Lauf nicht; dafür unter `Einstellungen` → `Feiertage` das Bundesland erneut speichern, PraxisZeit weist dann auf den veralteten Übertrag hin.
 
 **Feiertag in einer Abwesenheit:** Wird ein Tag erst nach der Buchung zum Feiertag (eigener Feiertag, Bundesland gewechselt, Feiertag nachgetragen), bleibt die Abwesenheit im Kalender stehen, kostet aber keinen Urlaubstag und schreibt nichts gut. Fällt umgekehrt ein Feiertag mitten in einem gebuchten Urlaub, einer Krankheit oder einer anderen Abwesenheit weg, steht der Tag ohne Buchung und mit vollem Tagessoll da. PraxisZeit bucht dort nicht von selbst nach, sondern nennt nach dem Speichern die betroffenen Personen mit Datum (bei vielen die ersten zehn); die Praxisleitung entscheidet, was gebucht wird. Betriebsferien bucht PraxisZeit an solchen Tagen selbst neu (siehe [Betriebsferien](#betriebsferien)).
 

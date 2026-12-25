@@ -514,7 +514,7 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Vorschau lesen</h3>
-          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen. Ist eine Zelle unlesbar (z. B. leeres Ende eines offenen Eintrags), nennt die Vorschau die Zeile, und die Datei wird nicht übernommen.</p>
+          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen. Ist eine Zelle unlesbar (z. B. leeres Ende eines offenen Eintrags), erscheint keine Vorschau, sondern eine Fehlermeldung mit der Zeilennummer; die Datei wird nicht übernommen.</p>
           <p className="text-sm text-gray-600 mt-2">Ohne Pausenangabe zieht der Import die kleinste Pause ab, mit der der Tag die Pausenregel besteht; bei mehr als 6 Stunden am Stück zuerst 15 Minuten im betroffenen Eintrag.</p>
         </section>
       </div>
@@ -562,6 +562,10 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Feiertage</h3>
           <p className="text-sm text-gray-600">Bundesland wählen und speichern. „Speichern" geht auch ohne Änderung: Es legt fehlende gesetzliche Feiertage für alle Jahre mit Daten an, auch für abgeschlossene (mit Hinweis). Eine Feiertagsänderung bucht betroffene Betriebsferien neu (in abgeschlossenen Jahren erscheint nur ein Hinweis); liegt ein weggefallener Feiertag in einer Abwesenheit, nennt der Hinweis Person und Datum.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Betriebsferien &amp; Urlaub</h3>
+          <p className="text-sm text-gray-600">Schalter „Überzählige Betriebsferien als Überstundenabbau" (Standard aus): Schließtage, die als Urlaub zählen, verbrauchen erst den Urlaub, danach werden sie Überstundenabbau statt Minus-Urlaub. Privater Urlaub geht vor – er wird nicht abgelehnt, nur weil Betriebsferien schon eingetragen sind (über das Urlaubsbudget (Anspruch plus Übertrag) hinaus bleibt er gesperrt). Ändert sich der Urlaubsanspruch (z. B. Urlaub ergänzen, Übertrag, Jahresabschluss, Arbeitszeit-Änderung, Ein-/Austritt), teilt PraxisZeit die Schließtage neu auf; abgeschlossene Jahre bleiben unverändert. Nach dem Einschalten bereits eingetragene Betriebsferien unter „Betriebsferien" einmal erneut speichern.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Willkommens-Tour</h3>

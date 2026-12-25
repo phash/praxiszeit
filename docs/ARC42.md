@@ -492,6 +492,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - **Sitzung (seit 1.29.0):** `/auth/refresh` stellt jedes Mal ein neues Refresh-Cookie aus; es läuft nach `REFRESH_TOKEN_IDLE_HOURS` (12 h) ohne Nutzung ab, spätestens `REFRESH_TOKEN_EXPIRE_DAYS` (7 Tage) nach der Anmeldung (Claim `at`). Hintergrundabfragen (Polling, Tab-Rückkehr) verlängern die Sitzung nicht. Einschalten der 2FA meldet andere Sitzungen ab.
 - **Passwortregel** (`core/password_policy.py`, eine Regel für Anlegen, Setzen, Wechsel und `reset-admin-password`): 10–128 Zeichen, Groß/klein/Ziffer, nicht in einer Liste gängiger Passwörter, keine naheliegenden Wörter (Praxis, Name, Benutzername, E-Mail, Praxisname). Nur beim Setzen geprüft.
 - **Passwort-Rückfrage in offener Sitzung** nur über `auth.confirm_current_password` (eigenes Budget je Konto).
+- **E-Mail-Adresse** (`core/email_rules.email_format_error`, eine lockere Regel für `UserCreate`, `PUT /admin/users/{id}`, `PUT /auth/profile` und das Start-Konto): Form name@domain inkl. Umlaute und interner Domains (`.local`, `.lan`), keine DNS-Prüfung. Geprüft wird nur eine geänderte Adresse, der Bestand sperrt nie. SaaS-Signup bleibt `EmailStr`.
 
 ### 8.2 Mehrmandantenfähigkeit & RLS
 - `set_tenant_context(db, tid)` setzt `app.tenant_id` per `SET LOCAL`; `set_superadmin_context(db)` bypassed RLS. Event-Listener re-applied den Kontext nach `commit()` (SET LOCAL ist transaktionsgebunden).

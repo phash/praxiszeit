@@ -287,6 +287,10 @@ raw_end, uncredited_minutes, grace_minutes)`:
    Zeit als zurückgeschickt, die beim Stellen des Antrags angerechnet war (Beginn und Ende,
    `request_start_for_approval`/`request_end_for_approval`) – eine Neukappung zwischen Antrag und
    Genehmigung macht sie nicht zur neuen Eingabe, der Rohstempel bleibt.
+   Jede Bearbeitung mit einer Uhrzeit oder einem Datum (MA- und Admin-`PUT`) kappt **beide** Seiten neu
+   aus den rekonstruierten Rohstempeln, auch wenn nur Beginn oder Ende mitkommt; `start/end_time` und
+   `raw_*` entstehen aus demselben Kappungslauf (R2-B1-01). Bis 1.28.2 blieb bei einem Eintrag ganz vor
+   oder hinter den Blöcken die nicht geschickte Seite ungekappt. Die Formulare schicken immer beide Zeiten.
 5. **Auto-Close:** Ein offener Eintrag eines vergangenen Tages wird mit Ende 23:59 über `clamp`
    geschlossen (`auto_closed = true`); angerechnet wird bis `letzter Block + g`, 23:59 bleibt als
    `raw_end_time` stehen, gilt aber nicht als Stempel (keine Anwesenheit, kein „nicht angerechnet",
@@ -1439,10 +1443,14 @@ bis zum Stichtag. Ohne Stichtag (Exporte, Journal, Jahresabschluss) das volle Mo
 Σ der Wochen eines Monats ist damit genau das Monats-Soll, auch mit Stichtag „bis heute“ und
 in der Anzeige (gerundet werden die aufgelaufenen Werte, nicht die Woche). Keine Woche hat
 ein negatives Soll: mindert eine Woche unbezahlter Freistellung mehr Planstunden, als sie
-kalendertag-anteilig trägt, geht der Rest der Minderung zulasten der Wochen davor im selben
-Monat (Beispiel: 60 h vereinbart, Mo–Fr je 4 h geplant, Mo–Fr 13.–17.07.2026 unbezahlt: Wochen
+kalendertag-anteilig trägt, geht der Rest der Minderung zulasten anderer Wochen im selben Monat —
+meist der Wochen davor (laufendes Minimum von hinten); übersteigt die Minderung alles, was seit
+Monatsanfang aufgelaufen ist (z. B. in der ersten Woche oder nach einer kurzen ersten Woche), schneidet
+der Boden 0 vorwärts ab und der Rest geht zulasten der **folgenden** Wochen (Februar 2027, 40 h,
+Mo/Mi/Fr je 4 h geplant, 01.–05.02. unbezahlt = 12 h gegen 10 h Anteil: Wochen 0 / 8 / 10 / 10 = 28 h =
+40 − 12). Beispiel für den Normalfall: 60 h vereinbart, Mo–Fr je 4 h geplant, Mo–Fr 13.–17.07.2026 unbezahlt: Wochen
 9,68 / 3,22 / 3,87 / 13,55 / 9,68 = 40,00 h; die Woche der Freistellung trägt nur noch den
-Anteil ihres Wochenendes). Ein ganzer Monat unbezahlt frei hat in jeder Woche Soll 0. Bis 1.28.2 wurde je Woche auf 0
+Anteil ihres Wochenendes. Ein ganzer Monat unbezahlt frei hat in jeder Woche Soll 0. Bis 1.28.2 wurde je Woche auf 0
 begrenzt (Σ Wochen 46,46 h gegen 40,00 h Monat) und je Woche gerundet (Σ 39,98 gegen 40,00).
 Konto, Verlauf und Jahressaldo summieren die **ungerundeten** Monatswerte (bis 1.28.2 die
 gerundeten; Abweichung bis 0,005 h je Monat).
@@ -1509,7 +1517,11 @@ gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 > Ändern einer Schließung (`create_closure`/`update_closure`, Feld `warning` der Antwort)
 > warnen, sobald sich ihre Buchungen `(MA, Datum, Typ, Stunden)` in einem abgeschlossenen Jahr
 > ändern — etwa wenn das Neuspeichern 0-h-Altbestand abräumt (§9.1); ein reines Umbenennen
-> und eine wertgleiche #314-Neuaufteilung bleiben still. Ein **Bundesland-Wechsel**
+> und eine wertgleiche #314-Neuaufteilung bleiben still. Seit 1.29.0 warnen auch die Schreibwege
+> für Zeiteinträge (MA/Admin anlegen, bearbeiten, löschen, Änderungsantrag, XLS-Import, Einzel- und
+> Sammel-Anerkennen) an einem Tag eines abgeschlossenen Jahres über
+> `mixed_day_service.closed_year_warning` (`warnings`, Admin-DELETE `{"warning"}`); das gilt auch für
+> die dabei neu geklemmte Misch-Tag-Gutschrift (R2-F-04). Neu gerechnet wird nichts. Ein **Bundesland-Wechsel**
 > (`PUT /admin/settings/holiday_state` → `holiday_service.resync_state`) erzeugt die
 > gesetzlichen Feiertage **aller** Jahre neu, für die der Mandant welche hatte (dazu laufendes
 > und nächstes Jahr), und warnt über das Feld `warning`, sobald sich die Feiertagsdaten eines

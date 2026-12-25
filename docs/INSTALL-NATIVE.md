@@ -186,6 +186,8 @@ holiday_state = "Bayern"
 [admin]
 username = "admin"
 email = "admin@praxis.local"
+# Ungueltige Adresse -> bleibt beim Start-Konto leer (Hinweis im Protokoll),
+# im Profil nachtragen. Interne Adressen wie admin@praxis.local sind erlaubt.
 # Passwort nur beim Erststart verwendet, danach in DB
 
 [security]
@@ -221,6 +223,13 @@ retention_days = 30
 ```
 
 Vollstaendiges Beispiel: `config/praxiszeit.conf.example`
+
+**Start-Passwort:** Das Passwort aus `[admin]` prueft PraxisZeit beim Anlegen des
+Start-Kontos nur mit einem Hinweis im Protokoll gegen die Passwortregel. Den Start
+verhindert nur der unveraenderte Platzhalterwert aus der Beispieldatei. Aendern
+Sie es nach der ersten Anmeldung im Profil; dort gilt die volle Regel (10–128
+Zeichen, Gross- und Kleinbuchstabe, Ziffer, kein gaengiges Passwort, nicht der
+eigene Name oder der Praxisname).
 
 **Problem melden (optional):**
 ```toml
