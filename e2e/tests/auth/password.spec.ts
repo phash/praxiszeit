@@ -17,7 +17,8 @@ test.describe('Password Change', () => {
     testEmployee,
     adminApi,
   }) => {
-    const newPassword = 'NewTestPass456!';
+    // Passwortregel (R2-E2-06): kein Teil von Vorname „Test“ / Benutzername „e2e_test_…“ / Nachname „User…“.
+    const newPassword = 'Ahornblatt-Kiesel-456!';
 
     await employeePage.getByRole('link', { name: 'Profil' }).click();
     await employeePage.waitForURL('/profile');

@@ -348,7 +348,8 @@ test.describe('Admin User Management', () => {
 
     // Fill the password modal
     await expect(adminPage.getByText('Passwort setzen').first()).toBeVisible({ timeout: 5000 });
-    await adminPage.getByLabel('Neues Passwort').fill('NewTestPass123!');
+    // Passwortregel (R2-E2-06): kein Teil von Vorname „Test“ / Benutzername „e2e_test_…“ / Nachname „User…“.
+    await adminPage.getByLabel('Neues Passwort').fill('Ahornblatt-Kiesel-123!');
     // EXT-01: Passwort-Rückfrage der handelnden Verwaltung
     await adminPage.getByRole('dialog').getByLabel('Ihr Passwort').fill(ADMIN_PASS);
 
