@@ -241,7 +241,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
       } else {
         toast.success('Erfolgreich ausgestempelt');
       }
-      showArbzgWarnings(toast, res.data?.warnings);
+      showArbzgWarnings(toast, res.data?.warnings, res.data);
       setShowBreakInput(false);
       setBreakMinutes(0);
       setBreakWarn(null);
