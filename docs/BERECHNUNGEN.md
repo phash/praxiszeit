@@ -655,8 +655,9 @@ Monatssaldo = Monats-Ist − Monats-Soll
 `get_overtime_account(db, user, jahr, monat, cutoff_date=None)` summiert die Monatssalden
 **kumulativ**:
 
-- **Mit Carryover:** Startwert = `YearCarryover.overtime_hours` (neuester ≤ Jahr), Iteration ab
-  Januar dieses Jahres → kein Doppelzählen.
+- **Mit Carryover:** Startwert = `YearCarryover.overtime_hours` des jüngsten Übertrags mit Jahr ≤ Berechnungsjahr,
+  Iteration ab Januar **des Jahres dieses Übertrags** bis zum Zielmonat (liegt der jüngste Übertrag
+  z. B. für 2025 vor und wird 2027 gerechnet, zählen alle Monate ab Januar 2025) → kein Doppelzählen.
 - **Ohne Carryover:** Start am 1. des Monats des ersten Zeiteintrags, Startwert 0. Ohne
   Carryover **und** ohne jeden Zeiteintrag (z. B. nur Abwesenheiten) ist das Konto 0, es gibt
   keinen Verlauf.
@@ -2343,7 +2344,8 @@ mit `keep_time_entries` gebucht, oder Arbeit vor einer Krankmeldung). Es gilt di
 ## 18. Beginn des Überstundenkontos
 
 - **Mit Übertrag:** Das Konto beginnt mit dem Überstunden-Übertrag des jüngsten `YearCarryover`
-  (≤ Jahr) und summiert die Monatssalden ab Januar dieses Jahres (§7.2, §11).
+  (Jahr ≤ Berechnungsjahr) und summiert die Monatssalden ab Januar **des Jahres dieses Übertrags** bis
+  zum Zielmonat — nicht ab Januar des laufenden Jahres, wenn der Übertrag älter ist (§7.2, §11).
 - **Ohne Übertrag:** Start am 1. des Monats des **ersten Zeiteintrags**, Startwert 0 — auch wenn
   ein Erster Arbeitstag gesetzt ist (§7.2, §12.3). Ohne Übertrag und ohne Zeiteintrag ist das Konto 0.
 - **Abweichung zu JTD und Monatssaldo:** Diese rechnen ab 1. Januar bzw. ab `first_work_day`;
