@@ -20,13 +20,13 @@ import pytest
 try:  # packaging liegt im Image transitiv vor, sonst die pip-eigene Kopie
     from packaging.markers import Marker, default_environment
     from packaging.requirements import Requirement
-    from packaging.tags import compatible_tags, cpython_tags, mac_platforms
+    from packaging.tags import compatible_tags, cpython_tags
     from packaging.utils import canonicalize_name, parse_wheel_filename
     from packaging.version import Version
 except ImportError:  # pragma: no cover
     from pip._vendor.packaging.markers import Marker, default_environment  # type: ignore
     from pip._vendor.packaging.requirements import Requirement  # type: ignore
-    from pip._vendor.packaging.tags import compatible_tags, cpython_tags, mac_platforms  # type: ignore
+    from pip._vendor.packaging.tags import compatible_tags, cpython_tags  # type: ignore
     from pip._vendor.packaging.utils import canonicalize_name, parse_wheel_filename  # type: ignore
     from pip._vendor.packaging.version import Version  # type: ignore
 
@@ -77,13 +77,13 @@ def test_every_lock_line_is_pinned_and_hashed():
 
 
 # --- Ausgelieferte Ziele (Audit 2026-12, R2-A-01) ----------------------------
-# Jedes Ziel, auf dem pip aus requirements.lock installiert: die vier nativen
+# Jedes Ziel, auf dem pip aus requirements.lock installiert: die nativen
 # Pakete aus tools/build-release.sh (gebuendeltes Python, PYTHON_VERSION) und das
 # Docker-Image (backend/Dockerfile). Die Marker-Umgebung entscheidet, welche
 # Lock-Zeile dort gilt; die Plattform-Tags, welche Wheels pip dort nimmt.
 # Untergrenzen: glibc 2.34 (Ubuntu 22.04/RHEL 9, wie das gebuendelte PG),
-# Docker bookworm glibc 2.36, macOS 13 (unterstuetzte Mindestversion laut
-# docs/setup-anleitung.md; das gebuendelte Python laeuft ab 10.15 bzw. 11.0).
+# Docker bookworm glibc 2.36. macOS wird seit 1.29.0 nicht mehr ausgeliefert
+# (Entscheidung 2026-12-25) und ist deshalb kein Ziel dieser Pruefung.
 # Neues Ziel oder neue Mindestversion -> hier eintragen.
 
 _NATIVE_PY = (3, 13)
@@ -111,10 +111,6 @@ def _env(py: tuple[int, int], sys_platform: str, system: str, machine: str, os_n
 _TARGETS = {
     "linux-x64": (_NATIVE_PY, _env(_NATIVE_PY, "linux", "Linux", "x86_64", "posix"), _manylinux("x86_64", 34)),
     "windows-x64": (_NATIVE_PY, _env(_NATIVE_PY, "win32", "Windows", "AMD64", "nt"), ["win_amd64"]),
-    "macos-arm64": (_NATIVE_PY, _env(_NATIVE_PY, "darwin", "Darwin", "arm64", "posix"),
-                    list(mac_platforms((13, 0), "arm64"))),
-    "macos-x64": (_NATIVE_PY, _env(_NATIVE_PY, "darwin", "Darwin", "x86_64", "posix"),
-                  list(mac_platforms((13, 0), "x86_64"))),
     "docker": (_DOCKER_PY, _env(_DOCKER_PY, "linux", "Linux", "x86_64", "posix"), _manylinux("x86_64", 36)),
 }
 
@@ -157,9 +153,9 @@ def test_every_requirement_is_satisfied_by_the_lock(req, target):
 # --- Wheel-Abdeckung je Ziel (Audit 2026-12, R2-A-01) ------------------------
 # Die nativen Pakete und das Docker-Image installieren mit --require-hashes
 # --only-binary :all:. Fehlt fuer ein Ziel ein passendes Wheel unter den
-# Pruefsummen des Locks, bricht die Installation dort ab - beim Kunden, denn
-# macOS installiert erst auf dem Mac (macOS Intel 1.23.0-1.28.2: cryptography
-# und bcrypt ohne x86_64-Wheel). Die Dateinamen stehen nicht im Lock, sondern in
+# Pruefsummen des Locks, bricht der Build bzw. die Installation dort ab
+# (Vorfall: das fruehere macOS-Intel-Paket, 1.23.0-1.28.2 ohne x86_64-Wheel fuer
+# cryptography und bcrypt). Die Dateinamen stehen nicht im Lock, sondern in
 # requirements.lock.files (tools/lock_wheel_index.py, aus der PyPI-JSON-API).
 
 _FILES = _BACKEND / "requirements.lock.files"
@@ -220,7 +216,7 @@ def test_every_locked_package_has_a_wheel_for_each_shipped_target(target):
                 missing.append(f"{name}=={ver}")
     assert not missing, (
         f"{target}: kein passendes Wheel mit Pruefsumme im Lock fuer {missing} - "
-        "Plattform-Marker in requirements.txt setzen (Muster cryptography/bcrypt) "
+        "Plattform-Marker in requirements.txt setzen (eigene Version fuer dieses Ziel) "
         "oder das Ziel einstellen"
     )
 
@@ -262,22 +258,22 @@ def test_pip_downloads_the_lock_for_each_target(target, tmp_path):
           + ", ".join(f for f in got if f.startswith(("bcrypt", "cryptography"))))
 
 
-@pytest.mark.parametrize("target", ["macos-x64", "macos-arm64", "linux-x64", "windows-x64"])
+@pytest.mark.parametrize("target", ["linux-x64", "windows-x64", "docker"])
 def test_target_definition_matches_supported_tags(target):
     """Gegenprobe der Tag-Bildung: ein bekanntes abi3-Wheel passt, eines einer
     fremden Plattform nicht."""
     py, _env_, plats = _TARGETS[target]
     tags = _supported_tags(py, plats)
     own = {
-        "macos-x64": "x-1.0-cp39-abi3-macosx_10_9_universal2.whl",
-        "macos-arm64": "x-1.0-cp39-abi3-macosx_11_0_arm64.whl",
         "linux-x64": "x-1.0-cp39-abi3-manylinux_2_28_x86_64.whl",
         "windows-x64": "x-1.0-cp39-abi3-win_amd64.whl",
+        "docker": "x-1.0-cp39-abi3-manylinux_2_28_x86_64.whl",
     }
     assert parse_wheel_filename(own[target])[3] & tags
-    foreign = "x-1.0-cp39-abi3-macosx_11_0_arm64.whl" if target != "macos-arm64" \
-        else "x-1.0-cp39-abi3-macosx_10_12_x86_64.whl"
-    assert not parse_wheel_filename(foreign)[3] & tags
+    for foreign in ("x-1.0-cp39-abi3-macosx_11_0_arm64.whl",
+                    "x-1.0-cp39-abi3-win_amd64.whl" if target != "windows-x64"
+                    else "x-1.0-cp39-abi3-manylinux_2_28_x86_64.whl"):
+        assert not parse_wheel_filename(foreign)[3] & tags
 
 
 def test_windows_only_dependencies_are_in_the_lock():
@@ -365,12 +361,15 @@ def test_docker_target_uses_the_python_of_the_dockerfile():
     reason="tools/ fehlt (Backend-Image ohne Repo); laeuft in local-ci.sh Schritt 3 und GH-CI",
 )
 def test_shipped_targets_match_build_release():
-    """Jedes native Paket aus tools/build-release.sh steht in _TARGETS, mit der
-    Python-Minor des gebuendelten Interpreters."""
+    """Jedes standardmaessig gebaute native Paket aus tools/build-release.sh
+    steht in _TARGETS, mit der Python-Minor des gebuendelten Interpreters.
+    macOS baut das Skript nur noch auf ausdruecklichen Aufruf (--macos-only),
+    es wird nicht ausgeliefert."""
     script = _BUILD_RELEASE.read_text(encoding="utf-8")
     m = re.search(r'^PYTHON_VERSION="(\d+)\.(\d+)\.\d+"', script, re.M)
     assert m and (int(m.group(1)), int(m.group(2))) == _NATIVE_PY
     shipped = set(re.findall(r'praxiszeit-\$\{APP_VERSION\}-(linux-x64|windows-x64)\.', script))
-    shipped |= {f"macos-{a}" for a in re.findall(r'^\s*_build_macos_arch "(\w+)"', script, re.M)}
-    assert {"linux-x64", "windows-x64", "macos-x64", "macos-arm64"} <= shipped, shipped
+    assert {"linux-x64", "windows-x64"} <= shipped, shipped
     assert shipped <= set(_TARGETS), f"neues Ziel ohne Wheel-Pruefung: {shipped - set(_TARGETS)}"
+    assert re.search(r"^BUILD_MACOS=false\b", script, re.M), \
+        "build-release.sh baut macOS wieder standardmaessig - nicht mehr ausgeliefert"

@@ -22,10 +22,10 @@
 # Zusaetzlich entsteht backend/requirements.lock.files (Audit 2026-12, R2-A-01):
 # zu jeder Pruefsumme der Dateiname laut PyPI (tools/lock_wheel_index.py). Damit
 # prueft test_requirements_lock.py offline, dass jedes Paket fuer JEDES
-# ausgelieferte Ziel (linux-x64, windows-x64, macos-arm64, macos-x64, Docker)
-# ein passendes Wheel im Lock hat. Faellt ein Ziel heraus (Projekt liefert kein
-# Wheel mehr), in requirements.txt per Plattform-Marker eine eigene Version fuer
-# dieses Ziel pinnen (Muster cryptography/bcrypt fuer macOS Intel).
+# ausgelieferte Ziel (linux-x64, windows-x64, Docker; macOS wird seit 1.29.0
+# nicht mehr ausgeliefert) ein passendes Wheel im Lock hat. Faellt ein Ziel
+# heraus (Projekt liefert kein Wheel mehr), in requirements.txt per
+# Plattform-Marker eine eigene Version fuer dieses Ziel pinnen.
 # Gegenprobe mit pip selbst (Netz, laedt die Wheels je Ziel, ~1 min): die
 # Backend-Testsuite wie in CLAUDE.md, zusaetzlich -e PZ_LOCK_DOWNLOAD_CHECK=1,
 # nur tests/test_requirements_lock.py -k download (je Ziel "Successfully downloaded").

@@ -1,7 +1,7 @@
 """PraxisZeit — Dateinamen zu den Pruefsummen der Lock-Dateien (Audit 2026-12, R2-A-01).
 
 requirements.lock enthaelt je Paket nur Version und SHA256-Pruefsummen, nicht die
-Dateinamen. Ob es fuer eine ausgelieferte Plattform (macOS Intel, Windows, ...)
+Dateinamen. Ob es fuer eine ausgelieferte Plattform (Linux, Windows, Docker)
 ein passendes Wheel gibt, steht aber nur im Dateinamen (Plattform-Tag). Dieses
 Skript schreibt deshalb neben die Lock-Datei eine Liste
 
