@@ -241,8 +241,12 @@ def test_value_error_prefix_is_removed():
 def test_profile_email_message_has_no_prefix(employee):
     r = employee.put("/api/auth/profile", json={"email": "keine-mail"})
     assert r.status_code == 422
-    msg = r.json()["detail"][0]["msg"]
+    # R3-E2-03: das Format prüft jetzt die Route (nur bei geänderter Adresse)
+    # mit fester deutscher Meldung (``app.core.email_rules``).
+    detail = r.json()["detail"]
+    msg = detail if isinstance(detail, str) else detail[0]["msg"]
     assert not msg.startswith("Value error"), msg
+    assert msg.startswith("Ungültiges E-Mail-Format"), msg
 
 
 # ------------------------------------------------- Profil-E-Mail ohne Zeichenkette (R2-E2-02)

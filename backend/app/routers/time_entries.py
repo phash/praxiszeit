@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from app.core.hours_format import format_hours_hm
 from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.date_filters import date_in_year, date_in_month
 from typing import List, Optional
@@ -1061,7 +1062,7 @@ def clock_out(
             # geschlossen (nicht blockiert), der Verstoß wird hier deutlich
             # gemeldet, damit er sichtbar/auditierbar bleibt.
             clock_out_warnings.append(
-                f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {daily_hours:.1f}h und "
+                f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h und "
                 f"überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
             )
         elif daily_hours > MAX_DAILY_HOURS_WARN:
@@ -1089,7 +1090,7 @@ def clock_out(
             and daily_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             clock_out_warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
@@ -1310,7 +1311,7 @@ def create_time_entry(
     if not exempt and daily_hours > MAX_DAILY_HOURS_HARD:
         raise HTTPException(
             status_code=422,
-            detail=f"Tagesarbeitszeit würde {daily_hours:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
+            detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
         )
 
     # #144 §4 ArbZG: a documented exception when the mandatory break was not
@@ -1434,7 +1435,7 @@ def create_time_entry(
             and daily_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
@@ -1892,7 +1893,7 @@ def update_time_entry(
         if daily_hours > MAX_DAILY_HOURS_HARD:
             raise HTTPException(
                 status_code=422,
-                detail=f"Tagesarbeitszeit würde {daily_hours:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
+                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
             )
 
     # #144 §4 ArbZG: documented break-exception (only non-exempt users).
@@ -2114,7 +2115,7 @@ def update_time_entry(
             and saved_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             update_warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({saved_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(saved_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 

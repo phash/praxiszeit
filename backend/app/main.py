@@ -9,6 +9,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.core import password_policy
+from app.core.email_rules import email_format_error, normalize_email
 from app.core.limiter import limiter
 from app.middleware.static_serving import (
     SecurityHeadersMiddleware,
@@ -169,9 +170,17 @@ def _bootstrap_admin(db, default_tenant_id) -> None:
                 "Set your own password ([admin] password in praxiszeit.conf or .env)."
             )
         print(f"👤 Creating admin user: {settings.ADMIN_USERNAME}")
+        # Audit 2026-12 (R3-E2-03): dieselbe Regel wie Anlegen/Profil; eine
+        # ungültige Angabe bricht den Start nie ab (Installer-Zwillinge fehlen),
+        # sondern bleibt leer und kann im Profil nachgetragen werden.
+        admin_email = normalize_email(settings.ADMIN_EMAIL)
+        if admin_email is not None and email_format_error(admin_email):
+            print(f"⚠️  Die E-Mail-Adresse aus der Konfiguration ({admin_email!r}) hat kein gültiges "
+                  f"Format und wurde nicht übernommen — bitte nach der ersten Anmeldung im Profil eintragen.")
+            admin_email = None
         admin = User(
             username=settings.ADMIN_USERNAME,
-            email=settings.ADMIN_EMAIL,
+            email=admin_email,
             password_hash=auth_service.hash_password(settings.ADMIN_PASSWORD),
             first_name=settings.ADMIN_FIRST_NAME,
             last_name=settings.ADMIN_LAST_NAME,

@@ -4,6 +4,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
 from app.core import password_policy
+from app.core.email_rules import email_format_error, normalize_email
 from app.models.user import UserRole
 from app.schemas.validators import (
     PlausibleDate,
@@ -97,6 +98,17 @@ class UserCreate(UserBase):
     work_blocks: Optional[List[DayBlocksIn]] = None
     # Spec 11.4 (E26): gesetzt vom before-Validator, nie serialisiert.
     legacy_window_fields_sent: bool = Field(False, exclude=True)
+
+    # Audit 2026-12 (R3-E2-03): dieselbe lockere Regel wie Verwaltung und
+    # Profil (``app.core.email_rules``) — nur hier im Schreibschema, nie in
+    # ``UserBase`` (Leseschemas tragen auch Bestandsadressen ohne Prüfung).
+    @field_validator('email', mode='before')
+    @classmethod
+    def check_email(cls, v):
+        v = normalize_email(v)
+        if v is not None and (err := email_format_error(v)):
+            raise ValueError(err)
+        return v
 
     @model_validator(mode='before')
     @classmethod
@@ -270,6 +282,24 @@ class UserUpdate(BaseModel):
     @classmethod
     def reject_legacy_window_fields(cls, data):
         return strip_legacy_window_fields(data)
+
+    # Audit 2026-12 (R3-E2-02): Felder, die in ``users`` NOT NULL sind, dürfen
+    # nicht explizit ``null`` sein — sonst schreibt ``update_user`` per setattr
+    # NULL (IntegrityError → 500). Weglassen = beibehalten (Muster
+    # ``TimeEntryUpdate.reject_explicit_null``). ``is_active`` verwirft der
+    # Router, die historisierten Felder lehnt er mit 400 ab — beide nicht hier.
+    @field_validator(
+        'username', 'role', 'first_name', 'last_name', 'calendar_color',
+        'is_hidden', 'exempt_from_arbzg', 'is_night_worker',
+        'receives_company_closures',
+    )
+    @classmethod
+    def reject_explicit_null(cls, v, info):
+        if v is None:
+            raise ValueError(
+                f"{info.field_name} darf nicht leer sein – zum Beibehalten weglassen"
+            )
+        return v
 
     @model_validator(mode='after')
     def check_work_day_order(self):

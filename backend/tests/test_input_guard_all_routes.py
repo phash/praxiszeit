@@ -195,3 +195,42 @@ def test_route_never_500(client_for, test_admin, test_user, method, path, op):
             if r.status_code >= 500:
                 failures.append((mode, date_value, user.username, r.status_code, r.text[:300]))
     assert not failures, (method, url, failures)
+
+
+# Runde 3 (R3-E2-01): Seitenparameter (limit/skip/offset/page …) brauchen eine
+# Unter- UND Obergrenze — sonst landet ein negativer Wert als LIMIT/OFFSET in
+# der Datenbank (PostgreSQL: 500; SQLite nimmt LIMIT -1 still hin, daher
+# zusätzlich die Prüfung über die OpenAPI).
+_PAGING_NAMES = ("limit", "skip", "offset", "page", "per_page", "page_size")
+
+
+def _paging_cases():
+    for method, path, op in _OPS:
+        names = [p["name"] for p in op.get("parameters", [])
+                 if p["in"] == "query" and p["name"] in _PAGING_NAMES]
+        if names:
+            yield pytest.param(method, path, op, names, id=f"{method} {path}")
+
+
+def test_paging_params_have_bounds():
+    missing = []
+    for method, path, op in _OPS:
+        for p in op.get("parameters", []):
+            if p["in"] != "query" or p["name"] not in _PAGING_NAMES:
+                continue
+            schema = _resolve(p.get("schema", {}))
+            if "minimum" not in schema or "maximum" not in schema:
+                missing.append(f"{method} {path} {p['name']}")
+    assert not missing, missing
+
+
+@pytest.mark.parametrize("method,path,op,names", list(_paging_cases()))
+def test_paging_out_of_range_is_422(client_for, test_admin, method, path, op, names):
+    url = path
+    for p in op.get("parameters", []):
+        if p["in"] == "path":
+            url = url.replace("{" + p["name"] + "}", _path_value(p["name"], test_admin.id))
+    for name in names:
+        for bad in (-1, 10**12):
+            r = client_for(test_admin).request(method, url, params={name: bad})
+            assert r.status_code == 422, (method, url, name, bad, r.status_code, r.text[:200])

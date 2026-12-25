@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from app.core.hours_format import format_hours_hm
 from app.services.date_filters import date_in_year, date_in_month
 from sqlalchemy import extract, or_, and_
 from typing import List, Optional
@@ -243,12 +244,12 @@ def admin_create_time_entry(
         if daily_hours > MAX_DAILY_HOURS_HARD:
             raise HTTPException(
                 status_code=422,
-                detail=f"Tagesarbeitszeit würde {daily_hours:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG).",
+                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
             )
 
         # §3 ArbZG: Warnung bei Überschreitung der Regelgrenze (8h)
         if daily_hours > MAX_DAILY_HOURS_WARN:
-            admin_create_warnings.append(f"DAILY_HOURS_WARNING: Tagesarbeitszeit beträgt {daily_hours:.1f}h (>{MAX_DAILY_HOURS_WARN}h)")
+            admin_create_warnings.append(f"DAILY_HOURS_WARNING: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h (> {MAX_DAILY_HOURS_WARN:.0f} h)")
 
         # §3 ArbZG: Warnung bei Überschreitung der 48h-Wochengrenze
         weekly_hours = _calculate_weekly_net_hours(
@@ -259,7 +260,7 @@ def admin_create_time_entry(
             tenant_id=current_user.tenant_id,
         )
         if weekly_hours > MAX_WEEKLY_HOURS_WARN:
-            admin_create_warnings.append(f"WEEKLY_HOURS_WARNING: Wochenarbeitszeit beträgt {weekly_hours:.1f}h (>{MAX_WEEKLY_HOURS_WARN}h, §3 ArbZG)")
+            admin_create_warnings.append(f"WEEKLY_HOURS_WARNING: Wochenarbeitszeit beträgt {format_hours_hm(weekly_hours)} h (> {MAX_WEEKLY_HOURS_WARN:.0f} h, §3 ArbZG)")
 
         # #540 (A1-11): §9/§10 wie die übrigen Schreibwege — ohne Grund mit
         # Hinweis auf den fehlenden Ausnahmegrund.
@@ -274,7 +275,7 @@ def admin_create_time_entry(
             and daily_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             admin_create_warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
@@ -650,12 +651,12 @@ def admin_update_time_entry(
         if daily_hours > MAX_DAILY_HOURS_HARD and _time_relevant_change:
             raise HTTPException(
                 status_code=422,
-                detail=f"Tagesarbeitszeit würde {daily_hours:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG).",
+                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
             )
 
         # §3 ArbZG: Warnung bei Überschreitung der Regelgrenze (8h)
         if daily_hours > MAX_DAILY_HOURS_WARN:
-            admin_update_warnings.append(f"DAILY_HOURS_WARNING: Tagesarbeitszeit beträgt {daily_hours:.1f}h (>{MAX_DAILY_HOURS_WARN}h)")
+            admin_update_warnings.append(f"DAILY_HOURS_WARNING: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h (> {MAX_DAILY_HOURS_WARN:.0f} h)")
 
         # §3 ArbZG: Warnung bei Überschreitung der 48h-Wochengrenze
         weekly_hours = _calculate_weekly_net_hours(
@@ -667,7 +668,7 @@ def admin_update_time_entry(
             tenant_id=current_user.tenant_id,
         )
         if weekly_hours > MAX_WEEKLY_HOURS_WARN:
-            admin_update_warnings.append(f"WEEKLY_HOURS_WARNING: Wochenarbeitszeit beträgt {weekly_hours:.1f}h (>{MAX_WEEKLY_HOURS_WARN}h, §3 ArbZG)")
+            admin_update_warnings.append(f"WEEKLY_HOURS_WARNING: Wochenarbeitszeit beträgt {format_hours_hm(weekly_hours)} h (> {MAX_WEEKLY_HOURS_WARN:.0f} h, §3 ArbZG)")
 
         # #540 (A1-11): §9/§10 wie beim Anlegen.
         admin_update_warnings.extend(_sunday_holiday_warnings(
@@ -685,7 +686,7 @@ def admin_update_time_entry(
             and daily_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             admin_update_warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
@@ -958,7 +959,7 @@ def list_audit_log(
         "excluding access/system events such as DSGVO read-access markers (#284).",
     ),
     skip: int = Query(0, ge=0, le=1_000_000),  # Audit 2026-11-07 (S2-2): OFFSET-Überlauf → 422
-    limit: int = Query(default=100, le=500),
+    limit: int = Query(default=100, ge=1, le=500),  # R3-E2-01: negativ → 422 statt 500
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):

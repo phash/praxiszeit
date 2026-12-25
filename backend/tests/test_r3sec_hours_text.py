@@ -1,0 +1,93 @@
+"""Audit 2026-12 Runde 3 (R3-D-03, R2-D-02): Stunden in den ArbZG-Meldungen
+(§ 3 Tag/Woche, § 6 Nachtarbeitnehmer, § 5 Ruhezeit im XLS-Import) stehen als
+H:MM — nie „8.0h (>8.0h)“ bei 8:01 h oder „Ruhezeit 11.0h“ bei 10:59 h.
+"""
+import pathlib
+import re
+from datetime import date, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.hours_format import format_hours_hm, format_rest_hm
+from app.database import get_db
+from app.middleware.auth import get_current_user
+from tests.test_endpoints import test_app
+
+
+@pytest.mark.parametrize("hours,text", [
+    (8 + 1 / 60, "8:01"), (10 + 1 / 60, "10:01"), (8.0, "8:00"), (0.999999, "1:00"),
+    (48.25, "48:15"), (0.0, "0:00"),
+])
+def test_format_hours_hm(hours, text):
+    assert format_hours_hm(hours) == text
+
+
+@pytest.mark.parametrize("hours,text", [(10 + 59 / 60, "10:59"), (10.9999, "10:59"), (7 + 1 / 60, "7:01")])
+def test_format_rest_hm_rounds_down(hours, text):
+    assert format_rest_hm(hours) == text
+
+
+_APP = pathlib.Path(__file__).resolve().parents[1] / "app"
+_FILES = ("routers/time_entries.py", "routers/admin_time_entries.py", "routers/change_requests.py",
+          "routers/admin_change_requests.py", "services/credit_override_service.py",
+          "services/xls_import_service.py")
+_DECIMAL_HOURS = re.compile(r"\{[a-z_]*(hours|rest)[a-z_]*:\.1f\}h|\{[a-z_]*(hours|rest)[a-z_]*:\.1f\} h")
+
+
+@pytest.mark.parametrize("rel", _FILES)
+def test_no_decimal_hours_in_arbzg_texts(rel):
+    src = (_APP / rel).read_text(encoding="utf-8")
+    hits = [ln.strip() for ln in src.splitlines() if _DECIMAL_HOURS.search(ln) and "ArbZG" in ln
+            or _DECIMAL_HOURS.search(ln) and "HOURS" in ln]
+    assert not hits, hits
+
+
+@pytest.fixture
+def admin_client(db, test_admin):
+    from app.core.limiter import limiter
+
+    was = limiter.enabled
+    limiter.enabled = False
+
+    def _db():
+        yield db
+
+    test_app.dependency_overrides[get_db] = _db
+    test_app.dependency_overrides[get_current_user] = lambda: test_admin
+    yield TestClient(test_app, raise_server_exceptions=False)
+    limiter.enabled = was
+    test_app.dependency_overrides.clear()
+
+
+_DAY = date(2026, 3, 3)  # Dienstag
+
+
+def test_daily_warning_reads_hm(admin_client, test_user):
+    r = admin_client.post(f"/api/admin/users/{test_user.id}/time-entries", json={
+        "date": _DAY.isoformat(), "start_time": "08:00", "end_time": "16:31", "break_minutes": 30,
+    })
+    assert r.status_code == 201, r.text[:300]
+    warnings = r.json().get("warnings") or []
+    assert any("Tagesarbeitszeit beträgt 8:01 h (> 8 h)" in w for w in warnings), warnings
+
+
+def test_daily_hard_limit_reads_hm(admin_client, test_user):
+    r = admin_client.post(f"/api/admin/users/{test_user.id}/time-entries", json={
+        "date": _DAY.isoformat(), "start_time": "07:00", "end_time": "17:46", "break_minutes": 45,
+    })
+    assert r.status_code in (400, 422), r.text[:300]
+    assert "würde 10:01 h betragen" in r.text and "Höchstgrenze von 10 h" in r.text, r.text[:300]
+
+
+def test_xls_rest_warning_reads_hm(db, test_user):
+    from tests.test_xls_import_r2 import _HEADER, _row, _xls
+    from app.services.xls_import_service import parse_xls
+
+    # 02.03. 14:00–22:00, 03.03. 08:59–12:00 → 10:59 h Ruhezeit
+    data = _xls([_HEADER,
+                 _row(datetime(2026, 3, 2, 14, 0), datetime(2026, 3, 2, 22, 0)),
+                 _row(datetime(2026, 3, 3, 8, 59), datetime(2026, 3, 3, 12, 0))])
+    entries = parse_xls(data, test_user.id, db)
+    texts = [w for e in entries for w in e.arbzg_warnings if "§5" in w]
+    assert texts and all("Ruhezeit 10:59 h" in w for w in texts), texts
