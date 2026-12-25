@@ -32,7 +32,25 @@ PyJWT[crypto]==2.15.*
 # auth_service.py implements bcrypt_sha256 directly against PyCA bcrypt — the
 # wire format is identical to passlib 1.7.4's v=2 protocol so existing DB hashes
 # continue to verify without migration.
-bcrypt==5.*
+#
+# 2026-12-25 (Audit R2-A-01): macOS Intel (Paket macos-x64) bekommt eigene Pins.
+# cryptography liefert seit 49.0.0 und bcrypt seit 5.1.0 kein macOS-x86_64-/
+# universal2-Wheel mehr; install.sh installiert beim Kunden nur Wheels mit
+# Pruefsumme (--only-binary :all: --require-hashes) und brach dort seit 1.23.0
+# ab. Letzte Versionen mit Intel-Wheel: cryptography 48.0.1, bcrypt 5.0.0.
+# Alle anderen Ziele (Linux, Windows, macOS arm64, Docker) behalten die
+# laufende Linie. cryptography 48.0.1 hat drei bekannte Meldungen (PKCS#7-
+# Entschluesselung, X.509-Pfadpruefung, Name Constraints) - PraxisZeit nutzt
+# nur Fernet, HKDF, SHA-256, Ed25519-Pruefung und das Erzeugen eines
+# selbstsignierten Zertifikats, keine dieser Funktionen. Neue Korrekturen fuer
+# Intel kommen nicht mehr: das Intel-Paket mittelfristig einstellen.
+# cryptography kommt sonst transitiv ueber PyJWT[crypto].
+# tests/test_requirements_lock.py prueft je ausgeliefertem Ziel, dass jedes
+# Paket ein passendes Wheel mit Pruefsumme im Lock hat.
+bcrypt==5.*; sys_platform != "darwin" or platform_machine != "x86_64"
+bcrypt==5.0.0; sys_platform == "darwin" and platform_machine == "x86_64"
+cryptography>=51; sys_platform != "darwin" or platform_machine != "x86_64"
+cryptography==48.0.1; sys_platform == "darwin" and platform_machine == "x86_64"
 python-multipart>=0.0.18,<0.1  # Floor >=0.0.18 (DoS-Fix, security-Audit M-02), bleibt 0.0.x
 # Feiertage: python-holidays (aktiv gepflegt) — ersetzt das seit 2023 unmaintained
 # workalendar (#175). Bildet aktuelle Bundesland-Feiertage korrekt ab (z. B. MV

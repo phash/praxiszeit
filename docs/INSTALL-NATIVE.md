@@ -16,6 +16,18 @@ Alle Pakete enthalten Python und PostgreSQL — keine Voraussetzungen noetig.
 | macOS | Intel x86_64 | `praxiszeit-X.Y.Z-macos-x64.tar.gz` | ~360 MB |
 | macOS | Apple Silicon (M1-M4) | `praxiszeit-X.Y.Z-macos-arm64.tar.gz` | ~360 MB |
 
+> **macOS Intel (x86_64):** Die Bibliotheken `cryptography` und `bcrypt` liefern
+> für Intel-Macs keine fertigen Pakete mehr (cryptography seit 49.0, bcrypt seit
+> 5.1). Das Intel-Paket installiert deshalb die letzten passenden Versionen
+> (cryptography 48.0.1, bcrypt 5.0.0); alle anderen Plattformen nutzen die
+> laufende Linie. Für diese ältere cryptography-Linie erscheinen **keine künftigen
+> Korrekturen** mehr (auch nicht für das darin enthaltene OpenSSL). Die drei
+> bekannten Meldungen zu 48.0.1 betreffen Funktionen, die PraxisZeit nicht nutzt
+> (PKCS#7-Entschlüsselung, X.509-Zertifikatsprüfung). Für neue Installationen
+> Apple Silicon, Linux oder Windows bevorzugen. Die Pakete 1.23.0 bis 1.28.2 ließen
+> sich auf Intel-Macs nicht installieren (Abbruch beim Schritt
+> „Python-Abhängigkeiten“); ab der nächsten Version geht es wieder.
+
 ---
 
 ## Linux-Installation
@@ -675,6 +687,9 @@ glibc-Symbole > 2.34 verlangt (`check_glibc_compat`).
   Pakete, die `install.sh` erst beim Kunden aus `requirements.lock` installiert
   (`--require-hashes`, nur Wheels), sind dabei noch nicht im Paket und werden
   nicht geprüft.
+  Ob es sie für beide Architekturen überhaupt als Wheel gibt, prüft
+  `backend/tests/test_requirements_lock.py` (Wheel-Abdeckung je Ziel, s.
+  [BUILD-RELEASE.md](BUILD-RELEASE.md#python-abhängigkeiten-je-plattform)).
 
 **⚠️ macOS-CI-Gap:** `validate-macos.yml` läuft auf dem **privaten** Repo **nicht**
 (alle Runs hängen dauerhaft `queued` — keine macOS-Runner-Minuten). 1.8.1–1.8.7

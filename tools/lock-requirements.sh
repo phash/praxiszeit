@@ -19,6 +19,17 @@
 # backend/tests/test_requirements_lock.py prueft, dass jede Zeile aus
 # requirements.txt in der Lock-Datei erfuellt ist und alles Hashes hat.
 #
+# Zusaetzlich entsteht backend/requirements.lock.files (Audit 2026-12, R2-A-01):
+# zu jeder Pruefsumme der Dateiname laut PyPI (tools/lock_wheel_index.py). Damit
+# prueft test_requirements_lock.py offline, dass jedes Paket fuer JEDES
+# ausgelieferte Ziel (linux-x64, windows-x64, macos-arm64, macos-x64, Docker)
+# ein passendes Wheel im Lock hat. Faellt ein Ziel heraus (Projekt liefert kein
+# Wheel mehr), in requirements.txt per Plattform-Marker eine eigene Version fuer
+# dieses Ziel pinnen (Muster cryptography/bcrypt fuer macOS Intel).
+# Gegenprobe mit pip selbst (Netz, laedt die Wheels je Ziel, ~1 min): die
+# Backend-Testsuite wie in CLAUDE.md, zusaetzlich -e PZ_LOCK_DOWNLOAD_CHECK=1,
+# nur tests/test_requirements_lock.py -k download (je Ziel "Successfully downloaded").
+#
 # uv behaelt dabei die Versionen der vorhandenen Lock-Datei, soweit sie die
 # Vorgaben noch erfuellen. Transitive/innerhalb der Vorgabe neuere Versionen
 # holt erst ein ausdrueckliches Upgrade:
@@ -32,7 +43,7 @@ UV_VERSION="${LOCK_UV_VERSION:-0.9.*}"
 UV_ARGS="${LOCK_UV_ARGS:-}"
 
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-    -v "${REPO_DIR}/backend":/w -w /w "${PY_IMAGE}" sh -euc "
+    -v "${REPO_DIR}/backend":/w -v "${REPO_DIR}/tools":/t:ro -w /w "${PY_IMAGE}" sh -euc "
         pip install -q --user 'uv==${UV_VERSION}'
         /tmp/.local/bin/uv pip compile --universal --python-version 3.12 \
             --generate-hashes ${UV_ARGS} \
@@ -42,5 +53,7 @@ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
             --generate-hashes ${UV_ARGS} \
             --custom-compile-command 'bash tools/lock-requirements.sh' \
             requirements-build.txt -o requirements-build.lock
+        python3 -I /t/lock_wheel_index.py requirements.lock.files \
+            requirements.lock requirements-build.lock
     "
-echo "backend/requirements.lock und backend/requirements-build.lock aktualisiert."
+echo "backend/requirements.lock, requirements-build.lock und requirements.lock.files aktualisiert."

@@ -11,6 +11,9 @@ Laufzeit-/Installations-/Betriebs-Regeln des **nativen** Einzelinstanz-Servers (
 - **cookie_secure:** Muss `false` sein ohne SSL, sonst lehnt Browser das Refresh-Cookie ab.
 - **Nach Native-Update:** im Browser Hard-Refresh (`Ctrl+F5`) oder Service-Worker unregister, sonst bleibt das alte Frontend-Bundle im Cache.
 
+## Python-Abhängigkeiten (macOS Intel)
+- **Intel-Macs laufen auf einer älteren cryptography-Linie (Audit R2-A-01):** `requirements.txt` pinnt für `sys_platform == "darwin" and platform_machine == "x86_64"` cryptography 48.0.1 und bcrypt 5.0.0 (letzte Versionen mit Intel-Wheel); alle anderen Ziele und Docker bleiben auf der laufenden Linie. `install.sh` wählt die Zeile über die Marker im Lock selbst. Künftige Korrekturen dieser Linie gibt es nicht mehr — bekannte Meldungen betreffen ungenutzte Funktionen (Stand und Prüfregel: [BUILD-RELEASE.md](BUILD-RELEASE.md#python-abhängigkeiten-je-plattform)). Neue Krypto-Nutzung im Code (z. B. `cryptography.x509.verification`, PKCS#7) muss diese Linie mitbedenken.
+
 ## PostgreSQL (Native)
 - **`psql/pg_dump immer mit `-w`:** sonst Endlos-Hänger an der Passwort-Abfrage im Dienst-/Headless-Kontext statt sauberem Fehler.
 - **Native-Build verlangt `pg_env()`-Helper** in `praxiszeit-server.py` — alle 7 PG-Subprocess-Aufrufe (initdb, postgres, pg_ctl, psql, pg_dump) bekommen `env=pg_env()`, das `LD_LIBRARY_PATH=$BIN_DIR/postgresql/lib` (Linux/macOS) bzw. `PATH`-Prepend (Windows) setzt. Plus `PGHOST` auf `DATA_DIR/run/`, damit psql den umgezogenen Socket findet.
