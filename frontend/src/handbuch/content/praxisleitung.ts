@@ -1241,6 +1241,14 @@ export const praxisleitung: Handbook = {
           ],
         },
         {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Anmeldung und Sitzung:** Nach 12 Stunden ohne Nutzung meldet PraxisZeit ab, auch bei offener Seite, spätestens 7 Tage nach der Anmeldung. Wer die Zwei-Faktor-Anmeldung einschaltet oder das Passwort ändert, meldet damit alle anderen eigenen Sitzungen ab. ' +
+            'Neue Passwörter brauchen mindestens 10 Zeichen mit Groß- und Kleinbuchstabe und Ziffer; gängige Passwörter und der eigene Name, Benutzername oder Praxisname werden abgelehnt. Bestehende Passwörter bleiben gültig. ' +
+            'Wie Profil, Passwort und Zwei-Faktor funktionieren: [Handbuch für Mitarbeitende](handbuch:mitarbeitende#passwort-aendern).',
+        },
+        {
           kind: 'task',
           id: 'bundesland-einstellen',
           title: 'Wie stelle ich das Bundesland für die Feiertage ein?',
@@ -1440,11 +1448,11 @@ export const praxisleitung: Handbook = {
           title: 'Was bedeutet der Hinweis „Mindesturlaub“?',
           intro:
             'PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. ' +
-            'Liegt der eingetragene Anspruch darunter, steht über der Liste ein gelber Kasten, die Person trägt das Kennzeichen **Mindesturlaub**. Der Hinweis erscheint auch direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung.',
+            'Liegt der eingetragene Anspruch darunter, steht über der Liste der gelbe Kasten **Urlaubsanspruch unter dem gesetzlichen Mindesturlaub**, und die Person trägt das Kennzeichen **Mindesturlaub**. Direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung erscheint zusätzlich eine kurze Einblendung mit Jahr und fehlenden Tagen. Mitarbeitende sehen den Hinweis nicht.',
           steps: [
-            { n: 1, text: 'Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub“.' },
+            { n: 1, text: 'Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.' },
             { n: 2, text: 'Klicken Sie auf [[Urlaub ergänzen]]. Der Dialog schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.' },
-            { n: 3, text: 'Erst mit [[Urlaub ergänzen]] im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Jahresabschluss). Danach verschwindet der Hinweis.' },
+            { n: 3, text: 'Erst mit [[Urlaub ergänzen]] im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Exporte, Jahresabschluss). Sind die fehlenden Tage ergänzt, verschwindet der Hinweis sofort.' },
             { text: 'Eingeben lassen sich Schritte von 0,1 Tagen (zum Beispiel 2,5). Die Notiz steht im Änderungsprotokoll – tragen Sie dort keine Gesundheitsangaben ein.' },
             { text: 'Kleine Rundungsreste zeigt PraxisZeit nicht als Lücke: Ergibt die Rechnung zum Beispiel 3,33 gesetzliche Tage und sind 3,3 eingetragen, erscheint kein Hinweis.' },
           ],
@@ -1457,7 +1465,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: '**Ändern:** Klicken Sie beim Jahr auf [[Ändern]]. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf [[Speichern]].' },
             { n: 2, text: '**Entfernen:** Klicken Sie auf [[Entfernen]] und bestätigen Sie mit [[Ja, entfernen]]. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.' },
-            { n: 3, text: '**Ohne Hinweis ergänzen:** Mit „Urlaub 2027 ergänzen…“ (laufendes oder nächstes Jahr) tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.' },
+            { n: 3, text: '**Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.' },
             { text: 'Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.' },
           ],
         },
@@ -1517,7 +1525,7 @@ export const praxisleitung: Handbook = {
           intro: 'Klicken Sie in der Benutzerverwaltung auf [[Neue:r Mitarbeiter:in]]. Über der Liste erscheint das Formular.',
           shot: 'pl-neu-anlegen',
           steps: [
-            { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.' },
+            { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail. Erlaubt ist jede Adresse der Form name@domain, auch interne wie name@praxis.local und Adressen mit Umlaut; ob die Domain existiert, prüft PraxisZeit nicht.' },
             { n: 2, text: '**Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“), der Name der Person und der Praxisname werden abgelehnt. Die Person ändert es danach selbst.' },
             { n: 3, text: '**Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).' },
             { n: 4, text: '**Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten [[Nach Tagen]] oder [[Nach Arbeitsblöcken]], siehe [Weitere Felder](#mitarbeiter-optionen).' },
@@ -2081,6 +2089,13 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
+            '**Abwesenheit und Arbeit am selben Tag:** Steht neben Krank oder Fortbildung ein Zeiteintrag, schreibt PraxisZeit nur den nicht gearbeiteten Rest des Tagessolls gut. Ändern, löschen oder ergänzen Sie den Zeiteintrag, passt PraxisZeit die Gutschrift sofort an und vermerkt das im Änderungsprotokoll („… an die geänderte Arbeitszeit des Tages angeglichen“). ' +
+            'Mehr dazu: [So rechnet PraxisZeit: Abwesenheit und Arbeit am selben Tag](handbuch:so-rechnet#misch-tag).',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
             '**Löschen:** Ohne gewählte Person klappt ein Klick auf den Namen die Abwesenheiten auf; der Papierkorb ([[Löschen]]) löscht eine Abwesenheit. ' +
             'Mitarbeitende beantragen die Löschung einer vergangenen Abwesenheit mit [[Löschung beantragen]] – der Antrag kommt als **Löschung** unter [[Änderungsanträge]] zu Ihnen. ' +
             'Gelöscht wird nur dieser eine Tag; ein zugehöriger genehmigter Antrag bleibt „Genehmigt“. Lag der Tag in Betriebsferien, etwa eine Krankmeldung, bucht PraxisZeit dort wieder den Betriebsferien-Tag. ' +
@@ -2416,6 +2431,12 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
+            '**Eigene Einträge der Verwaltung:** Speichern Sie im Admin-Dashboard oder im Monatsjournal einen Eintrag ohne ausreichende Pause – beim Bearbeiten wie bei einem neuen Eintrag ([[Neuer Eintrag]] im Admin-Dashboard, „+“ im Monatsjournal) –, fragt PraxisZeit nach einer Begründung (mindestens 10 Zeichen) und speichert ihn damit als dokumentierte Ausnahme. Ist die Ausnahme abgeschaltet, erscheint nur der Hinweis; tragen Sie dann die Pause ein.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
             '**Beantragte Ausnahme entscheiden:** Den Antrag finden Sie unter [[Änderungsanträge]]. Genehmigt, steht die Ausnahme am Eintrag; abgelehnt, bleibt der Eintrag ohne Ausnahme und erscheint unter „Pause zu kurz“. ' +
             'Ihre **eigene** Ausnahme genehmigt ein weiteres Admin-Konto. Gibt es nur eines, lässt sie sich nur ablehnen – brauchen Sie dann selbst Ausnahmen, schalten Sie „Genehmigung erforderlich“ aus.',
         },
@@ -2576,6 +2597,7 @@ export const praxisleitung: Handbook = {
             'Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. ' +
             'Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. ' +
             'Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. ' +
+            'In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten der Wochen davor im selben Monat. ' +
             'Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](handbuch:so-rechnet#minijob).',
         },
         {
@@ -2853,7 +2875,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage –, ' +
+            '**Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage, ein angelegter, geänderter oder gelöschter Zeiteintrag (auch per Änderungsantrag, Import oder Anerkennen) –, ' +
             'meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. ' +
             'Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.',
         },
@@ -2877,9 +2899,10 @@ export const praxisleitung: Handbook = {
           head: ['Anforderung', 'Wert'],
           rows: [
             ['Format', 'echtes .xls (TimeRec-Export, BIFF) – keine .xlsx- und keine CSV-Dateien'],
-            ['Größe', 'höchstens 5 MB'],
+            ['Größe', 'höchstens 5 MB und höchstens 1000 Zeiteinträge je Datei (ein ganzes Jahr passt meist); größere Dateien in kleineren Zeiträumen exportieren und einzeln importieren'],
             ['Tabellenblatt', '„Zeiterfassung“ mit den Spalten Datum, Tag, Total, Ein, Aus, Tagesnotiz'],
             ['Vorlage', 'Es gibt keine Vorlagendatei zum Herunterladen.'],
+            ['Zellen', 'Beginn und Ende als Uhrzeit, Datum zwischen 01.01.1900 und 31.12.2100. Ist eine Zelle leer oder ungültig (z. B. ein in TimeRec noch offener Eintrag), erscheint nach [[Datei analysieren]] statt der Vorschau eine Meldung mit der Zeile, etwa „Zeile 12: Ende ist keine gültige Zeitangabe …“; übernommen wird nichts. Korrigieren oder entfernen Sie die Zeile in der Datei und laden Sie sie erneut hoch.'],
           ],
         },
         {
@@ -2923,7 +2946,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Die Pause rechnet der Import je Tag:** Mehrere Zeilen desselben Tages (z. B. ein geteilter Dienst) und dort schon vorhandene Einträge zählen zusammen; ein Abstand von mindestens 15 Minuten zwischen zwei Einträgen deckt die Pausenpflicht ab. ' +
-            'Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages, und zwar die kleinste Pause, mit der die Prüfung wie bei der Erfassung von Hand besteht: 08:00–17:15 ohne Pause bekommt 30 Minuten (danach 8:45 h Arbeit), erst ab 9:45 h Spanne 45 Minuten; zwischen 9:30 und 9:45 h so viel, dass 9 h Arbeit bleiben. Läuft ein Block länger als 6 Stunden ohne Pause (§ 4 Satz 3), bekommt er zuerst einen Abschnitt von 15 Minuten. Reicht das nicht, übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.',
+            'Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages, und zwar die kleinste Pause, mit der die Prüfung wie bei der Erfassung von Hand besteht: 08:00–17:15 ohne Pause bekommt 30 Minuten (danach 8:45 h Arbeit), erst ab 9:45 h Spanne 45 Minuten; zwischen 9:30 und 9:45 h so viel, dass 9 h Arbeit bleiben. Läuft ein Block länger als 6 Stunden ohne Pause (§ 4 Satz 3), bekommt er zuerst einen Abschnitt von 15 Minuten; die übrige Tagespause ergänzt der Import danach. Lässt sich die fehlende Pause mit den Zeilen der Datei nicht abziehen (etwa weil sie in einen schon vorhandenen Eintrag gehört), übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.',
         },
         {
           kind: 'tip',
@@ -2985,11 +3008,12 @@ export const praxisleitung: Handbook = {
           head: ['Was PraxisZeit protokolliert', 'Beispiele'],
           rows: [
             ['Zeiteinträge', 'Erstellen, Ändern, Löschen, Ausstempeln – auch Einträge, die Mitarbeitende selbst am selben Tag anlegen'],
-            ['Abwesenheiten', 'neue Abwesenheiten, Stornierungen'],
+            ['Abwesenheiten', 'neue Abwesenheiten, Stornierungen; an einem Tag mit Arbeit und Abwesenheit auch die angeglichene Gutschrift („… an die geänderte Arbeitszeit des Tages angeglichen“); neu gebuchte Betriebsferien nach einer Feiertagsänderung („Feiertag geändert, wird neu gebucht“)'],
             ['Anträge', 'die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst'],
             ['Arbeitszeit-Änderungen und Anerkennungen', 'je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“'],
             ['Pflicht-Pause-Ausnahmen', 'die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“)'],
             ['Überträge und Jahresabschluss', 'manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses'],
+            ['Ergänzter Urlaub', '„Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“)'],
             ['Einstellungen, Feiertage, verkürzte Tage', 'jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“)'],
             ['Benutzerangaben mit Wirkung auf Auswertungen', '„Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“)'],
             ['Lesen und Exportieren', 'zum Beispiel „Gesundheitsdaten gelesen“, „Gesundheitsdaten exportiert“, „Änderungsprotokoll gelesen“ oder „Eigene Daten exportiert“'],
