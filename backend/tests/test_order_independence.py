@@ -839,6 +839,8 @@ KNOWN: Dict[frozenset, Tuple[str, Tuple[bool, ...]]] = {
     # R-RF-02 (neu, Entscheidung): „Teilnahme aus“ lässt gebuchte künftige Betriebsferien stehen
     frozenset({"BF_anlegen", "Teilnahme_aus_TP"}): ("R-RF-02", BOTH),
     frozenset({"BF_aendern", "Teilnahme_aus_TP"}): ("R-RF-02", BOTH),
+    # seit R-RF-01 bucht die Blöcke-Änderung die neuen Dienstage; „Teilnahme aus“ danach lässt sie stehen
+    frozenset({"AZ_Bloecke_TP", "Teilnahme_aus_TP"}): ("R-RF-02 (nach Nachbuchen durch Arbeitszeit-Änderung)", BOTH),
     # R-RF-03 (neu, niedrig): Stunden/Zeilen der Betriebsferien nach Arbeitszeit-Änderung (nur Anzeige)
     frozenset({"AZ_Tage_VZ", "BF_anlegen"}): ("R-RF-03", BOTH),
     frozenset({"AZ_Tage_VZ", "BF_aendern"}): ("R-RF-03", BOTH),
@@ -914,6 +916,10 @@ def test_pair_order_independent(monkeypatch, a, b, toggle):
 UNDO_KNOWN: Dict[str, str] = {
     "Teilnahme_an_MJ": "R-RF-02 (Teilnahme wieder aus: gebuchte Betriebsferien bleiben)",
     "Uebertrag_VZ": "R-RF-04 (Übertrag 0/0 ≠ kein Übertrag: Startpunkt des Überstundenkontos)",
+    # R-RF-01 bucht neu soll-tragende Schließtage; das Löschen der Änderung lässt die Zeile
+    # am wieder soll-freien Tag stehen (kostet 0, Zahlen gleich)
+    "AZ_Bloecke_TP": "R-RF-03 (Löschen lässt nachgebuchte Zeile am soll-freien Tag stehen)",
+    "AZ_Wechsel_WE": "R-RF-03 (Löschen lässt nachgebuchte Zeile am soll-freien Tag stehen)",
 }
 FAST_UNDO = ["BF_anlegen", "Eintritt_vor_NE", "AZ_Stunden_NE", "Urlaub_ergaenzen_VZ", "Jahresabschluss_2025",
              "Krank_VZ_BF", *UNDO_KNOWN]
