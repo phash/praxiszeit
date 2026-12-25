@@ -1847,6 +1847,23 @@ Trigger nie.
   ist der Auslöser. `OVERTIME` bleibt schon bei der Suche außen vor, damit der Trigger
   nicht für Zeilen feuert, die ohnehin nie angefasst würden.
 
+**Betriebsferien an Tagen mit neuem Soll (R-RF-01).** Bekommt ein Schließtag durch die
+Änderung (Anlegen oder Löschen) neu ein Soll — zusätzlicher Arbeitstag im Tagesplan, neuer
+Block, andere Zykluswoche im Wechsel —, bucht `wh_change_service.run_change` ihn nach der
+Rückrechnung nach (`closure_split_service.rebook_closure_days_with_new_target` →
+`rebook_freed_closure_days`, gleiche Regeln wie das Anlegen der Schließung, §9.1: ein
+Zeiteintrag am Tag gewinnt, keine Buchung über eine andere Abwesenheit, `free`-Sondertage
+bleiben frei). Betrachtet wird der Zeitraum ab dem Wirkungsdatum bis zum Tag vor der nächsten
+Änderung (bei offenem Ende ohne Begrenzung auf die letzte Abwesenheit), auch vergangene Tage
+offener Jahre wie bei R4-B2-01; abgeschlossene Jahre bleiben unverändert (nur Warnung, §11).
+Nur Tage, die VORHER nicht gebucht worden wären: ein Schließtag, der schon vorher Soll hatte
+und leer ist, wurde bewusst entfernt und bleibt leer (#511). Danach folgt die
+#314-Neuaufteilung (§9.4). Die Vorschauen laufen denselben Pfad (ohne Sperre, mit Rollback)
+und zeigen so dieselben Zahlen wie das Speichern; die Antwort meldet „Betriebsferien an Tagen
+mit neuem Soll nachgebucht: N Schließtage“. Das Ergebnis hängt damit nicht mehr davon ab, ob
+die Schließung vor oder nach der Arbeitszeit-Änderung eingetragen wurde. Wird ein Schließtag
+dagegen soll-frei, bleibt seine Zeile stehen und kostet nichts (§8.4).
+
 Bewusst ausgenommen:
 
 * `OVERTIME` — Freizeitausgleich trägt explizit beantragte Stunden, kein abgeleitetes

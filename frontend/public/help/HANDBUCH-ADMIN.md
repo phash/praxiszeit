@@ -259,6 +259,8 @@ Klicken Sie auf `Arbeitszeit anpassen…` oder in der Benutzerliste auf das Uhr-
 3. Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf `Speichern`. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.
 4. **Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.
 
+> **Gut zu wissen:** **Betriebsferien schon eingetragen?** Wird durch die Änderung (oder ihr Löschen) ein Schließtag zum Arbeitstag – etwa ein zusätzlicher Freitag –, bucht PraxisZeit die Betriebsferien dort nach (auch vergangene, außer an Tagen mit erfasster Arbeitszeit und in abgeschlossenen Jahren) und meldet „Betriebsferien an Tagen mit neuem Soll nachgebucht …“. Die Auswirkung über dem Knopf rechnet das schon mit ein.
+
 > **Gut zu wissen:** **Anspruch wechselt im Jahr:** Dann rechnet PraxisZeit jeden Abschnitt anteilig nach Monaten. Beispiel: 16 Tage bis September, 18 Tage ab 1. Oktober ergeben 16 × 9/12 + 18 × 3/12 = **16,5 Tage** für das Jahr, ab dem Folgejahr 18. Mehr dazu: [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto).
 
 > **Achtung:** **Minijob-Einstellungen** (MiLoG-Arbeitszeitkonto, vereinbarte Monatsarbeitszeit, festes Monats-Soll) lassen sich nur zum **Monatsersten** ändern. Sinkt der Urlaubsanspruch rückwirkend, ist das eine Verkürzung und braucht einen Grund, siehe [Rückwirkend ändern](#rueckwirkend-aendern).
