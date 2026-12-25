@@ -1,8 +1,9 @@
 # BUILD.md — Release-Artefakte bauen (alle OS)
 
 Anleitung zum Bauen der PraxisZeit-Release-Pakete für **Linux (x64 + arm64)**,
-**Windows (x64)**, **macOS (Intel + Apple Silicon)** und **Docker**. Mit allen
-Footguns, die in der Praxis zugeschlagen haben.
+**Windows (x64)** und **Docker**. Mit allen Footguns, die in der Praxis
+zugeschlagen haben. macOS wird seit 1.29.0 nicht mehr gebaut und angeboten
+(`--macos-only` nur noch auf ausdrücklichen Aufruf).
 
 > **Goldene Regel:** Ein Release ist erst dann fertig, wenn `tools/validate-release.sh`
 > (Linux, 5 Distros) **grün** ist **und** mindestens ein **echter Login** auf einem
@@ -16,7 +17,6 @@ Footguns, die in der Praxis zugeschlagen haben.
 | Artefakt | Inhalt | DB |
 |---|---|---|
 | `praxiszeit-<v>-linux-x64.tar.gz` | Nativer Installer + Python + PostgreSQL (flach entpackt) | theseus-rs PG **18.6** |
-| `praxiszeit-<v>-macos-x64/arm64.tar.gz` | Nativer Installer (Intel / Apple Silicon) | theseus-rs PG **18.6** |
 | `praxiszeit-<v>-windows-x64.zip` | `.bat`-Installer-Baum (setup.bat-Fallback) | EDB-Installer PG **18.7** |
 | `praxiszeit-<v>-setup-windows-x64.exe` | Avalonia-GUI-Single-File-Installer (#81) | (bettet das Paket ein) |
 | `praxiszeit-<v>-docker.tar.gz` | compose + Build-Kontext + backup/restore/update-pg-major | `postgres:18-alpine` |
@@ -134,7 +134,8 @@ am Ende ist **kosmetisch** (letztes `$BUILD_LINUX && cat <<EOF` liefert 1 bei fa
   komplett neu bauen + im ZIP verifizieren.
 - Git Bash on Windows: `rsync`/`zip` fehlen → `tar`/PowerShell-`Compress-Archive`-Fallbacks.
 
-### macOS (Intel + Apple Silicon)
+### macOS (Intel + Apple Silicon) — nicht mehr ausgeliefert (seit 1.29.0)
+- Nur mit `--macos-only`; Wheel-Abdeckung im Lock ist für macOS nicht mehr geprüft.
 - **PostgreSQL = theseus-rs 18.6** (EDB-DMG seit #125 raus). Downloads SHA256- **und**
   per `file(1)` als **Mach-O** geprüft.
 - ⚠️ **`validate-macos.yml` läuft auf dem Privat-Repo NIE** (Runs bleiben `queued`, kein
@@ -178,7 +179,7 @@ for f in praxiszeit-X.Y.Z-*.{tar.gz,zip,exe}; do sha256sum "$f" > "checksum_$f";
 
 **Dateiname-Pattern (striktes pzweb-Regex):**
 `praxiszeit-<version>-(linux-x64|macos-x64|macos-arm64|windows-x64).(tar.gz|zip)`
-— Tippfehler ⇒ 422 beim Upload.
+— Tippfehler ⇒ 422 beim Upload. macOS-Pakete werden seit 1.29.0 nicht mehr hochgeladen.
 
 ---
 
@@ -192,7 +193,6 @@ for f in praxiszeit-X.Y.Z-*.{tar.gz,zip,exe}; do sha256sum "$f" > "checksum_$f";
 - Nach Server-Code-Edits **komplett** neu bauen (Staging-Race) + im ZIP verifizieren.
 - `validate-release` testet KEINEN Login → realen Host-Login nach Dep-Bumps prüfen.
 - Prüfsummen **pro Datei** (`checksum_<datei>`), nicht gemeinsam.
-- `validate-macos.yml` läuft nie (Privat-Repo) → lokale Mach-O-Prüfung ist der Gate.
 
 ---
 *Stand: 1.25.0 (PostgreSQL 18.6 Linux/macOS, 18.7 Windows).*

@@ -13,20 +13,10 @@ Alle Pakete enthalten Python und PostgreSQL — keine Voraussetzungen noetig.
 |-----------|-------------|-------|---------|
 | Linux | x86_64 | `praxiszeit-X.Y.Z-linux-x64.tar.gz` | ~200 MB |
 | Windows | x86_64 | `praxiszeit-X.Y.Z-windows-x64.zip` | ~400 MB |
-| macOS | Intel x86_64 | `praxiszeit-X.Y.Z-macos-x64.tar.gz` | ~360 MB |
-| macOS | Apple Silicon (M1-M4) | `praxiszeit-X.Y.Z-macos-arm64.tar.gz` | ~360 MB |
 
-> **macOS Intel (x86_64):** Die Bibliotheken `cryptography` und `bcrypt` liefern
-> für Intel-Macs keine fertigen Pakete mehr (cryptography seit 49.0, bcrypt seit
-> 5.1). Das Intel-Paket installiert deshalb die letzten passenden Versionen
-> (cryptography 48.0.1, bcrypt 5.0.0); alle anderen Plattformen nutzen die
-> laufende Linie. Für diese ältere cryptography-Linie erscheinen **keine künftigen
-> Korrekturen** mehr (auch nicht für das darin enthaltene OpenSSL). Die drei
-> bekannten Meldungen zu 48.0.1 betreffen Funktionen, die PraxisZeit nicht nutzt
-> (PKCS#7-Entschlüsselung, X.509-Zertifikatsprüfung). Für neue Installationen
-> Apple Silicon, Linux oder Windows bevorzugen. Die Pakete 1.23.0 bis 1.28.2 ließen
-> sich auf Intel-Macs nicht installieren (Abbruch beim Schritt
-> „Python-Abhängigkeiten“); ab der nächsten Version geht es wieder.
+> **macOS:** Ab 1.29.0 entfallen die macOS-Pakete (Intel und Apple Silicon);
+> PraxisZeit wird für macOS nicht mehr angeboten. Siehe
+> [Umzug von einer macOS-Installation](#umzug-von-einer-macos-installation).
 
 ---
 
@@ -100,55 +90,26 @@ Deinstallation: `uninstall-service.bat` ausfuehren (Datenbank wird beibehalten).
 
 ---
 
-## macOS-Installation
+## Umzug von einer macOS-Installation
+
+Ab 1.29.0 gibt es keine macOS-Pakete mehr. Eine bestehende Installation (bis
+1.28.x) bekommt keine Updates. Zum Umzug auf Linux, Windows oder Docker auf dem
+Mac eine Sicherung ziehen und den Schlüssel mitnehmen, dann auf dem neuen
+Rechner neu installieren und die Sicherung dort einspielen
+([BACKUP.md](BACKUP.md)):
 
 ```bash
-# Tarball entpackt flach — in einen eigenen Ordner entpacken:
-mkdir -p praxiszeit-X.Y.Z && cd praxiszeit-X.Y.Z
-
-# Intel Mac:
-tar xzf ../praxiszeit-X.Y.Z-macos-x64.tar.gz
-
-# Apple Silicon (M1/M2/M3/M4):
-tar xzf ../praxiszeit-X.Y.Z-macos-arm64.tar.gz
-
-# Installer starten (als root)
-sudo ./install.sh
+# Auf dem Mac (Dienstkonto _praxiszeit, Ordner /usr/local/praxiszeit)
+sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 \
+    /usr/local/praxiszeit/praxiszeit-server.py backup
+sudo ls -la /usr/local/praxiszeit/data/backups/
+# secret_key aus /usr/local/praxiszeit/config/praxiszeit.conf mitnehmen
 ```
 
-Der Installer fragt interaktiv nach Praxis-Name, Admin-E-Mail, Admin-Passwort und
-Port (Vorgabe 8443, ohne HTTPS). Der Admin-Benutzername ist `admin`. Das Bundesland
-fragt er nicht ab (Vorgabe Bayern) — nach der ersten Anmeldung unter „Einstellungen“
-umstellen. Waehrend der Installation ist Internetzugang noetig (Python-Abhaengigkeiten).
-PostgreSQL ist im Paket **gebuendelt** (theseus-rs 18) und wird beim ersten Start
-automatisch initialisiert — eine separate PostgreSQL-Installation (Homebrew /
-Postgres.app) ist **nicht** noetig.
-
-Service-Verwaltung (launchd):
-```bash
-# Starten
-sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
-
-# Stoppen
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-
-# Logs (launchd-Ausgaben stdout.log/stderr.log/backup.log liegen root-eigen unter /Library/Logs/PraxisZeit)
-cat /Library/Logs/PraxisZeit/stdout.log
-tail -f /usr/local/praxiszeit/logs/praxiszeit.log
-```
-
-**Standardpfad:** `/usr/local/praxiszeit/`
-
-Seit dem Sicherheitsaudit 2026-11-28 gehören das Installationsverzeichnis selbst, `bin/`, `app/` und `praxiszeit-server.py` `root:wheel`; nur `data/`, `logs/` und `config/` gehören dem Dienstkonto `_praxiszeit`. Der Installer spiegelt `bin/` und `app/` bei jedem Update frisch aus dem Paket. Fremde Einträge im Installationsverzeichnis (und root-eigene Dateien in `logs/`, z. B. von einem `sudo`-Aufruf rotiert) legt er in einen Ordner `.quarantaene-XXXXXX` daneben (nur root lesbar) — nichts wird gelöscht; nach Durchsicht kann der Ordner weg.
-
-Deinstallation (beide launchd-Jobs entladen — Server **und** Backup-Timer):
-```bash
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.backup.plist
-sudo rm /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo rm /Library/LaunchDaemons/de.praxiszeit.backup.plist
-sudo rm -rf /usr/local/praxiszeit   # Optional: Daten loeschen
-```
+Mit demselben SECRET_KEY auf dem neuen Rechner (Linux: `secret_key` in
+`config/praxiszeit.conf`, Windows: `config/.secret-key`, Docker: `SECRET_KEY` in
+der `.env`) spielt sich die Sicherung ohne `--force-unverified` ein, und die
+Zwei-Faktor-Anmeldung bleibt gültig.
 
 ---
 
@@ -170,7 +131,6 @@ Danach im Browser oeffnen: `http://localhost:<port>` (oder `https://` mit SSL).
 ```
 /opt/praxiszeit/                  (Linux)
 C:\PraxisZeit\                    (Windows)
-/usr/local/praxiszeit/            (macOS)
 │
 ├── bin/
 │   ├── python/                   # Python 3.13 (gebuendelt)
@@ -240,8 +200,8 @@ server_url = "https://updates.mr-development.de"
 
 [backup]
 # Hinweis: `enabled` und `schedule` werden derzeit NICHT ausgewertet.
-# Der Zeitplan steckt im systemd-Timer (Linux, 02:00), im launchd-Job (macOS)
-# bzw. in der Aufgabenplanung (Windows) — dort aendern. Ausgewertet wird nur
+# Der Zeitplan steckt im systemd-Timer (Linux, 02:00) bzw. in der
+# Aufgabenplanung (Windows) — dort aendern. Ausgewertet wird nur
 # `retention_days`.
 enabled = true
 schedule = "02:00"
@@ -333,9 +293,6 @@ sudo systemctl start praxiszeit-backup.service
 # Manuelles Backup (Linux, direkt)
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 \
     /opt/praxiszeit/praxiszeit-server.py backup
-# macOS: Dienstkonto _praxiszeit, Ordner /usr/local/praxiszeit
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 \
-    /usr/local/praxiszeit/praxiszeit-server.py backup
 
 # Backups anzeigen (data/ ist chmod 750, nur fürs Dienstkonto lesbar)
 sudo ls -la /opt/praxiszeit/data/backups/
@@ -357,11 +314,6 @@ Kennzeichen (`--label`) und zweites Sicherungsziel (`mirror_dir`):
 sudo systemctl stop praxiszeit
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore /opt/praxiszeit/data/backups/<datei>.sql.gz
 sudo systemctl start praxiszeit
-
-# macOS
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore /usr/local/praxiszeit/data/backups/<datei>.sql.gz
-sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
 ```
 
 `restore` spielt das Backup erst in eine Zwischendatenbank ein und ersetzt die
@@ -399,20 +351,19 @@ restore-backup.bat data\backups\<datei>.sql.gz --force-unverified
 ## Release-Pakete selber bauen
 
 Voraussetzungen zum Bauen: Linux mit Python 3.12+, Node.js 20+, curl, rsync, zip.
-PostgreSQL fuer **Linux und macOS** wird beim Build automatisch als
+PostgreSQL fuer **Linux** wird beim Build automatisch als
 `theseus-rs/postgresql-binaries` 18 geladen (SHA256-verifiziert) — kein manueller
 Download noetig. Nur fuer **Windows** wird der EDB-Installer (.exe) gebuendelt
 (direkter Link `https://get.enterprisedb.com/postgresql/…-windows-x64.exe`, kein
 Webformular); mit `--skip-download` wird der Cache aus `~/Downloads/` genutzt.
 
 ```bash
-# Alle Plattformen bauen
+# Alle ausgelieferten Plattformen bauen (Linux, Windows, Docker; macOS seit 1.29.0 nicht mehr)
 bash tools/build-release.sh
 
 # Einzelne Plattformen
 bash tools/build-release.sh --linux-only
 bash tools/build-release.sh --windows-only
-bash tools/build-release.sh --macos-only
 
 # Versionsnummer setzen
 bash tools/build-release.sh --version 1.3.0
@@ -423,18 +374,16 @@ bash tools/build-release.sh --skip-download
 
 Gebuendelte Komponenten:
 
-| Komponente | Linux | Windows | macOS |
-|------------|-------|---------|-------|
-| Python 3.13 | python-build-standalone | python-build-standalone | python-build-standalone |
-| PostgreSQL | theseus-rs 18 (gebuendelt) | EDB Installer (.exe, silent) | theseus-rs 18 (gebuendelt) |
-| Service Manager | systemd | nssm | launchd |
+| Komponente | Linux | Windows |
+|------------|-------|---------|
+| Python 3.13 | python-build-standalone | python-build-standalone |
+| PostgreSQL | theseus-rs 18 (gebuendelt) | EDB Installer (.exe, silent) |
+| Service Manager | systemd | nssm |
 
 Ergebnis in `dist/`:
 ```
 praxiszeit-X.Y.Z-linux-x64.tar.gz      ~200 MB
 praxiszeit-X.Y.Z-windows-x64.zip       ~400 MB
-praxiszeit-X.Y.Z-macos-x64.tar.gz      ~360 MB
-praxiszeit-X.Y.Z-macos-arm64.tar.gz    ~360 MB
 praxiszeit-X.Y.Z-SHA256SUMS.txt
 ```
 
@@ -447,16 +396,15 @@ praxiszeit-X.Y.Z-SHA256SUMS.txt
 | PostgreSQL startet nicht | Logs pruefen: `logs/postgresql-startup.log` und das PostgreSQL-Log des Tages (`logs/postgresql-<Wochentag>.log`, z. B. `postgresql-Mon.log`). **Windows:** Bei einem gescheiterten Start schreibt PraxisZeit Rückgabe und Ausgabe von `net start`, den Dienstzustand (`sc queryex PraxisZeit-PostgreSQL`) und die PostgreSQL-Einträge der letzten 10 Minuten aus dem Windows-Ereignisprotokoll (Anwendung) nach `logs\service-stderr.log`. Selbst abfragen: `wevtutil qe Application /q:"*[System[Provider[@Name='PostgreSQL']]]" /c:20 /rd:true /f:text`. Ein `postgresql-startup.log.old` ist ein veraltetes Startlog, das PraxisZeit einmalig beiseitegelegt hat |
 | Windows: Dienst startet in einer Schleife neu, im Log HTTP 400 bei der Startprüfung | `[server] allowed_hosts` prüfen: Namen exakt so eintragen, wie die Praxis-PCs PraxisZeit aufrufen (klein, ohne Port). `localhost` und `127.0.0.1` ergänzt PraxisZeit selbst |
 | Windows: `backup.bat` meldet „Keine Leserechte … bitte als Administrator ausfuehren“ | Rechtsklick → „Als Administrator ausführen“ bzw. eine Eingabeaufforderung als Administrator öffnen |
-| Backend startet nicht | Linux: `journalctl -u praxiszeit -n 50` / Windows: `logs\service-stderr.log` / macOS: `/Library/Logs/PraxisZeit/stderr.log` |
+| Backend startet nicht | Linux: `journalctl -u praxiszeit -n 50` / Windows: `logs\service-stderr.log` |
 | Port belegt | Anderen Port in `praxiszeit.conf` setzen |
 | Windows: „Port 5432 ist von einem anderen PostgreSQL belegt“ (Dienst bleibt gestoppt) | Ein fremder PostgreSQL belegt den Port. In `config\praxiszeit.conf` unter `[database]` einen freien Port eintragen (z. B. `port = 5433`) und den Dienst neu starten. Die Meldung steht in `logs\service-stderr.log` (Ausdruck: „Port {port} ist von einem anderen PostgreSQL belegt“) |
-| „… ist nicht leer und enthaelt keine PraxisZeit-Installation“ (Linux/macOS-Installer) | Das angegebene Installationsverzeichnis ist ein schon belegter, fremder Ordner (z. B. `/usr/local`). Der Installer bricht vor jeder Änderung ab, weil er `bin/` und `app/` ersetzt und fremde Einträge beiseitelegt. Einen leeren oder neuen Ordner angeben (Standard Linux `/opt/praxiszeit`, macOS `/usr/local/praxiszeit`); für ein Update den Ordner der bestehenden Installation (enthält `praxiszeit-server.py` bzw. `config/praxiszeit.conf`). Nur absolute Pfade, nie `/` |
+| „… ist nicht leer und enthaelt keine PraxisZeit-Installation“ (Linux-Installer) | Das angegebene Installationsverzeichnis ist ein schon belegter, fremder Ordner (z. B. `/usr/local`). Der Installer bricht vor jeder Änderung ab, weil er `bin/` und `app/` ersetzt und fremde Einträge beiseitelegt. Einen leeren oder neuen Ordner angeben (Standard `/opt/praxiszeit`); für ein Update den Ordner der bestehenden Installation (enthält `praxiszeit-server.py` bzw. `config/praxiszeit.conf`). Nur absolute Pfade, nie `/` |
 | Keine Berechtigung | Linux: zuerst den Installer des installierten Pakets erneut ausführen (`sudo ./install.sh`, Update-Modus) — er setzt die Eigentümer der Ordner `data/`, `logs/` und `config/` selbst richtig (nicht die der Dateien darin) und legt root-eigene Dateien direkt in `logs/` (z. B. `praxiszeit.log` nach einem root-Aufruf von `reset-admin-password` oder `restore`) in `.quarantaene-*/logs/` beiseite; der Dienst legt die Datei neu an (siehe [UPDATE.md](UPDATE.md)). Fehlen danach noch Rechte an Dateien darin: `sudo find /opt/praxiszeit/data /opt/praxiszeit/logs /opt/praxiszeit/config ! -type l \( -type d -o -links 1 \) -exec chown -h praxiszeit:praxiszeit {} +`. Kein `chown -R`: es übereignet auch symbolische Links (das nächste Update bricht dann ab, s. u.) und Dateien mit mehreren harten Links (womöglich eine Systemdatei); der `find`-Befehl lässt beides aus. Ist einer der drei Ordner selbst ein Link, denselben Befehl auf `"$(readlink -f /opt/praxiszeit/data)"` anwenden; der Link bleibt root. Dateien mit mehreren harten Links (`sudo find … -type f -links +1`) erst prüfen. Nur diese drei Ordner gehören dem Dienstkonto; das Installationsverzeichnis selbst, `bin/`, `app/` und `praxiszeit-server.py` gehören seit dem Sicherheitsaudit 2026-11-28 `root` (nicht zurückändern, der Installer setzt es bei jedem Update wieder). Meldet der Installer „Sicherheitsabbruch: … ist ein symbolischer Link, der nicht root gehoert“: den Link selbst angelegt → `sudo chown -h root:root <link>`, sonst entfernen und prüfen, wer ihn angelegt hat |
 | Migration fehlgeschlagen | Process Manager manuell starten, Fehlerausgabe lesen |
 | Windows: setup.bat schlaegt fehl | Als Administrator ausfuehren. Meldet es „Python-Abhaengigkeiten fehlen im Paket“, ist das Paket unvollstaendig – neu herunterladen und entpacken (eine Internetverbindung braucht das Setup nicht) |
 | Windows: „Setup gesperrt – im Installationsordner liegen Dateien, die nicht zu PraxisZeit gehoeren“ | Die darueber aufgelisteten Eintraege entfernen und `setup.bat` erneut ausfuehren, oder PraxisZeit in einen neuen, leeren Ordner entpacken. Gesperrt wird bei Dateien unter `bin\` oder `app\`, die nicht zum Paket gehoeren, bei Verknuepfungen (Junction, symbolischer Link), Dateien mit mehreren harten Links, Namen, die mit Leerzeichen oder Punkt enden, und bei Dateien in `data\db` oder `config`, die weder einem Administrator, SYSTEM noch dem Datenbankdienst gehoeren |
 | Windows: „Die Zugriffsrechte des Installationsordners liessen sich nicht einschraenken“ | Die Meldung darueber nennt den Ordner bzw. den `icacls`-Fehler. Als Administrator ausfuehren; liegt der Ordner auf einem Netzlaufwerk oder einem Laufwerk ohne NTFS-Rechte, auf ein lokales NTFS-Laufwerk (z. B. `C:\PraxisZeit`) installieren |
-| macOS: PostgreSQL startet nicht | PG ist gebuendelt (theseus), keine Extra-Installation noetig — Logs pruefen: `logs/postgresql-startup.log` |
 | `.db-credentials` fehlt, Dienst startet nicht | Siehe Abschnitt "Disaster Recovery" unten |
 
 ---
@@ -509,14 +457,6 @@ sudo cat /pfad/zum/backup/.db-credentials \
 sudo systemctl start praxiszeit
 ```
 
-```bash
-# macOS (Dienstkonto _praxiszeit, Ordner /usr/local/praxiszeit, launchd statt systemd)
-sudo cat /pfad/zum/backup/.db-credentials \
-  | sudo -u _praxiszeit sh -c 'umask 077; cat > /usr/local/praxiszeit/config/.db-credentials'
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist 2>/dev/null
-sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
-```
-
 ```cmd
 :: Windows (als Administrator)
 copy /Y \pfad\zum\backup\.db-credentials C:\PraxisZeit\config\.db-credentials
@@ -533,13 +473,12 @@ Wenn KEIN Backup der `.db-credentials` existiert, aber die Datenbank inhaltlich
 intakt ist und noch erreichbar (z.B. weil der alte Dienst noch laeuft oder
 sich `psql` lokal noch peer-authentifizieren kann):
 
-> **Hinweis (Linux/macOS):** Der native Cluster lauscht seit 1.8.5 **nur auf dem
+> **Hinweis (Linux):** Der native Cluster lauscht seit 1.8.5 **nur auf dem
 > Unix-Socket** (`listen_addresses=''`), nicht auf TCP `localhost:5432`. Daher
 > verbinden sich `pg_dumpall`/`psql` über das Socket-Verzeichnis `data/run`
 > (`-h .../data/run`), **nicht** über `-h localhost` — sonst „connection refused"
 > bzw., falls eine fremde System-PostgreSQL auf :5432 läuft, ein Treffer auf den
 > **falschen** Cluster. `-w` verhindert ein Aufhängen an der Passwortabfrage.
-> macOS-Pfad: `/usr/local/praxiszeit` statt `/opt/praxiszeit`.
 
 ```bash
 # 1. Backup ziehen, solange der Cluster noch antwortet (Socket-Verbindung!)
@@ -652,6 +591,10 @@ Nutzt systemweit installiertes Python + PostgreSQL statt gebundelter Binaries.
 
 *(Ausgelagert aus CLAUDE.md — 1.5.x-Postmortems, hier mit voller Historie.)*
 
+> **macOS-Pakete werden seit 1.29.0 nicht mehr gebaut** (Standardlauf von
+> `tools/build-release.sh`). Die macOS-Punkte unten beschreiben den Stand bis
+> 1.28.x und gelten nur noch für einen bewussten Aufruf mit `--macos-only`.
+
 **PostgreSQL-Quelle (ab 1.5.0):** Linux- und macOS-Tarbälle bündeln
 `theseus-rs/postgresql-binaries` **18.6.0** (Manylinux-Build, forward-kompatibel
 bis **glibc 2.34** → Ubuntu 22.04+, Debian 12+, RHEL/Rocky/Alma 9+, Fedora 35+).
@@ -687,11 +630,12 @@ glibc-Symbole > 2.34 verlangt (`check_glibc_compat`).
   Pakete, die `install.sh` erst beim Kunden aus `requirements.lock` installiert
   (`--require-hashes`, nur Wheels), sind dabei noch nicht im Paket und werden
   nicht geprüft.
-  Ob es sie für beide Architekturen überhaupt als Wheel gibt, prüft
-  `backend/tests/test_requirements_lock.py` (Wheel-Abdeckung je Ziel, s.
-  [BUILD-RELEASE.md](BUILD-RELEASE.md#python-abhängigkeiten-je-plattform)).
+  `backend/tests/test_requirements_lock.py` prüft die Wheel-Abdeckung seit
+  1.29.0 nur noch für Linux, Windows und Docker (s.
+  [BUILD-RELEASE.md](BUILD-RELEASE.md#python-abhängigkeiten-je-plattform)); ein
+  bewusst gebautes macOS-Paket ist dabei ungeprüft.
 
-**⚠️ macOS-CI-Gap:** `validate-macos.yml` läuft auf dem **privaten** Repo **nicht**
+**⚠️ macOS-CI-Gap (bis 1.28.x):** `validate-macos.yml` (seit 1.29.0 nur noch von Hand) läuft auf dem **privaten** Repo **nicht**
 (alle Runs hängen dauerhaft `queued` — keine macOS-Runner-Minuten). 1.8.1–1.8.7
 wurden daher **nur** auf Basis der lokalen `file(1)`-Mach-O-Prüfung im Build
 ausgeliefert. **Nicht** auf den GH-Workflow warten; echtes macOS-`initdb`-Smoke

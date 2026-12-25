@@ -7,13 +7,13 @@ Bauen, Verpacken und Ausliefern der Release-Artefakte (Native-Tarbälle, Windows
 ## Native Installer (Kundenserver, ohne Docker)
 
 ```bash
-bash tools/build-release.sh                    # Release-Pakete bauen (Linux/Windows/macOS)
+bash tools/build-release.sh                    # Release-Pakete bauen (Linux/Windows/Docker; macOS seit 1.29.0 nicht mehr)
 bash tools/build-release.sh --linux-only       # Nur Linux
 bash tools/build-release.sh --windows-only --skip-download   # Rebuild mit Cache
 bash tools/build-release.sh --docker-only      # Nur Docker-Bundle (compose + Build-Kontext)
 bash tools/validate-release.sh                 # Linux-Tarball: Docker-Smoke gegen 4 Distros
-# macOS-Validierung läuft als GitHub-Actions-Workflow (validate-macos.yml)
-# auf macos-15-intel + macos-15 (arm64) — manuell triggerbar via gh workflow run.
+# macOS: nicht mehr ausgeliefert. --macos-only baut auf ausdruecklichen Aufruf,
+# validate-macos.yml laeuft nur noch von Hand (workflow_dispatch mit Tarball-URL).
 ```
 
 **Build-Release-Frontend + Host-Node:** `build-release.sh` ruft intern `npm run build` (Schritt 3) — bricht mit Host-Node ≥26. Frontend vorher mit `docker run --rm -v $(pwd)/frontend:/app -w /app node:22-alpine sh -c "npm run build"` bauen und dann mit `--skip-frontend` releasen (`dist/` muss existieren).
@@ -36,12 +36,11 @@ PG Windows-Installer direkt: `https://get.enterprisedb.com/postgresql/postgresql
 
 ## Python-Abhängigkeiten je Plattform
 
-Alle Ziele installieren aus `backend/requirements.lock` mit `--require-hashes --only-binary :all:` (nur `odfpy` als Quellarchiv): Linux und Windows beim Build, das Docker-Image beim `docker build`, **macOS erst beim Kunden** (`installer/macos/install.sh`). Fehlt einem Paket für ein Ziel das Wheel, bricht die Installation genau dort ab — bei macOS also unbemerkt beim Kunden (macOS Intel 1.23.0–1.28.2: cryptography ab 49.0 und bcrypt ab 5.1 ohne x86_64-/universal2-Wheel, Audit R2-A-01).
+Alle Ziele installieren aus `backend/requirements.lock` mit `--require-hashes --only-binary :all:` (nur `odfpy` als Quellarchiv): Linux und Windows beim Build, das Docker-Image beim `docker build`. Fehlt einem Paket für ein Ziel das Wheel, bricht die Installation genau dort ab (Vorfall: das frühere macOS-Intel-Paket, 1.23.0–1.28.2 ohne x86_64-Wheel für cryptography/bcrypt, Audit R2-A-01; macOS wird seit 1.29.0 nicht mehr ausgeliefert und ist kein Prüfziel mehr).
 
-- **Wheel-Abdeckung je Ziel:** `backend/tests/test_requirements_lock.py` prüft offline für `linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64` (Python 3.13, `PYTHON_VERSION` in `build-release.sh`) und Docker (Python 3.12 aus dem Dockerfile), dass jede dort geltende Lock-Zeile ein passendes Wheel mit Prüfsumme hat. Die Dateinamen zu den Prüfsummen stehen in `backend/requirements.lock.files` (erzeugt von `tools/lock_wheel_index.py` aus der PyPI-JSON-API, beim Neuerzeugen des Locks durch `bash tools/lock-requirements.sh` automatisch; nie von Hand ändern — ein Test prüft, dass die Liste genau zum Lock passt). Neues Ziel in `build-release.sh` → Test schlägt fehl, bis es in `_TARGETS` steht.
-- **Gegenprobe mit pip (Netz, ~1 min):** Testsuite wie in CLAUDE.md, zusätzlich `-e PZ_LOCK_DOWNLOAD_CHECK=1`, nur `tests/test_requirements_lock.py -k download` → je Ziel „Successfully downloaded“. Der Test wertet die Marker für das Ziel vorab aus; ein nacktes `pip download --platform … -r requirements.lock` wertet sie für den Rechner aus, auf dem pip läuft, und prüft für macOS Intel deshalb die falsche Zeile.
-- **Fällt ein Ziel heraus:** in `requirements.txt` per Plattform-Marker eine eigene Version für dieses Ziel pinnen (Muster: `cryptography==48.0.1; sys_platform == "darwin" and platform_machine == "x86_64"` und Gegenzeile `!=`), Lock neu erzeugen. Der Lock-Diff darf dann nur die zusätzlichen Marker-Zeilen zeigen; alle anderen Ziele bleiben unverändert.
-- **macOS Intel = eingefrorene Linie:** cryptography 48.0.1 / bcrypt 5.0.0 bekommen keine Korrekturen mehr. Bei jedem Lock-Bump OSV/pip-audit für diese beiden Versionen prüfen und gegen die genutzten APIs halten (Fernet, HKDF, SHA-256, Ed25519-Prüfung über PyJWT/`license.py`/`updater.py`, Erzeugen des selbstsignierten Zertifikats in `praxiszeit-server.py`); Stand 2026-12-25: GHSA-g6cj-pr64-35w5 (PKCS#7-Entschlüsselung), GHSA-jwv3-5hgf-82ww und GHSA-m2h6-j472-rp4c (`cryptography.x509.verification`) — beides ungenutzt. Trifft eine Meldung einen genutzten Pfad, das Paket `macos-x64` einstellen.
+- **Wheel-Abdeckung je Ziel:** `backend/tests/test_requirements_lock.py` prüft offline für `linux-x64`, `windows-x64` (Python 3.13, `PYTHON_VERSION` in `build-release.sh`) und Docker (Python 3.12 aus dem Dockerfile), dass jede dort geltende Lock-Zeile ein passendes Wheel mit Prüfsumme hat. Die Dateinamen zu den Prüfsummen stehen in `backend/requirements.lock.files` (erzeugt von `tools/lock_wheel_index.py` aus der PyPI-JSON-API, beim Neuerzeugen des Locks durch `bash tools/lock-requirements.sh` automatisch; nie von Hand ändern — ein Test prüft, dass die Liste genau zum Lock passt). Neues Ziel in `build-release.sh` → Test schlägt fehl, bis es in `_TARGETS` steht.
+- **Gegenprobe mit pip (Netz, ~1 min):** Testsuite wie in CLAUDE.md, zusätzlich `-e PZ_LOCK_DOWNLOAD_CHECK=1`, nur `tests/test_requirements_lock.py -k download` → je Ziel „Successfully downloaded“. Der Test wertet die Marker für das Ziel vorab aus; ein nacktes `pip download --platform … -r requirements.lock` wertet sie für den Rechner aus, auf dem pip läuft, und prüft für ein anderes Ziel deshalb womöglich die falsche Zeile.
+- **Fällt ein Ziel heraus:** in `requirements.txt` per Plattform-Marker eine eigene Version für dieses Ziel pinnen (`<paket>==<x>; <marker des Ziels>` und Gegenzeile mit negiertem Marker), Lock neu erzeugen. Der Lock-Diff darf dann nur die zusätzlichen Marker-Zeilen zeigen; alle anderen Ziele bleiben unverändert. Alternativ das Ziel einstellen (so 1.29.0 mit macOS).
 
 **Windows-Python-Deps werden beim BUILD vorinstalliert** (1.5.1, `build-release.sh` Phase 5): cp313-win_amd64-Wheels in `bin/python/Lib/site-packages` → Kunden-Install ohne PyPI-Download. `PYTHONNOUSERSITE=1` beim pip + Import-Verify (sonst sah pip ein System-Python-User-Site → leeres Bundle → `ERR_CONNECTION_REFUSED`). Postmortem → [docs/NATIVE-WINDOWS-PITFALLS.md](NATIVE-WINDOWS-PITFALLS.md) #12.
 
@@ -93,15 +92,15 @@ Lizenzen und Updates werden zentral über [pzweb](https://github.com/phash/pzweb
 
 **Release-Workflow** (Detail-Checkliste in praxiszeit#124):
 1. Version-Bump in `backend/app/core/updater.py`, `frontend/package.json`, `tools/build-release.sh` — alle drei synchron, Build-Script enforced das.
-2. `bash tools/build-release.sh` — vier OS-Tarbälle in `dist/`.
+2. `bash tools/build-release.sh` — Linux-Tarball, Windows-ZIP + setup.exe und Docker-Bundle in `dist/` (keine macOS-Pakete mehr, seit 1.29.0).
 3. `bash tools/validate-release.sh` — Docker-Smoke gegen Ubuntu 22.04/24.04, Debian 12, Rocky 9. Failt eine Distro = Tarball nicht freigabefähig.
-3b. macOS: ⚠️ `validate-macos.yml` läuft auf dem Private-Repo NIE (Runs bleiben `queued`, kein Runner springt an). Verlass dich auf die lokalen Mach-O-Prüfungen im Build (`build-release.sh` Schritt 6: `file(1)` auf `postgres`/`initdb` plus `tools/macho_deps.py --prune` über alle Load-Commands unter `bin/postgresql`, #482, und ohne `--prune` unter `bin/python` (Gesamtreview B8) — bricht bei Runner-/Homebrew-Pfaden ab); optional manuelles initdb-Smoke auf echtem Mac. (Workflow erst nutzbar mit Self-hosted-Runner / macOS-Minuten / public Repo.)
+3b. macOS (entfällt seit 1.29.0; nur bei bewusstem `--macos-only`): ⚠️ `validate-macos.yml` (nur noch `workflow_dispatch`) läuft auf dem Private-Repo NIE (Runs bleiben `queued`, kein Runner springt an). Verlass dich auf die lokalen Mach-O-Prüfungen im Build (`build-release.sh` Schritt 6: `file(1)` auf `postgres`/`initdb` plus `tools/macho_deps.py --prune` über alle Load-Commands unter `bin/postgresql`, #482, und ohne `--prune` unter `bin/python` (Gesamtreview B8) — bricht bei Runner-/Homebrew-Pfaden ab); optional manuelles initdb-Smoke auf echtem Mac. (Workflow erst nutzbar mit Self-hosted-Runner / macOS-Minuten / public Repo.)
 3c. Docker-Bundle als Update einer Bestandsinstallation prüfen, und zwar **beide** dokumentierten Wege: neues Paketverzeichnis mit übernommenem Projektnamen (`UPDATE.md` 2a: `COMPOSE_PROJECT_NAME` = alter Projektname in der `.env`, danach `docker volume ls` zeigt KEIN neues `*_postgres_data`) **und** den Weg aus dem `DOCKER-README.md` des Pakets (`bash backup.sh` → neues Paketverzeichnis → `up -d` → `bash restore.sh …`). Danach `SELECT version_num FROM alembic_version` = Head und echter Login. Der Paket-Weg endete bis 1.20 in einem No-op-`docker compose up -d backend` — Schema blieb auf dem Stand des Backups, Login HTTP 500, `/api/health` trotzdem „healthy" (Gesamtreview 1.20, `tests/test_docker_restore.py`).
-4. Im pzweb-Admin (`https://praxiszeit.mr-development.de/admin/releases/neu`): Release anlegen, vier Artefakte hochladen, veröffentlichen.
+4. Im pzweb-Admin (`https://praxiszeit.mr-development.de/admin/releases/neu`): Release anlegen, die Artefakte (Linux, Windows-ZIP, setup.exe, Docker) hochladen, veröffentlichen.
 5. Smoke: `curl 'https://updates.mr-development.de/v1/check?version=1.4.4&os=linux'` muss signed manifest mit `latest=<neue Version>` liefern.
 
 **Filename-Pattern (strict regex im pzweb-Backend):**
-`praxiszeit-<version>-(linux-x64|macos-x64|macos-arm64|windows-x64).(tar.gz|zip)` — Tippfehler ⇒ 422 beim Upload.
+`praxiszeit-<version>-(linux-x64|macos-x64|macos-arm64|windows-x64).(tar.gz|zip)` — Tippfehler ⇒ 422 beim Upload. macOS-Pakete werden seit 1.29.0 nicht mehr hochgeladen.
 
 **Release-Ablage lokal:** Artefakte nach `pzweb/releases/version_X.Y.Z/`. Prüfsummen **pro Datei** als `checksum_<dateiname>` (Inhalt: `sha256sum`-Zeile) — NICHT eine gemeinsame `…-SHA256SUMS.txt`, sonst überschreibt die Windows-Variante die Linux/Docker-Prüfsumme (alter Workaround `…-SHA256SUMS_win.txt`).
 

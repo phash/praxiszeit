@@ -1,6 +1,6 @@
 # PraxisZeit - Zeiterfassungssystem
 
-Webbasierte Arbeitszeiterfassung für Arzt-, Zahnarzt- und Therapiepraxen – nach Arbeitszeitgesetz, DSGVO-freundlich auf dem eigenen Praxis-Rechner (Windows, Linux, macOS, Docker).
+Webbasierte Arbeitszeiterfassung für Arzt-, Zahnarzt- und Therapiepraxen – nach Arbeitszeitgesetz, DSGVO-freundlich auf dem eigenen Praxis-Rechner (Windows, Linux, Docker).
 Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 
 **Website, Download und Anleitungen:** [praxiszeit.mr-development.de](https://praxiszeit.mr-development.de) · [Download](https://praxiszeit.mr-development.de/download) · [Handbuch für die Praxisverwaltung](https://praxiszeit.mr-development.de/anleitung/handbuch-admin) · [So rechnet PraxisZeit](https://praxiszeit.mr-development.de/anleitung/berechnungen) · [Ratgeber Arbeitszeiterfassung](https://praxiszeit.mr-development.de/ratgeber)
@@ -79,7 +79,7 @@ Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 PraxisZeit lässt sich auf zwei Wegen betreiben:
 
 - **Docker Compose** (empfohlen, dieser Abschnitt) — ausführlich: [docs/INSTALL-DOCKER.md](docs/INSTALL-DOCKER.md)
-- **Nativ ohne Docker** (Kundenserver, gebündeltes Python + PostgreSQL, systemd/launchd/Windows-Dienst) — [docs/INSTALL-NATIVE.md](docs/INSTALL-NATIVE.md)
+- **Nativ ohne Docker** (Kundenserver, gebündeltes Python + PostgreSQL, systemd/Windows-Dienst) — [docs/INSTALL-NATIVE.md](docs/INSTALL-NATIVE.md)
 
 ### Voraussetzungen
 
@@ -384,7 +384,7 @@ Das Script hält das Backend an, legt die Datenbank frisch an, spielt das Backup
 ein und startet das Backend wieder. Erst dieser Start hebt ein Backup einer
 älteren Version per Migration auf den Stand der installierten Version —
 `docker compose up -d backend` startet ein schon laufendes Backend nicht neu.
-Nativ (Linux/macOS): Dienst anhalten, `praxiszeit-server.py restore <datei>`,
+Nativ (Linux): Dienst anhalten, `praxiszeit-server.py restore <datei>`,
 Dienst starten; Windows: `restore-backup.bat <datei>`.
 
 Vollständige Anleitung (Native + Docker, geplante Sicherung, §16-Aufbewahrung):

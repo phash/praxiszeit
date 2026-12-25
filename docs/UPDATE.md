@@ -319,32 +319,6 @@ Kommandos von `praxiszeit-server.py` (`backup`, `restore`,
 `reset-admin-password`) laufen nur noch als Dienstkonto (`sudo -u praxiszeit …`);
 als root brechen sie mit der kopierfertigen Zeile ab.
 
-### macOS
-
-Auf dem Mac weichen drei Dinge ab: der Installationsordner ist
-`/usr/local/praxiszeit`, das Dienstkonto heißt **`_praxiszeit`** (mit
-Unterstrich, wie bei macOS-Systemkonten üblich) und der Dienst läuft über
-launchd statt systemd.
-
-```bash
-# 1. Backup — frischer DB-Dump (Dienst läuft dabei), dann Konfiguration sichern
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 \
-    /usr/local/praxiszeit/praxiszeit-server.py backup
-ls /usr/local/praxiszeit/data/backups/
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo cp -a /usr/local/praxiszeit/config /var/root/praxiszeit-config.bak-$(date +%F)   # außerhalb der Installationswurzel
-
-# 2. Neues Paket flach in einen Ordner entpacken + Installer erneut ausführen
-mkdir -p praxiszeit-<neu>
-tar xzf praxiszeit-<neu>-macos-arm64.tar.gz -C praxiszeit-<neu>    # Intel-Mac: -macos-x64
-cd praxiszeit-<neu>
-sudo ./install.sh                                       # erkennt die bestehende Installation
-                                                        # und lädt den Dienst am Ende wieder
-
-# 3. Status prüfen
-sudo launchctl list | grep de.praxiszeit
-```
-
 > Der Installer legt `data/`, `config/` und `logs/` mit `mkdir -p` an (dort
 > löscht er nichts), übernimmt eine vorhandene `license.key` und lässt ein bereits initialisiertes
 > PostgreSQL-Datenverzeichnis unangetastet. **`config/` niemals vorher löschen**
@@ -356,7 +330,7 @@ sudo launchctl list | grep de.praxiszeit
 > gehen verloren. Alle anderen Einträge direkt in der Installationswurzel
 > (außer `data/`, `config/`, `logs/`) legt der Installer in einen Ordner
 > `.quarantaene-XXXXXX` in der Wurzel beiseite (nur für root lesbar, Unterordner
-> `installordner/`). Die Installer (Linux und macOS) legen zusätzlich root-eigene
+> `installordner/`). Der Linux-Installer legt zusätzlich root-eigene
 > Einträge direkt in `logs/`, etwa ein von einem root-Aufruf (`reset-admin-password`,
 > `restore`) angelegtes oder rotiertes `praxiszeit.log`, im Unterordner `logs/`
 > beiseite; der Dienst legt die Protokolldatei beim Start neu an. Gelöscht wird
@@ -373,7 +347,7 @@ sudo launchctl list | grep de.praxiszeit
 > aufräumen:
 >
 > ```bash
-> sudo ls -laR /opt/praxiszeit/.quarantaene-*          # macOS: /usr/local/praxiszeit/…
+> sudo ls -laR /opt/praxiszeit/.quarantaene-*
 > # Unbekannte Dateien (v. a. *.py oder Ordner mit Modulnamen) ansehen, bevor Sie sie löschen —
 > # das Dienstkonto hätte sie nicht anlegen sollen. Eigene Sicherungen herausholen, dann:
 > sudo rm -rf /opt/praxiszeit/.quarantaene-XXXXXX      # den konkreten Ordnernamen einsetzen
@@ -462,11 +436,17 @@ Aufruf von `update-wizard.bat` nur im Fenster des Wizards.
 
 Details + Stolperfallen: [NATIVE-WINDOWS-PITFALLS.md](NATIVE-WINDOWS-PITFALLS.md).
 
+### macOS
+
+Ab 1.29.0 entfallen die macOS-Pakete (Intel und Apple Silicon); eine
+macOS-Installation lässt sich nicht mehr auf eine neue Version bringen. Umzug
+auf Linux, Windows oder Docker: [INSTALL-NATIVE.md](INSTALL-NATIVE.md#umzug-von-einer-macos-installation).
+
 ### Update-Hinweis in der App
 
 Als Admin sehen Sie im Dashboard ein **Update-Banner**, sobald eine neue Version
 verfügbar ist (Abgleich gegen `updates.mr-development.de`, signiertes Manifest) —
-bei nativen Installationen unter Windows und Linux. Unter macOS und mit Docker ist
+bei nativen Installationen unter Windows und Linux. Mit Docker ist
 kein Update-Server eingerichtet, dort erscheint kein Banner: auf der Download-Seite
 nachsehen.
 Das Banner informiert nur — eingespielt wird das Update über die oben
@@ -506,7 +486,7 @@ Schema des Backups. Ab 1.20.0 erledigt `bash restore.sh backup-JJJJ-MM-TT.sql.gz
 (Docker-Paket; im git-Checkout `bash tools/docker/restore.sh …`) genau diese
 Schritte und meldet sich erst, wenn das Backend wieder gesund ist.
 
-Nativ (Linux/macOS) in dieser Reihenfolge: **zuerst** mit der noch installierten
+Nativ (Linux) in dieser Reihenfolge: **zuerst** mit der noch installierten
 neuen Version das Backup einspielen, **dann** den Anwendungsordner `app/` beiseitelegen
 und **danach** die alte Version installieren – deren Start findet den Stand des
 Backups vor.
@@ -524,14 +504,6 @@ sudo systemctl stop praxiszeit
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore /opt/praxiszeit/data/backups/<backup-vor-dem-update>.sql.gz --force-unverified
 sudo mv /opt/praxiszeit/app /opt/praxiszeit/app.neu-$(date +%F)
 # danach das alte Paket wie unter „Native → Linux“ installieren (legt app/ neu an und startet den Dienst)
-```
-
-```bash
-# macOS: Ordner /usr/local/praxiszeit, Dienstkonto _praxiszeit, launchd
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore /usr/local/praxiszeit/data/backups/<backup-vor-dem-update>.sql.gz --force-unverified
-sudo mv /usr/local/praxiszeit/app /usr/local/praxiszeit/app.neu-$(date +%F)
-# danach das alte Paket wie unter „Native → macOS“ installieren (lädt den Dienst am Ende)
 ```
 
 **Warum `app/` beiseite:** Die Installer bis 1.26.0 ersetzen `app/` nicht, sie

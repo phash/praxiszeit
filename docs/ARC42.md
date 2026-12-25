@@ -34,7 +34,7 @@ PraxisZeit ist ein webbasiertes Zeiterfassungssystem für Arztpraxen und kleine 
 | 3 | **Compliance** | Nachweisbare ArbZG- und DSGVO-Konformität (Audit-Trail, §16-Aufbewahrung, Betroffenenrechte) |
 | 4 | **Benutzerfreundlichkeit** | Praxispersonal ohne IT-Kenntnisse muss es bedienen können |
 | 5 | **Verfügbarkeit & Robustheit** | Tägliche Nutzung; Lizenz-/Update-Fehler dürfen den Dienst nie abschießen (Read-Only statt Crash) |
-| 6 | **Wartbarkeit & Portabilität** | Ein Code-Stand für Docker, SaaS und Native-Installer (Linux/Windows/macOS) |
+| 6 | **Wartbarkeit & Portabilität** | Ein Code-Stand für Docker, SaaS und Native-Installer (Linux/Windows; macOS seit 1.29.0 nicht mehr angeboten) |
 
 ### 1.3 Stakeholder
 
@@ -447,7 +447,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - **`praxiszeit-server.py`** orchestriert PostgreSQL + uvicorn (start/stop/status/init/backup).
 - **Linux**: `installer/linux/install.sh` → systemd-Service (non-root, Hardening), gebündeltes theseus-PG, Runtime-Libs via apt/dnf/zypper/pacman, Backup per systemd-Timer.
 - **Windows**: `installer/windows/setup.bat` → NSSM-Dienst + separater PG-NetworkService-Dienst (EDB-PG, VC++-Runtime).
-- **macOS**: analog Linux.
+- **macOS**: analog Linux (`installer/macos/`); seit 1.29.0 nicht mehr gebaut und angeboten, der Code bleibt im Repo.
 - **GUI-Installer**: `installer/setup/` (Avalonia / .NET 10), Wizard-basiert.
 - **`SERVE_FRONTEND=True`**: FastAPI liefert das Frontend selbst (nginx entfällt); `/metrics` und Proxy-Header-Vertrauen deaktiviert.
 
@@ -586,7 +586,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 
 > Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: **2072 Backend-Tests (SQLite-Suite) + 44 PostgreSQL-Integrationstests (RLS, Nebenläufigkeit, Art.-17-Purge) / 320 Frontend-Vitest-Tests / 145 E2E-Tests**, CORS gesetzt, slowapi aktiv.
 >
-> **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` deckt den macOS-Installer ab. Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
+> **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` prüft einen bewusst gebauten macOS-Tarball, nur noch von Hand (macOS wird seit 1.29.0 nicht mehr ausgeliefert). Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
 
 ---
 
