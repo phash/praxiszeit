@@ -833,12 +833,6 @@ def test_every_op_succeeds_alone(monkeypatch):
 BOTH = (True, False)
 ON = (True,)
 KNOWN: Dict[frozenset, Tuple[str, Tuple[bool, ...]]] = {
-    # R4-B2-01: erweitertes Beschäftigungsfenster bucht bestehende Betriebsferien nicht nach
-    frozenset({"BF_anlegen", "Eintritt_vor_NE"}): ("R4-B2-01 (Eintritt vorverlegt)", BOTH),
-    frozenset({"BF_aendern", "Austritt_nach_NE"}): ("R4-B2-01 (Austritt verschoben)", BOTH),
-    frozenset({"Silvester_halb", "Austritt_nach_NE"}): ("R4-B2-01 (Austritt verschoben, 31.12.)", BOTH),
-    # R4-B1-01: Eintritt vor die älteste Verlaufszeile → Rückfall auf den aktuellen Vertrag
-    frozenset({"AZ_Stunden_VE", "Eintritt_vor_VE"}): ("R4-B1-01", BOTH),
     # R-RF-01 (neu): Arbeitszeit-Änderung bucht Betriebsferien an neu soll-tragenden Tagen nicht nach
     frozenset({"AZ_Wechsel_WE", "BF_aendern"}): ("R-RF-01 (Wechsel)", BOTH),
     frozenset({"AZ_Bloecke_TP", "BF_aendern"}): ("R-RF-01 (Blöcke, zusätzlicher Dienstag)", BOTH),
@@ -853,8 +847,8 @@ KNOWN: Dict[frozenset, Tuple[str, Tuple[bool, ...]]] = {
     frozenset({"AZ_Tage_VZ", "AZ_loeschen_VZ"}): ("R-RF-03 (Urlaubszeile an Tag ohne Soll)", BOTH),
     # R-RF-05 (neu): Eintritt in ein abgeschlossenes Jahr verlegt → Übertrag veraltet, ohne Hinweis
     frozenset({"Eintritt_vor_VE", "Jahresabschluss_2025"}): ("R-RF-05", BOTH),
-    # R4-B1-03: Zeilen außerhalb des verkürzten Fensters bleiben stehen
-    frozenset({"AZ_Stunden_NE", "Austritt_vor_NE"}): ("R4-B1-03", BOTH),
+    # R4-B1-03 (Privaturlaub): Privatzeilen außerhalb eines verkürzten Fensters bleiben stehen —
+    # die Korrektur entfernt nur Schließtag-Zeilen (r4-G: private Abwesenheiten nicht anfassen)
     frozenset({"Austritt_vor_NE", "Urlaub_direkt_NE"}): ("R4-B1-03 (Privaturlaub)", BOTH),
 }
 
@@ -866,6 +860,9 @@ FAST_PAIRS: List[Tuple[str, str]] = [
     ("BF_aendern", "Heiligabend_frei"), ("BF_aendern", "Feiertag_neu_Dez"), ("BF_anlegen", "Teilnahme_an_MJ"),
     ("BF_anlegen", "Urlaub_Antrag_TP"), ("BF_aendern", "Stundenzaehlung_an_OZ"), ("Krank_VZ_BF", "Schalter_314"),
     ("Eintritt_nach_NE", "BF_aendern"), ("AZ_Tage_VZ", "Urlaub_ergaenzen_VZ"),
+    # behoben in Runde 4, bleiben als Wächter: R4-B2-01, R4-B1-01, R4-B1-03
+    ("BF_anlegen", "Eintritt_vor_NE"), ("BF_aendern", "Austritt_nach_NE"), ("Silvester_halb", "Austritt_nach_NE"),
+    ("AZ_Stunden_VE", "Eintritt_vor_VE"), ("AZ_Stunden_NE", "Austritt_vor_NE"),
 ]
 
 ALL_PAIRS = [(a.name, b.name) for a, b in itertools.combinations(OPS, 2) if compatible((a.name, b.name))]
