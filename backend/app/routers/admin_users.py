@@ -1829,6 +1829,8 @@ def update_user(
         for field in ('first_work_day', 'last_work_day')
     )
     old_window = {f: getattr(user, f) for f in ('first_work_day', 'last_work_day')}
+    old_coverage = (_soll_coverage_start(db, user, current_user.tenant_id)
+                    if window_changed else None)
 
     hidden_changed = (
         'is_hidden' in update_data and update_data['is_hidden'] is not None
@@ -1862,6 +1864,8 @@ def update_user(
     resplit_hint = None
     if window_changed:
         new_window = {f: getattr(user, f) for f in ('first_work_day', 'last_work_day')}
+        # R4-B1-01: vor der Buchung, sie liest das Tagessoll aus dem Snapshot.
+        _freeze_contract_before_earlier_start(db, user, current_user.tenant_id, old_coverage)
         closure_hint = rebook_closures_for_window_change(
             db, current_user.tenant_id, user, old_window, new_window, current_user)
         resplit_hint = resplit_after_budget_change(
@@ -2345,6 +2349,39 @@ def _freeze_gap_before(db: Session, user: User, tenant_id, first_row: date, cove
     if coverage and coverage < first_row:
         current = calculation_service.get_schedule_for_date(db, user, first_row - timedelta(days=1))
         db.add(_frozen_row(user, tenant_id, coverage, current))
+
+
+def _freeze_contract_before_earlier_start(db: Session, user: User, tenant_id,
+                                          old_coverage: Optional[date]) -> None:
+    """R4-B1-01: Eintritt (bzw. Beginn der Soll-Rechnung) vor die älteste
+    Verlaufszeile vorverlegt → Zeile ab dem neuen Beginn mit dem Vertrag des bisher
+    frühesten gedeckten Tages (``BASELINE_ROW_NOTE``).
+
+    Vor der ältesten Zeile löst ``get_schedule_for_date`` die User-Zeile auf (=
+    heutiger Vertrag). Ohne diese Zeile rechneten die neu abgedeckten Tage mit
+    dem heutigen statt mit dem bei Eintritt gültigen Vertrag (BERECHNUNGEN TZ-E,
+    Lückenzeile). Bezugstag ist der bisherige Beginn, wenn er schon vor der
+    ältesten Zeile lag (dort galt bisher die User-Zeile — sie wird nur
+    festgehalten), sonst die älteste Zeile selbst. Ohne Verlauf: nichts zu tun,
+    alle Tage rechnen ohnehin mit der User-Zeile."""
+    earliest = _earliest_row(db, user, tenant_id)
+    if earliest is None:
+        return
+    new_coverage = _soll_coverage_start(db, user, tenant_id)
+    if new_coverage is None or new_coverage >= earliest.effective_from:
+        return
+    if old_coverage is not None and new_coverage >= old_coverage:
+        return
+    if old_coverage is not None and old_coverage < earliest.effective_from:
+        ref = old_coverage
+    elif earliest.effective_from <= today_local():
+        ref = earliest.effective_from
+    else:
+        # Älteste Zeile liegt in der Zukunft: bis dahin gilt die User-Zeile.
+        ref = earliest.effective_from - timedelta(days=1)
+    schedule = calculation_service.get_schedule_for_date(db, user, ref)
+    db.add(_frozen_row(user, tenant_id, new_coverage, schedule))
+    db.flush()
 
 
 def _earliest_row(db: Session, user: User, tenant_id) -> Optional[WorkingHoursChange]:
