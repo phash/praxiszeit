@@ -81,7 +81,7 @@ def test_daily_hard_limit_reads_hm(admin_client, test_user):
 
 
 def test_xls_rest_warning_reads_hm(db, test_user):
-    from tests.test_xls_import_r2 import _HEADER, _row, _xls
+    from tests.test_xls_import_time_cells import _HEADER, _row, _xls
     from app.services.xls_import_service import parse_xls
 
     # 02.03. 14:00–22:00, 03.03. 08:59–12:00 → 10:59 h Ruhezeit

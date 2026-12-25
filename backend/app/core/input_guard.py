@@ -141,7 +141,7 @@ def is_date_key(name: str | None) -> bool:
 
     Freitext-Namen (``note``, ``*_reason``, ``search``, ``*_name`` …) nie;
     Passwortfelder nie (ein Passwort darf wie ein Datum aussehen und muss bis
-    zur Passwortprüfung kommen). Wächter ``test_input_guard_r2`` prüft, dass
+    zur Passwortprüfung kommen). Wächter ``test_input_guard_surrogates_dates`` prüft, dass
     jeder Datumsname der App darunter fällt."""
     if not name:
         return False

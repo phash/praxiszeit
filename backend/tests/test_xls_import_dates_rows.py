@@ -10,7 +10,7 @@ import pytest
 
 from app.services import xls_import_service as x
 from app.services.xls_import_service import parse_xls
-from tests.test_xls_import_r2 import _HEADER, Dated, _row, _xls, admin_client  # noqa: F401
+from tests.test_xls_import_time_cells import _HEADER, Dated, _row, _xls, admin_client  # noqa: F401
 
 _OK_START = datetime(2026, 1, 12, 7, 15)
 _OK_END = datetime(2026, 1, 12, 12, 45)
