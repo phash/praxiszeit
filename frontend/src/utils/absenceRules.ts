@@ -56,3 +56,19 @@ export function graceRemainingDays(deactivatedAt: string | null | undefined, tod
   const elapsed = Math.round((now - start) / 86_400_000);
   return Math.max(0, 14 - elapsed);
 }
+
+/**
+ * R5-E2-03: Höchstdauer einer Buchung (Abwesenheit, Betriebsferien, Urlaubsantrag)
+ * — Zwilling von ``MAX_ABSENCE_SPAN_DAYS`` in ``backend/app/routers/absences.py``
+ * (Abstand Beginn → Ende in Tagen). Wortlaut der Server-Meldung:
+ */
+export const MAX_SPAN_DAYS = 366;
+export const MAX_SPAN_HINT = 'Der Zeitraum darf maximal ein Jahr umfassen';
+
+/** Spätestes erlaubtes Enddatum (``yyyy-MM-dd``) zu einem Beginn, sonst ``undefined``. */
+export function maxSpanEnd(startDate: string): string | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate || '');
+  if (!m) return undefined;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + MAX_SPAN_DAYS));
+  return d.toISOString().slice(0, 10);
+}

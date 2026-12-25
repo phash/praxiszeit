@@ -12,6 +12,7 @@ import MonthSelector from '../../components/MonthSelector';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { parseHours, formatHoursHM } from '../../utils/formatters';
 import { myReasons } from '../../api/absenceReasons';
+import { maxSpanEnd } from '../../utils/absenceRules';
 import type { AbsenceReason } from '../../api/absenceReasons';
 
 interface CompanyClosure {
@@ -445,6 +446,7 @@ export default function AdminAbsences() {
                       onChange={e => setClosureForm(p => ({ ...p, end_date: e.target.value }))}
                       required
                       min={closureForm.start_date}
+                      max={maxSpanEnd(closureForm.start_date)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                     />
                   </div>
@@ -659,6 +661,7 @@ export default function AdminAbsences() {
                     onChange={e => setFormData(p => ({ ...p, end_date: e.target.value }))}
                     required
                     min={formData.date}
+                    max={maxSpanEnd(formData.date)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                   />
                 </div>

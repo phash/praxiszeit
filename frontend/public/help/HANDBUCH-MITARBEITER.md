@@ -256,7 +256,7 @@ Klicken Sie oben rechts auf `Abwesenheit eintragen`.
 ![Formular „Abwesenheit eintragen“ mit Zeitraum, Halber Tag, Datum, Typ Urlaub, ausgegrautem Stundenfeld mit Hinweis zum Tagessoll und dem Knopf „Speichern“](/help/img/ma-abwesenheit-eintragen.webp)
 
 1. Mehrere Tage? Setzen Sie den Haken bei `Zeitraum (mehrere Tage)`. Wochenenden, Feiertage und Ihre freien Tage werden ausgelassen.
-2. Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**.
+2. Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis** (höchstens ein Jahr; Längeres in zwei Einträgen).
 3. Wählen Sie den **Typ**: Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Sonstiges – oder einen eigenen Grund Ihrer Praxis.
 4. Das Feld **Stunden** bleibt ausgegraut: Gebucht wird Ihr Tagessoll laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich füllen Sie es aus.
 5. Klicken Sie auf `Speichern`. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.
