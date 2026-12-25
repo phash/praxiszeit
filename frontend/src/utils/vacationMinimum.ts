@@ -3,6 +3,8 @@
  * kommen vom Server (`calculation_service.statutory_vacation_shortfall`) — hier
  * wird nichts nachgerechnet, nur angezeigt.
  */
+import { formatDayCount } from './formatters';
+
 export interface StatutoryVacationWarning {
   year: number;
   entered_days: number;
@@ -14,19 +16,31 @@ export interface StatutoryVacationWarning {
   text: string;
 }
 
-export const VACATION_MINIMUM_TOAST_SUFFIX =
-  ' Über „Urlaub ergänzen“ in der Benutzerverwaltung lassen sich die fehlenden Tage für dieses Jahr eintragen.';
-
 interface WarnToast {
   warning: (message: string) => void;
 }
 
-/** Warnungen aus einer Schreib-Antwort (`vacation_minimum_warnings`) als Hinweis zeigen. */
+/**
+ * Kurzer Hinweis für den Toast nach einem Schreibvorgang (R3-C-06): Der volle Servertext
+ * (Grund, Zusatzurlaub, keine Rechtsberatung; 450–520 Zeichen) war in der Toast-Dauer nicht
+ * lesbar. Er steht dauerhaft im Kasten der Benutzerverwaltung, der Toast verweist dorthin.
+ */
+export function vacationMinimumToastText(w: StatutoryVacationWarning): string {
+  const missing = w.missing_days === 1 ? 'es fehlt 1 Tag' : `es fehlen ${formatDayCount(w.missing_days)}`;
+  return (
+    `Urlaub ${w.year} unter dem gesetzlichen Mindesturlaub – ${missing}. ` +
+    'Hinweis und „Urlaub ergänzen“ stehen in der Benutzerverwaltung.'
+  );
+}
+
+/** Warnungen aus einer Schreib-Antwort (`vacation_minimum_warnings`) als kurzen Hinweis zeigen. */
 export function showVacationMinimumWarnings(toast: WarnToast, data: unknown): void {
   if (!data || typeof data !== 'object') return;
   const list = (data as { vacation_minimum_warnings?: unknown }).vacation_minimum_warnings;
   if (!Array.isArray(list)) return;
   for (const w of list as StatutoryVacationWarning[]) {
-    if (w && typeof w.text === 'string' && w.text) toast.warning(w.text + VACATION_MINIMUM_TOAST_SUFFIX);
+    if (w && typeof w.text === 'string' && w.text && Number.isFinite(w.year) && Number.isFinite(w.missing_days)) {
+      toast.warning(vacationMinimumToastText(w));
+    }
   }
 }
