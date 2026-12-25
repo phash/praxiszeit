@@ -4818,7 +4818,7 @@ def stale_year_closing_warning(db: Session, tenant_id, years) -> Optional[str]:
     return closed_year_warning_text(closed_years_in_range(db, tenant_id, years))
 
 
-def create_year_closing(db: Session, year: int, users: list, changed_by=None) -> list:
+def create_year_closing(db: Session, year: int, users: list, changed_by=None, commit: bool = True) -> list:
     """
     Create year-end closing for all given users.
 
@@ -4832,6 +4832,8 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None) ->
         users: List of User objects
         changed_by: handelnder Verwalter — gesetzt, schreibt je Person eine
             Protokollzeile mit dem Uebertrag vorher/nachher (#537, A2-5)
+        commit: False = nur flushen; der Router zieht danach die #314-Aufteilung
+            des Folgejahres in derselben Transaktion nach (R3-B2-01)
 
     Returns:
         List of dicts with user info and carryover values
@@ -4891,5 +4893,8 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None) ->
             "vacation_days": float(remaining_vacation.quantize(Decimal('0.1'))),
         })
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()  # R3-B2-01: der Router teilt das Folgejahr in derselben Transaktion neu auf
     return results

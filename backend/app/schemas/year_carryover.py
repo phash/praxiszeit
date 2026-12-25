@@ -19,6 +19,9 @@ class YearCarryoverResponse(BaseModel):
     vacation_days: float
     created_at: datetime
     updated_at: datetime
+    # R3-B2-01 / Fix #5: Hinweis nach dem Speichern (Betriebsferien neu aufgeteilt,
+    # abgeschlossenes Jahr); im GET-Listing leer.
+    warning: Optional[str] = None
 
     @field_serializer('id', 'user_id')
     def serialize_uuid(self, value: UUID) -> str:

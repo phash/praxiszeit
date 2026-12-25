@@ -7,6 +7,7 @@ re-split WITHOUT importing the router — which would risk a circular import.
 ``_resplit_year_closures`` so its existing call sites keep working.
 """
 from datetime import date
+from typing import Dict, Iterable, Optional, Set
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -377,3 +378,97 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
     ):
         for yr in sorted(resplit_years):
             resplit_year_closures(db, tenant_id, yr)
+
+
+def vacation_closure_years(db: Session, tenant_id, lo: Optional[date] = None,
+                           hi: Optional[date] = None) -> Set[int]:
+    """Jahre, die eine Betriebsferien-Schließung mit ``counts_as_vacation`` berührt,
+    beschränkt auf den Zeitraum ``lo..hi`` (``None`` = offen). Für Budget-Schreibwege
+    ohne festes Jahr (Arbeitszeit-Änderung ab Datum, Ein-/Austritt verschoben)."""
+    q = db.query(CompanyClosure.start_date, CompanyClosure.end_date).filter(
+        CompanyClosure.tenant_id == tenant_id,  # F-026
+        CompanyClosure.counts_as_vacation == True,  # noqa: E712
+    )
+    if lo is not None:
+        q = q.filter(CompanyClosure.end_date >= lo)
+    if hi is not None:
+        q = q.filter(CompanyClosure.start_date <= hi)
+    years: Set[int] = set()
+    for start, end in q.all():
+        first = max(start.year, lo.year) if lo is not None else start.year
+        last = min(end.year, hi.year) if hi is not None else end.year
+        years.update(range(first, last + 1))
+    return years
+
+
+def _closure_types(db: Session, tenant_id, years: Iterable[int], user_ids) -> Dict[tuple, AbsenceType]:
+    q = db.query(Absence.id, Absence.user_id, Absence.date, Absence.type).filter(
+        Absence.tenant_id == tenant_id,  # F-026
+        Absence.closure_id.isnot(None),
+        Absence.date >= date(min(years), 1, 1),
+        Absence.date <= date(max(years), 12, 31),
+    )
+    if user_ids is not None:
+        q = q.filter(Absence.user_id.in_(list(user_ids)))
+    return {(r.id, r.user_id, r.date): r.type for r in q.all()}
+
+
+def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
+                                user_ids: Optional[Iterable] = None) -> Optional[str]:
+    """R3-B2-01: #314-Aufteilung nach einer Änderung des Urlaubs-BUDGETS neu rechnen.
+
+    ``resplit_year_closures`` verteilt das Jahresbudget (``get_vacation_account.
+    budget_days``) auf Privaturlaub und Schließtage. Ändert sich das Budget —
+    „Urlaub ergänzen“, Vertrags-``vacation_days`` (Arbeitszeit-Änderung anlegen/
+    löschen), manueller Übertrag, Jahresabschluss anlegen/löschen (Übertrag ins
+    Folgejahr), Ein-/Austritt verschoben —, muss die Aufteilung folgen, sonst hängt
+    das Ergebnis von der Reihenfolge der Eingaben ab (BERECHNUNGEN §9.4) und der
+    Resturlaub kann negativ werden.
+
+    Nur bei eingeschaltetem ``closure_overtime_after_vacation``; abgeschlossene Jahre
+    (``closed_years_in_range``) bleiben unangetastet (Fix #5: nur melden, das tun die
+    Aufrufer über ``stale_year_closing_warning``). Rückgabe: Hinweistext, wenn sich
+    bei ``user_ids`` (``None`` = alle) Schließtage zwischen Urlaub und
+    Überstundenausgleich verschoben haben — der Saldo ändert sich dann sichtbar.
+    """
+    if not settings_service.get_bool_setting(db, "closure_overtime_after_vacation", tenant_id, False):
+        return None
+    wanted = set(years)
+    if not wanted:
+        return None
+    db.flush()  # die Budgetänderung muss für ``get_vacation_account`` sichtbar sein
+    open_years = sorted(wanted - set(calculation_service.closed_years_in_range(db, tenant_id, wanted)))
+    if not open_years:
+        return None
+    ids = set(user_ids) if user_ids is not None else None
+    before = _closure_types(db, tenant_id, open_years, ids)
+    if not before:
+        return None
+    for yr in open_years:
+        resplit_year_closures(db, tenant_id, yr)
+    db.flush()
+    after = _closure_types(db, tenant_id, open_years, ids)
+    to_overtime = sum(1 for k, t in before.items()
+                      if t == AbsenceType.VACATION and after.get(k) == AbsenceType.OVERTIME)
+    to_vacation = sum(1 for k, t in before.items()
+                      if t == AbsenceType.OVERTIME and after.get(k) == AbsenceType.VACATION)
+    return budget_resplit_hint(to_vacation, to_overtime,
+                               len({k[1] for k, t in before.items() if after.get(k) != t}))
+
+
+def _days(n: int) -> str:
+    return "1 Schließtag" if n == 1 else f"{n} Schließtage"
+
+
+def budget_resplit_hint(to_vacation: int, to_overtime: int, persons: int = 1) -> Optional[str]:
+    """Deutscher Hinweis zu ``resplit_after_budget_change`` (keine Änderung → None)."""
+    parts = []
+    if to_vacation:
+        parts.append(f"{_days(to_vacation)} jetzt Urlaub statt Überstundenausgleich")
+    if to_overtime:
+        parts.append(f"{_days(to_overtime)} jetzt Überstundenausgleich statt Urlaub")
+    if not parts:
+        return None
+    who = f" ({persons} Personen)" if persons > 1 else ""
+    return ("Betriebsferien neu aufgeteilt" + who + ": " + ", ".join(parts)
+            + ". Der Überstundensaldo ändert sich entsprechend.")

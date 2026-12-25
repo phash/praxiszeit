@@ -42,3 +42,5 @@ class VacationSupplementResponse(BaseModel):
 class VacationSupplementSetResponse(VacationSupplementResponse):
     # Warnungen der Person NACH dem Speichern (laufendes + nächstes Jahr).
     warnings: List[StatutoryVacationWarning] = []
+    # R3-B2-01: Betriebsferien neu aufgeteilt (Urlaub ↔ Überstundenausgleich).
+    warning: Optional[str] = None

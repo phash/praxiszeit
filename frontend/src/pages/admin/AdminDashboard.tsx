@@ -303,6 +303,7 @@ export default function AdminDashboard() {
           );
           const count = res.data.employees?.length || 0;
           toast.success(`Jahresabschluss ${year} erstellt: ${count} Mitarbeiter übernommen nach ${year + 1}`);
+          showResponseWarning(toast, res?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
           fetchYearlyAbsences();
         } catch (error: any) {
           toast.error(getErrorMessage(error, 'Fehler beim Jahresabschluss'));
@@ -322,6 +323,7 @@ export default function AdminDashboard() {
           const res = await apiClient.delete(`/admin/year-closing/${currentYear}`);
           const count = res.data.deleted_count || 0;
           toast.success(`Jahresabschluss ${currentYear} gelöscht: ${count} Übernahmen für ${currentYear + 1} entfernt`);
+          showResponseWarning(toast, res?.data); // R3-B2-01
           fetchYearlyAbsences();
         } catch (error: any) {
           toast.error(getErrorMessage(error, 'Fehler beim Löschen des Jahresabschlusses'));

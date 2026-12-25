@@ -4,6 +4,7 @@ import apiClient from '../../../api/client';
 import { Save, X } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { showResponseWarning } from '../../../utils/arbzgWarnings';
 import { formatFixedDe } from '../../../utils/formatters';
 import DecimalInput from '../../../components/DecimalInput';
 
@@ -72,7 +73,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
     if (submitting) return;
     setSubmitting(true);
     try {
-      await apiClient.put(
+      const saved = await apiClient.put(
         `/admin/users/${userId}/carryovers/${formData.year}`,
         {
           overtime_hours: formData.overtime_hours,
@@ -80,6 +81,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
         }
       );
       toast.success(`Übernahme für ${formData.year} gespeichert`);
+      showResponseWarning(toast, saved?.data); // R3-B2-01 / abgeschlossenes Jahr
       // Refresh list
       const res = await apiClient.get(`/admin/users/${userId}/carryovers`);
       setCarryovers(Array.isArray(res.data) ? res.data : []); // #382

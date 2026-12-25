@@ -16,6 +16,7 @@ from app.schemas.vacation_supplement import (
 )
 from app.schemas.year_carryover import YearCarryoverCreate, YearCarryoverResponse
 from app.services import admin_change_audit, calculation_service
+from app.services.closure_split_service import resplit_after_budget_change
 from app.services.timezone_service import today_local
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -122,8 +123,13 @@ def upsert_carryover(
         after=admin_change_audit.carryover_state(carryover),
         source=admin_change_audit.SOURCE_CARRYOVER,
     )
+    # R3-B2-01: der Übertrag ist Budget des Jahres → #314-Aufteilung nachziehen
+    # (offene Jahre); ein abgeschlossenes Jahr nur melden (Fix #5).
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {year}, [user.id])
+    stale = calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
     db.commit()
     db.refresh(carryover)
+    carryover.warning = " ".join(w for w in (stale, hint) if w) or None
     return carryover
 
 
@@ -209,6 +215,8 @@ def set_vacation_supplement(
         db, user_id=user.id, tenant_id=current_user.tenant_id, changed_by=current_user.id,
         year=year, before=before, after=admin_change_audit.supplement_state(row),
     )
+    # R3-B2-01: ergänzter Urlaub ist Budget → #314-Aufteilung des Jahres nachziehen.
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {year}, [user.id])
     db.commit()
     if row is not None:
         db.refresh(row)
@@ -218,6 +226,7 @@ def set_vacation_supplement(
         note=row.note if row is not None else None,
         updated_at=row.updated_at if row is not None else None,
         warnings=calculation_service.statutory_vacation_warnings(db, user, today_local()),
+        warning=hint,
     )
 
 
@@ -357,13 +366,18 @@ def create_year_closing(
 
     # #537 (A2-5): je Person eine Protokollzeile (Uebertrag vorher/nachher).
     results = calculation_service.create_year_closing(
-        db, year, users, changed_by=current_user.id,
+        db, year, users, changed_by=current_user.id, commit=False,
     )
+    # R3-B2-01: der Übertrag ist Budget des Folgejahres → dessen #314-Aufteilung
+    # in derselben Transaktion nachziehen (z. B. Betriebsferien schon eingetragen).
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {year + 1})
+    db.commit()
 
     return {
         "year": year,
         "next_year": year + 1,
         "employees": results,
+        "warning": hint,
     }
 
 
@@ -402,10 +416,14 @@ def delete_year_closing(
     if deleted == 0:
         raise HTTPException(status_code=404, detail=f"Kein Jahresabschluss für {year} gefunden")
 
+    # R3-B2-01: ohne Übertrag sinkt das Budget des Folgejahres → Aufteilung nachziehen
+    # (nie Urlaub ins Minus).
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {next_year})
     db.commit()
 
     return {
         "year": year,
         "next_year": next_year,
         "deleted_count": deleted,
+        "warning": hint,
     }
