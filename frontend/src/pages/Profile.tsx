@@ -407,7 +407,11 @@ export default function Profile() {
                 <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-1">E-Mail (optional)</label>
                 <input
                   id="profile-email"
-                  type="email"
+                  // R4-F-01: kein type="email" (Umlaut-Adressen sperrten das Formular), Prüfung macht der Server.
+                  type="text"
+                  inputMode="email"
+                  autoComplete="email"
+                  spellCheck={false}
                   value={profileData.email}
                   onChange={e => setProfileData(p => ({ ...p, email: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
