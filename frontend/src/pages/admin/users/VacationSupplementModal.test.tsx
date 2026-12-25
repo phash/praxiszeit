@@ -62,6 +62,11 @@ describe('VacationSupplementModal (R2-D-01)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Urlaub ergänzen' }));
     expect(put.mock.calls[0][1]).toMatchObject({ days: 3 });
     expect(toast.warning).toHaveBeenCalledTimes(1);
+    // R4-C-05: kurzer Hinweis wie nach dem Anlegen, nicht der volle Rechtstext.
+    const msg = toast.warning.mock.calls[0][0] as string;
+    expect(msg).toContain('es fehlen 4,7 Tage');
+    expect(msg).toContain('Benutzerverwaltung');
+    expect(msg).not.toContain('Rechtsberatung');
   });
 
   it('Abbrechen speichert nichts; leeres Feld sperrt den Knopf', async () => {
