@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ConfirmDialog from './ConfirmDialog';
@@ -77,6 +77,19 @@ describe('ConfirmDialog', () => {
     const backdrop = document.querySelector('[aria-hidden="true"].absolute.inset-0');
     expect(backdrop).not.toBeNull();
     await user.click(backdrop as Element);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  // Audit R2-C-09: Doppelklick auf einen Knopf, der diesen Dialog öffnet — der
+  // erste Klick öffnet, der zweite (detail 2) trifft den Hintergrund. Der darf
+  // den gerade geöffneten Dialog nicht still wieder abbrechen.
+  it('ignores the second click of a double-click on the backdrop', () => {
+    const { onCancel } = renderDialog();
+    const backdrop = document.querySelector('[aria-hidden="true"].absolute.inset-0') as Element;
+    fireEvent.click(backdrop, { detail: 2 });
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(backdrop, { detail: 1 });
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 

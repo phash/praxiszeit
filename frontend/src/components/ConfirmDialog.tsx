@@ -43,10 +43,12 @@ export default function ConfirmDialog({
 
   return (
     <div className="fixed inset-0 z-10000 flex items-center justify-center">
-      {/* Backdrop */}
+      {/* Backdrop. Audit R2-C-09: der zweite Klick eines Doppelklicks auf den
+          auslösenden Knopf landet hier (detail > 1) und brach den eben
+          geöffneten Dialog still ab — nur einzelne Klicks schließen. */}
       <div
         className="absolute inset-0 bg-black/50 transition-opacity"
-        onClick={onCancel}
+        onClick={(e) => { if (e.detail <= 1) onCancel(); }}
         aria-hidden="true"
       />
 
