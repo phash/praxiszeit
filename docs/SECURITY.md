@@ -80,4 +80,9 @@ eingegeben. Geprüft wird nur beim Setzen; bestehende Passwörter bleiben gülti
 
 `app/core/input_guard.py` beantwortet NUL-Zeichen, nicht-endliche Zahlen
 (`NaN`, `Infinity`) und Datumswerte außerhalb 01.01.1900–31.12.2100 an allen
-API-Routen mit 422. Validierungsfehler (422) spiegeln die Eingabe nicht zurück.
+API-Routen mit 422, ebenso einzelne UTF-16-Surrogate (in jeder Zeichenkette des
+Rumpfs, gleich in welcher Kodierung). Die Datumsgrenze gilt für Felder und
+Parameter mit Datumsnamen; Freitext und Suche („0815-12“) bleiben frei.
+Validierungsfehler (422) spiegeln die Eingabe nicht zurück und tragen kein
+„Value error, “-Präfix. Der XLS-Import meldet ungültige Zeitzellen mit
+Zeilennummer (400) und nimmt höchstens 1000 Zeiteinträge je Datei.
