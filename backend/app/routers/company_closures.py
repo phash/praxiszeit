@@ -194,6 +194,7 @@ def _create_closure_absences(
     employees: List[User],
     current_user: User,
     delete_time_entries: bool = True,
+    lock: bool = True,
 ) -> int:
     """Create the closure absences linked to ``closure`` for the given workdays.
 
@@ -267,7 +268,9 @@ def _create_closure_absences(
         # Rückfallebene für künftige Aufrufer stehen — er darf aber NIE die
         # einzige Sperre sein, wenn vorher schon geschrieben wurde (siehe die
         # Zusicherung im Docstring von ``_lock_participant_rows``).
-        _lock_participant_rows(db, current_user.tenant_id, emp_ids)
+        # ``lock=False`` nur aus einer Vorschau, die zurückrollt (R-RF-01).
+        if lock:
+            _lock_participant_rows(db, current_user.tenant_id, emp_ids)
         existing_keys = {
             (a.user_id, a.date)
             for a in db.query(Absence.user_id, Absence.date).filter(

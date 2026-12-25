@@ -300,7 +300,8 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
                 a.type = AbsenceType.OVERTIME
 
 
-def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acting_user: User) -> None:
+def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acting_user: User,
+                              lock: bool = True) -> None:
     """#511: book the closure absence on days that just became free.
 
     ``_create_closure_absences`` skips every day on which the employee already
@@ -323,7 +324,8 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
 
     Locking: the caller holds the employee's anchor lock already;
     ``_create_closure_absences`` takes the same row again, which is a no-op
-    inside the transaction.
+    inside the transaction. ``lock=False`` only for a preview that rolls back
+    (R-RF-01: the working-hours previews take no anchor lock).
     """
     # Lazy import: the router imports this module (circular otherwise).
     from app.routers.company_closures import (
@@ -365,7 +367,7 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
         if not workdays:
             continue
         if _create_closure_absences(
-            db, closure, workdays, [user], acting_user, delete_time_entries=False
+            db, closure, workdays, [user], acting_user, delete_time_entries=False, lock=lock,
         ):
             # Flush per closure: overlapping closures must see this booking
             # (same reason as in ``_enroll_user_in_open_closures``).
@@ -486,6 +488,77 @@ def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: d
     if stale:
         parts.append(stale)
     return " ".join(parts) or None
+
+
+def closure_billable_days(db: Session, user: User, lo: date, hi: date) -> Dict[date, bool]:
+    """R-RF-01: je Werktag einer Schließung zwischen ``lo`` und ``hi`` (offene
+    Jahre), ob der Tag laut Snapshot gebucht würde
+    (``calculation_service.is_vacation_billable_day``). Aufgenommen VOR einer
+    Arbeitszeit-Änderung, verglichen danach in
+    :func:`rebook_closure_days_with_new_target`."""
+    closures = db.query(CompanyClosure.start_date, CompanyClosure.end_date).filter(
+        CompanyClosure.tenant_id == user.tenant_id,  # F-026
+        CompanyClosure.start_date <= hi,
+        CompanyClosure.end_date >= lo,
+    ).all()
+    days: Set[date] = set()
+    for start, end in closures:
+        d = max(start, lo)
+        while d <= min(end, hi):
+            if d.weekday() < 5:
+                days.add(d)
+            d += timedelta(days=1)
+    if not days:
+        return {}
+    closed = set(calculation_service.closed_years_in_range(
+        db, user.tenant_id, {d.year for d in days}))
+    rows = calculation_service.user_wh_changes(db, user)
+    return {
+        d: calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)
+        for d in sorted(days) if d.year not in closed
+    }
+
+
+def rebook_closure_days_with_new_target(db: Session, user: User, before: Dict[date, bool],
+                                        acting_user: User, lock: bool = True) -> int:
+    """R-RF-01: Schließtage, die durch eine Arbeitszeit-Änderung (Anlegen oder
+    Löschen) NEU ein Soll bekommen, nachbuchen — in der Transaktion des
+    Aufrufers, nach dem Anwenden der Änderung und vor der #314-Neuaufteilung
+    des Routers. ``before`` stammt aus :func:`closure_billable_days`.
+
+    Nur Tage, die vorher nicht gebucht würden und jetzt schon: ein Tag, der
+    schon vorher Soll hatte und leer ist, wurde bewusst geleert (#511) und
+    bleibt leer. Gebucht wird über :func:`rebook_freed_closure_days` mit allen
+    Schutzregeln des Anlegens (gearbeitete Tage, Fenster, ``free``-Sondertage,
+    bestehende Abwesenheiten, Teilnahme) — auch vergangene Tage offener Jahre,
+    wie bei R4-B2-01; abgeschlossene Jahre stehen nicht in ``before``.
+
+    Rückgabe: Zahl der gebuchten Schließtage."""
+    if not before:
+        return 0
+    rows = calculation_service.user_wh_changes(db, user)
+    gained = {d for d, was in before.items()
+              if not was and calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)}
+    if not gained:
+        return 0
+
+    def _count() -> int:
+        return db.query(Absence.id).filter(
+            Absence.tenant_id == user.tenant_id,  # F-026
+            Absence.user_id == user.id,
+            Absence.closure_id.isnot(None),
+            Absence.date.in_(sorted(gained)),
+        ).count()
+
+    n_before = _count()
+    rebook_freed_closure_days(db, user.tenant_id, user.id, gained, acting_user, lock=lock)
+    db.flush()
+    return _count() - n_before
+
+
+def closure_rebook_hint(n: int) -> Optional[str]:
+    """Hinweis zu :func:`rebook_closure_days_with_new_target` (0 → None)."""
+    return f"Betriebsferien an Tagen mit neuem Soll nachgebucht: {_days(n)}." if n else None
 
 
 def vacation_closure_years(db: Session, tenant_id, lo: Optional[date] = None,

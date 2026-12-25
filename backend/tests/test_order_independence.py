@@ -833,9 +833,9 @@ def test_every_op_succeeds_alone(monkeypatch):
 BOTH = (True, False)
 ON = (True,)
 KNOWN: Dict[frozenset, Tuple[str, Tuple[bool, ...]]] = {
-    # R-RF-01 (neu): Arbeitszeit-Änderung bucht Betriebsferien an neu soll-tragenden Tagen nicht nach
-    frozenset({"AZ_Wechsel_WE", "BF_aendern"}): ("R-RF-01 (Wechsel)", BOTH),
-    frozenset({"AZ_Bloecke_TP", "BF_aendern"}): ("R-RF-01 (Blöcke, zusätzlicher Dienstag)", BOTH),
+    # R-RF-01 behoben (neu soll-tragende Tage werden nachgebucht); beim Wechsel bleibt
+    # nur die Schließtag-Zeile am soll-frei gewordenen 04.01.2027 (kostet 0) → R-RF-03
+    frozenset({"AZ_Wechsel_WE", "BF_aendern"}): ("R-RF-03 (Wechsel: Zeile an soll-frei gewordenem Tag)", BOTH),
     # R-RF-02 (neu, Entscheidung): „Teilnahme aus“ lässt gebuchte künftige Betriebsferien stehen
     frozenset({"BF_anlegen", "Teilnahme_aus_TP"}): ("R-RF-02", BOTH),
     frozenset({"BF_aendern", "Teilnahme_aus_TP"}): ("R-RF-02", BOTH),
@@ -863,6 +863,8 @@ FAST_PAIRS: List[Tuple[str, str]] = [
     # behoben in Runde 4, bleiben als Wächter: R4-B2-01, R4-B1-01, R4-B1-03
     ("BF_anlegen", "Eintritt_vor_NE"), ("BF_aendern", "Austritt_nach_NE"), ("Silvester_halb", "Austritt_nach_NE"),
     ("AZ_Stunden_VE", "Eintritt_vor_VE"), ("AZ_Stunden_NE", "Austritt_vor_NE"),
+    # R-RF-01 behoben: Arbeitszeit-Änderung bucht Betriebsferien an neu soll-tragenden Tagen
+    ("BF_aendern", "AZ_Bloecke_TP"),
 ]
 
 ALL_PAIRS = [(a.name, b.name) for a, b in itertools.combinations(OPS, 2) if compatible((a.name, b.name))]
