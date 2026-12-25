@@ -125,4 +125,44 @@ describe('Leerlauf bei offener Seite (R2-E1-01)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(seen.some((s) => s.includes('pending-count') && s.endsWith('Bearer tok-2'))).toBe(true);
   });
+
+  it('Tab im Hintergrund: 13 Stunden lang keine Abfrage, kein Refresh', async () => {
+    const refresh = vi.spyOn(axios, 'post');
+    const seen: string[] = [];
+    apiClient.defaults.adapter = ((config: InternalAxiosRequestConfig) => {
+      seen.push(String(config.url));
+      return serve(config);
+    }) as never;
+    mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    seen.length = 0;
+    validToken = null;
+    setHidden(true);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(13 * 60 * 60_000); });
+    expect(seen).toEqual([]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('mehrere Tabs: ein leerlaufender Tab meldet niemanden ab', async () => {
+    // Ein Abmelden aus dem leerlaufenden Tab höbe token_version und beendete
+    // auch die aktive Sitzung im Nachbartab — Hintergrund-401 darf daher weder
+    // auth:session-expired auslösen noch /auth/logout rufen.
+    const post = vi.spyOn(axios, 'post');
+    const expired = vi.fn();
+    window.addEventListener('auth:session-expired', expired);
+    const seen: string[] = [];
+    apiClient.defaults.adapter = ((config: InternalAxiosRequestConfig) => {
+      seen.push(String(config.url));
+      return serve(config);
+    }) as never;
+    mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    validToken = null;
+    await act(async () => { await vi.advanceTimersByTimeAsync(13 * 60 * 60_000); });
+    window.removeEventListener('auth:session-expired', expired);
+    expect(expired).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(seen.some((u) => u.includes('logout'))).toBe(false);
+  });
 });
