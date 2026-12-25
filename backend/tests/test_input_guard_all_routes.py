@@ -2,13 +2,15 @@
 aus der OpenAPI der echten App erzeugt — antwortet auf NUL-Zeichen,
 nicht-endliche Zahlen und Datumswerte am Rand nie mit HTTP 500.
 
-Zwei Läufe je Route:
+Läufe je Route:
 
 - ``outside``: NUL in jeder Zeichenkette, NaN in jeder Zahl, 9999-12-31 bzw.
   0001-01-01 in jedem Datum, 9999 in jeder Ganzzahl der Query.
 - ``edge``: Datumswerte genau an der zulässigen Grenze (01.01.1900 bzw.
   31.12.2100), sonst plausible Werte → darf alles sein außer 5xx (die
   Rechnungen dahinter laufen an der Grenze nicht über).
+- ``surrogate`` / ``wrongtype`` (Runde 2): ein einzelnes UTF-16-Surrogat in
+  jeder Zeichenkette des Rumpfs bzw. ein Objekt statt jeder Zeichenkette.
 
 Ausgenommen sind Routen mit Außenwirkung (Update-Prüfung, Problem melden,
 Zahlungsdienst, Sicherungen = pg_dump), Datei-Uploads und SaaS-/Superadmin-Pfade.
@@ -81,6 +83,10 @@ def _value(schema, mode, date_value, depth=0):
             return str(uuid.uuid4())
         if mode == "outside":
             return "x\u0000y"
+        if mode == "surrogate":
+            return "x\ud800y"
+        if mode == "wrongtype":
+            return {"a": 1}
         return "Probe Text"
     if typ in ("integer", "number"):
         if mode == "outside" and typ == "number":
@@ -129,7 +135,10 @@ def _path_value(name, user_id):
 
 
 _VARIANTS = (("outside", "9999-12-31"), ("outside", "0001-01-01"),
-             ("edge", "2100-12-31"), ("edge", "1900-01-01"))
+             ("edge", "2100-12-31"), ("edge", "1900-01-01"),
+             # Runde 2 (R2-E2-02/03): einzelnes UTF-16-Surrogat in jeder Zeichenkette
+             # bzw. ein Objekt statt jeder Zeichenkette (z. B. E-Mail) — nie 500.
+             ("surrogate", "2026-03-02"), ("wrongtype", "2026-03-02"))
 
 
 def _cases():
