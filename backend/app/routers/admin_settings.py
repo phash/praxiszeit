@@ -11,6 +11,7 @@ from app.models.public_holiday import PublicHoliday
 from app.models.system_setting import SystemSetting
 from app.middleware.auth import require_admin
 from app.routers.admin_helpers import SettingUpdate
+from app.services.holiday_gap_service import absence_gap_hint
 from app.services import calculation_service, special_days_service, type_colors_service, work_window_service
 from typing import Dict
 from app.services.settings_service import (
@@ -310,6 +311,9 @@ def update_setting(
             # Gesamtreview 1.20: weggefallene bzw. neue Feiertage ändern, ob
             # gekappt wird (E35) — bestehende Einträge dort nur nennen.
             work_window_service.stale_clamp_hint(db, current_user.tenant_id, holiday_delta),
+            # R3-B2-02: weggefallene Feiertage mitten in einer Abwesenheit nennen.
+            absence_gap_hint(db, current_user.tenant_id,
+                             holidays_before - _tenant_holiday_dates(db, current_user.tenant_id)),
         )
     else:
         if special_before is not None:

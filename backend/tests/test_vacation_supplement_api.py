@@ -162,3 +162,60 @@ def test_supplement_flows_into_planning_and_year_closing(db, test_user, client):
     carry = db.query(YearCarryover).filter(YearCarryover.user_id == user.id, YearCarryover.year == 2027).one()
     assert Decimal(str(carry.vacation_days)) == Decimal("20.00")
     assert result
+
+
+# ---- R3-B1-01 / R3-B3-02 / R3-E2-09: nur Schritte von 0,1 Tagen ------------------
+
+@pytest.mark.parametrize("days", [0.25, 0.05, 0.004, 12.345, True])
+def test_only_tenth_steps_are_accepted(db, test_user, client, days):
+    _leaver(db, test_user)
+    assert client.put(_supplement_url(test_user), json={"days": 3}).status_code == 200
+    r = client.put(_supplement_url(test_user), json={"days": days})
+    assert r.status_code == 422, r.text
+    assert "Schritten von 0,1 Tagen" in r.text
+    # Die bestehende Ergänzung bleibt unangetastet (kein stilles Löschen/Runden).
+    db.expire_all()
+    row = db.query(VacationSupplement).filter(VacationSupplement.user_id == test_user.id).one()
+    assert row.days == Decimal("3.00")
+
+
+@pytest.mark.parametrize("days,stored", [(0.1, "0.10"), (2.5, "2.50"), (6.7, "6.70"), (100, "100.00")])
+def test_tenth_steps_are_stored_exactly(db, test_user, client, days, stored):
+    _leaver(db, test_user)
+    assert client.put(_supplement_url(test_user), json={"days": days}).status_code == 200
+    db.expire_all()
+    assert db.query(VacationSupplement).filter(
+        VacationSupplement.user_id == test_user.id).one().days == Decimal(stored)
+
+
+# ---- R3-F-02: Liste mit wer/wann und „abgeschlossen“ ----------------------------
+
+def test_list_names_editor_and_closed_years(db, test_user, test_admin, client):
+    _leaver(db, test_user, last=None)
+    assert client.put(_supplement_url(test_user, 2025), json={"days": 1}).status_code == 200
+    assert client.put(_supplement_url(test_user, 2026), json={"days": 2.5, "note": "Tarif"}).status_code == 200
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=test_user.id, year=2026,
+                         overtime_hours=0, vacation_days=0, source="year_closing"))
+    db.commit()
+    rows = client.get(f"/api/admin/users/{test_user.id}/vacation-supplements").json()
+    assert [(r["year"], r["days"], r["closed"]) for r in rows] == [(2026, 2.5, False), (2025, 1.0, True)]
+    assert rows[0]["note"] == "Tarif" and rows[0]["updated_at"]
+    assert rows[0]["updated_by_name"] == f"{test_admin.first_name} {test_admin.last_name}"
+
+
+# ---- R3-E2-08: eigener Datenauszug (Art. 15) --------------------------------------
+
+def test_own_data_export_contains_supplements(db, test_user, client):
+    _leaver(db, test_user)
+    assert client.put(_supplement_url(test_user), json={"days": 6.7, "note": "Mindesturlaub"}).status_code == 200
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=test_user.id, year=2026,
+                         overtime_hours=1.5, vacation_days=2, source="manual"))
+    db.commit()
+    test_app.dependency_overrides[get_current_user] = lambda: test_user
+    r = client.get("/api/auth/me/export")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    (sup,) = data["urlaub_ergaenzt"]
+    assert (sup["year"], sup["days"], sup["note"]) == (2026, 6.7, "Mindesturlaub") and sup["updated_at"]
+    (co,) = data["uebertraege"]
+    assert (co["year"], co["vacation_days"], co["overtime_hours"], co["source"]) == (2026, 2.0, 1.5, "manual")

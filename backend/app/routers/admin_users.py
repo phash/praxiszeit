@@ -49,7 +49,9 @@ from app.services import (
 # #448: gleiche Single Source of Truth wie absences.py/admin_vacations.py/
 # vacation_requests.py/admin_change_requests.py — direkt aus dem Service
 # importiert (kein Router-Zirkelimport).
-from app.services.closure_split_service import resplit_year_closures
+from app.services.closure_split_service import (
+    resplit_after_budget_change, resplit_year_closures, vacation_closure_years,
+)
 from app.services.reclamp_audit import BASELINE_ROW_NOTE
 from app.routers.time_entries import ENTRY_NOT_FOUND
 from app.core import password_policy
@@ -1822,6 +1824,7 @@ def update_user(
         field in update_data and update_data[field] != getattr(user, field)
         for field in ('first_work_day', 'last_work_day')
     )
+    old_window = {f: getattr(user, f) for f in ('first_work_day', 'last_work_day')}
 
     hidden_changed = (
         'is_hidden' in update_data and update_data['is_hidden'] is not None
@@ -1848,6 +1851,15 @@ def update_user(
             detail=f"Rolle {_role_label(old_role)} → {_role_label(user.role)}",
         )
 
+    # R3-B2-01: Ein-/Austritt verschoben → anteiliges Urlaubsbudget ändert sich →
+    # #314-Aufteilung der betroffenen offenen Jahre in derselben Transaktion.
+    resplit_hint = None
+    if window_changed:
+        new_window = {f: getattr(user, f) for f in ('first_work_day', 'last_work_day')}
+        resplit_hint = resplit_after_budget_change(
+            db, current_user.tenant_id,
+            _window_budget_years(db, current_user.tenant_id, old_window, new_window), [user.id])
+
     db.commit()
     db.refresh(user)
 
@@ -1863,6 +1875,7 @@ def update_user(
         calculation_service.statutory_vacation_warnings(db, user, today_local())
         if window_changed else []
     )
+    user.warning = resplit_hint
     return user
 
 
@@ -2547,6 +2560,37 @@ def _log_reclamp(db: Session, *, user: User, admin: User, impact, effective_from
     ))
 
 
+def _resplit_from(db: Session, tenant_id, effective_from: date, user: User) -> Optional[str]:
+    """R3-B2-01: #314-Aufteilung aller offenen Jahre ab dem Wirkungsjahr einer
+    Arbeitszeit-Änderung (``closure_split_service.resplit_after_budget_change``)."""
+    years = vacation_closure_years(db, tenant_id, lo=date(effective_from.year, 1, 1))
+    return resplit_after_budget_change(db, tenant_id, years, [user.id])
+
+
+def _window_budget_years(db: Session, tenant_id, old: dict, new: dict) -> set:
+    """R3-B2-01: Jahre, deren Urlaubsbudget ein verschobenes Beschäftigungsfenster
+    ändert (anteiliger Anspruch). ``None`` = offen (vor dem ersten bzw. nach dem
+    letzten Tag ohne Grenze)."""
+    years: set = set()
+    for field in ('first_work_day', 'last_work_day'):
+        a, b = old.get(field), new.get(field)
+        if a == b:
+            continue
+        known = [d for d in (a, b) if d is not None]
+        lo, hi = min(known), max(known)
+        if None in (a, b):
+            if field == 'first_work_day':
+                lo = None
+            else:
+                hi = None
+        years |= vacation_closure_years(
+            db, tenant_id,
+            lo=date(lo.year, 1, 1) if lo is not None else None,
+            hi=date(hi.year, 12, 31) if hi is not None else None,
+        )
+    return years
+
+
 @router.post("/users/{user_id}/working-hours-changes", response_model=WorkingHoursChangeResponse, status_code=status.HTTP_201_CREATED)
 def create_working_hours_change(
     user_id: str,
@@ -2650,6 +2694,10 @@ def create_working_hours_change(
         db, current_user.tenant_id, range(impact.window.start.year, impact.window.end.year + 1))
     if change_data.effective_from <= today_local():
         _sync_user_to_current_change(db, user, current_user.tenant_id)  # Schritt 10
+    # R3-B2-01: der Vertrag (``vacation_days``, Arbeitstage) bestimmt das Urlaubs-
+    # budget ab dem Wirkungsjahr → #314-Aufteilung dieser offenen Jahre nachziehen.
+    hint = _resplit_from(db, current_user.tenant_id, change_data.effective_from, user)
+    warning = " ".join(w for w in (warning, hint) if w) or None
     db.commit()
     db.refresh(change)
     # Die API-Zusage bleibt je eine ZAHL — die Einzelheiten stehen im Protokoll.
@@ -3335,6 +3383,9 @@ def delete_working_hours_change(
     # Protokoll (Review Task 10) — #431: derselbe vollständige Snapshot-Resync.
     # Ohne verbleibende Zeile bleibt die User-Zeile die alleinige Quelle.
     _sync_user_to_current_change(db, user, current_user.tenant_id)
+    # R3-B2-01: wie beim Anlegen — das Budget ab dem Wirkungsjahr ändert sich.
+    hint = _resplit_from(db, current_user.tenant_id, effective_from, user)
+    warning = " ".join(w for w in (warning, hint) if w) or None
     db.commit()
     if impact.absences or impact.reclamp.changed or warning:
         return JSONResponse(status_code=200, content={

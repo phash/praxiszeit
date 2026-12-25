@@ -806,7 +806,11 @@ Teilurlaub (§ 5 Abs. 1): a) Eintrittsjahr mit Wartezeitende ≥ 31.12.   b) Aus
             c) Austritt nach erfüllter Wartezeit bis einschließlich 30.06.
             → G × volle Monate des Bestehens im Jahr ÷ 12; Bruchteil ≥ 0,5 → aufrunden (§ 5 Abs. 2)
 sonst     = G (voller Anspruch, auch bei Ein- und Austritt im selben Jahr; nicht gerundet)
-Mindesturlaub = auf 0,1 nach oben;  Warnung, wenn Jahresanspruch (Vertrag + ergänzt, ohne Übertrag) darunter
+Mindesturlaub = Anzeige auf 0,1 kaufmännisch gerundet (R3-D-01; der gesetzliche Bruchteil wird nicht
+            künstlich aufgerundet, § 5 Abs. 2 rundet erst ab 0,5 auf volle Tage)
+Hinweis   = wenn  ungerundeter Mindesturlaub − Jahresanspruch (Vertrag + ergänzt, ohne Übertrag) ≥ 0,05;
+            eine kleinere Lücke ist reine 0,1-Rundung des Anspruchs (3,3 gegen 3,33)
+Vorschlag = diese Lücke auf 0,1 nach oben (schließt sie sicher)
 ```
 
 | Fall (5-Tage-Woche) | Vertrag | PraxisZeit | Gesetz | Hinweis |
@@ -818,7 +822,8 @@ Mindesturlaub = auf 0,1 nach oben;  Warnung, wenn Jahresanspruch (Vertrag + erg�
 | Austritt 30.06. | 20 | 10,0 | 10 (c) | nein |
 | Austritt 01.07. | 20 | 10,1 | 20 | ja, 9,9 |
 | Austritt 31.08. | 20 | 13,3 | 20 | ja, 6,7 |
-| Eintritt 01.03., Austritt 31.07. (vor Wartezeitende) | 20 | 8,3 | 8,4 (5/12 = 8,33) | ja, 0,1 |
+| Eintritt 01.03., Austritt 31.07. (vor Wartezeitende) | 20 | 8,3 | 8,3 (5/12 = 8,33) | nein (Rundung) |
+| Austritt 28.02. | 20 | 3,3 | 3,3 (2/12 = 3,33) | nein (Rundung) |
 | ganzes Jahr | 15 | 15 | 20 | ja, 5 |
 
 - **Wer sieht es:** nur die Verwaltung — Benutzerübersicht (`users-overview` →
@@ -830,6 +835,14 @@ Mindesturlaub = auf 0,1 nach oben;  Warnung, wenn Jahresanspruch (Vertrag + erg�
   Urlaub eines früheren Arbeitgebers im selben Jahr (§ 6) und eine Kürzung nach § 17 BEEG kennt die
   Software nicht; ohne Arbeitstag (Elternzeit, 0-Stunden-Vertrag) gibt es keinen Hinweis. Der Hinweis ist
   keine Rechtsberatung.
+- **Ergänzter Urlaub** (`vacation_supplements`, „Urlaub ergänzen“): je Person und Jahr ein Gesamtwert in
+  Schritten von **0,1 Tagen** (0,1–100; Hundertstel, Werte unter 0,1 und `true` → 422; 0 = entfernen). Er
+  steht dauerhaft in der Benutzerverwaltung unter „Vorjahresübernahme“ → Abschnitt „Ergänzter Urlaub“
+  (Jahr, Tage, Notiz, zuletzt geändert am/von) und lässt sich dort für offene Jahre ändern (Gesamtwert)
+  oder nach Rückfrage entfernen; jede Änderung schreibt eine Protokollzeile. Abgeschlossene Jahre:
+  nur Anzeige (409 beim Speichern, dann den Übertrag anpassen). Er steht im eigenen Datenauszug
+  (`/api/auth/me/export` → `urlaub_ergaenzt`, dazu `uebertraege`). Mehr oder weniger ergänztes Budget
+  teilt bei eingeschaltetem #314-Schalter die Betriebsferien neu auf (§9.4).
 
 ### 8.2 Verbrauch (Tagesprinzip)
 
@@ -853,6 +866,18 @@ feiertage, cfg)` = 0 an Feiertag und `free`-Tag, sonst `half_special_day_weight(
 (§9.4), `vacation_day_contribution` und den Vorprüfungen (`vacation_day_cost_by_year`). Die
 Zeile selbst bleibt stehen (§16-Beleg, Kalender). Beispiel: Urlaub Mo–Fr 07.–11.06.2027
 gebucht, danach eigener Feiertag „Stadtfest“ am Mi 09.06. → 4 statt 5 Urlaubstage.
+
+**Weggefallener Feiertag in einer Abwesenheit (R3-B2-02).** Umgekehrt: Urlaub, Krankheit,
+Fortbildung oder eine andere Abwesenheit wurde über einen Feiertag gebucht (der Tag wurde
+übersprungen), danach fällt der Feiertag weg (eigener Feiertag gelöscht oder verschoben,
+Bundesland-Wechsel). Dann hat der Tag **keine Buchung** und das volle Tagessoll (Saldo
+−Tagessoll). PraxisZeit bucht dort **nicht** automatisch nach — ob ein Urlaubstag nachträglich
+abgezogen werden darf, ist eine Entscheidung der Praxis (er war so nicht beantragt und kann das
+Budget überschreiten). Die drei Feiertagswege nennen stattdessen im Hinweis der Antwort jede
+Person mit Datum („Ein weggefallener Feiertag liegt mitten in einer Abwesenheit …“,
+`holiday_gap_service.absence_gap_hint`, ohne Art der Abwesenheit). Erkannt wird ein Tag mit
+Tagessoll > 0 ohne Abwesenheit und ohne Zeiteintrag, an dessen vorherigem und nächstem Arbeitstag
+dieselbe Abwesenheitsart liegt. Betriebsferien bucht PraxisZeit selbst nach (§9.3).
 
 Seit #205 zählt der Verbrauch tagebasiert über das Feld `half_day`, nicht mehr als
 `hours ÷ Tagessoll` — eine spätere Änderung des Tagessolls verschiebt ihn nicht. Nur
@@ -1123,7 +1148,24 @@ verbraucht; der Überschuss landet auf der **letzten** Schließung des Jahres. D
 Re-Split läuft außerdem bei jedem Anlegen/Ändern/Stornieren von Privaturlaub, beim
 Löschen einer Schließung (das Budget wird dadurch wieder frei) und bei jeder Änderung, die einen
 Tag nachträglich soll-frei macht oder wieder Soll gibt (Feiertag, 24./31.12.-Modus, verkürzter
-Tag; §9.3). Das Ergebnis hängt damit nicht von der Reihenfolge der Eingaben ab.
+Tag; §9.3).
+
+**Budget-Änderungen (R3-B2-01).** Ebenso nach jeder Änderung des Urlaubs**budgets**, weil der
+Re-Split das Jahresbudget liest: „Urlaub ergänzen“ und Entfernen (das Jahr), manueller Übertrag
+(das Jahr), Jahresabschluss anlegen und löschen (das **Folgejahr**, z. B. Betriebsferien des
+Folgejahres sind schon eingetragen), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
+Arbeitstage; alle offenen Jahre ab dem Wirkungsjahr) und ein verschobener erster oder letzter
+Arbeitstag (anteiliger Anspruch; die Jahre zwischen altem und neuem Datum). Helfer
+`closure_split_service.resplit_after_budget_change`; abgeschlossene Jahre bleiben unangetastet.
+Mehr Budget macht Schließtage wieder zu Urlaub, weniger Budget macht die letzten Schließtage zu
+Überstundenausgleich (nie Urlaub ins Minus) — der Überstundensaldo ändert sich dann. Die Antwort
+nennt das („Betriebsferien neu aufgeteilt: …“). Das Ergebnis hängt damit nicht von der Reihenfolge
+der Eingaben ab (Reihenfolgetest `test_resplit_after_budget_change.py`).
+
+**Bestand:** Eine Aufteilung, die vor dieser Änderung nach einer Budgetänderung stehen blieb, wird
+nicht beim Update neu gerechnet, sondern beim nächsten Auslöser (Privaturlaub, Schließung speichern,
+Feiertag, eine der Budget-Änderungen oben). Wer den richtigen Stand sofort will, speichert die
+Betriebsferien des Jahres einmal unverändert neu.
 
 **Privaturlaub nach angelegten Betriebsferien (R1-B2-E1).** Weil der Re-Split den Privaturlaub
 vorweg abzieht, prüfen die Vorprüfungen des Privaturlaubs (Direktbuchung, Antrag anlegen/

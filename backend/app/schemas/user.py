@@ -481,6 +481,8 @@ class AdminUserUpdateResponse(UserResponse):
     """``PUT /api/admin/users/{id}``: ``UserResponse`` + Mindesturlaub-Warnung (R2-D-01).
     Eigenes Schema, damit ``/me`` und andere Leseflächen das Feld nie tragen."""
     vacation_minimum_warnings: List[StatutoryVacationWarning] = []
+    # R3-B2-01: Betriebsferien nach verschobenem Ein-/Austritt neu aufgeteilt.
+    warning: Optional[str] = None
 
 
 class ChangePasswordRequest(BaseModel):

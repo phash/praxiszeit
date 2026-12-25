@@ -4,8 +4,12 @@ import apiClient from '../../../api/client';
 import { Save, X } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { showResponseWarning } from '../../../utils/arbzgWarnings';
 import { formatFixedDe } from '../../../utils/formatters';
 import DecimalInput from '../../../components/DecimalInput';
+import VacationSupplementList from './VacationSupplementList';
+import type { SupplementCurrent } from './VacationSupplementModal';
+import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 
 interface YearCarryover {
   id: string;
@@ -22,9 +26,15 @@ interface CarryoverModalProps {
   userName: string;
   onClose: () => void;
   onSaved: () => void;
+  /** R3-F-02: Abschnitt „Ergänzter Urlaub“ — Dialog zum Ändern/Ergänzen öffnen. */
+  onEditSupplement?: (current: SupplementCurrent) => void;
+  /** R3-F-02: nach dem Entfernen einer Ergänzung (Warnungen laut Server). */
+  onSupplementChanged?: (warnings: StatutoryVacationWarning[]) => void;
 }
 
-export default function CarryoverModal({ userId, userName, onClose, onSaved }: CarryoverModalProps) {
+export default function CarryoverModal({
+  userId, userName, onClose, onSaved, onEditSupplement, onSupplementChanged,
+}: CarryoverModalProps) {
   const titleId = useId();
   const toast = useToast();
   const [carryovers, setCarryovers] = useState<YearCarryover[]>([]);
@@ -72,7 +82,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
     if (submitting) return;
     setSubmitting(true);
     try {
-      await apiClient.put(
+      const saved = await apiClient.put(
         `/admin/users/${userId}/carryovers/${formData.year}`,
         {
           overtime_hours: formData.overtime_hours,
@@ -80,6 +90,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
         }
       );
       toast.success(`Übernahme für ${formData.year} gespeichert`);
+      showResponseWarning(toast, saved?.data); // R3-B2-01 / abgeschlossenes Jahr
       // Refresh list
       const res = await apiClient.get(`/admin/users/${userId}/carryovers`);
       setCarryovers(Array.isArray(res.data) ? res.data : []); // #382
@@ -200,6 +211,14 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
                 </tbody>
               </table>
             </div>
+          )}
+
+          {onEditSupplement && (
+            <VacationSupplementList
+              userId={userId}
+              onEdit={onEditSupplement}
+              onChanged={(ws) => onSupplementChanged?.(ws)}
+            />
           )}
 
           <button

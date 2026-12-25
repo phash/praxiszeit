@@ -57,7 +57,7 @@ CASES = [
     ("E 30.06. V30", 30, 5, D(2026, 6, 30), None, "15.1", "20.0", "full_entry"),   # Wartezeit 29.12.
     ("E 01.07. V30", 30, 5, D(2026, 7, 1), None, "15.0", "10.0", None),            # BAG: Teil 6/12
     ("E 01.07. V20", 20, 5, D(2026, 7, 1), None, "10.0", "10.0", None),
-    ("E 02.07. V30", 30, 5, D(2026, 7, 2), None, "14.9", "8.4", None),             # 5/12 = 8,33
+    ("E 02.07. V30", 30, 5, D(2026, 7, 2), None, "14.9", "8.3", None),             # 5/12 = 8,33
     ("E 01.09. V20", 20, 5, D(2026, 9, 1), None, "6.7", "7.0", "partial_entry"),   # 6,67 → 7
     ("E 15.09. V20", 20, 5, D(2026, 9, 15), None, "5.9", "5.0", None),             # 3/12
     ("A 30.06. V20", 20, 5, D(2020, 1, 1), D(2026, 6, 30), "10.0", "10.0", None),  # c) 6/12
@@ -67,7 +67,13 @@ CASES = [
     ("A 31.03. V30", 30, 5, D(2020, 1, 1), D(2026, 3, 31), "7.5", "5.0", None),    # c) 3/12
     ("E01.02./A31.08. V20", 20, 5, D(2026, 2, 1), D(2026, 8, 31), "11.7", "20.0", "full_entry_exit"),
     # Austritt vor Ablauf von sechs Monaten (Wartezeit 31.08.) → b) 5/12 = 8,33
-    ("E01.03./A31.07. V20", 20, 5, D(2026, 3, 1), D(2026, 7, 31), "8.3", "8.4", "partial_exit_waiting"),
+    # R3-D-01: 8,3 eingetragen gegen 8,33 gesetzlich ist reine 0,1-Rundung → keine Warnung.
+    ("E01.03./A31.07. V20", 20, 5, D(2026, 3, 1), D(2026, 7, 31), "8.3", "8.3", None),
+    # Gleiches Muster: Austritt 28.02. (2/12 × 20 = 3,33) bzw. 31.05. (5/12 = 8,33).
+    ("A 28.02. V20", 20, 5, D(2020, 1, 1), D(2026, 2, 28), "3.3", "3.3", None),
+    ("A 31.05. V20", 20, 5, D(2020, 1, 1), D(2026, 5, 31), "8.3", "8.3", None),
+    # Echte Lücke bleibt: Vertrag 18 Tage, Austritt nach erfüllter Wartezeit am 31.07. → 20.
+    ("A 31.07. V18", 18, 5, D(2020, 1, 1), D(2026, 7, 31), "10.5", "20.0", "full_exit"),
     # Austritt genau am Wartezeitende: Vollurlaub entstünde erst am Folgetag → b) 6/12
     ("E01.02./A31.07. V20", 20, 5, D(2026, 2, 1), D(2026, 7, 31), "10.0", "10.0", None),
     ("E 01.03. TZ4 V16", 16, 4, D(2026, 3, 1), None, "13.3", "16.0", "full_entry"),
@@ -159,11 +165,11 @@ def test_contract_change_mid_year(db, default_tenant):
 
 def test_parental_leave_segment_lowers_the_minimum(db, default_tenant):
     """Ab 01.07. 0 Stunden (Elternzeit): nur die Hälfte mit Arbeitstagen zählt —
-    4 × 5 × 181 ÷ 365 = 9,92 → 10,0; Vertrag 20 → keine Warnung."""
+    4 × 5 × 181 ÷ 365 = 9,92 → 9,9 (R3-D-01: kaufmännisch); Vertrag 20 → keine Warnung."""
     u = _user(db, "eltern", vacation_days=20, first=D(2020, 1, 1))
     add_row(db, u, D(2020, 1, 1), weekly_hours=40, vacation_days=Decimal("20"), track_hours=True)
     add_row(db, u, D(2026, 7, 1), weekly_hours=0, vacation_days=Decimal("20"), track_hours=True)
-    assert cs.statutory_minimum_vacation_days(db, u, 2026) == Decimal("10.0")
+    assert cs.statutory_minimum_vacation_days(db, u, 2026) == Decimal("9.9")
     assert cs.statutory_vacation_shortfall(db, u, 2026) is None
 
 

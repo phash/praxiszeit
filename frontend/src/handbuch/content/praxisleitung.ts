@@ -1257,7 +1257,8 @@ export const praxisleitung: Handbook = {
           tone: 'warn',
           text:
             '**Später das Bundesland wechseln?** Dann berechnet PraxisZeit die gesetzlichen Feiertage aller Jahre neu – auch zurückliegender; Soll und Salden dieser Jahre ändern sich entsprechend. ' +
-            'Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin.',
+            'Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin. ' +
+            'Fällt ein Feiertag weg, der mitten in einer gebuchten Abwesenheit lag, nennt PraxisZeit die betroffenen Personen und Tage – nachgebucht wird nicht automatisch.',
         },
         {
           kind: 'tip',
@@ -1444,6 +1445,20 @@ export const praxisleitung: Handbook = {
             { n: 1, text: 'Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub“.' },
             { n: 2, text: 'Klicken Sie auf [[Urlaub ergänzen]]. Der Dialog schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.' },
             { n: 3, text: 'Erst mit [[Urlaub ergänzen]] im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Jahresabschluss). Danach verschwindet der Hinweis.' },
+            { text: 'Eingeben lassen sich Schritte von 0,1 Tagen (zum Beispiel 2,5). Die Notiz steht im Änderungsprotokoll – tragen Sie dort keine Gesundheitsangaben ein.' },
+            { text: 'Kleine Rundungsreste zeigt PraxisZeit nicht als Lücke: Ergibt die Rechnung zum Beispiel 3,33 gesetzliche Tage und sind 3,3 eingetragen, erscheint kein Hinweis.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'urlaub-ergaenzt-aendern',
+          title: 'Wie ändere oder entferne ich ergänzten Urlaub?',
+          intro: 'Klicken Sie in der [[Benutzerverwaltung]] in der Zeile der Person auf [[Vorjahresübernahme]]. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub** mit jedem Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.',
+          steps: [
+            { n: 1, text: '**Ändern:** Klicken Sie beim Jahr auf [[Ändern]]. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf [[Speichern]].' },
+            { n: 2, text: '**Entfernen:** Klicken Sie auf [[Entfernen]] und bestätigen Sie mit [[Ja, entfernen]]. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.' },
+            { n: 3, text: '**Ohne Hinweis ergänzen:** Mit „Urlaub 2027 ergänzen…“ (laufendes oder nächstes Jahr) tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.' },
+            { text: 'Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.' },
           ],
         },
         {
@@ -2115,6 +2130,7 @@ export const praxisleitung: Handbook = {
             { n: 2, text: 'Klicken Sie auf [[Speichern]].' },
             { text: 'Der Schalter wirkt beim Anlegen und erneuten Speichern. Bereits eingetragene Betriebsferien öffnen Sie einmal und speichern sie erneut – dann rechnet PraxisZeit sie nach derselben Regel neu.' },
             { text: 'Privaturlaub geht vor: Ist der Schalter an, lässt sich Urlaub auch dann noch bis zum vollen Jahresanspruch buchen, wenn die Betriebsferien schon eingetragen sind. PraxisZeit bucht danach die letzten Schließtage als Überstundenausgleich um – dasselbe Ergebnis, als wäre der Urlaub zuerst eingetragen worden.' },
+            { text: 'Ändert sich der Urlaubsanspruch – „Urlaub ergänzen“, ein Übertrag, der Jahresabschluss (für das Folgejahr), Urlaubstage oder Arbeitstage im Vertrag, erster oder letzter Arbeitstag –, teilt PraxisZeit die Betriebsferien sofort neu auf und meldet „Betriebsferien neu aufgeteilt …“. Mehr Anspruch macht Schließtage wieder zu Urlaub, weniger Anspruch macht die letzten Schließtage zu Überstundenausgleich; der Überstundensaldo ändert sich dann. Abgeschlossene Jahre bleiben unverändert.' },
           ],
         },
         {
@@ -2616,6 +2632,13 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'warn',
           text:
+            '**Feiertag gelöscht, verschoben oder durch ein anderes Bundesland weggefallen?** Wurde über diesen Tag Urlaub, Krankheit oder eine andere Abwesenheit gebucht, hat PraxisZeit den Feiertag damals übersprungen – der Tag steht jetzt ohne Buchung und mit vollem Tagessoll da. ' +
+            'PraxisZeit bucht dort nichts nach, sondern nennt nach dem Speichern jede betroffene Person mit Datum. Prüfen Sie den Tag und tragen Sie die Abwesenheit bei Bedarf nach. Betriebsferien bucht PraxisZeit selbst nach.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
             '**Liegt der Tag in einem abgeschlossenen Jahr,** weist PraxisZeit auf den veralteten Übertrag hin, sobald Sie einen eigenen Feiertag anlegen, verschieben oder löschen; ein reines Umbenennen löst keinen Hinweis aus. ' +
             'Stehen am Tag schon Zeiteinträge von Mitarbeitenden mit Arbeitszeit-Blöcken, nennt PraxisZeit sie – sie behalten ihre Anrechnung, bis Sie sie unverändert neu speichern. Siehe [Übertrag korrigieren](#vorjahresuebernahme).',
         },
@@ -2810,6 +2833,7 @@ export const praxisleitung: Handbook = {
             { n: 2, text: '**Überstunden aus Vorjahr (Stunden):** positiv ist ein Guthaben, negativ sind Minusstunden.' },
             { n: 3, text: '**Resturlaub aus Vorjahr (Tage):** wird zum Jahresurlaub des gewählten Jahres addiert.' },
             { n: 4, text: 'Klicken Sie auf [[Speichern]]. Unter „Gespeicherte Übernahmen“ stehen alle Jahre der Person; ein Klick auf eine Zeile lädt ihre Werte ins Formular.' },
+            { text: 'Darunter steht der Abschnitt **Ergänzter Urlaub** – siehe [Ergänzten Urlaub ändern oder entfernen](#urlaub-ergaenzt-aendern).' },
           ],
         },
         {

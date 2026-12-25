@@ -19,6 +19,7 @@ import { contractToday } from './users/workingHoursTexts';
 import { todayBerlin, graceRemainingDays } from '../../utils/absenceRules';
 import UserForm from './users/UserForm';
 import VacationSupplementModal from './users/VacationSupplementModal';
+import type { SupplementCurrent } from './users/VacationSupplementModal';
 import type { StatutoryVacationWarning } from '../../utils/vacationMinimum';
 
 import type { ScheduleToday, User } from '../../types/user';
@@ -83,7 +84,10 @@ export default function Users() {
   const [childSickInfo, setChildSickInfo] = useState<Record<string, { used: number; cap: number }>>({}); // #376 Kind krank §45 SGB V
   // R2-D-01: Jahresanspruch unter dem gesetzlichen Mindesturlaub (Regel im Backend)
   const [vacationMinimumInfo, setVacationMinimumInfo] = useState<Record<string, StatutoryVacationWarning[]>>({});
-  const [supplementTarget, setSupplementTarget] = useState<{ user: User; warning: StatutoryVacationWarning } | null>(null);
+  // R2-D-01 aus dem Warnkasten (``warning``), R3-F-02 aus der Liste „Ergänzter Urlaub“ (``current``).
+  const [supplementTarget, setSupplementTarget] = useState<
+    { user: User; warning?: StatutoryVacationWarning; current?: SupplementCurrent } | null
+  >(null);
   const [loading, setLoading] = useState(true);
   // user-06: Zustand des Sammelabrufs /admin/users-overview
   const [overviewStatus, setOverviewStatus] = useState<'loading' | 'ok' | 'error'>('loading');
@@ -114,6 +118,19 @@ export default function Users() {
     firstFetch.current = false;
     fetchUsers();
   }, [showInactive, showHidden]);
+
+  // R3-C-05: nach „Urlaub ergänzen“ die Warnung der Person sofort aus der
+  // Serverantwort übernehmen (die Übersicht lädt bei vielen Personen spürbar),
+  // dann im Hintergrund alles neu laden.
+  const applySupplementWarnings = (userId: string, warnings: StatutoryVacationWarning[]) => {
+    setVacationMinimumInfo((prev) => {
+      const next = { ...prev };
+      if (warnings.length) next[userId] = warnings;
+      else delete next[userId];
+      return next;
+    });
+    fetchUsers();
+  };
 
   const fetchUsers = async () => {
     const seq = ++fetchSeq.current;
@@ -1263,8 +1280,9 @@ user.id !== currentUserId ? (
           userId={supplementTarget.user.id}
           userName={`${supplementTarget.user.first_name} ${supplementTarget.user.last_name}`}
           warning={supplementTarget.warning}
+          current={supplementTarget.current}
           onClose={() => setSupplementTarget(null)}
-          onSaved={fetchUsers}
+          onSaved={(ws) => applySupplementWarnings(supplementTarget.user.id, ws)}
         />
       )}
 
@@ -1275,6 +1293,11 @@ user.id !== currentUserId ? (
           userName={`${carryoverUser.first_name} ${carryoverUser.last_name}`}
           onClose={() => setCarryoverUser(null)}
           onSaved={fetchUsers}
+          onEditSupplement={(current) => {
+            setSupplementTarget({ user: carryoverUser, current });
+            setCarryoverUser(null);
+          }}
+          onSupplementChanged={(ws) => applySupplementWarnings(carryoverUser.id, ws)}
         />
       )}
     </div>

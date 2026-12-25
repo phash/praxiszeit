@@ -2,7 +2,7 @@ import logging
 from datetime import date, datetime, timedelta
 from app.services.timezone_service import today_local
 from app.services.date_filters import date_in_year, date_in_month, date_in_range
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from calendar import monthrange
 from typing import Any, Dict, List, NamedTuple, Optional
 from sqlalchemy.orm import Session
@@ -3871,8 +3871,9 @@ def _full_months(start: date, end: date) -> int:
 
 class StatutoryMinimum(NamedTuple):
     """Gesetzlicher Mindesturlaub eines Jahres (``statutory_vacation_minimum``)."""
-    days: Decimal          # auf 0,1 nach oben
+    days: Decimal          # Anzeige: auf 0,1 kaufmännisch (R3-D-01)
     reason_code: str       # Schlüssel aus ``STATUTORY_VACATION_REASONS``
+    exact: Decimal = Decimal('0')  # ungerundeter Wert (Vergleich in ``statutory_vacation_shortfall``)
 
 
 # Begründungen der Warnung (Wortlaut im Hinweis; Handbuch „Urlaub ergänzen“).
@@ -3917,7 +3918,9 @@ def statutory_vacation_minimum(
       Sonst voller Anspruch, auch bei Ein- und Austritt im selben Jahr.
     - § 5 Abs. 2: nur beim Teilurlaub Bruchteile ab 0,5 auf volle Tage; kleinere
       Bruchteile bleiben stehen. Volle Ansprüche werden nicht gerundet (4,5-Tage-
-      Woche → 18). Ergebnis auf 0,1 nach oben (Raster der App).
+      Woche → 18). Anzeige auf 0,1 kaufmännisch (Raster der App, R3-D-01: der
+      gesetzliche Wert wird NICHT künstlich aufgerundet — 2/12 × 20 = 3,33 bleibt
+      3,3 wie der anteilige Vertragswert; § 5 Abs. 2 rundet erst ab 0,5).
 
     ``None``: Jahr ganz außerhalb des Fensters oder kein Arbeitstag (Elternzeit,
     0-Stunden-Vertrag) — dann keine Warnung. Urlaub eines Vorarbeitgebers (§ 6)
@@ -3967,7 +3970,7 @@ def statutory_vacation_minimum(
             value = Decimal(int(value) + 1)                              # § 5 Abs. 2
     else:
         value = full
-    return StatutoryMinimum(value.quantize(Decimal('0.1'), rounding=ROUND_CEILING), reason)
+    return StatutoryMinimum(value.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP), reason, value)
 
 
 def statutory_minimum_vacation_days(
@@ -4004,9 +4007,14 @@ def statutory_vacation_shortfall(
     if minimum is None:
         return None
     entered = vacation_entitlement_days(db, user, year, wh_changes)
-    missing = (minimum.days - entered).quantize(Decimal('0.1'), rounding=ROUND_CEILING)
-    if missing <= 0:
+    # R3-D-01: gegen den UNGERUNDETEN gesetzlichen Wert vergleichen; eine Lücke unter
+    # einem halben Rasterschritt (0,05) ist reine 0,1-Rundung des Anspruchs, keine
+    # Unterschreitung (sonst „es fehlen 0,1 Tage“ bei 3,3 gegen 3,33). Der Vorschlag
+    # rundet auf 0,1 AUF, damit er die Lücke sicher schließt.
+    gap = minimum.exact - entered
+    if gap < Decimal('0.05'):
         return None
+    missing = gap.quantize(Decimal('0.1'), rounding=ROUND_CEILING)
     reason = STATUTORY_VACATION_REASONS[minimum.reason_code]
     text = (
         f"Urlaub {year}: eingetragen {_de_days(entered)} Tage, gesetzlicher Mindesturlaub "
@@ -4818,7 +4826,7 @@ def stale_year_closing_warning(db: Session, tenant_id, years) -> Optional[str]:
     return closed_year_warning_text(closed_years_in_range(db, tenant_id, years))
 
 
-def create_year_closing(db: Session, year: int, users: list, changed_by=None) -> list:
+def create_year_closing(db: Session, year: int, users: list, changed_by=None, commit: bool = True) -> list:
     """
     Create year-end closing for all given users.
 
@@ -4832,6 +4840,8 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None) ->
         users: List of User objects
         changed_by: handelnder Verwalter — gesetzt, schreibt je Person eine
             Protokollzeile mit dem Uebertrag vorher/nachher (#537, A2-5)
+        commit: False = nur flushen; der Router zieht danach die #314-Aufteilung
+            des Folgejahres in derselben Transaktion nach (R3-B2-01)
 
     Returns:
         List of dicts with user info and carryover values
@@ -4891,5 +4901,8 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None) ->
             "vacation_days": float(remaining_vacation.quantize(Decimal('0.1'))),
         })
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()  # R3-B2-01: der Router teilt das Folgejahr in derselben Transaktion neu auf
     return results

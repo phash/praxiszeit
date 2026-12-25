@@ -20,6 +20,7 @@ from app.database import get_db, set_superadmin_context
 from app.middleware.csrf import CSRF_COOKIE_NAME
 from app.models import (
     User, TimeEntry, Absence, TimeEntryAuditLog, ImpersonationSession, WorkingHoursChange,
+    VacationSupplement, YearCarryover,
 )
 from app.models.tenant import Tenant
 from app.models.security_event import (
@@ -1044,6 +1045,26 @@ def export_my_data(
     # #431: die Stundenhistorie ist ein vollstaendiger Vertrags-Snapshot je
     # Wirkungsdatum (Soll-relevant) und gehoert damit in den Art.-20-Export.
     # F-026: tenant_id explizit mitfiltern (belt-and-suspenders zu RLS).
+    # R3-E2-08: ergänzter Urlaub und Überträge gehören zum Urlaubsanspruch der
+    # Person (Art. 15) — eigene Zeilen, F-026.
+    vacation_supplements = (
+        db.query(VacationSupplement)
+        .filter(
+            VacationSupplement.user_id == current_user.id,
+            VacationSupplement.tenant_id == current_user.tenant_id,
+        )
+        .order_by(VacationSupplement.year)
+        .all()
+    )
+    carryovers = (
+        db.query(YearCarryover)
+        .filter(
+            YearCarryover.user_id == current_user.id,
+            YearCarryover.tenant_id == current_user.tenant_id,
+        )
+        .order_by(YearCarryover.year)
+        .all()
+    )
     working_hours_changes = (
         db.query(WorkingHoursChange)
         .filter(
@@ -1131,6 +1152,25 @@ def export_my_data(
                 "created_at": h.created_at.isoformat() if h.created_at else None,
             }
             for h in working_hours_changes
+        ],
+        # R3-E2-08: Numeric → float() (rohes JSONResponse, #383/#408).
+        "urlaub_ergaenzt": [
+            {
+                "year": s.year,
+                "days": float(s.days),
+                "note": s.note,
+                "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+            }
+            for s in vacation_supplements
+        ],
+        "uebertraege": [
+            {
+                "year": c.year,
+                "overtime_hours": float(c.overtime_hours) if c.overtime_hours is not None else None,
+                "vacation_days": float(c.vacation_days) if c.vacation_days is not None else None,
+                "source": c.source,
+            }
+            for c in carryovers
         ],
     }
 

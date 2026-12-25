@@ -24,6 +24,7 @@ import type { RotationDisplay } from '../../../types/rotation';
 import type { WeekBlocks } from '../../../types/workBlocks';
 import { PASSWORD_RULE_HINT } from '../../../utils/passwordRule';
 import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
+import { showResponseWarning } from '../../../utils/arbzgWarnings';
 
 // Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
 // `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
@@ -346,10 +347,11 @@ export default function UserForm({
       // change can never write stale values into a DIFFERENT year's row.
       const writeCarryover = async (userId: string, year: number) => {
         try {
-          await apiClient.put(`/admin/users/${userId}/carryovers/${year}`, {
+          const res = await apiClient.put(`/admin/users/${userId}/carryovers/${year}`, {
             overtime_hours: overtime_carryover,
             vacation_days: vacation_carryover,
           });
+          showResponseWarning(toast, res?.data); // R3-B2-01 / abgeschlossenes Jahr
         } catch (e: any) {
           // Primary save succeeded — surface a softer warning, don't abort.
           toast.error(getErrorMessage(e, 'Benutzer gespeichert, aber Anfangssaldo konnte nicht gesetzt werden'));
@@ -387,6 +389,7 @@ export default function UserForm({
         // P4.4: nur beim Bearbeiten (UserCreate kennt das Feld nicht); leer → null = Standard.
         const updateData = { ...rest, vacation_carryover_deadline: vacation_carryover_deadline || null, ...stepUp };
         const updated = await apiClient.put(`/admin/users/${editUser.id}`, updateData);
+        showResponseWarning(toast, updated?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
         // #158/#383: nur schreiben, wenn (a) die Felder erfolgreich für EIN Jahr
         // geladen sind (loadedCarryoverYear !== null) — sonst würde ein Ladefehler
         // die Felder auf 0 clobbern — UND (b) ein Saldo gesetzt ist oder bereits
