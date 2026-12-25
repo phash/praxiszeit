@@ -160,6 +160,17 @@ Die Symbole stehen rechts in der Spalte **Aktionen**; ist das Fenster schmal, sc
 3. **Arbeitszeit \& Wochenstunden** (Uhr): Arbeitszeit und Vertragsdaten mit Wirkungsdatum ändern.
 4. **Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über `Inaktive anzeigen` holen Sie sie mit „Reaktivieren“ zurück.
 
+<a id="mindesturlaub"></a>
+### Was bedeutet der Hinweis „Mindesturlaub“?
+
+PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. Liegt der eingetragene Anspruch darunter, steht über der Liste ein gelber Kasten, die Person trägt das Kennzeichen **Mindesturlaub**. Der Hinweis erscheint auch direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung.
+
+1. Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub“.
+2. Klicken Sie auf `Urlaub ergänzen`. Der Dialog schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.
+3. Erst mit `Urlaub ergänzen` im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Jahresabschluss). Danach verschwindet der Hinweis.
+
+> **Achtung:** **Nur ein Hinweis:** PraxisZeit ändert von sich aus keine Zahl und sperrt nichts. Die Prüfung rechnet mit 4 Wochen je Jahr (5-Tage-Woche 20 Tage), im Ein- und Austrittsjahr anteilig nur in den Fällen des § 5 BUrlG – wer am 1. Juli oder später eintritt, bekommt im Eintrittsjahr nur Teilurlaub. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub bei einem früheren Arbeitgeber im selben Jahr kennt PraxisZeit nicht. Der Hinweis ist keine Rechtsberatung.
+
 > **Gut zu wissen:** Weitere Symbole: **Passwort setzen**, **Vorjahresübernahme**, **Ausblenden** und **Als diese:n Mitarbeiter:in ansehen (nur Lesen)**. Diese Ansicht zeigt PraxisZeit aus Sicht der Person, ändern lässt sich dort nichts; ein Banner führt mit `Zurück zu Admin` zurück. Jede solche Sitzung wird protokolliert, Gesundheitsdaten erscheinen dort nur als „Abwesend“.
 
 > **Gut zu wissen:** **Mit Ihrem Passwort bestätigen:** Wer ein fremdes Passwort setzt oder Admin-Rechte vergibt, kann das Konto übernehmen. Deshalb fragt PraxisZeit dabei nach **Ihrem eigenen** Passwort (Feld `Ihr Passwort`): bei **Passwort setzen**, beim Anlegen eines Kontos mit der Rolle **Administrator**, wenn Sie eine Person zum Administrator machen und wenn Sie ein deaktiviertes Administrator-Konto **reaktivieren**. Auch **Zwei-Faktor zurücksetzen** (Symbol nur bei Konten mit aktiver Zwei-Faktor-Anmeldung) fragt nach Ihrem Passwort. Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; neu anmelden können Sie sich erst nach 15 Minuten.

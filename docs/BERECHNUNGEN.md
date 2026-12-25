@@ -742,7 +742,7 @@ die die Projektion nicht führt.
 ### 8.1 Budget
 
 ```
-budget_days  = vacation_days  (anteilig bei Eintritt/Austritt)  + carryover_days
+budget_days  = vacation_days  (anteilig bei Eintritt/Austritt)  + ergänzter Urlaub des Jahres  + carryover_days
 budget_hours = budget_days × Tagessoll
 ```
 
@@ -779,6 +779,57 @@ budget_hours = budget_days × Tagessoll
   ```
   Der angebrochene Eintritts-/Austrittsmonat wird taggenau anteilig gerechnet
   (z. B. Eintritt 15.04. → Restmonate = (12−4) + 16/30 = 8,53 → 30 × 8,53/12 ≈ **21,3 Tage**).
+
+- **Ergänzter Urlaub („Urlaub ergänzen“, Migration 081):** zusätzliche Tage, die die Verwaltung für
+  GENAU ein Jahr einträgt (`vacation_supplements`). `vacation_entitlement_days` = Vertragsanteil
+  (`contract_entitlement_days`, Rechnung oben) + ergänzte Tage — **nicht anteilig gekürzt**, kein
+  Übertrag mit Verfallsdatum. Sie wirken überall, wo der Jahresanspruch wirkt (Konto, Budget-Prüfungen,
+  Planungskarte, Benutzerübersicht, Berichte, Exporte, Jahresabschluss → nicht genommene Tage gehen
+  wie jeder Resturlaub in den Übertrag). Ins Folgejahr wirken sie sonst nicht. Jahre ganz außerhalb des
+  Beschäftigungsfensters bleiben 0; abgeschlossene Jahre lassen sich nicht ergänzen (409).
+
+#### 8.1.1 Hinweis „Urlaubsanspruch unter dem gesetzlichen Mindesturlaub“ (R2-D-01)
+
+PraxisZeit **warnt nur** und rechnet den eingetragenen Anspruch unverändert weiter (Entscheidung
+2026-12-25). Die eine Regel ist `calculation_service.statutory_vacation_shortfall(db, user, jahr)`
+(Prüfwert `statutory_vacation_minimum`); sie fließt in keine Zahl ein.
+
+```
+G         = 4 × Arbeitstage je Woche                        (§ 3 BUrlG: 24 Werktage = 4 Wochen)
+            Arbeitstage: Tagesplan = Wochentage mit Soll > 0, Wechsel alle N Wochen = Tage mit Soll ÷ N,
+            gleichmäßig/ohne Stundenzählung = work_days_per_week, 0 Wochenstunden = 0;
+            wechseln sie im Jahr: nach Kalendertagen des Fensters gemittelt
+Wartezeit = Eintritt + 6 Monate − 1 Tag (§ 4; ohne Eintrittsdatum erfüllt) — der volle Anspruch entsteht
+            erst DANACH: Eintritt 01.07. → Wartezeit endet 31.12. → im Eintrittsjahr kein Vollurlaub
+            (BAG 17.11.2015 – 9 AZR 179/15)
+Teilurlaub (§ 5 Abs. 1): a) Eintrittsjahr mit Wartezeitende ≥ 31.12.   b) Austritt ≤ Wartezeitende
+            c) Austritt nach erfüllter Wartezeit bis einschließlich 30.06.
+            → G × volle Monate des Bestehens im Jahr ÷ 12; Bruchteil ≥ 0,5 → aufrunden (§ 5 Abs. 2)
+sonst     = G (voller Anspruch, auch bei Ein- und Austritt im selben Jahr; nicht gerundet)
+Mindesturlaub = auf 0,1 nach oben;  Warnung, wenn Jahresanspruch (Vertrag + ergänzt, ohne Übertrag) darunter
+```
+
+| Fall (5-Tage-Woche) | Vertrag | PraxisZeit | Gesetz | Hinweis |
+|---|---|---|---|---|
+| Eintritt 01.02. | 20 | 18,3 | 20 | ja, 1,7 fehlen |
+| Eintritt 30.06. | 30 | 15,1 | 20 | ja, 4,9 |
+| Eintritt 01.07. | 30 | 15,0 | 10 (6/12) | nein |
+| Eintritt 01.09. | 20 | 6,7 | 7 (6,67 aufgerundet) | ja, 0,3 |
+| Austritt 30.06. | 20 | 10,0 | 10 (c) | nein |
+| Austritt 01.07. | 20 | 10,1 | 20 | ja, 9,9 |
+| Austritt 31.08. | 20 | 13,3 | 20 | ja, 6,7 |
+| Eintritt 01.03., Austritt 31.07. (vor Wartezeitende) | 20 | 8,3 | 8,4 (5/12 = 8,33) | ja, 0,1 |
+| ganzes Jahr | 15 | 15 | 20 | ja, 5 |
+
+- **Wer sieht es:** nur die Verwaltung — Benutzerübersicht (`users-overview` →
+  `vacation_minimum_warnings`, Kasten mit Knopf „Urlaub ergänzen“, Kennzeichen „Mindesturlaub“) und als
+  Hinweis nach dem Anlegen einer Person, nach dem Ändern von erstem/letztem Arbeitstag und nach jeder
+  Arbeitszeit-Änderung. Immer das laufende und das nächste Jahr, nie Jahre mit Jahresabschluss
+  (`closed_years_in_range`). Mitarbeitende sehen nichts davon.
+- **Grenzen:** Zusatzurlaub (Schwerbehinderung § 208 SGB IX, Jugendliche § 19 JArbSchG, Tarifvertrag),
+  Urlaub eines früheren Arbeitgebers im selben Jahr (§ 6) und eine Kürzung nach § 17 BEEG kennt die
+  Software nicht; ohne Arbeitstag (Elternzeit, 0-Stunden-Vertrag) gibt es keinen Hinweis. Der Hinweis ist
+  keine Rechtsberatung.
 
 ### 8.2 Verbrauch (Tagesprinzip)
 
