@@ -443,6 +443,8 @@ def _create_closure_absences(
 
 # Teil B: Summen-Audit beim automatischen Neubuchen (Sondertag / verkürzter Tag).
 CLOSURE_REBOOK_REASON = "Sondertag oder verkürzter Tag geändert, wird neu gebucht"
+# R2-B2-01/-02: dasselbe Neubuchen nach einer Feiertagsänderung.
+HOLIDAY_REBOOK_REASON = "Feiertag geändert, wird neu gebucht"
 
 
 def closure_years(db: Session, tenant_id) -> Set[int]:
@@ -457,9 +459,13 @@ def closure_years(db: Session, tenant_id) -> Set[int]:
 
 def resave_closures_for_dates(
     db: Session, current_user: User, dates: Set[date], closed_years=None,
+    reason: str = CLOSURE_REBOOK_REASON,
 ) -> None:
     """Teil B: Betriebsferien-Buchungen an ``dates`` neu buchen, nachdem sich
-    deren Sondertag-/Verkürzt-Zustand geändert hat (Soll, Verbrauch, ``free``).
+    deren Sondertag-/Verkürzt-/Feiertags-Zustand geändert hat (Soll,
+    Verbrauch, ``free``; Feiertage seit R2-B2-01/-02), danach der #314-Re-Split
+    jedes betroffenen offenen Jahres — auch wenn keine Schließung ``dates``
+    überdeckt.
 
     Folgt ``closure_split_service.rebook_freed_closure_days``, nicht
     ``update_closure``: nur die betroffenen Tage, in der Transaktion des
@@ -505,9 +511,26 @@ def resave_closures_for_dates(
         ).order_by(CompanyClosure.start_date).all()
         if any(c.start_date <= d <= c.end_date for d in remaining)
     ]
-    if not closures:
-        return
+    if closures:
+        _rebook_closure_dates(db, current_user, closures, remaining, reason)
 
+    # #314-Re-Split je betroffenem OFFENEM Jahr — auch ohne Schließung an
+    # ``dates`` (R2-B2-01): ein frei gewordener Privaturlaubstag (Feiertag,
+    # ``free``-Sondertag, verkürzter Tag) gibt Budget für eine Schließung an
+    # ganz anderer Stelle des Jahres frei. ``resplit_year_closures`` prüft
+    # Schalter und Schließungen mit ``counts_as_vacation`` selbst.
+    db.flush()
+    for yr in sorted({d.year for d in remaining}):
+        _resplit_year_closures(db, tid, yr, current_user)
+    db.flush()
+
+
+def _rebook_closure_dates(
+    db: Session, current_user: User, closures, remaining: Set[date], reason: str,
+) -> None:
+    """Löschen + Neubuchen der Schließtage ``remaining`` (offene Jahre) für die
+    überdeckenden ``closures`` — Teil von ``resave_closures_for_dates``."""
+    tid = current_user.tenant_id
     closure_ids = [c.id for c in closures]
 
     def _participants():
@@ -557,11 +580,10 @@ def resave_closures_for_dates(
             if a.user_id in participant_ids and (a.user_id, a.date) not in worked_keys:
                 db.delete(a)
                 deleted += 1
-        _audit_closure_absence_deletion(db, current_user, closure, deleted, CLOSURE_REBOOK_REASON)
+        _audit_closure_absence_deletion(db, current_user, closure, deleted, reason)
     # Löschungen sichtbar machen, bevor der Create-Helper existing_keys liest.
     db.flush()
 
-    split_needed = False
     for closure in closures:
         holidays = _get_holidays_for_range(db, closure.start_date, closure.end_date, tid)
         holidays |= special_days_service.free_special_days_in_range(
@@ -577,17 +599,6 @@ def resave_closures_for_dates(
             )
             # Überlappende Schließungen müssen diese Buchung sehen.
             db.flush()
-        if closure.counts_as_vacation:
-            split_needed = True
-
-    if split_needed and settings_service.get_bool_setting(
-        db, "closure_overtime_after_vacation", tid, False
-    ):
-        db.flush()
-        for yr in sorted({d.year for d in remaining}):
-            _resplit_year_closures(db, tid, yr, current_user)
-
-    db.flush()
 
 
 @router.get("/", response_model=List[CompanyClosureResponse])

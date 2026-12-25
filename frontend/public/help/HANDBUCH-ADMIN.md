@@ -206,7 +206,7 @@ Scrollen Sie im Formular nach unten.
 
 > **Achtung:** **Weniger als 5 Arbeitstage pro Woche:** `Gleichmäßig` geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie `Nach Tagen` oder `Nach Arbeitsblöcken` – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. Ausgenommen sind Mitarbeitende ohne Stundenzählung und Verträge mit 0 Wochenstunden; auch mit festem Monats-Soll gilt die Regel. Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über `Arbeitszeit anpassen…` um.
 
-> **Achtung:** **Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt.
+> **Achtung:** **Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt. Das Überstundenkonto beginnt ohne Übertrag erst mit dem Monat des ersten Zeiteintrags, auch mit eingetragenem Ersten Arbeitstag; Monatssaldo und Benutzerübersicht rechnen ab dem Eintritt. Liegen dazwischen Monate ohne Zeiteinträge, weichen die Zahlen deshalb voneinander ab. Soll das Konto diese Zeit enthalten, tragen Sie einen Überstunden-Übertrag ein.
 
 > **Gut zu wissen:** **Zwei getrennte Haken:** „Stundenzählung aktiv“ entscheidet nur, ob Soll und Ist geführt werden; mit § 18 ArbZG hat das nichts zu tun. Die § 18-Ausnahme ist eine eigene Einstellung – beide lassen sich frei kombinieren. Wer aus einem anderen System kommt, trägt den bisherigen Stand unter **Anfangssaldo Überstunden** und **Übertrag Urlaubstage** ein.
 

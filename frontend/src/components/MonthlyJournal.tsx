@@ -588,7 +588,8 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         // (2) Atomarer Weg, wenn am Tag kein Zeiteintrag stehen bleiben soll.
         const serverDropsEntries = switchingToAbsence && remainingEntries.length === 0;
         if (switchingToAbsence && !serverDropsEntries && editedEntry) {
-          await apiClient.delete(`/admin/time-entries/${editedEntry.id}`);
+          const entryDelRes = await apiClient.delete(`/admin/time-entries/${editedEntry.id}`);
+          showResponseWarning(toast, entryDelRes?.data); // abgeschlossenes Jahr (R2-F-04)
         }
         // Eine bestehende Abwesenheit ANDEREN Typs muss weichen — der POST würde
         // sonst mit 409 abgelehnt (ein Ersetzen kennt der Endpunkt nicht).
@@ -646,7 +647,8 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         setSaving(true);
         try {
           if (timeEntry) {
-            await apiClient.delete(`/admin/time-entries/${timeEntry.id}`);
+            const entryDelRes = await apiClient.delete(`/admin/time-entries/${timeEntry.id}`);
+            showResponseWarning(toast, entryDelRes?.data); // abgeschlossenes Jahr (R2-F-04)
           }
           if (absence) {
             const delRes = await apiClient.delete(`/absences/${absence.id}`);

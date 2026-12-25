@@ -16,7 +16,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { deHoursExact, formatHoursHM, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatMonthYearDe, formatFixedDe } from '../../utils/formatters';
 import type { WeeklyHoursChangeInPeriod } from '../../utils/formatters';
 import { submitWithBreakWaiver } from '../../utils/breakWaiverRetry';
-import { showArbzgWarnings } from '../../utils/arbzgWarnings';
+import { showArbzgWarnings, showResponseWarning } from '../../utils/arbzgWarnings';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import UpdateBanner from '../../components/UpdateBanner';
 import AutoClosedEntriesCard from '../../components/AutoClosedEntriesCard';
@@ -553,8 +553,9 @@ export default function AdminDashboard() {
       variant: 'danger',
       onConfirm: async () => {
         try {
-          await apiClient.delete(`/admin/time-entries/${entryId}`);
+          const delRes = await apiClient.delete(`/admin/time-entries/${entryId}`);
           toast.success('Eintrag gelöscht');
+          showResponseWarning(toast, delRes?.data); // abgeschlossenes Jahr (R2-F-04)
           if (selectedEmployee) {
             const entriesResponse = await apiClient.get('/time-entries', {
               params: { user_id: selectedEmployee.user_id, month: currentMonth }

@@ -217,7 +217,8 @@ def delete_all_holidays(db: Session, tenant_id=None, source: Optional[str] = Non
     return count
 
 
-def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_id=None) -> dict:
+def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_id=None,
+                               *, commit: bool = True) -> dict:
     """
     Sync holidays for current and next year — and (R1-B1-01) every earlier or
     later year with data that has no statutory holidays yet (``data_years``),
@@ -272,7 +273,38 @@ def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_
             ", ".join(str(y) for y in skipped_closed_years), tenant_id,
         )
 
-    db.commit()  # Single commit for the entire operation
+    # R2-B2-01: neue Feiertage geben Privaturlaub frei (Gewicht 0) — die
+    # #314-Aufteilung der Betriebsferien dieser OFFENEN Jahre neu rechnen
+    # (Schalter und Schließungen prüft ``resplit_year_closures`` selbst; es
+    # ändert nur VACATION/OVERTIME bestehender Schließtage). Abgeschlossene
+    # Jahre nie still (Fix #5). Schließzeilen auf einem neuen Feiertag bleiben
+    # hier stehen: sie kosten weder Soll noch Urlaub; ein Neubuchen braucht eine
+    # handelnde Person und läuft über die Feiertags-Routen bzw. den
+    # Bundesland-Wechsel (``company_closures.resave_closures_for_dates``).
+    db.flush()
+    added_years = set(filled_years)
+    if current_count:
+        added_years.add(current_year)
+    if next_count:
+        added_years.add(next_year)
+    resplit_years = []
+    if added_years:
+        from app.services.calculation_service import all_closed_years as _closed
+        from app.services.closure_split_service import resplit_year_closures
+        open_years = sorted(added_years - set(_closed(db, tenant_id)))
+        for year in open_years:
+            resplit_year_closures(db, tenant_id, year)
+        db.flush()
+        resplit_years = open_years
+        if open_years:
+            logger.info(
+                "Feiertage angelegt (Mandant %s, Jahre %s) — Aufteilung der Betriebsferien "
+                "(Urlaub/Überstundenausgleich) neu geprüft.",
+                tenant_id, ", ".join(str(y) for y in open_years),
+            )
+
+    if commit:
+        db.commit()  # Single commit for the entire operation
 
     return {
         "current_year": current_year,
@@ -282,6 +314,7 @@ def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_
         "state": state,
         "filled_years": filled_years,
         "skipped_closed_years": skipped_closed_years,
+        "resplit_years": resplit_years,
     }
 
 
@@ -344,7 +377,7 @@ def _holiday_dates_by_year(db: Session, years, tenant_id=None) -> dict:
     return result
 
 
-def resync_state(db: Session, state: str, tenant_id=None) -> List[int]:
+def resync_state(db: Session, state: str, tenant_id=None, *, commit: bool = True) -> List[int]:
     """Bundesland-Wechsel: die gesetzlichen Feiertage ALLER Jahre neu erzeugen.
 
     Gesamtreview 1.20 (B9): der Wechsel löschte die gesetzlichen Feiertage
@@ -357,7 +390,9 @@ def resync_state(db: Session, state: str, tenant_id=None) -> List[int]:
     Feiertagen bleibt unberührt; eigene Feiertage (``source='admin'``, #143)
     überstehen den Wechsel.
 
-    Eine Transaktion, ein Commit am Ende (über ``sync_current_and_next_year``).
+    Eine Transaktion, ein Commit am Ende (über ``sync_current_and_next_year``;
+    ``commit=False``: der Aufrufer commitet, z. B. nach dem Neubuchen der
+    Betriebsferien, R2-B2-02).
     Liefert aufsteigend die Jahre, deren Feiertagsdaten (alle Quellen) sich
     geändert haben — der Aufrufer prüft damit abgeschlossene Jahre (Fix #5).
     """
@@ -375,7 +410,8 @@ def resync_state(db: Session, state: str, tenant_id=None) -> List[int]:
     delete_all_holidays(db, tenant_id=tenant_id, source="workalendar")  # kein Commit
     for year in sorted(years - {current_year, current_year + 1}):
         sync_holidays(db, year, state, tenant_id=tenant_id)  # kein Commit
-    sync_current_and_next_year(db, state=state, tenant_id=tenant_id)  # commitet
+    sync_current_and_next_year(db, state=state, tenant_id=tenant_id, commit=commit)
+    db.flush()
     after = _holiday_dates_by_year(db, years, tenant_id=tenant_id)
 
     return sorted(y for y in years if before.get(y, set()) != after.get(y, set()))

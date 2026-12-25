@@ -1509,6 +1509,10 @@ def create_time_entry(
             warnings.append(milog_service.monthly_exceeded_warning_text(_mx))
 
     response = TimeEntryResponse.model_validate(entry)
+    # R2-F-04: Tag in einem abgeschlossenen Jahr → Übertrag veraltet (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(db, current_user.tenant_id, [entry.date])
+    if _closed_warn:
+        warnings.append(_closed_warn)
     _enrich_response(response, entry, current_user, db, warnings=warnings)
     return response
 
@@ -1774,7 +1778,12 @@ def update_time_entry(
     # scheiterte das erst am Index (IntegrityError → HTTP 500). Ohne Beginn oder
     # Datum im Update bleibt der gespeicherte Beginn stehen — dann keine
     # Kollision möglich. Vor §3/§4 und vor dem Antrag (202), wie beim Anlegen.
-    if "start_time" in update_data or "date" in update_data:
+    # R2-B1-01: seit beide Seiten aus EINEM Kappungslauf geschrieben werden,
+    # kann auch ein Teil-Update nur mit Ende den Beginn verschieben
+    # (zusammengezogener Eintrag) — geprüft wird jeder geänderte Beginn.
+    _times_in_update = any(k in update_data for k in ("start_time", "end_time", "date"))
+    if ("start_time" in update_data or "date" in update_data
+            or (_times_in_update and _eff_start != orig_snapshot["start_time"])):
         _dup = db.query(TimeEntry.id).filter(
             TimeEntry.user_id == entry.user_id,
             TimeEntry.tenant_id == current_user.tenant_id,  # F-026
@@ -1797,11 +1806,18 @@ def update_time_entry(
     # Wochentag kappt neu — das gespeicherte Paar gehört zum alten Tag. Die
     # Rücksetzung oben liefert dafür den Rohstempel, die Kappung rechnet ihn
     # gegen die Blöcke des NEUEN Datums.
-    _times_written = any(k in update_data for k in ("start_time", "end_time", "date"))
-    if "start_time" in update_data or "date" in update_data:
+    #
+    # R2-B1-01: kommt irgendein Zeit- oder Datumsfeld mit, werden BEIDE Seiten
+    # aus diesem einen Kappungslauf geschrieben. Die fehlende Seite ist oben aus
+    # den Rohstempeln rekonstruiert (``unclamp_input``/``end_input_for``) und
+    # bleibt im Normalfall bitgleich; bei einem zusammengezogenen Eintrag
+    # (Beginn = Ende = Rohbeginn) verschiebt die neue Kappung aber auch die
+    # nicht geschickte Seite. Nur eine Seite zu übernehmen liess die andere
+    # ungekappt stehen — die Kappung war per Teil-Update umgehbar.
+    _times_written = _times_in_update
+    if _times_written:
         entry.start_time = _eff_start
         entry.raw_start_time = _raw_start
-    if "end_time" in update_data or "date" in update_data:
         entry.end_time = _eff_end
         entry.raw_end_time = _raw_end
     if _times_written:
@@ -2134,6 +2150,11 @@ def update_time_entry(
             update_warnings.append(milog_service.monthly_exceeded_warning_text(_mx))
 
     response = TimeEntryResponse.model_validate(entry)
+    # R2-F-04: alter oder neuer Tag in einem abgeschlossenen Jahr (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(
+        db, current_user.tenant_id, [orig_snapshot["date"], entry.date])
+    if _closed_warn:
+        update_warnings.append(_closed_warn)
     _enrich_response(response, entry, current_user, db, warnings=update_warnings)
     return response
 

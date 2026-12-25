@@ -1324,6 +1324,13 @@ def review_change_request(
     # (Ablehnung, Abwesenheits-CR), bleibt es der Vorgabewert None.
     if _clamp_warn:
         cr_response.warnings.append(_clamp_warn)
+    # R2-F-04: genehmigte Zeiteintrags-Änderung an einem Tag eines
+    # abgeschlossenen Jahres (Ist und Misch-Tag-Gutschrift) → nur melden.
+    if review.action == "approve" and cr.entry_kind == "time_entry":
+        _closed_warn = mixed_day_service.closed_year_warning(
+            db, cr.tenant_id, [cr.proposed_date, cr.original_date])
+        if _closed_warn:
+            cr_response.warnings.append(_closed_warn)
 
     # #376: weiche Kind-krank-Limit-Warnung (spiegelt create_absence). TOP-LEVEL —
     # NICHT im ArbZG-Block unten, der bei Ganztags-Absencen (kein proposed_start/

@@ -85,7 +85,7 @@ export const soRechnet: Handbook = {
             ['**Soll**', 'Die Stunden, die Sie an einem Tag oder in einem Monat laut Vertrag arbeiten müssten.'],
             ['**Ist**', 'Die angerechnete Arbeitszeit der Zeiteinträge nach Pause und nicht angerechneter Lücke, plus gutgeschriebene Abwesenheiten (Krank, Fortbildung).'],
             ['**Saldo**', 'Ist minus Soll. Positiv heißt Mehrarbeit, negativ Minusstunden.'],
-            ['**Überstundenkonto**', 'Der Überstunden-Übertrag aus dem letzten Jahresabschluss plus die Monatssalden seither, zusammengezählt. Das Konto darf negativ sein.'],
+            ['**Überstundenkonto**', 'Der Überstunden-Übertrag aus dem letzten Jahresabschluss plus die Monatssalden seither, zusammengezählt; ohne Übertrag beginnt es mit dem Monat des ersten Zeiteintrags. Das Konto darf negativ sein.'],
             ['**Tagessoll**', 'Das Soll eines einzelnen Arbeitstags in Stunden. Es ist die Brücke zwischen Stunden und Urlaubstagen.'],
             ['**Tagesprinzip**', 'Urlaub zählt in Tagen: Ein freier Arbeitstag ist ein Urlaubstag, ein halber Tag 0,5.'],
             ['**Übertrag**', 'Überstundensaldo und Resturlaub, die zum Jahreswechsel ins Folgejahr gehen.'],

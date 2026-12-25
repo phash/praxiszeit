@@ -1023,8 +1023,18 @@ Urlaubs-/Konto-Kosten     = 0,5   über half_special_day_weight()
 Ändert sich ein verkürzter Tag oder die 24./31.12.-Einstellung, **bucht PraxisZeit die
 betroffenen Betriebsferien automatisch neu** (`company_closures.resave_closures_for_dates`,
 Grund im Änderungsprotokoll: „Sondertag oder verkürzter Tag geändert, wird neu gebucht").
-Betroffene Tage in **abgeschlossenen Jahren** werden nicht neu gebucht — dort erscheint nur
-der Hinweis auf den veralteten Übertrag (Fix #5, nie automatisch neu berechnen).
+Dasselbe gilt seit R2-B2-01/-02 für **Feiertage**: einen eigenen Feiertag anlegen, verschieben
+oder löschen und der Bundesland-Wechsel buchen die Schließtage an den betroffenen Daten neu
+(Grund „Feiertag geändert, wird neu gebucht"). Fällt ein Feiertag in Betriebsferien weg, wird
+der Tag als Schließtag gebucht; auf einem neuen Feiertag entfällt die Buchung. Danach läuft der
+#314-Re-Split (§9.4) für jedes betroffene offene Jahr — auch wenn keine Schließung das Datum
+überdeckt (ein Privaturlaubstag auf einem neuen Feiertag, freien 24./31.12. oder verkürzten
+Tag gibt Budget für eine Schließung an anderer Stelle des Jahres frei). Der Nachtrag fehlender
+Feiertage beim Start und nachts (§11) bucht keine Schließtage neu (Zeilen auf einem neuen
+Feiertag kosten weder Soll noch Urlaub), stößt aber den Re-Split der nachgetragenen offenen
+Jahre an und vermerkt ihn im Serverprotokoll. Betroffene Tage in **abgeschlossenen Jahren**
+werden nicht neu gebucht — dort erscheint nur der Hinweis auf den veralteten Übertrag (Fix #5,
+nie automatisch neu berechnen).
 
 ### 9.4 Betriebsferien über Jahresurlaub hinaus → Überstundenausgleich (#314)
 
@@ -1059,8 +1069,10 @@ dieses Jahres hinweg** neu klassifiziert (nicht nur die gerade gespeicherte einz
 Schließung) — der Budget-Snapshot zieht zuerst den privaten Urlaubsverbrauch + freie
 Sondertage des Jahres vom Jahresbudget ab, danach werden die Closure-Tage der Reihe nach
 verbraucht; der Überschuss landet auf der **letzten** Schließung des Jahres. Derselbe
-Re-Split läuft außerdem bei jedem Anlegen/Ändern/Stornieren von Privaturlaub und beim
-Löschen einer Schließung (das Budget wird dadurch wieder frei).
+Re-Split läuft außerdem bei jedem Anlegen/Ändern/Stornieren von Privaturlaub, beim
+Löschen einer Schließung (das Budget wird dadurch wieder frei) und bei jeder Änderung, die einen
+Tag nachträglich soll-frei macht oder wieder Soll gibt (Feiertag, 24./31.12.-Modus, verkürzter
+Tag; §9.3). Das Ergebnis hängt damit nicht von der Reihenfolge der Eingaben ab.
 
 **Privaturlaub nach angelegten Betriebsferien (R1-B2-E1).** Weil der Re-Split den Privaturlaub
 vorweg abzieht, prüfen die Vorprüfungen des Privaturlaubs (Direktbuchung, Antrag anlegen/
@@ -1436,11 +1448,20 @@ Tage **vor** `first_work_day` oder **nach** `last_work_day` tragen weder Soll no
 keine Phantom-Überstunden durch Einträge außerhalb des Fensters und keine Closure-Absence
 vor dem Eintritt.
 
-> ⚠️ **Ist `first_work_day` NICHT gesetzt** und existiert kein Carryover, beginnt
-> `get_overtime_account` am 1. des Monats des **ersten Zeiteintrags** und `get_ytd_summary` am
-> 1. Januar — das Soll der davorliegenden Tage wird mitgezählt → **Phantom-Minusstunden** bei
-> unterjährigem Eintritt. Praxis-Empfehlung: bei jedem nicht-Januar-Eintritt `first_work_day`
-> setzen (siehe [HANDBUCH-ADMIN.md](handbuch/HANDBUCH-ADMIN.md) §4 Benutzerverwaltung).
+> ⚠️ **Kontostart ≠ Eintrittsdatum.** Ohne Carryover beginnt `get_overtime_account` am 1. des
+> Monats des **ersten Zeiteintrags** (§7.2, GLOSSAR „Überstundenkonto") — auch wenn
+> `first_work_day` gesetzt ist. Das ist gewollt: `first_work_day` ist oft das echte
+> Einstellungsdatum lange vor der Einführung von PraxisZeit, ein Start ab Eintritt zöge jede
+> Einführung im laufenden Jahr ins Minus. `get_ytd_summary` (JTD, Benutzerübersicht) rechnet
+> dagegen ab dem 1. Januar bzw. ab `first_work_day`. Liegen zwischen Eintritt (oder 1. Januar)
+> und dem ersten Zeiteintrag Monate mit Soll, **weichen Konto und JTD/Monatssaldo deshalb
+> voneinander ab** — das Setzen von `first_work_day` behebt das NICHT. Es wirkt nur auf die
+> Tage vor dem Eintritt: im Monat des ersten Eintrags und im JTD zählen sie nicht mehr (ohne
+> `first_work_day` zählt der JTD das Soll ab 1. Januar → Phantom-Minusstunden bei unterjährigem
+> Eintritt). Praxis-Empfehlung: bei jedem nicht-Januar-Eintritt `first_work_day` setzen; soll
+> das Konto die Zeit vor dem ersten Zeiteintrag einbeziehen, einen Überstunden-Übertrag
+> (Carryover) für das Jahr eintragen (siehe [HANDBUCH-ADMIN.md](handbuch/HANDBUCH-ADMIN.md)
+> §4 Benutzerverwaltung).
 
 ---
 
