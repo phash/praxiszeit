@@ -555,3 +555,30 @@ describe('AdminDashboard ohne Stundenzählung (R1-B3-01)', () => {
     expect(within(tracked).getByText('160:00')).toBeInTheDocument();
   });
 });
+
+// R3-C-03 (WCAG 2.4.7): Die Zeilen (role="button", Tastaturweg zur Detailansicht)
+// zeigten den Fokus nur als Hintergrund blue-50 (1,09:1 gegen Weiß). Jetzt mit
+// Umriss in der Primärfarbe (#36719a, 5:1). jsdom rechnet kein CSS; den Browser
+// belegt die Playwright-Probe.
+describe('AdminDashboard Fokus sichtbar (R3-C-03)', () => {
+  it('Tabellenzeile und Handy-Karte tragen einen sichtbaren Fokusumriss', async () => {
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith('/admin/reports/monthly')) {
+        return Promise.resolve({ data: [{
+          user_id: 'u1', first_name: 'Anna', last_name: 'Kern', weekly_hours: 40,
+          target_hours: 160, actual_hours: 160, balance: 0, overtime_cumulative: 0,
+          vacation_used_hours: 0, vacation_used_days: 0, sick_hours: 0, sick_days: 0,
+        }] });
+      }
+      if (url.startsWith('/admin/reports/')) return Promise.resolve({ data: [] });
+      return Promise.resolve({ data: null });
+    });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    const rows = await screen.findAllByRole('button', { name: 'Details für Kern, Anna anzeigen' });
+    expect(rows).toHaveLength(2);
+    rows.forEach((row) => {
+      expect(row).toHaveAttribute('tabindex', '0');
+      expect(row).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-solid', 'focus-visible:outline-primary');
+    });
+  });
+});
