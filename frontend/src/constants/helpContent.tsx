@@ -259,7 +259,7 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Hinweis „Mindesturlaub“</h3>
-          <p className="text-sm text-gray-600">Liegt der Jahresurlaub einer Person unter dem gesetzlichen Mindesturlaub (laufendes oder nächstes Jahr, z. B. nach Ein- oder Austritt), steht oben ein gelber Kasten mit eingetragenem und gesetzlichem Wert und dem Grund. PraxisZeit rechnet unverändert weiter. Mit „Urlaub ergänzen" tragen Sie die fehlenden Tage (änderbarer Vorschlag) für genau dieses Jahr ein; gespeichert wird erst nach Bestätigung, mit Protokollzeile. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarif) kennt PraxisZeit nicht; keine Rechtsberatung. Ausführlich im Handbuch: „Was bedeutet der Hinweis „Mindesturlaub“?".</p>
+          <p className="text-sm text-gray-600">Liegt der Jahresurlaub einer Person unter dem gesetzlichen Mindesturlaub (laufendes oder nächstes Jahr, z. B. nach Ein- oder Austritt), steht oben ein gelber Kasten mit eingetragenem und gesetzlichem Wert und dem Grund. PraxisZeit rechnet unverändert weiter. Mit „Urlaub ergänzen" tragen Sie die fehlenden Tage (änderbarer Vorschlag) für genau dieses Jahr ein; gespeichert wird erst nach Bestätigung, mit Protokollzeile. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarif) kennt PraxisZeit nicht; keine Rechtsberatung. Ergänzten Urlaub ansehen, ändern oder entfernen: „Vorjahresübernahme" → Abschnitt „Ergänzter Urlaub". Ausführlich im Handbuch: „Was bedeutet der Hinweis „Mindesturlaub“?".</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Mitarbeiter deaktivieren</h3>

@@ -215,7 +215,7 @@ export function CheatsheetAdmin() {
               <li><strong>Erster/Letzter Arbeitstag</strong> – Soll wird nur innerhalb dieses Zeitraums berechnet.</li>
             </ul>
             <p className="text-sm text-gray-500 mt-1">Die Übersicht zeigt je MA Urlaubskonto und Überstundensaldo (JTD).</p>
-            <p className="text-sm text-gray-500 mt-1">Liegt der Jahresurlaub unter dem gesetzlichen Mindesturlaub (z. B. nach Ein- oder Austritt), zeigt die Liste einen Hinweis mit Kennzeichen „Mindesturlaub"; „Urlaub ergänzen" trägt die fehlenden Tage für genau dieses Jahr ein (nur nach Bestätigung, protokolliert). PraxisZeit rechnet sonst unverändert weiter.</p>
+            <p className="text-sm text-gray-500 mt-1">Liegt der Jahresurlaub unter dem gesetzlichen Mindesturlaub (z. B. nach Ein- oder Austritt), zeigt die Liste einen Hinweis mit Kennzeichen „Mindesturlaub"; „Urlaub ergänzen" trägt die fehlenden Tage für genau dieses Jahr ein (nur nach Bestätigung, protokolliert); ändern oder entfernen unter „Vorjahresübernahme" → „Ergänzter Urlaub". PraxisZeit rechnet sonst unverändert weiter.</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700 mb-1">Arbeitszeit ändern</p>
