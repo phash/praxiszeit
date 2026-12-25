@@ -206,7 +206,7 @@ def test_rest_time_is_reported_once_per_day(db, test_user):
     _entry(db, test_user, time(15), time(23), day=SUN)
     rows = parse_xls(_xls((_mon(7), _mon(11)), (_mon(11, 30), _mon(15))), test_user.id, db)
     assert [len(_rest(r)) for r in rows] == [1, 0]
-    assert _rest(rows[0])[0].startswith("§5 ArbZG: Ruhezeit 8.0h"), rows[0].arbzg_warnings
+    assert _rest(rows[0])[0].startswith("§5 ArbZG: Ruhezeit 8:00 h"), rows[0].arbzg_warnings
 
 
 def test_rest_time_uses_the_last_end_of_the_previous_day(db, test_user):
@@ -216,7 +216,7 @@ def test_rest_time_uses_the_last_end_of_the_previous_day(db, test_user):
     _entry(db, test_user, time(19), time(23), day=SUN)
     rows = parse_xls(_xls((_dt(2026, 5, 31, 8, 0), _dt(2026, 5, 31, 12, 0)), (_mon(8), _mon(12))),
                      test_user.id, db)
-    assert _rest(rows[1]) and _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 9.0h"), rows[1].arbzg_warnings
+    assert _rest(rows[1]) and _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 9:00 h"), rows[1].arbzg_warnings
 
 
 def test_rest_time_ignores_a_replaced_entry_of_the_previous_day(db, test_user):
@@ -370,7 +370,7 @@ def test_rest_time_is_reported_at_the_first_counted_row(db, test_user):
     _entry(db, test_user, time(15), time(23, 30), day=SUN)
     rows = parse_xls(_xls((_mon(9), _mon(8)), (_mon(10), _mon(12))), test_user.id, db)
     assert [len(_rest(r)) for r in rows] == [0, 1], [r.arbzg_warnings for r in rows]
-    assert _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 10.5h"), rows[1].arbzg_warnings
+    assert _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 10:30 h"), rows[1].arbzg_warnings
 
 
 # ── Review-Nachzug B4 (2) ─────────────────────────────────────────────────────
@@ -416,7 +416,7 @@ def test_rest_time_to_a_kept_entry_on_the_next_day(db, test_user):
                      test_user.id, db)
     assert [len(_rest(r)) for r in rows] == [1, 0], [r.arbzg_warnings for r in rows]
     assert _rest(rows[0]) == [
-        "§5 ArbZG: Ruhezeit 7.0h unterschreitet das 11h-Minimum "
+        "§5 ArbZG: Ruhezeit 7:00 h unterschreitet das 11h-Minimum "
         "(nächster vorhandener Eintrag beginnt 02.06.2026 05:00)"
     ]
 
@@ -428,7 +428,7 @@ def test_rest_time_to_a_kept_entry_after_the_last_file_day(db, test_user):
     _entry(db, test_user, time(6, 30), time(12), raw_start_time=time(6), day=date(2026, 6, 2))
     rows = parse_xls(_xls((_mon(8), _mon(9)), (_mon(14), _mon(22))), test_user.id, db)
     assert [len(_rest(r)) for r in rows] == [0, 1], [r.arbzg_warnings for r in rows]
-    assert _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 8.0h"), rows[1].arbzg_warnings
+    assert _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 8:00 h"), rows[1].arbzg_warnings
     assert "beginnt 02.06.2026 06:00" in _rest(rows[1])[0]
 
 
@@ -439,7 +439,7 @@ def test_rest_time_to_the_next_day_ignores_a_day_with_rows(db, test_user):
     rows = parse_xls(_xls((_mon(14), _mon(22)), (_dt(2026, 6, 2, 8, 0), _dt(2026, 6, 2, 12, 0))),
                      test_user.id, db)
     assert [len(_rest(r)) for r in rows] == [0, 1], [r.arbzg_warnings for r in rows]
-    assert _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 7.0h"), rows[1].arbzg_warnings
+    assert _rest(rows[1])[0].startswith("§5 ArbZG: Ruhezeit 7:00 h"), rows[1].arbzg_warnings
 
 
 def test_rest_time_to_the_next_day_respects_the_exemption(db, test_user):

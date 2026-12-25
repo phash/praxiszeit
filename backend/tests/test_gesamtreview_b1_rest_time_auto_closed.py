@@ -139,4 +139,4 @@ def test_xls_preview_keeps_a_real_2359_stamp(db, test_user):
     _entry(db, test_user, MON, time(8), time(18, 15), raw_end_time=time(23, 59),
            auto_closed=False)
     [w] = _preview_tuesday(db, test_user)
-    assert w.startswith("§5 ArbZG: Ruhezeit 7.5h"), w
+    assert w.startswith("§5 ArbZG: Ruhezeit 7:31 h"), w

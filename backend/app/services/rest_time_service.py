@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from typing import List, Dict, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.core.hours_format import format_rest_hm
 from app.services.timezone_service import hours_between
 from app.services.date_filters import date_in_year, date_in_month
 from app.services import work_window_service
@@ -181,10 +182,9 @@ def check_all_users_violations(
 REST_TIME_WARNING_CODE = "REST_TIME_WARNING"
 
 
-def _fmt_rest(hours: float) -> str:
-    """Ruhezeit als H:MM, abgerundet — 10:59 h bleibt 10:59, nie „11.0h“."""
-    minutes = int(hours * 60 + 1e-9)
-    return f"{minutes // 60}:{minutes % 60:02d}"
+# Ruhezeit als H:MM, abgerundet — 10:59 h bleibt 10:59, nie „11.0h“ (eine
+# Quelle mit dem XLS-Import, ``app.core.hours_format``).
+_fmt_rest = format_rest_hm
 
 
 def _presence_start(entry):

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime, timezone, date, timedelta
 import logging
+from app.core.hours_format import format_hours_hm
 from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.timezone_service import LOCAL_TZ
 from app.database import get_db
@@ -629,7 +630,7 @@ def review_change_request(
                 if daily_hours_revalidate > MAX_DAILY_HOURS_HARD and _time_relevant_change:
                     raise HTTPException(
                         status_code=422,
-                        detail=f"Tagesarbeitszeit würde {daily_hours_revalidate:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG).",
+                        detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours_revalidate)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
                     )
 
                 # §4 break validation — skipped only when a documented waiver
@@ -1404,7 +1405,7 @@ def review_change_request(
                 and daily_hours_cr > MAX_NIGHT_WORKER_DAILY_WARN
             ):
                 cr_response.warnings.append(
-                    f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours_cr:.1f}h). "
+                    f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours_cr)} h). "
                     "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
                 )
 
@@ -1412,7 +1413,7 @@ def review_change_request(
             weekly = _calculate_weekly_net_hours(**_w_kwargs)
             if weekly > MAX_WEEKLY_HOURS_WARN:
                 cr_response.warnings.append(
-                    f"§3 ArbZG: Wochenarbeitszeit {weekly:.1f}h überschreitet 48h-Grenze."
+                    f"§3 ArbZG: Wochenarbeitszeit {format_hours_hm(weekly)} h überschreitet 48h-Grenze."
                 )
 
             # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) am geschriebenen

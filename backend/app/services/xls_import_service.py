@@ -13,6 +13,7 @@ from typing import Optional, Sequence
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, computed_field
 
+from app.core.hours_format import format_hours_hm, format_rest_hm
 from app.models import TimeEntry, TimeEntryAuditLog, User
 from app.schemas.validators import MinuteTime, PlausibleDate
 from app.services.arbzg_utils import is_night_work
@@ -404,22 +405,22 @@ def _check_arbzg(
         # §3 / §6 Abs. 2 auf Tagesbasis
         if is_night_worker and total_net_hours > NIGHT_WORKER_MAX_NET_HOURS:
             warnings.append(
-                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Tages-Netto-Arbeitszeit {total_net_hours:.1f}h überschreitet 8h-Limit"
+                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h überschreitet 8h-Limit"
             )
         elif total_net_hours > MAX_DAILY_NET_HOURS:
             warnings.append(
-                f"§3 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h überschreitet das 10h-Tageslimit"
+                f"§3 ArbZG: Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h überschreitet das 10h-Tageslimit"
             )
 
         # §4 Pausenpflicht auf Tagesbasis
         if total_net_min > 540 and total_effective_break < 45:
             warnings.append(
-                f"§4 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h erfordert mindestens 45 Minuten Pause "
+                f"§4 ArbZG: Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h erfordert mindestens 45 Minuten Pause "
                 f"(Gesamtpause: {total_effective_break} Minuten)"
             )
         elif total_net_min > 360 and total_effective_break < 30:
             warnings.append(
-                f"§4 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h erfordert mindestens 30 Minuten Pause "
+                f"§4 ArbZG: Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h erfordert mindestens 30 Minuten Pause "
                 f"(Gesamtpause: {total_effective_break} Minuten)"
             )
         else:
@@ -431,12 +432,12 @@ def _check_arbzg(
         # Einzeleintrag: §3 / §6 Abs. 2 nur anhand dieses Eintrags
         if is_night_worker and net_hours > NIGHT_WORKER_MAX_NET_HOURS:
             warnings.append(
-                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Netto-Arbeitszeit {net_hours:.1f}h überschreitet 8h-Limit"
+                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Netto-Arbeitszeit {format_hours_hm(net_hours)} h überschreitet 8h-Limit"
             )
         elif net_hours > MAX_DAILY_NET_HOURS:
             # §3: allgemeines 10h-Tageslimit
             warnings.append(
-                f"§3 ArbZG: Netto-Arbeitszeit {net_hours:.1f}h überschreitet das 10h-Tageslimit"
+                f"§3 ArbZG: Netto-Arbeitszeit {format_hours_hm(net_hours)} h überschreitet das 10h-Tageslimit"
             )
 
     if is_night_work(start, end):
@@ -448,7 +449,7 @@ def _check_arbzg(
         rest_hours = hours_between(prev_end_dt.date(), prev_end_dt.time(), entry_date, rest_start or start)
         if rest_hours < MIN_REST_HOURS:
             warnings.append(
-                f"§5 ArbZG: Ruhezeit {rest_hours:.1f}h unterschreitet das 11h-Minimum "
+                f"§5 ArbZG: Ruhezeit {format_rest_hm(rest_hours)} h unterschreitet das 11h-Minimum "
                 f"(vorheriger Eintrag endete {prev_end_dt.strftime('%d.%m.%Y %H:%M')})"
             )
 
@@ -457,7 +458,7 @@ def _check_arbzg(
         rest_hours = hours_between(day_end_dt.date(), day_end_dt.time(), next_start_dt.date(), next_start_dt.time())
         if rest_hours < MIN_REST_HOURS:
             warnings.append(
-                f"§5 ArbZG: Ruhezeit {rest_hours:.1f}h unterschreitet das 11h-Minimum "
+                f"§5 ArbZG: Ruhezeit {format_rest_hm(rest_hours)} h unterschreitet das 11h-Minimum "
                 f"(nächster vorhandener Eintrag beginnt {next_start_dt.strftime('%d.%m.%Y %H:%M')})"
             )
 
@@ -1164,7 +1165,7 @@ def _confirm_day_warnings(db: Session, user, day: date, written: list) -> list[s
         rest = hours_between(prev.date, prev_end, day, first_start)
         if rest < MIN_REST_HOURS:
             out.append(
-                f"{prefix}: §5 ArbZG: Ruhezeit {rest:.1f}h unterschreitet das 11h-Minimum "
+                f"{prefix}: §5 ArbZG: Ruhezeit {format_rest_hm(rest)} h unterschreitet das 11h-Minimum "
                 f"(vorheriger Eintrag endete {prev.date.strftime('%d.%m.%Y')} {prev_end.strftime('%H:%M')})"
             )
     return out
