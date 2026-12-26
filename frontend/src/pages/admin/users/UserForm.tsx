@@ -939,6 +939,19 @@ export default function UserForm({
             </label>
             <HandbookHint hintId="user-company-closures" />
           </div>
+          {/* R-RF-02: nachträgliches Umschalten bucht bzw. entfernt Schließtage beim
+              Speichern — vorher klar sagen (die Zahl nennt die Antwort danach). */}
+          {editUser && (formData.receives_company_closures ?? true) !== (editUser.receives_company_closures ?? true) && (
+            <div
+              data-testid="closure-participation-notice"
+              role="note"
+              className="md:col-span-2 -mt-2 p-3 text-sm rounded-lg border border-amber-300 bg-amber-50 text-gray-800"
+            >
+              {(formData.receives_company_closures ?? true)
+                ? 'Beim Speichern trägt PraxisZeit alle Betriebsferien offener Jahre im Beschäftigungszeitraum für diese Person ein – auch vergangene. Das kostet rückwirkend Urlaub (ist der Überstundenabbau für Betriebsferien eingeschaltet, über den Resturlaub hinaus Überstunden). Tage mit erfasster Arbeitszeit und vorhandene Abwesenheiten bleiben, Jahre mit Jahresabschluss werden nicht geändert.'
+                : 'Beim Speichern werden die eingetragenen Betriebsferien dieser Person ab morgen entfernt. Heutige und vergangene Betriebsferien bleiben stehen, privater Urlaub wird nicht angefasst.'}
+            </div>
+          )}
 
           {/* #297: Kalenderfarbe — vom Admin für jede:n Mitarbeiter:in setzbar
               (ergänzt die Selbst-Auswahl im Profil). */}

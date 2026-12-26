@@ -19,6 +19,9 @@ class YearCarryoverResponse(BaseModel):
     vacation_days: float
     created_at: datetime
     updated_at: datetime
+    # R-RF-04: 'manual' (von Hand, löschbar über DELETE …/carryovers/{year}) oder
+    # 'year_closing' (nur über „Jahresabschluss löschen“).
+    source: Optional[str] = None
     # R3-B2-01 / Fix #5: Hinweis nach dem Speichern (Betriebsferien neu aufgeteilt,
     # abgeschlossenes Jahr); im GET-Listing leer.
     warning: Optional[str] = None
