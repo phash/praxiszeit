@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { act, cleanup as unmountAll, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import type React from 'react';
 import type { FeedbackPreview } from '../api/feedback';
 
@@ -18,6 +18,7 @@ vi.mock('./DialogFocusTrap', () => ({
 }));
 
 import YearGreetingModal from './YearGreetingModal';
+import { resetYearGreetingSession } from '../utils/yearGreetingSession';
 import { useAuthStore } from '../stores/authStore';
 import { useSystemStore } from '../stores/systemStore';
 import { YEAR_GREETING_NOTICE_KEY, DONATION_URL } from '../constants/notices';
@@ -58,6 +59,7 @@ const feedbackField = () => screen.getByLabelText('Ihr Feedback');
 
 describe('YearGreetingModal', () => {
   beforeEach(() => {
+    resetYearGreetingSession();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(DEC);
     post.mockReset().mockImplementation(async () => ({ data: { last_seen_notice: YEAR_GREETING_NOTICE_KEY } }));
@@ -112,10 +114,18 @@ describe('YearGreetingModal', () => {
 
   it('nicht zusammen mit der Willkommens-Tour — auch nicht nach deren Ende in derselben Sitzung', () => {
     setUser({ last_seen_notice: null, onboarding_completed_at: null });
-    render(<YearGreetingModal />);
+    const { unmount } = render(<YearGreetingModal />);
     expect(dialog()).toBeNull();
     act(() => setUser({ last_seen_notice: null, onboarding_completed_at: '2026-12-27T10:00:00Z' }));
     expect(dialog()).toBeNull();
+    // auch nicht nach einem Seitenwechsel (Layout neu eingehängt), erst beim nächsten Laden
+    unmount();
+    render(<YearGreetingModal />);
+    expect(dialog()).toBeNull();
+    resetYearGreetingSession();
+    unmountAll();
+    render(<YearGreetingModal />);
+    expect(dialog()).not.toBeNull();
   });
 
   it('Dezember-Text bis 31.12., Januar-Text ab 01.01.', () => {
@@ -153,11 +163,15 @@ describe('YearGreetingModal', () => {
   it('Speicherfehler beim Markieren → nur für diese Sitzung ausgeblendet', async () => {
     post.mockRejectedValue(new Error('offline'));
     setUser({ last_seen_notice: null });
-    render(<YearGreetingModal />);
+    const { unmount } = render(<YearGreetingModal />);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(dialog()).toBeNull();
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(useAuthStore.getState().user?.last_seen_notice).toBeNull();
+    expect(dialog()).toBeNull();
+    // Seitenwechsel hängt das Layout neu ein — bis zum Neuladen bleibt der Gruß zu.
+    unmount();
+    render(<YearGreetingModal />);
     expect(dialog()).toBeNull();
   });
 

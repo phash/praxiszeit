@@ -22,6 +22,7 @@ import {
   isYearGreetingNewYear,
 } from '../constants/notices';
 import DialogFocusTrap from './DialogFocusTrap';
+import { closedThisLoad, tourThisLoad } from '../utils/yearGreetingSession';
 
 /** Titel der Meldung beim Meldeserver (der Text kommt aus dem Formular). */
 const FEEDBACK_TITLE = 'Feedback zum ersten Jahr';
@@ -29,6 +30,7 @@ const FEEDBACK_TITLE = 'Feedback zum ersten Jahr';
 const FEEDBACK_MAX = 4000;
 
 type Step = 'form' | 'done' | 'failed';
+
 
 const sameRequest = (a: FeedbackPreviewRequest | null, b: FeedbackPreviewRequest) =>
   a !== null && JSON.stringify(a) === JSON.stringify(b);
@@ -71,8 +73,7 @@ export default function YearGreetingModal() {
   const onboardingEnabled = useSystemStore((s) => s.info?.onboarding_enabled !== false);
   const systemLoaded = useSystemStore((s) => s.isLoaded);
 
-  const [closed, setClosed] = useState(false);
-  const [tourThisLoad, setTourThisLoad] = useState(false);
+  const [closed, setClosed] = useState(() => !!user && closedThisLoad.has(user.id));
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const [text, setText] = useState('');
@@ -97,24 +98,28 @@ export default function YearGreetingModal() {
   // nächsten Laden — nie zwei Fenster nacheinander.
   const tourPending =
     !!user && !impersonation && user.onboarding_completed_at === null && onboardingEnabled && systemLoaded;
-  if (tourPending && !tourThisLoad) setTourThisLoad(true);
+  if (tourPending && user) tourThisLoad.add(user.id);
 
   const show =
     !!user &&
     user.role === 'admin' &&
     !impersonation &&
     !closed &&
+    !closedThisLoad.has(user.id) &&
     systemLoaded &&
     user.last_seen_notice !== undefined &&
     user.last_seen_notice !== YEAR_GREETING_NOTICE_KEY &&
     !tourPending &&
-    !tourThisLoad &&
+    !tourThisLoad.has(user.id) &&
     isYearGreetingActive(new Date());
 
   const hasUnsentText = text.trim().length > 0 && step !== 'done';
 
   const close = useCallback(async () => {
-    setClosed(true); // sofort ausblenden; scheitert das Speichern, gilt es für diese Sitzung
+    // sofort ausblenden; scheitert das Speichern, gilt es bis zum nächsten Laden
+    const id = useAuthStore.getState().user?.id;
+    if (id) closedThisLoad.add(id);
+    setClosed(true);
     try {
       const resp = await apiClient.post('/auth/notice/seen', { key: YEAR_GREETING_NOTICE_KEY });
       const current = useAuthStore.getState().user;
