@@ -1394,6 +1394,24 @@ class Tenant:
             if self.day_entries(p, d):
                 th = self.f1_hours(p, d, th)
             a.hours = th
+        # 3) BER TZ-E „Betriebsferien an Tagen mit neuem Soll (R-RF-01)": Schließtage im
+        #    Wirkungsbereich, die VORHER laut Snapshot kein Soll hatten und jetzt eines haben,
+        #    nachbuchen (Regeln der Schließung, ein Zeiteintrag gewinnt); abgeschlossene Jahre nie.
+        #    Ein Tag, der schon vorher Soll hatte und leer ist, bleibt leer (#511).
+        def billable(c, d):
+            return (not c.track) or c.day_hours(d) > 0
+        for cl in self.closures:
+            hi = cl.end if end is None else min(cl.end, end)
+            for d in daterange(max(cl.start, eff), hi):
+                if d.weekday() >= 5 or self.year_closed(d.year):
+                    continue
+                if billable(old_at(d), d) or not billable(self.contract(p, d), d):
+                    continue
+                if any(a.closure_id == cl.id and a.d == d for a in p.absences) or any(e.d == d for e in p.entries):
+                    continue
+                if d in self.closure_days_for(p, cl):
+                    p.absences.append(Absence(None, d, VACATION if cl.cav else PAID_LEAVE,
+                                              self.closure_hours(p, d), False, cl.id))
         # (BER §9.4): alle OFFENEN Jahre ab dem Wirkungsjahr (vorher: alle Jahre)
         self.resplit_open(p, {y for y in self.years if y >= eff.year} |
                           {a.d.year for a in p.absences if a.d.year >= eff.year})

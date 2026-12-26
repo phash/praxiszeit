@@ -3,6 +3,8 @@
 W  Beschäftigungsfenster über eingetragene Betriebsferien verschieben (BER §9.1, R4-B2-01/R4-B1-03): Schließtage
    nachbuchen bzw. entfernen, abgeschlossenes Jahr unverändert; je Fall ein Zwilling mit dem End-Fenster schon vor
    den Betriebsferien (Ergebnis unabhängig von der Reihenfolge).
+C  Arbeitszeit-Änderung nach eingetragenen Betriebsferien (BER TZ-E, R-RF-01): neu soll-tragende Schließtage
+   nachbuchen, beim Anlegen (mit Zwilling) und beim Löschen.
 B  Eintritt vor die älteste Verlaufszeile (BER TZ-E, R4-B1-01): Zeile ab neuem Beginn mit dem Vertrag des bisher
    frühesten gedeckten Tages.
 X  XLS-Import: Automatikpause = kleinste zulässige Pause (BER §4, R4-D-02), Spannen 5:55–11:00 je Minute, Vorschau +
@@ -131,6 +133,45 @@ def window_closed_year(run):
     compare(run, [pa, pb], [(2025, 8)], weeks=[date(2025, 8, 4)])
     B.finish(run, [pa, pb])
     run.api.delete("/admin/year-closing/2025")
+
+
+def contract_change_after_closures(run, flag):
+    """BER TZ-E „Betriebsferien an Tagen mit neuem Soll" (R-RF-01): eine Arbeitszeit-Änderung (Anlegen und
+    Löschen) nach den Betriebsferien bucht Schließtage, die neu ein Soll bekommen — gleich wie bei einem Zwilling,
+    der die Änderung schon vor den Betriebsferien hatte; vergangene Tage offener Jahre eingeschlossen."""
+    t = run.t
+    mo_do = Contract.daily([F(8), F(8), F(8), F(8), F(0)], vacation_days=F(24))
+    mo_fr = Contract.daily([F(8), F(8), F(8), F(8), F(8)], vacation_days=F(30))
+    eff = date(2026, 7, 6)
+    cls = _closures()
+    # Anlegen: po erst Betriebsferien, dann Änderung (Freitag bekommt Soll); pt umgekehrt
+    po = mk(run, f"c{int(flag)}-anlegen", mo_do.copy(), first=date(2025, 1, 1))
+    pt = mk(run, f"ct{int(flag)}-anlegen", mo_do.copy(), first=date(2025, 1, 1))
+    run.wh_change(pt, eff, mo_fr.copy())
+    for cl in cls:
+        run.post_closure(cl)
+    ok = run.wh_change(po, eff, mo_fr.copy())
+    rec("C", f"anlegen f={int(flag)}: Änderung angenommen", "ja" if ok else "nein", "ja")
+    a_po, a_pt = B.app_closure_types(run, po, cls), B.app_closure_types(run, pt, cls)
+    rec("C", f"anlegen f={int(flag)}: Schließtage App = Referenz", json.dumps(a_po, sort_keys=True),
+        json.dumps(ref_types(po, cls), sort_keys=True))
+    rec("C", f"anlegen f={int(flag)}: nachher = Zwilling", json.dumps(a_po, sort_keys=True),
+        json.dumps(a_pt, sort_keys=True))
+    compare(run, [po, pt], [(2026, 8), (2027, 2)], weeks=[date(2026, 8, 3)])
+    B.finish(run, [po, pt])   # entfernt auch die Betriebsferien (App und Referenz)
+    # Löschen: Änderung setzt den Freitag auf 0, danach Betriebsferien, dann Änderung löschen
+    pd = mk(run, f"c{int(flag)}-loeschen", mo_fr.copy(), first=date(2025, 1, 1))
+    run.wh_change(pd, eff, mo_do.copy())
+    cls = _closures()
+    for cl in cls:
+        run.post_closure(cl)
+    run.wh_delete(pd)
+    rec("C", f"loeschen f={int(flag)}: Schließtage App = Referenz",
+        json.dumps(B.app_closure_types(run, pd, cls), sort_keys=True), json.dumps(ref_types(pd, cls), sort_keys=True))
+    rec("C", f"loeschen f={int(flag)}: Freitage gebucht",
+        "ja" if any(date.fromisoformat(d).weekday() == 4 for d in B.app_closure_types(run, pd, cls)) else "nein", "ja")
+    compare(run, [pd], [(2026, 8), (2027, 2)], weeks=[date(2026, 8, 3)])
+    B.finish(run, [pd])
 
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -229,6 +229,18 @@ def test_window_change_follows_closures(ref_app, tmp_path, flag):
     _check(run, 30 if flag else 25)
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_contract_change_books_closure_days_with_new_target(ref_app, tmp_path, flag):
+    """BER TZ-E (R-RF-01): Arbeitszeit-Änderung nach den Betriebsferien bucht neu soll-tragende Schließtage —
+    gleich wie in umgekehrter Reihenfolge; ebenso beim Löschen der Änderung."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 62 + int(flag), dict(state="Bayern", flag314=flag))
+    W.contract_change_after_closures(run, flag)
+    _check(run, 5)
+
+
 def test_first_work_day_before_oldest_row(ref_app, tmp_path):
     """BER TZ-E (R4-B1-01): Vorverlegen vor die älteste Verlaufszeile hält den Vertrag fest."""
     import window_cases as W
