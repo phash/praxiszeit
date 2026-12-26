@@ -20,7 +20,7 @@ from collections import OrderedDict
 from app.database import get_db, set_superadmin_context
 from app.middleware.csrf import CSRF_COOKIE_NAME
 from app.models import (
-    User, TimeEntry, Absence, TimeEntryAuditLog, ImpersonationSession, WorkingHoursChange,
+    User, TimeEntry, Absence, TimeEntryAuditLog, ImpersonationSession, WorkingHoursChange, UserRole,
 )
 from app.models.tenant import Tenant
 from app.models.security_event import (
@@ -112,7 +112,7 @@ PASSWORD_CHECK_LOCKED_DETAIL = (
 
 from app.schemas.user import (
     LoginRequest, LoginResponse, RefreshResponse, UserResponse, UserListResponse,
-    ChangePasswordRequest, UpdateCalendarColorRequest,
+    ChangePasswordRequest, UpdateCalendarColorRequest, NoticeSeenRequest,
     TotpSetupRequest, TotpSetupResponse, TotpVerifyRequest, TotpDisableRequest,
 )
 from app.schemas.work_schedule import MyWorkScheduleResponse
@@ -971,6 +971,35 @@ def complete_onboarding(
     return _user_response(db, current_user)
 
 
+NOTICE_ADMIN_ONLY_DETAIL = "Dieser Hinweis gilt nur für die Praxisverwaltung."
+NOTICE_IMPERSONATION_DETAIL = "In der Ansicht „Login als“ wird kein Hinweis als gesehen markiert."
+
+
+@router.post("/notice/seen", response_model=UserResponse)
+def mark_notice_seen(
+    body: NoticeSeenRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Migration 082: einmaligen Verwaltungs-Hinweis (z. B. Jahresgruß) als gesehen
+    markieren — serverseitig, damit er auf keinem Gerät erneut erscheint.
+
+    Nur Rolle Admin, nur die eigene Person, nie unter „Login als“ (der Hinweis
+    gehört der echten Person). Schlüssel nur aus ``app.core.notices`` (422).
+    Idempotent.
+    """
+    if getattr(request.state, "is_impersonating", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOTICE_IMPERSONATION_DETAIL)
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOTICE_ADMIN_ONLY_DETAIL)
+    if current_user.last_seen_notice != body.key:
+        current_user.last_seen_notice = body.key
+        db.commit()
+        db.refresh(current_user)
+    return _user_response(db, current_user)
+
+
 @router.put("/profile", response_model=UserResponse)
 def update_profile(
     profile_data: UpdateProfileRequest,
@@ -1071,6 +1100,8 @@ def export_my_data(
             "work_blocks": current_user.work_blocks,  # Spec 15.3 / E72: wie gespeichert
             "is_active": current_user.is_active,
             "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+            # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (Schlüssel)
+            "last_seen_notice": current_user.last_seen_notice,
         },
         "zeiteintraege": [
             {

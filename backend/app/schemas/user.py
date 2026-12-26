@@ -4,6 +4,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
 from app.core import password_policy
+from app.core.notices import KNOWN_NOTICE_KEYS, NOTICE_KEY_MAX_LENGTH
 from app.core.email_rules import email_format_error, normalize_email
 from app.models.user import UserRole
 from app.schemas.validators import (
@@ -376,6 +377,9 @@ class UserResponse(UserBase):
     profile_picture: Optional[str] = None
     deactivated_at: Optional[datetime] = None  # Grace-Period-Start
     onboarding_completed_at: Optional[datetime] = None  # NULL = Onboarding noch nicht gesehen
+    # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (app.core.notices); nur /me
+    # und Benutzerdetail der Verwaltung, nie in UserListResponse/Kollegen-Feeds.
+    last_seen_notice: Optional[str] = None
     created_at: datetime
     suggested_vacation_days: int
     vacation_carryover_deadline: Optional[date] = None
@@ -534,6 +538,18 @@ class ChangePasswordRequest(BaseModel):
 
 class UpdateCalendarColorRequest(BaseModel):
     calendar_color: str = Field(..., pattern=r'^#[0-9A-Fa-f]{6}$')
+
+
+class NoticeSeenRequest(BaseModel):
+    """Migration 082: einmaligen Hinweis als gesehen markieren (nur Positivliste)."""
+    key: str = Field(..., min_length=1, max_length=NOTICE_KEY_MAX_LENGTH)
+
+    @field_validator('key')
+    @classmethod
+    def known_key(cls, v: str) -> str:
+        if v not in KNOWN_NOTICE_KEYS:
+            raise ValueError('Unbekannter Hinweis.')
+        return v
 
 
 # F-019: TOTP 2FA schemas

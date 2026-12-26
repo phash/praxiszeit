@@ -91,7 +91,8 @@ def test_round_trip_080(scratch):
 
 def test_rotation_resolves_on_postgres_and_blocks_downgrade(scratch):
     url, engine = scratch
-    _alembic(url, "upgrade", HEAD_REV)
+    # "head": das ORM (``User``) kennt die Spalten späterer Migrationen (082).
+    _alembic(url, "upgrade", "head")
     with engine.begin() as conn:
         _seed(conn)
         conn.execute(text(
