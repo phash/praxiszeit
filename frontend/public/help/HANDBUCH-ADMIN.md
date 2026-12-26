@@ -116,7 +116,14 @@ Klicken Sie in der Navigation auf `Arbeitszeiten im Team`. Je Person stehen die 
 1. **Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.
 2. `Alle` oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.
 3. **Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.
-4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste. Bei Personen im Wechsel stehen „Ø … h/Woche“ und der Vermerk „Woche 1 von 2“; gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt.
+4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.
+
+<a id="team-wechsel"></a>
+### Wie erscheinen Personen, die im Wechsel arbeiten?
+
+![Arbeitszeiten im Team: bei Lars Becker, der im Wechsel arbeitet, „Ø 27,0 h/Woche“ und der Vermerk „Woche 1 von 2“ mit den Blöcken der laufenden Woche](/help/img/pl-team-wechsel.webp)
+
+1. Statt der Wochenstunden steht das Mittel über alle Wochen („Ø … h/Woche“), darunter der Vermerk „Woche 1 von 2“. Gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt – ein Tag in der nächsten Woche zeigt die andere Woche.
 
 > **Gut zu wissen:** Steht bei einer Person „ab … neu“, ist für sie eine spätere Änderung hinterlegt; die neuen Zeiten stehen im Tooltip. Wer am gewählten Tag außerhalb seines Beschäftigungszeitraums liegt, wird nicht aufgeführt.
 
@@ -167,10 +174,21 @@ Die Symbole stehen rechts in der Spalte **Aktionen**; ist das Fenster schmal, sc
 
 PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. Liegt der eingetragene Anspruch darunter, steht über der Liste der gelbe Kasten **Urlaubsanspruch unter dem gesetzlichen Mindesturlaub**, und die Person trägt das Kennzeichen **Mindesturlaub**. Direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung erscheint zusätzlich eine kurze Einblendung mit Jahr und fehlenden Tagen. Mitarbeitende sehen den Hinweis nicht.
 
+![Benutzerverwaltung mit dem gelben Kasten „Urlaubsanspruch unter dem gesetzlichen Mindesturlaub“ für Clara Vogt, dem Knopf „Urlaub ergänzen“ und dem Kennzeichen „Mindesturlaub“ in ihrer Zeile](/help/img/pl-mindesturlaub.webp)
+
+1. Der Kasten nennt je Person und Jahr den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.
+2. `Urlaub ergänzen` öffnet den Dialog für diese Person und dieses Jahr (siehe nächster Abschnitt).
+3. Das Kennzeichen **Mindesturlaub** steht in der Zeile der Person; der Tooltip wiederholt den Hinweis.
+
+<a id="urlaub-ergaenzen"></a>
+### Wie ergänze ich die fehlenden Tage?
+
+Klicken Sie im gelben Kasten auf `Urlaub ergänzen`.
+
 ![Dialog „Urlaub ergänzen“ für Clara Vogt: Hinweis mit eingetragenem und gesetzlichem Urlaub und den fehlenden Tagen, das Feld mit den vorgeschlagenen zusätzlichen Urlaubstagen, die Notiz für das Protokoll und der Knopf „Urlaub ergänzen“](/help/img/pl-urlaub-ergaenzen.webp)
 
-1. Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.
-2. Klicken Sie auf `Urlaub ergänzen`. Der Dialog schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.
+1. Oben im Dialog steht noch einmal der Hinweis mit eingetragenem und gesetzlichem Urlaub.
+2. Das Feld schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.
 3. Erst mit `Urlaub ergänzen` im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Exporte, Jahresabschluss). Sind die fehlenden Tage ergänzt, verschwindet der Hinweis sofort.
 4. Eingeben lassen sich Schritte von 0,1 Tagen (zum Beispiel 2,5). Die Notiz steht im Änderungsprotokoll – tragen Sie dort keine Gesundheitsangaben ein.
 5. Kleine Rundungsreste zeigt PraxisZeit nicht als Lücke: Ergibt die Rechnung zum Beispiel 3,33 gesetzliche Tage und sind 3,3 eingetragen, erscheint kein Hinweis.
@@ -178,12 +196,15 @@ PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindest
 <a id="urlaub-ergaenzt-aendern"></a>
 ### Wie ändere oder entferne ich ergänzten Urlaub?
 
-Klicken Sie in der `Benutzerverwaltung` in der Zeile der Person auf `Vorjahresübernahme`. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub** mit jedem Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.
+Klicken Sie in der `Benutzerverwaltung` in der Zeile der Person auf `Vorjahresübernahme`. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub**.
 
-1. **Ändern:** Klicken Sie beim Jahr auf `Ändern`. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf `Speichern`.
-2. **Entfernen:** Klicken Sie auf `Entfernen` und bestätigen Sie mit `Ja, entfernen`. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.
-3. **Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.
-4. Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.
+![Dialog „Vorjahresübernahme“ für Clara Vogt mit dem Abschnitt „Ergänzter Urlaub“: ein Jahr mit ergänzten Tagen, Notiz und letzter Änderung, den Knöpfen „Ändern“ und „Entfernen“ und darunter dem Knopf zum Ergänzen für das laufende Jahr](/help/img/pl-ergaenzter-urlaub.webp)
+
+1. Jedes Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.
+2. **Ändern:** Klicken Sie beim Jahr auf `Ändern`. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf `Speichern`.
+3. **Entfernen:** Klicken Sie auf `Entfernen` und bestätigen Sie mit `Ja, entfernen`. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.
+4. **Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.
+5. Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.
 
 > **Achtung:** **Nur ein Hinweis:** PraxisZeit ändert von sich aus keine Zahl und sperrt nichts. Die Prüfung rechnet mit 4 Wochen je Jahr (5-Tage-Woche 20 Tage), im Ein- und Austrittsjahr anteilig nur in den Fällen des § 5 BUrlG – wer am 1. Juli oder später eintritt, bekommt im Eintrittsjahr nur Teilurlaub. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub bei einem früheren Arbeitgeber im selben Jahr kennt PraxisZeit nicht. Der Hinweis ist keine Rechtsberatung.
 
@@ -673,6 +694,17 @@ Im Abschnitt **Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG**.
 2. Die Zähler: Tage \> 10 h, Wochen \> 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.
 3. Ein Klick auf die Person klappt die Einzelheiten auf.
 4. **Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht oder länger als 6 Stunden am Stück ohne Pause gearbeitet wurde (Spalte „Am Stück \> 6 h“) und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.
+
+<a id="arbzg-am-stueck"></a>
+### Was bedeutet „Am Stück > 6 h“?
+
+Nach § 4 ArbZG darf niemand länger als 6 Stunden ohne Pause arbeiten – auch dann nicht, wenn die Pausen des Tages zusammen reichen.
+
+![Auswertung „Höchstarbeitszeit und Pausenausnahmen“: aufgeklappt bei Lars Becker die Tabelle „Pause zu kurz“ mit einem Tag, an dem länger als 6 Stunden am Stück gearbeitet wurde, Spalte „Am Stück > 6 h“](/help/img/pl-arbzg-am-stueck.webp)
+
+1. Klappen Sie die Person auf.
+2. Unter **Pause zu kurz** steht jeder Tag mit Arbeitszeit, Pause und dem, was fehlt.
+3. Die Spalte **Am Stück \> 6 h** nennt den Abschnitt, der länger als 6 Stunden ohne Pause dauerte. Eine Lücke zwischen zwei Zeiteinträgen zählt erst ab 15 Minuten als Pause.
 
 <a id="pflicht-pause-ausnahme"></a>
 ### Wie lege ich fest, ob eine fehlende Pause begründet werden darf?

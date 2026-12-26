@@ -30,7 +30,7 @@ from app.database import SessionLocal, set_superadmin_context
 from app.models import (
     User, TimeEntry, Absence, PublicHoliday, AbsenceType,
     WorkingHoursChange, ChangeRequest, CompanyClosure, ReducedDay,
-    VacationRequest, SystemSetting, YearCarryover,
+    VacationRequest, SystemSetting, YearCarryover, VacationSupplement,
     Workstation, ShiftPlan, ShiftSlot, ShiftAssignment, WorkstationQualification,
 )
 from app.models.absence import AbsenceReason
@@ -44,6 +44,7 @@ from app.services import holiday_service
 from app.services import work_window_service
 from app.services.reclamp_audit import BASELINE_ROW_NOTE
 from app.services.work_blocks_service import derive_targets
+from app.schemas.working_hours_change import WorkingHoursChangeCreate
 
 random.seed(42)  # Reproduzierbar
 
@@ -160,6 +161,26 @@ MINDESTURLAUB = {
     "weekly_hours": Decimal("20.0"), "work_days_per_week": 5, "vacation_days": 20,
     "calendar_color": "#BBF7D0",
 }
+
+
+# Ergänzter Urlaub (Shot ``pl-ergaenzter-urlaub``, gleiche Zusatzdaten): Clara hat für das
+# FOLGEjahr schon Tage ergänzt — der Hinweis für das laufende Jahr bleibt dadurch unverändert.
+MINDESTURLAUB_SUPPLEMENT = {"days": Decimal("2.0"), "note": "Zusatzurlaub laut Arbeitsvertrag"}
+
+# Arbeitszeit im Wechsel (Shots ``pl-team-wechsel``, ``pl-arbzg-am-stueck``,
+# ``fixture: 'wechsel'``): Lars Becker arbeitet im Wechsel über 2 Wochen — Woche 1
+# Mo–Fr 07:00–15:00 (30 Min. Pause), Woche 2 Mo–Mi 07:00–12:30. Die Stichtag-Woche ist
+# Woche 1. An einem Mittwoch hat er 6:15 h am Stück gearbeitet (07:00–13:15), danach
+# 30 Min. Pause und 13:45–15:00: § 4 Satz 1 erfüllt, Satz 3 (höchstens 6 h am Stück)
+# nicht → Bericht „Pause zu kurz“ mit Spalte „Am Stück > 6 h“. NICHT Teil von ``seed_all``
+# (sonst stünde er in Teamübersicht, Dashboard und Berichten aller übrigen Aufnahmen).
+WECHSEL = {
+    "username": "lars", "first_name": "Lars", "last_name": "Becker",
+    "vacation_days": 30, "calendar_color": "#BAE6FD",
+}
+WECHSEL_WEEKS_BEFORE = 8   # Beginn = Montag 8 Wochen vor der Stichtag-Woche (gerade → Woche 1)
+WECHSEL_WEEK1 = [_blk(("07:00", "15:00"), pause=30) for _ in range(5)]
+WECHSEL_WEEK2 = [_blk(("07:00", "12:30")) for _ in range(3)] + [_NONE, _NONE]
 
 
 def team_blocks_effective(stichtag: date) -> date:
@@ -385,7 +406,8 @@ def _purge_users(db, usernames) -> None:
                                    ).update({ChangeRequest.reviewed_by: None}, synchronize_session=False)
     db.query(VacationRequest).filter(VacationRequest.tenant_id == t, VacationRequest.reviewed_by.in_(ids)
                                      ).update({VacationRequest.reviewed_by: None}, synchronize_session=False)
-    for model in (ChangeRequest, VacationRequest, WorkingHoursChange, TimeEntry, Absence, YearCarryover):
+    for model in (ChangeRequest, VacationRequest, WorkingHoursChange, TimeEntry, Absence, YearCarryover,
+                  VacationSupplement):
         db.query(model).filter(model.tenant_id == t, model.user_id.in_(ids)).delete(synchronize_session=False)
     # Konto-Vorgänge des Seeds (subject_user_id wäre sonst nur SET NULL: Wiederholung verdoppelte sie)
     db.query(SecurityEvent).filter(
@@ -627,6 +649,96 @@ def create_mindesturlaub(db, stichtag: date) -> User:
                          created_at=_berlin(first, 9, 0)))
     db.commit()
     print(f"  ✓ Clara Vogt: erster Arbeitstag {first}, {emp['vacation_days']} Urlaubstage")
+    return u
+
+
+def create_mindesturlaub_supplement(db, user: User, stichtag: date) -> None:
+    """Ergänzter Urlaub für das Folgejahr (Liste „Ergänzter Urlaub“ in der Vorjahresübernahme)."""
+    admin = db.query(User).filter(User.tenant_id == TENANT_ID, User.username == "admin").first()
+    db.add(VacationSupplement(
+        tenant_id=TENANT_ID, user_id=user.id, year=stichtag.year + 1,
+        days=MINDESTURLAUB_SUPPLEMENT["days"], note=MINDESTURLAUB_SUPPLEMENT["note"],
+        updated_by=admin.id if admin else None,
+        created_at=_berlin(stichtag - timedelta(days=2), 11, 20),
+        updated_at=_berlin(stichtag - timedelta(days=2), 11, 20),
+    ))
+    db.commit()
+    print(f"  ✓ Clara Vogt: {MINDESTURLAUB_SUPPLEMENT['days']} Tage für {stichtag.year + 1} ergänzt")
+
+
+def wechsel_dates(stichtag: date, holiday_dates) -> dict:
+    """Beginn (Montag ``WECHSEL_WEEKS_BEFORE`` Wochen vor der Stichtag-Woche, nie vor dem
+    Datenbeginn — dann ein Vielfaches von 2 Wochen später, damit die Stichtag-Woche Woche 1
+    bleibt) und der Mittwoch mit 6:15 h am Stück: jüngster Mittwoch einer Woche 1 vor der
+    Stichtag-Woche ohne Feiertag, im Jahr des Stichtags (Bericht zeigt das laufende Jahr)."""
+    monday = stichtag - timedelta(days=stichtag.weekday())
+    first = monday - timedelta(weeks=WECHSEL_WEEKS_BEFORE)
+    while first < data_start(stichtag):
+        first += timedelta(weeks=2)
+    long_day = None
+    d = monday - timedelta(weeks=2) + timedelta(days=2)
+    while d >= first:
+        if d not in holiday_dates and d.year == stichtag.year:
+            long_day = d
+            break
+        d -= timedelta(weeks=2)
+    return {"first_work_day": first, "anchor": first, "long_day": long_day}
+
+
+def create_wechsel(db, stichtag: date, holiday_dates) -> User:
+    """Lars Becker im Wechsel über 2 Wochen ab dem ersten Arbeitstag. Die Verlaufszeile
+    entsteht über dasselbe Eingabeschema wie der Dialog (``WorkingHoursChangeCreate``:
+    Prüfung, Mittelspalten, kanonische Speicherform); die Benutzerzeile trägt wie in der
+    App nur das Mittel, nie den Wechsel."""
+    dates = wechsel_dates(stichtag, holiday_dates)
+    first = dates["first_work_day"]
+    body = WorkingHoursChangeCreate(
+        effective_from=first, vacation_days=WECHSEL["vacation_days"],
+        rotation={"anchor": dates["anchor"], "weeks": [{"blocks": WECHSEL_WEEK1}, {"blocks": WECHSEL_WEEK2}]},
+    )
+    emp = WECHSEL
+    u = User(
+        tenant_id=TENANT_ID, username=emp["username"],
+        email=f"lars.becker@{MAIL_DOMAIN}",
+        first_name=emp["first_name"], last_name=emp["last_name"],
+        password_hash=auth_service.hash_password(PASSWORD), role=UserRole.EMPLOYEE,
+        weekly_hours=Decimal(str(body.weekly_hours)), work_days_per_week=body.work_days_per_week,
+        use_daily_schedule=True, vacation_days=emp["vacation_days"], calendar_color=emp["calendar_color"],
+        track_hours=True, is_night_worker=False, exempt_from_arbzg=False,
+        milog_working_time_account=False, is_active=True, is_hidden=False,
+        first_work_day=first, onboarding_completed_at=datetime.now(timezone.utc),
+        **{f: Decimal(str(getattr(body, f))) for f in HOURS_FIELDS},
+    )
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    db.add(WorkingHoursChange(
+        tenant_id=TENANT_ID, user_id=u.id, effective_from=first,
+        weekly_hours=body.weekly_hours, use_daily_schedule=True, work_days_per_week=body.work_days_per_week,
+        blocks=None, rotation=body.rotation_json(), vacation_days=u.vacation_days, track_hours=True,
+        milog_working_time_account=False, agreed_monthly_hours=None, use_fixed_monthly_target=False,
+        note=None, created_at=_berlin(first, 9, 10),
+        **{f: getattr(body, f) for f in HOURS_FIELDS},
+    ))
+    db.commit()
+
+    n = 0
+    if dates["long_day"]:
+        grace = work_window_service.get_grace_minutes(db, TENANT_ID)
+        for s_min, e_min in ((7 * 60, 13 * 60 + 15), (13 * 60 + 45, 15 * 60)):
+            r = work_window_service.clamp(db, u, dates["long_day"], _minutes_to_time(s_min),
+                                          _minutes_to_time(e_min), grace, credit_override=False)
+            db.add(TimeEntry(
+                tenant_id=TENANT_ID, user_id=u.id, date=dates["long_day"],
+                start_time=r.eff_start, end_time=r.eff_end,
+                raw_start_time=r.raw_start, raw_end_time=r.raw_end,
+                uncredited_minutes=r.uncredited_minutes, clamp_grace_minutes=r.grace_minutes,
+                break_minutes=0, note="",
+            ))
+            n += 1
+        db.commit()
+    print(f"  ✓ Lars Becker: Wechsel über 2 Wochen ab {first} (Ø {body.weekly_hours} h), "
+          f"{n} Zeiteinträge am {dates['long_day']}")
     return u
 
 
@@ -1148,6 +1260,8 @@ def main(argv=None):
                         help="#578: nur die ausgeblendete Aushilfe anlegen (on) bzw. entfernen (off); braucht --stichtag")
     parser.add_argument("--mindesturlaub", choices=("on", "off"),
                         help="nur Clara Vogt (Hinweis Mindesturlaub) anlegen (on) bzw. entfernen (off); braucht --stichtag")
+    parser.add_argument("--wechsel", choices=("on", "off"),
+                        help="nur Lars Becker (Arbeitszeit im Wechsel, 6:15 h am Stück) anlegen (on) bzw. entfernen (off); braucht --stichtag")
     parser.add_argument("--print-stichtag", action="store_true",
                         help="nur den Stichtag berechnen und als STICHTAG=... ausgeben (schreibt nichts außer fehlenden Feiertagen)")
     args = parser.parse_args(argv)
@@ -1182,9 +1296,20 @@ def main(argv=None):
                 parser.error("--mindesturlaub braucht --stichtag")
             _purge_users(db, [MINDESTURLAUB["username"]])
             if args.mindesturlaub == "on":
-                create_mindesturlaub(db, stichtag)
+                clara = create_mindesturlaub(db, stichtag)
+                create_mindesturlaub_supplement(db, clara, stichtag)
             else:
                 print("  ✓ Clara Vogt entfernt")
+            return
+        if args.wechsel:
+            if not args.stichtag:
+                parser.error("--wechsel braucht --stichtag")
+            _purge_users(db, [WECHSEL["username"]])
+            if args.wechsel == "on":
+                holidays = get_holiday_dates(db, data_start(stichtag) - timedelta(days=7), stichtag)
+                create_wechsel(db, stichtag, holidays)
+            else:
+                print("  ✓ Lars Becker entfernt")
             return
         if args.print_stichtag:
             print(f"STICHTAG={stichtag}")

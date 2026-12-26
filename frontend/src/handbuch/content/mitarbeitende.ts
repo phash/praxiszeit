@@ -472,6 +472,21 @@ const shots: ShotDef[] = [
     alt: 'Karte „Meine Arbeitszeit“: Arbeitszeit-Blöcke je Wochentag mit Tagessoll, Wochenstunden und darunter der Verlauf der Änderungen',
   },
   {
+    id: 'ma-arbeitszeit-wechsel',
+    fixture: 'wechsel',
+    persona: 'lars',
+    viewport: 'desktop',
+    route: '/profile',
+    prepare: [{ scrollTo: { role: 'list', name: 'Verlauf der Arbeitszeit', exact: true } }],
+    crop: { around: ['karte'], pad: 16 },
+    markers: [
+      { n: 1, id: 'karte', locator: { css: "xpath=//main//h2[normalize-space()='Meine Arbeitszeit']/ancestor::div[contains(@class,'rounded-xl')][1]" }, badge: 'corner' },
+      { n: 2, id: 'vermerk', locator: { css: "main p:has-text('Im Wechsel über')" }, badge: 'top' },
+      { n: 3, id: 'wochen', locator: { css: "xpath=//main//h3[normalize-space()='Wochen im Wechsel']/.." }, badge: 'top' },
+    ],
+    alt: 'Karte „Meine Arbeitszeit“ bei Arbeitszeit im Wechsel: Vermerk „Im Wechsel über 2 Wochen – diese Woche: Woche 1 von 2“, die Tage der laufenden Woche und die Liste „Wochen im Wechsel“',
+  },
+  {
     id: 'ma-passwort-aendern',
     persona: 'maria',
     viewport: 'desktop',
@@ -1409,9 +1424,21 @@ export const mitarbeitende: Handbook = {
           text:
             'Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, ' +
             'heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. ' +
-            '**Arbeitszeit im Wechsel:** Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine kurze und eine lange Woche), steht oben in der Karte z. B. „Im Wechsel über 2 Wochen – diese Woche: Woche 2 von 2“; die Wochentage zeigen die laufende Woche, darunter stehen unter „Wochen im Wechsel“ alle Wochen. Als Wochenstunden steht das Mittel, z. B. „Wochenstunden: Ø 30,0 (diese Woche 26,0)“. Tagessoll, Anrechnung und Stempelkarte nutzen an jedem Tag die Werte seiner Woche. ' +
             '**Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. ' +
             'Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“',
+        },
+        {
+          kind: 'task',
+          id: 'meine-arbeitszeit-wechsel',
+          title: 'Wie sehe ich meine Arbeitszeit, wenn ich im Wechsel arbeite?',
+          intro: 'Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine lange und eine kurze Woche), zeigt die Karte **Meine Arbeitszeit** alle Wochen.',
+          shot: 'ma-arbeitszeit-wechsel',
+          steps: [
+            { n: 1, text: 'Die Karte **Meine Arbeitszeit** im Profil.' },
+            { n: 2, text: 'Oben steht z. B. „Im Wechsel über 2 Wochen – diese Woche: Woche 1 von 2“; die Wochentage darunter zeigen die laufende Woche. Als Wochenstunden steht das Mittel, z. B. „Wochenstunden: Ø 30,0 (diese Woche 26,0)“.' },
+            { n: 3, text: 'Unter **Wochen im Wechsel** stehen alle Wochen mit ihren Stunden; die laufende ist markiert.' },
+            { text: 'Tagessoll, Anrechnung und Stempelkarte nutzen an jedem Tag die Werte seiner Woche.' },
+          ],
         },
         {
           kind: 'task',

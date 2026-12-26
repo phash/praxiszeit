@@ -1126,6 +1126,84 @@ const shots: ShotDef[] = [
     ],
     alt: 'Dialog „Urlaub ergänzen“ für Clara Vogt: Hinweis mit eingetragenem und gesetzlichem Urlaub und den fehlenden Tagen, das Feld mit den vorgeschlagenen zusätzlichen Urlaubstagen, die Notiz für das Protokoll und der Knopf „Urlaub ergänzen“',
   },
+  // ── Mindesturlaub: Kasten und Kennzeichen in der Benutzerverwaltung ──
+  {
+    id: 'pl-mindesturlaub',
+    fixture: 'mindesturlaub',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { waitFor: { css: "main [data-testid='vacation-minimum-banner']" } },
+      // Liste auf die Person filtern: ihre Zeile steht sonst unterhalb des Fensters
+      { fill: { css: "main input[placeholder='Suche nach Name oder Benutzername...']" }, value: 'Vogt' },
+      { waitFor: { css: "main tbody tr:has-text('Vogt, Clara')" } },
+    ],
+    crop: { around: ['kasten', 'kennzeichen'], pad: 24 },
+    markers: [
+      { n: 1, id: 'kasten', locator: { css: "main [data-testid='vacation-minimum-banner']" }, badge: 'corner' },
+      { n: 2, id: 'ergaenzen', locator: { css: "main [data-testid='vacation-minimum-banner'] button:has-text('Urlaub ergänzen') >> nth=0" }, badge: 'right' },
+      { n: 3, id: 'kennzeichen', locator: { css: "main tbody tr:has-text('Vogt, Clara') >> text='Mindesturlaub' >> nth=0" }, badge: 'right' },
+    ],
+    alt: 'Benutzerverwaltung mit dem gelben Kasten „Urlaubsanspruch unter dem gesetzlichen Mindesturlaub“ für Clara Vogt, dem Knopf „Urlaub ergänzen“ und dem Kennzeichen „Mindesturlaub“ in ihrer Zeile',
+  },
+  // ── Ergänzter Urlaub im Dialog „Vorjahresübernahme“ (Folgejahr schon ergänzt) ──
+  {
+    id: 'pl-ergaenzter-urlaub',
+    fixture: 'mindesturlaub',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { click: { css: "main tr:has-text('Vogt, Clara') button[title='Vorjahresübernahme'] >> nth=0" } },
+      { waitFor: { css: "[data-testid='vacation-supplement-list'] li" } },
+      { scrollTo: { css: "[data-testid='vacation-supplement-list']" } },
+    ],
+    crop: 'dialog',
+    markers: [
+      { n: 1, id: 'liste', locator: { css: "[data-testid='vacation-supplement-list'] li >> nth=0" }, badge: 'corner' },
+      { n: 2, id: 'aendern', locator: { css: "[data-testid='vacation-supplement-list'] button:text-is('Ändern') >> nth=0" }, badge: 'left' },
+      { n: 3, id: 'entfernen', locator: { css: "[data-testid='vacation-supplement-list'] button:text-is('Entfernen') >> nth=0" }, badge: 'right' },
+      { n: 4, id: 'neu', locator: { css: "[data-testid='vacation-supplement-list'] button:has-text('ergänzen…') >> nth=0" }, badge: 'right' },
+    ],
+    alt: 'Dialog „Vorjahresübernahme“ für Clara Vogt mit dem Abschnitt „Ergänzter Urlaub“: ein Jahr mit ergänzten Tagen, Notiz und letzter Änderung, den Knöpfen „Ändern“ und „Entfernen“ und darunter dem Knopf zum Ergänzen für das laufende Jahr',
+  },
+  // ── Arbeitszeit im Wechsel in der Teamübersicht ──
+  {
+    id: 'pl-team-wechsel',
+    fixture: 'wechsel',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/team-schedule',
+    prepare: [{ waitFor: { text: 'Becker, Lars', within: 'main' } }],
+    crop: { mainTo: ['person'], pad: 60 },
+    markers: [
+      { n: 1, id: 'person', locator: { css: "main >> text=/^Woche \\d von \\d/ >> nth=0" }, badge: 'right' },
+    ],
+    alt: 'Arbeitszeiten im Team: bei Lars Becker, der im Wechsel arbeitet, „Ø 27,0 h/Woche“ und der Vermerk „Woche 1 von 2“ mit den Blöcken der laufenden Woche',
+  },
+  // ── ArbZG: mehr als 6 Stunden am Stück (§ 4 Satz 3) ──
+  {
+    id: 'pl-arbzg-am-stueck',
+    fixture: 'wechsel',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/reports',
+    prepare: [
+      { click: { role: 'button', name: 'Höchstarbeitszeit und Pausenausnahmen prüfen', exact: true } },
+      { waitFor: { css: "main button:has-text('Lars Becker')" } },
+      { click: { css: "main button:has-text('Lars Becker')" } },
+      { waitFor: { role: 'table', name: 'Zu kurze Pausen Lars Becker', exact: true } },
+      { scrollTo: { role: 'table', name: 'Zu kurze Pausen Lars Becker', exact: true } },
+    ],
+    crop: { around: ['person', 'tabelle'], pad: 70 },
+    markers: [
+      { n: 1, id: 'person', locator: { css: "main button:has-text('Lars Becker')" }, badge: 'right' },
+      { n: 2, id: 'tabelle', locator: { role: 'table', name: 'Zu kurze Pausen Lars Becker', exact: true }, badge: 'left' },
+      { n: 3, id: 'spalte', locator: { css: "main table[aria-label='Zu kurze Pausen Lars Becker'] th:has-text('Am Stück')" }, badge: 'top' },
+    ],
+    alt: 'Auswertung „Höchstarbeitszeit und Pausenausnahmen“: aufgeklappt bei Lars Becker die Tabelle „Pause zu kurz“ mit einem Tag, an dem länger als 6 Stunden am Stück gearbeitet wurde, Spalte „Am Stück > 6 h“',
+  },
   // ── #578: Funktionen aus 1.25.0 ────────────────────────────────────────
   {
     id: 'pl-vertrag-ab-eintritt',
@@ -1391,7 +1469,16 @@ export const praxisleitung: Handbook = {
             { n: 1, text: '**Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.' },
             { n: 2, text: '[[Alle]] oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.' },
             { n: 3, text: '**Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.' },
-            { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste. Bei Personen im Wechsel stehen „Ø … h/Woche“ und der Vermerk „Woche 1 von 2“; gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt.' },
+            { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'team-wechsel',
+          title: 'Wie erscheinen Personen, die im Wechsel arbeiten?',
+          shot: 'pl-team-wechsel',
+          steps: [
+            { n: 1, text: 'Statt der Wochenstunden steht das Mittel über alle Wochen („Ø … h/Woche“), darunter der Vermerk „Woche 1 von 2“. Gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt – ein Tag in der nächsten Woche zeigt die andere Woche.' },
           ],
         },
         {
@@ -1465,13 +1552,25 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'mindesturlaub',
           title: 'Was bedeutet der Hinweis „Mindesturlaub“?',
-          shot: 'pl-urlaub-ergaenzen',
+          shot: 'pl-mindesturlaub',
           intro:
             'PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. ' +
             'Liegt der eingetragene Anspruch darunter, steht über der Liste der gelbe Kasten **Urlaubsanspruch unter dem gesetzlichen Mindesturlaub**, und die Person trägt das Kennzeichen **Mindesturlaub**. Direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung erscheint zusätzlich eine kurze Einblendung mit Jahr und fehlenden Tagen. Mitarbeitende sehen den Hinweis nicht.',
           steps: [
-            { n: 1, text: 'Der Hinweis nennt den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.' },
-            { n: 2, text: 'Klicken Sie auf [[Urlaub ergänzen]]. Der Dialog schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.' },
+            { n: 1, text: 'Der Kasten nennt je Person und Jahr den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.' },
+            { n: 2, text: '[[Urlaub ergänzen]] öffnet den Dialog für diese Person und dieses Jahr (siehe nächster Abschnitt).' },
+            { n: 3, text: 'Das Kennzeichen **Mindesturlaub** steht in der Zeile der Person; der Tooltip wiederholt den Hinweis.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'urlaub-ergaenzen',
+          title: 'Wie ergänze ich die fehlenden Tage?',
+          shot: 'pl-urlaub-ergaenzen',
+          intro: 'Klicken Sie im gelben Kasten auf [[Urlaub ergänzen]].',
+          steps: [
+            { n: 1, text: 'Oben im Dialog steht noch einmal der Hinweis mit eingetragenem und gesetzlichem Urlaub.' },
+            { n: 2, text: 'Das Feld schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.' },
             { n: 3, text: 'Erst mit [[Urlaub ergänzen]] im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Exporte, Jahresabschluss). Sind die fehlenden Tage ergänzt, verschwindet der Hinweis sofort.' },
             { text: 'Eingeben lassen sich Schritte von 0,1 Tagen (zum Beispiel 2,5). Die Notiz steht im Änderungsprotokoll – tragen Sie dort keine Gesundheitsangaben ein.' },
             { text: 'Kleine Rundungsreste zeigt PraxisZeit nicht als Lücke: Ergibt die Rechnung zum Beispiel 3,33 gesetzliche Tage und sind 3,3 eingetragen, erscheint kein Hinweis.' },
@@ -1481,11 +1580,13 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'urlaub-ergaenzt-aendern',
           title: 'Wie ändere oder entferne ich ergänzten Urlaub?',
-          intro: 'Klicken Sie in der [[Benutzerverwaltung]] in der Zeile der Person auf [[Vorjahresübernahme]]. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub** mit jedem Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.',
+          intro: 'Klicken Sie in der [[Benutzerverwaltung]] in der Zeile der Person auf [[Vorjahresübernahme]]. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub**.',
+          shot: 'pl-ergaenzter-urlaub',
           steps: [
-            { n: 1, text: '**Ändern:** Klicken Sie beim Jahr auf [[Ändern]]. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf [[Speichern]].' },
-            { n: 2, text: '**Entfernen:** Klicken Sie auf [[Entfernen]] und bestätigen Sie mit [[Ja, entfernen]]. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.' },
-            { n: 3, text: '**Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.' },
+            { n: 1, text: 'Jedes Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.' },
+            { n: 2, text: '**Ändern:** Klicken Sie beim Jahr auf [[Ändern]]. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf [[Speichern]].' },
+            { n: 3, text: '**Entfernen:** Klicken Sie auf [[Entfernen]] und bestätigen Sie mit [[Ja, entfernen]]. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.' },
+            { n: 4, text: '**Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.' },
             { text: 'Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.' },
           ],
         },
@@ -2416,6 +2517,18 @@ export const praxisleitung: Handbook = {
             { n: 2, text: 'Die Zähler: Tage > 10 h, Wochen > 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.' },
             { n: 3, text: 'Ein Klick auf die Person klappt die Einzelheiten auf.' },
             { n: 4, text: '**Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht oder länger als 6 Stunden am Stück ohne Pause gearbeitet wurde (Spalte „Am Stück > 6 h“) und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'arbzg-am-stueck',
+          title: 'Was bedeutet „Am Stück > 6 h“?',
+          intro: 'Nach § 4 ArbZG darf niemand länger als 6 Stunden ohne Pause arbeiten – auch dann nicht, wenn die Pausen des Tages zusammen reichen.',
+          shot: 'pl-arbzg-am-stueck',
+          steps: [
+            { n: 1, text: 'Klappen Sie die Person auf.' },
+            { n: 2, text: 'Unter **Pause zu kurz** steht jeder Tag mit Arbeitszeit, Pause und dem, was fehlt.' },
+            { n: 3, text: 'Die Spalte **Am Stück > 6 h** nennt den Abschnitt, der länger als 6 Stunden ohne Pause dauerte. Eine Lücke zwischen zwei Zeiteinträgen zählt erst ab 15 Minuten als Pause.' },
           ],
         },
         {

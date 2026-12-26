@@ -1,5 +1,6 @@
 export type HandbookId = 'mitarbeitende' | 'praxisleitung' | 'so-rechnet';
-export type Persona = 'admin' | 'maria' | 'sarah' | 'thomas' | 'petra' | 'julia' | 'anon';
+/** `lars` gibt es nur mit den Zusatzdaten `wechsel` (Shot `ma-arbeitszeit-wechsel`). */
+export type Persona = 'admin' | 'maria' | 'sarah' | 'thomas' | 'petra' | 'julia' | 'lars' | 'anon';
 export type Inline = string;
 export type LocatorSpec =
   | { role: string; name: string; exact?: boolean; within?: 'main' | 'dialog' | 'nav' }
@@ -22,9 +23,11 @@ export interface ShotDef {
   markers: MarkerDef[]; alt: string; settings?: Record<string, boolean | string | number>;
   /** Zusatzdaten nur für diesen Shot (#578): `aushilfe` = ausgeblendete Aushilfe Nina Krüger
    * (`run.sh aushilfe on`), `mindesturlaub` = Clara Vogt mit Hinweis „Mindesturlaub“
-   * (`run.sh mindesturlaub on`). Solche Shots laufen zuletzt, vorher ist die Person entfernt — sonst
-   * zeigten Dashboard und Berichte das Banner „1 ausgeblendete:r Mitarbeiter:in …“. */
-  fixture?: 'aushilfe' | 'mindesturlaub';
+   * und für das Folgejahr ergänztem Urlaub (`run.sh mindesturlaub on`), `wechsel` = Lars Becker im
+   * Wechsel über 2 Wochen mit einem Tag 6:15 h am Stück (`run.sh wechsel on`). Solche Shots laufen
+   * zuletzt, vorher ist die Person entfernt — sonst zeigten Dashboard und Berichte das Banner
+   * „1 ausgeblendete:r Mitarbeiter:in …“ bzw. die Person in jeder Liste. */
+  fixture?: 'aushilfe' | 'mindesturlaub' | 'wechsel';
 }
 export interface Step { n?: number; text: Inline }
 export type Block =

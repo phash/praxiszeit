@@ -473,7 +473,19 @@ Klicken Sie in der Navigation auf `Profil`.
 2. Je Wochentag Ihre **Arbeitszeit-Blöcke** und Ihr **Tagessoll**, darunter Ihre **Wochenstunden**. Sind keine Blöcke hinterlegt, steht „–“ statt der Zeiten.
 3. Der **Verlauf** listet jede Änderung mit dem Datum, ab dem sie gilt.
 
-> **Gut zu wissen:** Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. **Arbeitszeit im Wechsel:** Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine kurze und eine lange Woche), steht oben in der Karte z. B. „Im Wechsel über 2 Wochen – diese Woche: Woche 2 von 2“; die Wochentage zeigen die laufende Woche, darunter stehen unter „Wochen im Wechsel“ alle Wochen. Als Wochenstunden steht das Mittel, z. B. „Wochenstunden: Ø 30,0 (diese Woche 26,0)“. Tagessoll, Anrechnung und Stempelkarte nutzen an jedem Tag die Werte seiner Woche. **Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“
+> **Gut zu wissen:** Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. **Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“
+
+<a id="meine-arbeitszeit-wechsel"></a>
+### Wie sehe ich meine Arbeitszeit, wenn ich im Wechsel arbeite?
+
+Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine lange und eine kurze Woche), zeigt die Karte **Meine Arbeitszeit** alle Wochen.
+
+![Karte „Meine Arbeitszeit“ bei Arbeitszeit im Wechsel: Vermerk „Im Wechsel über 2 Wochen – diese Woche: Woche 1 von 2“, die Tage der laufenden Woche und die Liste „Wochen im Wechsel“](/help/img/ma-arbeitszeit-wechsel.webp)
+
+1. Die Karte **Meine Arbeitszeit** im Profil.
+2. Oben steht z. B. „Im Wechsel über 2 Wochen – diese Woche: Woche 1 von 2“; die Wochentage darunter zeigen die laufende Woche. Als Wochenstunden steht das Mittel, z. B. „Wochenstunden: Ø 30,0 (diese Woche 26,0)“.
+3. Unter **Wochen im Wechsel** stehen alle Wochen mit ihren Stunden; die laufende ist markiert.
+4. Tagessoll, Anrechnung und Stempelkarte nutzen an jedem Tag die Werte seiner Woche.
 
 <a id="passwort-aendern"></a>
 ### Wie ändere ich mein Passwort?
