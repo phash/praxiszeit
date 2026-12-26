@@ -90,6 +90,7 @@ export default function YearGreetingModal() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   // Doppelklick-Schutz: `busy` greift erst nach dem nächsten Rendern, die Ref sofort.
   const inFlight = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const titleId = useId();
   const previewId = useId();
@@ -240,31 +241,38 @@ export default function YearGreetingModal() {
         focusTrapOptions={{
           escapeDeactivates: false,
           allowOutsideClick: true,
+          // Anfangsfokus auf das Fenster selbst (Screenreader liest Überschrift und
+          // Inhalt vor, kein sofortiger Fokusrahmen am X); Tab führt dann hinein.
+          initialFocus: () => dialogRef.current ?? false,
           setReturnFocus: () => document.getElementById('main-content') ?? false,
         }}
       >
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           className="relative z-10 w-full sm:max-w-xl bg-white shadow-elevated flex flex-col max-h-[100dvh] sm:max-h-[92vh] rounded-t-2xl sm:rounded-2xl overflow-hidden"
         >
-          <div className="relative flex items-start gap-4 bg-primary-light px-5 sm:px-7 pt-6 pb-5 pr-14 shrink-0">
-            <CalendarOne />
-            <h2 id={titleId} className="text-xl sm:text-2xl font-semibold leading-snug text-text-primary text-balance">
-              Ein Jahr PraxisZeit – danke, dass Sie dabei sind!
-            </h2>
             <button
               type="button"
               onClick={requestClose}
               aria-label="Jahresgruß schließen"
-              className={`absolute top-3 right-3 inline-flex items-center justify-center min-w-10 min-h-10 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-white transition-colors ${focusRing}`}
+              className={`absolute top-3 right-3 z-10 inline-flex items-center justify-center min-w-10 min-h-10 rounded-lg text-gray-600 bg-white/80 hover:text-gray-900 hover:bg-white transition-colors ${focusRing}`}
             >
               <X size={22} aria-hidden="true" />
             </button>
+          {/* Kopf scrollt mit — bei niedriger Höhe (Handy quer) bleibt Platz für den Inhalt;
+              X und „Schließen“ bleiben immer erreichbar. */}
+          <div className="overflow-y-auto overscroll-contain">
+          <div className="flex items-start gap-4 bg-primary-light px-5 sm:px-7 pt-6 pb-5 pr-16">
+            <CalendarOne />
+            <h2 id={titleId} className="text-lg sm:text-2xl font-semibold leading-snug text-text-primary text-balance">
+              Ein Jahr PraxisZeit – danke, dass Sie dabei sind!
+            </h2>
           </div>
 
-          <div className="overflow-y-auto overscroll-contain px-5 sm:px-7 py-5 space-y-4 text-[15px] leading-relaxed text-gray-700">
+          <div className="px-5 sm:px-7 py-5 space-y-4 text-[15px] leading-relaxed text-gray-700">
             <p>
               Hinter uns liegt ein tolles erstes Jahr mit PraxisZeit. Ich danke Ihnen herzlich fürs
               Ausprobieren und für Ihr Vertrauen im Praxisalltag.
@@ -455,6 +463,8 @@ export default function YearGreetingModal() {
               </p>
               <p className="text-text-primary">Herzliche Grüße vom Entwickler von PraxisZeit</p>
             </div>
+          </div>
+
           </div>
 
           {confirmDiscard && (
