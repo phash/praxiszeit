@@ -51,7 +51,8 @@ from app.services import (
 # vacation_requests.py/admin_change_requests.py — direkt aus dem Service
 # importiert (kein Router-Zirkelimport).
 from app.services.closure_split_service import (
-    closure_rebook_hint, rebook_closures_for_window_change, resplit_after_budget_change,
+    closure_rebook_hint, rebook_closures_for_participation_change,
+    rebook_closures_for_window_change, resplit_after_budget_change,
     resplit_year_closures, vacation_closure_years,
 )
 from app.services.reclamp_audit import BASELINE_ROW_NOTE
@@ -1817,11 +1818,6 @@ def update_user(
         if role_changed and update_data['role'] == UserRole.ADMIN:
             _require_admin_stepup(db, request, current_user, user_data.current_password,
                                   purpose="Zur Verwaltung befördern")
-    # #290: did this update turn closure participation ON? Then enrol below.
-    closures_enabled = (
-        update_data.get('receives_company_closures') is True
-        and not user.receives_company_closures
-    )
 
     # S1-03: Umbenennen des Anmeldenamens protokollieren (ohne die Namen selbst:
     # die Zeile ueberlebt eine Anonymisierung).
@@ -1845,6 +1841,15 @@ def update_user(
         _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
         if employment_order_violated(_eff('first_work_day'), _eff('last_work_day')):
             raise HTTPException(status_code=400, detail=EMPLOYMENT_ORDER_DETAIL)
+
+    # R-RF-02: Teilnahme an Betriebsferien umgeschaltet → Schließtage folgen
+    # (unten, in derselben Transaktion). Entschieden am gesperrten Stand.
+    participation_changed = False
+    if update_data.get('receives_company_closures') is not None:
+        if not any(f in update_data for f in ('first_work_day', 'last_work_day')):
+            _lock_and_reload(db, current_user, user)
+        participation_changed = (
+            bool(update_data['receives_company_closures']) != bool(user.receives_company_closures))
 
     # A1-17: § 18, Nachtarbeit und Beschaeftigungsfenster nachweisbar aendern
     # (gleiche Transaktion; vor dem Zuweisen, damit die alten Werte lesbar sind).
@@ -1900,15 +1905,20 @@ def update_user(
             _window_budget_years(db, current_user.tenant_id, old_window, new_window), [user.id])
         resplit_hint = " ".join(h for h in (closure_hint, resplit_hint) if h) or None
 
+    # R-RF-02 (Entscheidung 2026-12-26): Teilnahme aus → künftige Schließtage
+    # entfernen; an → alle Schließtage offener Jahre im Fenster buchen, auch
+    # vergangene (ersetzt die #290-Aufnahme nur laufender/künftiger Schließungen,
+    # die das Ergebnis von der Reihenfolge abhängig machte). Danach #314.
+    if participation_changed:
+        part_hint, removed_years = rebook_closures_for_participation_change(
+            db, current_user.tenant_id, user, bool(user.receives_company_closures),
+            current_user, today_local())
+        split_hint = (resplit_after_budget_change(
+            db, current_user.tenant_id, removed_years, [user.id]) if removed_years else None)
+        resplit_hint = " ".join(h for h in (resplit_hint, part_hint, split_hint) if h) or None
+
     db.commit()
     db.refresh(user)
-
-    # #290: a user newly toggled into Betriebsferien-participation is enrolled
-    # into current/future closures here (never deletes logged work), so no
-    # closure re-save is needed.
-    if closures_enabled:
-        _enroll_user_in_open_closures(db, user, current_user)
-        db.commit()
     calculation_service.attach_work_blocks_today(db, [user], today_local())
     # R2-D-01: Ein-/Austritt geändert → Mindesturlaub prüfen (nur Hinweis).
     user.vacation_minimum_warnings = (
