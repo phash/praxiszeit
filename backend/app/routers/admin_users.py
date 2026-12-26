@@ -51,7 +51,7 @@ from app.services import (
 # vacation_requests.py/admin_change_requests.py — direkt aus dem Service
 # importiert (kein Router-Zirkelimport).
 from app.services.closure_split_service import (
-    closure_rebook_hint, rebook_closures_for_participation_change,
+    closure_rebook_hint, closure_removed_hint, rebook_closures_for_participation_change,
     rebook_closures_for_window_change, resplit_after_budget_change,
     resplit_year_closures, vacation_closure_years,
 )
@@ -2785,9 +2785,10 @@ def create_working_hours_change(
     # R3-B2-01: der Vertrag (``vacation_days``, Arbeitstage) bestimmt das Urlaubs-
     # budget ab dem Wirkungsjahr → #314-Aufteilung dieser offenen Jahre nachziehen.
     hint = _resplit_from(db, current_user.tenant_id, change_data.effective_from, user)
-    # R-RF-01: in ``run_change`` nachgebuchte Schließtage melden.
+    # R-RF-01: in ``run_change`` nachgebuchte Schließtage melden; R-RF-03: entfernte.
     rebooked = closure_rebook_hint(impact.closure_rebooked)
-    warning = " ".join(w for w in (warning, rebooked, hint) if w) or None
+    removed = closure_removed_hint(impact.closure_removed)
+    warning = " ".join(w for w in (warning, rebooked, removed, hint) if w) or None
     db.commit()
     db.refresh(change)
     # Die API-Zusage bleibt je eine ZAHL — die Einzelheiten stehen im Protokoll.
@@ -3476,7 +3477,8 @@ def delete_working_hours_change(
     # R3-B2-01: wie beim Anlegen — das Budget ab dem Wirkungsjahr ändert sich.
     hint = _resplit_from(db, current_user.tenant_id, effective_from, user)
     rebooked = closure_rebook_hint(impact.closure_rebooked)  # R-RF-01
-    warning = " ".join(w for w in (warning, rebooked, hint) if w) or None
+    removed = closure_removed_hint(impact.closure_removed)  # R-RF-03
+    warning = " ".join(w for w in (warning, rebooked, removed, hint) if w) or None
     db.commit()
     if impact.absences or impact.reclamp.changed or warning:
         return JSONResponse(status_code=200, content={

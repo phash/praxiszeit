@@ -702,6 +702,58 @@ def rebook_closure_days_with_new_target(db: Session, user: User, before: Dict[da
     return booked
 
 
+def remove_closure_days_without_target(db: Session, user: User, before: Dict[date, bool],
+                                       acting_user: User, audit: bool = True) -> int:
+    """R-RF-03: Schließtag-Zeilen an Tagen, die durch eine Arbeitszeit-Änderung
+    (Anlegen oder Löschen) ihr Soll VERLIEREN, entfernen — Gegenstück zu
+    :func:`rebook_closure_days_with_new_target` und dieselbe Regel wie das
+    Neuspeichern einer Schließung (B5): die Schließung bucht an Tagen ohne Soll
+    nichts, das Ergebnis hängt so nicht von der Reihenfolge ab. Nur Tage, die
+    vorher gebucht würden (``before`` aus :func:`closure_billable_days`, offene
+    Jahre); Privaturlaub bleibt unangetastet. Sammelzeile je Schließung im
+    Protokoll der Person nur mit ``audit=True`` (Vorschauen nie).
+
+    Rückgabe: Zahl der entfernten Schließtage."""
+    from app.routers.company_closures import _audit_closure_absence_deletion
+
+    if not before:
+        return 0
+    rows = calculation_service.user_wh_changes(db, user)
+    lost = {d for d, was in before.items()
+            if was and not calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)}
+    if not lost:
+        return 0
+    doomed = db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.closure_id.isnot(None),
+        Absence.date.in_(sorted(lost)),
+    ).all()
+    by_closure: Dict = {}
+    for a in doomed:
+        by_closure[a.closure_id] = by_closure.get(a.closure_id, 0) + 1
+        db.delete(a)
+    if doomed:
+        db.flush()
+    if audit:
+        for cid, n in by_closure.items():
+            closure = db.query(CompanyClosure).filter(
+                CompanyClosure.tenant_id == user.tenant_id,  # F-026
+                CompanyClosure.id == cid,
+            ).first()
+            if closure is not None:
+                _audit_closure_absence_deletion(
+                    db, acting_user, closure, n,
+                    "Tag ohne Soll nach einer Arbeitszeit-Änderung", subject_user_id=user.id,
+                )
+    return len(doomed)
+
+
+def closure_removed_hint(n: int) -> Optional[str]:
+    """Hinweis zu :func:`remove_closure_days_without_target` (0 → None)."""
+    return f"Betriebsferien an Tagen ohne Soll entfernt: {_days(n)}." if n else None
+
+
 def closure_rebook_hint(n: int) -> Optional[str]:
     """Hinweis zu :func:`rebook_closure_days_with_new_target` (0 → None)."""
     return f"Betriebsferien an Tagen mit neuem Soll nachgebucht: {_days(n)}." if n else None

@@ -776,7 +776,7 @@ def retarget_window(db: Session, user: User, effective_from: date) -> RetargetWi
 
     ``OVERTIME`` bleibt bei der Abwesenheits-Suche aussen vor — genau wie in
     ``retarget_absence_hours``, damit der Ausloeser nicht fuer Zeilen feuert,
-    die ohnehin nie angefasst wuerden.
+    die ohnehin nie angefasst wuerden (ausser Schließtag-Zeilen, R-RF-03).
     """
     next_change = db.query(WorkingHoursChange).filter(
         WorkingHoursChange.user_id == user.id,
@@ -789,7 +789,8 @@ def retarget_window(db: Session, user: User, effective_from: date) -> RetargetWi
         Absence.user_id == user.id,
         Absence.tenant_id == user.tenant_id,  # F-026
         Absence.date >= effective_from,
-        Absence.type != AbsenceType.OVERTIME,
+        # R-RF-03: Schließtag-Zeilen als OVERTIME zieht die Rückrechnung mit.
+        or_(Absence.type != AbsenceType.OVERTIME, Absence.closure_id.isnot(None)),
     )
     if hard_end is not None:
         absence_q = absence_q.filter(Absence.date <= hard_end)
@@ -921,7 +922,9 @@ def retarget_absence_hours(
     Bewusst ausgenommen:
 
     * ``OVERTIME`` — Freizeitausgleich traegt explizit beantragte Stunden, kein
-      abgeleitetes Tagessoll (CLAUDE.md: Soll bleibt, Ist = 0).
+      abgeleitetes Tagessoll (CLAUDE.md: Soll bleibt, Ist = 0). Ausnahme
+      (R-RF-03): Schließtag-Zeilen (``closure_id``) als OVERTIME tragen das
+      Tagessoll wie beim Anlegen der Schließung und werden mitgezogen.
     * Teil A (Task 10, Variante A): ``track_hours`` gilt je TAG laut Snapshot,
       nicht nach der User-Zeile. Ein Tag, der VORHER Stunden zaehlte
       (``old_tracked_by_date``, :func:`track_hours_by_date`) und nachher nicht,
@@ -1000,7 +1003,11 @@ def retarget_absence_hours(
         Absence.tenant_id == user.tenant_id,  # F-026
         Absence.date >= start,
         Absence.date <= end,
-        Absence.type != AbsenceType.OVERTIME,
+        # R-RF-03: Schließtag-Zeilen auch als OVERTIME — ihre Stunden sind das
+        # Tagessoll des Tages (wie beim Anlegen der Schließung), keine
+        # beantragten Stunden; sonst hinge die Zeile von der Reihenfolge ab
+        # (der #314-Re-Split flippt nur den Typ).
+        or_(Absence.type != AbsenceType.OVERTIME, Absence.closure_id.isnot(None)),
     ).all()
 
     # Spec 9.6: Σ Netto der GESCHLOSSENEN Einträge je Tag (ein offener Eintrag
@@ -1066,7 +1073,9 @@ def retarget_absence_hours(
         # Typ 0 (``get_daily_target_for_date`` liefert dort 0) — nicht nur fuer
         # SICK/TRAINING. Mit Stundenzaehlung gelten die Regeln darunter
         # unveraendert.
-        if target <= 0 and schedule.track_hours and a.type not in _IST_CREDITED_ABSENCE_TYPES:
+        # R-RF-03: Schließtag-Zeilen an einem Tag ohne Soll entfernt
+        # ``closure_split_service.remove_closure_days_without_target`` (wie B5).
+        if target <= 0 and schedule.track_hours and a.closure_id is not None:
             continue
 
         # Gesamtreview 1.20 (Fund 4): an einem Tag OHNE Soll (Wochentag ohne
@@ -1077,10 +1086,14 @@ def retarget_absence_hours(
         # :func:`credit_day_weight` einen Wochentag mit 1,0 wertet (seine
         # Annahme: dort ist ``hours`` 0), stand Soll 0 gegen eine volle
         # Gutschrift — Phantom-Überstunden, ohne Zeile in der Vorschau, ohne
-        # Protokoll. Andere Typen bleiben wie bisher stehen: ihre ``hours``
-        # tragen kein Saldo, und der Urlaubsverbrauch zählt Tage mit Soll 0
-        # ohnehin nicht. Das Löschen der Änderung zieht die Zeile über denselben
-        # Weg wieder auf das Tagessoll hoch. Die F1-Klemmung unten ändert daran
+        # Protokoll. R-RF-03 (2026-12-26): dasselbe für die übrigen Typen
+        # (Urlaub, bezahlt/unbezahlt frei) — die Zeile bleibt als Beleg stehen,
+        # ihre ``hours`` gehen auf 0 (``raw_hours`` behält den Buchungswert).
+        # Vorher behielt sie die Stunden des letzten Vertrags mit Soll, und der
+        # Wert hing von der Reihenfolge der Änderungen ab. Saldo und
+        # Urlaubsverbrauch ändert das nicht (Tag ohne Soll kostet 0). Das Löschen
+        # der Änderung zieht die Zeile über denselben Weg wieder auf das
+        # Tagessoll hoch. Die F1-Klemmung unten ändert daran
         # nichts (``f1_clamp_hours`` mit Tagessoll 0 ergibt 0, keine Klemmung).
         if target <= 0:
             target = Decimal('0')

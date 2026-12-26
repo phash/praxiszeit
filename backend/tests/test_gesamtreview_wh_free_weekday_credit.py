@@ -10,8 +10,10 @@ Gutschrift = +7:30 h Überstunden für einen Krankentag ohne Arbeitspflicht, ohn
 Zeile in der Vorschau und ohne Protokoll.
 
 Jetzt setzt die Rückrechnung die Ist-Gutschrift (SICK/TRAINING) an einem Tag
-ohne Soll auf 0; Urlaub & Co. bleiben wie bisher stehen (ihre ``hours`` tragen
-kein Saldo). Das Löschen der Änderung zieht sie symmetrisch zurück."""
+ohne Soll auf 0; seit R-RF-03 (2026-12-26) auch Urlaub & Co. (die Zeile bleibt
+als Beleg, ihre ``hours`` tragen kein Saldo — vorher blieb der alte Wert stehen
+und hing von der Reihenfolge ab). Das Löschen der Änderung zieht sie symmetrisch
+zurück."""
 from datetime import date
 from decimal import Decimal
 
@@ -57,6 +59,7 @@ def test_free_weekday_zeroes_the_credit(db, test_user, test_admin, monkeypatch):
     assert sorted((a.date, a.absence_type, a.old_hours, a.new_hours) for a in impact.absences) == [
         (SICK_DAY, AbsenceType.SICK, Decimal("7.50"), Decimal("0.00")),
         (TRAINING_DAY, AbsenceType.TRAINING, Decimal("7.50"), Decimal("0.00")),
+        (VACATION_DAY, AbsenceType.VACATION, Decimal("7.50"), Decimal("0.00")),
     ]
     # Die Gutschrift sinkt genau mit dem Soll — keine Verkürzung (9.5 (c)).
     assert impact.credit_reductions == []
@@ -72,7 +75,8 @@ def test_free_weekday_zeroes_the_credit(db, test_user, test_admin, monkeypatch):
         assert Decimal(str(a.hours)) == Decimal("0")
         assert Decimal(str(a.raw_hours)) == Decimal("7.5")   # Rückversicherung bleibt
     db.refresh(vacation)
-    assert Decimal(str(vacation.hours)) == Decimal("7.5")   # Urlaub: übersprungen, nicht auf 0
+    assert Decimal(str(vacation.hours)) == Decimal("0")     # R-RF-03: Beleg bleibt, 0 h
+    assert Decimal(str(vacation.raw_hours)) == Decimal("7.5")
     for d in (SICK_DAY, TRAINING_DAY):
         assert _day_saldo(db, test_user, d) == Decimal("0")
 
@@ -215,7 +219,7 @@ def test_preview_and_saving_name_and_log_the_absence(client, db, test_user):
 
     preview = client.post(f"/api/admin/users/{test_user.id}/working-hours-changes/preview", json=body)
     assert preview.status_code == 200, preview.text
-    assert preview.json()["affected_absences"] == 2
+    assert preview.json()["affected_absences"] == 3   # Krank, Fortbildung, Urlaub (R-RF-03)
     assert preview.json()["is_shortening"] is False
 
     resp = client.post(f"/api/admin/users/{test_user.id}/working-hours-changes", json=body)

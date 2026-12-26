@@ -101,6 +101,9 @@ class ChangeImpact(NamedTuple):
     # R-RF-01: Schließtage, die durch die Änderung neu ein Soll bekommen haben
     # und nachgebucht wurden (Hinweis ``closure_split_service.closure_rebook_hint``).
     closure_rebooked: int = 0
+    # R-RF-03: Schließtage, die ihr Soll verloren und entfernt wurden
+    # (Hinweis ``closure_split_service.closure_removed_hint``).
+    closure_removed: int = 0
 
     @property
     def is_shortening(self) -> bool:
@@ -526,6 +529,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     # wie beim Anlegen der Schließung (Reihenfolge-Unabhängigkeit), vor der
     # Klassifikation: Vorschau und Speichern sehen so dieselben Zahlen.
     closure_rebooked = 0
+    closure_removed = 0
     if closure_before:
         acting = db.query(User).filter(
             User.id == admin_id, User.tenant_id == user.tenant_id,  # F-026
@@ -533,6 +537,9 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         if acting is not None:
             closure_rebooked = closure_split_service.rebook_closure_days_with_new_target(
                 db, user, closure_before, acting, lock=not preview, audit=not preview)
+            # R-RF-03: Schließtage, die ihr Soll VERLIEREN, räumen (wie B5).
+            closure_removed = closure_split_service.remove_closure_days_without_target(
+                db, user, closure_before, acting, audit=not preview)
 
     # Schritt 7
     ent_after = _entitlements(db, user, ent_years)
@@ -630,6 +637,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         recognized_ids=recognized,
         entry_flags=entry_flags,
         closure_rebooked=closure_rebooked,
+        closure_removed=closure_removed,
     )
 
 

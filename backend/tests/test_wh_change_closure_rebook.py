@@ -216,3 +216,79 @@ def test_rebooking_writes_summary_row_like_window_change(db, c):
     assert r.status_code in (200, 204), r.text
     notes = [n for n in _closure_rebook_logs(db, uid2) if "Zweite Pause" in n]
     assert len(notes) == 1 and "1 Abwesenheit(en) nachgebucht" in notes[0], notes
+
+
+# --- R-RF-03: Schließtage an Tagen, die ihr Soll VERLIEREN --------------------
+
+def _closure_delete_logs(db, uid):
+    db.expire_all()
+    return [r.old_note for r in db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.user_id == uuid.UUID(uid),
+        TimeEntryAuditLog.time_entry_id.is_(None),
+        TimeEntryAuditLog.action == "delete",
+        TimeEntryAuditLog.old_note.like("Betriebsferien %gelöscht%"),
+    )]
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_friday_losing_target_drops_closure_row_like_reverse_order(db, c, on):
+    """R-RF-03: verliert der Freitag sein Soll, fällt die Schließtag-Zeile weg —
+    wie bei umgekehrter Reihenfolge (die Schließung bucht dort nichts)."""
+    _toggle(db, on)
+    uid = _user(c, "frweg", fri=8)
+    ref = _user(c, "frwegref", fri=8)
+    assert _change(c, ref, "2027-01-01", fri=0).status_code in (200, 201)
+    _closure(c, "2027-01-04", "2027-01-08")
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7, 8]
+
+    r = _change(c, uid, "2027-01-01", fri=0)
+    assert r.status_code in (200, 201), r.text
+    assert _rows(db, uid, *JAN) == _rows(db, ref, *JAN)
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7]
+    assert "Tagen ohne Soll entfernt: 1 Schließtag" in (r.json().get("warning") or "")
+    notes = _closure_delete_logs(db, uid)
+    assert len(notes) == 1 and "1 generierte Abwesenheit(en) gelöscht" in notes[0], notes
+
+
+def test_create_then_delete_change_restores_closure_rows(db, c):
+    """R-RF-03 (Umkehrprobe): Anlegen bucht den neuen Freitag, Löschen räumt ihn
+    wieder — Ausgangszustand."""
+    uid = _user(c, "frundo", fri=0)
+    _closure(c, "2027-01-04", "2027-01-08")
+    before = _rows(db, uid, *JAN)
+    r = _change(c, uid, "2027-01-01", fri=8)
+    assert r.status_code in (200, 201), r.text
+    wid = r.json()["id"]
+    assert len(_rows(db, uid, *JAN)) == 5
+    p = c.request("POST", f"/api/admin/users/{uid}/working-hours-changes/{wid}/delete-preview", json={})
+    assert p.status_code == 200, p.text
+    assert len(_rows(db, uid, *JAN)) == 5          # Vorschau schreibt nichts
+    r = c.request("DELETE", f"/api/admin/users/{uid}/working-hours-changes/{wid}", json={})
+    assert r.status_code in (200, 204), r.text
+    assert _rows(db, uid, *JAN) == before
+
+
+def test_overtime_closure_rows_follow_new_daily_target_314(db, c):
+    """R-RF-03: mit #314 an tragen Schließtage als Überstundenausgleich das neue
+    Tagessoll wie bei umgekehrter Reihenfolge (nicht die alten Stunden)."""
+    _toggle(db, True)
+
+    def mk(name):
+        body = dict(username=name, first_name="Frieda", last_name=name.capitalize(), vacation_days=1,
+                    password=PW, role="employee", first_work_day="2027-01-01", **_plan(8))
+        r = c.post("/api/admin/users", json=body)
+        assert r.status_code in (200, 201), r.text
+        return r.json()["user"]["id"]
+
+    six = dict(weekly_hours=30, use_daily_schedule=True, work_days_per_week=5, hours_monday=6,
+               hours_tuesday=6, hours_wednesday=6, hours_thursday=6, hours_friday=6)
+    uid, ref = mk("frot"), mk("frotref")
+    assert c.post(f"/api/admin/users/{ref}/working-hours-changes",
+                  json=dict(effective_from="2027-01-01", vacation_days=1, **six)).status_code in (200, 201)
+    _closure(c, "2027-01-04", "2027-01-08")
+    assert "overtime" in [t for _, t, _ in _rows(db, uid, *JAN)]
+    r = c.post(f"/api/admin/users/{uid}/working-hours-changes",
+               json=dict(effective_from="2027-01-01", vacation_days=1, **six))
+    assert r.status_code in (200, 201), r.text
+    assert _rows(db, uid, *JAN) == _rows(db, ref, *JAN)
+    assert {h for *_, h in _rows(db, uid, *JAN)} == {6.0}
