@@ -11,8 +11,11 @@ EIN Rechenpfad (9.3 Schritte 2–7) für Anlegen, Löschen und beide Vorschauen:
    Abwesenheiten);
 7. Saldo nachher und Klassifikation nach 9.4/9.5 (a)–(c).
 
-Kein commit, kein Protokoll, keine Sperre: das gehört dem Router — die Vorschau
-rollt danach zurück und darf nichts festschreiben (E57).
+Kein commit: das gehört dem Router — die Vorschau rollt danach zurück und darf
+nichts festschreiben (E57). Protokoll und Sperren schreibt der Router; einzige
+Ausnahme ist das Nachbuchen der Betriebsferien (Schritt 6b, R-RF-01), das beim
+Speichern wie das Anlegen einer Schließung sperrt und je Schließung eine
+Sammelzeile schreibt — gesteuert über das Pflicht-Schlüsselwort ``preview``.
 """
 from collections import defaultdict
 from datetime import date, timedelta
@@ -364,7 +367,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
                recognize_entry_ids: frozenset = frozenset(),
                lock_recognized: bool = False,
                new_has_rotation: bool = False,
-               preview: bool = False) -> ChangeImpact:
+               preview: bool) -> ChangeImpact:
     """Spec 9.3 Schritte 2–7 (Docstring des Moduls). ``apply`` legt die neue Zeile
     an bzw. löscht die bestehende — ohne commit.
 
@@ -377,8 +380,10 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     ``new_has_rotation`` (#613): der neue Stand ist ein Wechsel — dann hält
     ``run_change`` den alten Snapshot je Datum vor ``apply()`` fest.
 
-    ``preview`` (R-RF-01): Aufruf aus einer Vorschau, die zurückrollt — das
-    Nachbuchen der Betriebsferien (Schritt 6b) nimmt dann keine Ankersperre.
+    ``preview`` (R-RF-01, Pflicht-Schlüsselwort ohne Vorgabe): Aufruf aus einer
+    Vorschau, die zurückrollt — das Nachbuchen der Betriebsferien (Schritt 6b)
+    nimmt dann keine Ankersperre und schreibt keine Protokollzeile. Beim
+    Speichern (``preview=False``) sperrt und protokolliert Schritt 6b selbst.
 
     ``after_close`` (Gesamtreview 1.20, Fund 10) läuft nach Schritt 2 und vor
     Schritt 3 — dort, wo auch der Saldo „vorher" entsteht. Die Vorschauen erheben

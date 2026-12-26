@@ -2739,7 +2739,7 @@ def create_working_hours_change(
 
     try:
         impact = wh_change_service.run_change(
-            db, user, admin_id=current_user.id, effective_from=change_data.effective_from, apply=_apply,
+            db, user, admin_id=current_user.id, preview=False, effective_from=change_data.effective_from, apply=_apply,
             recognize_entry_ids=recognize, lock_recognized=True,
             new_has_rotation=change_data.rotation is not None or bool(reset_schedule and reset_schedule.rotation))
     except HTTPException:
@@ -3436,7 +3436,7 @@ def delete_working_hours_change(
 
     predecessor = calculation_service.get_schedule_for_date(db, user, effective_from - timedelta(days=1))
     impact = wh_change_service.run_change(
-        db, user, admin_id=current_user.id, effective_from=effective_from,
+        db, user, admin_id=current_user.id, preview=False, effective_from=effective_from,
         apply=lambda: _delete_change_row(db, user, current_user, change),
         new_has_rotation=predecessor.rotation is not None)
     earliest = impact.earliest_lossless_date
