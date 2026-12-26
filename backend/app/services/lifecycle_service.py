@@ -621,6 +621,8 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
         # totp_secret + last_totp_counter natuerlich NICHT)
         "totp_enabled": u.totp_enabled,
         "deactivated_at": u.deactivated_at.isoformat() if u.deactivated_at else None,
+        # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (Schlüssel, kein Freitext)
+        "last_seen_notice": u.last_seen_notice,
         "created_at": u.created_at.isoformat() if u.created_at else None,
         "updated_at": u.updated_at.isoformat() if u.updated_at else None,
         # #431: Vertrags-Snapshots ueber die Zeit — Numeric(4,2)-Felder MUESSEN

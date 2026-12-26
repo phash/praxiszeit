@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, '/app')
 
+from app.core.notices import YEAR_GREETING_NOTICE_KEY
 from app.database import SessionLocal, set_superadmin_context
 from app.models import (
     User, TimeEntry, Absence, PublicHoliday, AbsenceType,
@@ -361,6 +362,8 @@ def update_admin_password(db):
         admin.email = ADMIN_EMAIL
         admin.password_hash = auth_service.hash_password(PASSWORD)
         admin.onboarding_completed_at = datetime.now(timezone.utc)
+        # Migration 082: Jahresgruß gilt als gesehen (sonst liegt er über jedem Shot)
+        admin.last_seen_notice = YEAR_GREETING_NOTICE_KEY
         db.commit()
         print(f"  ✓ Admin: Dr. Andrea Werner, Passwort gesetzt ({PASSWORD})")
     else:

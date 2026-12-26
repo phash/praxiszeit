@@ -44,6 +44,8 @@ import HelpPanel from './HelpPanel';
 import StampWidget from './StampWidget';
 import { DocDrawer } from './DocDrawer';
 import OnboardingModal from './OnboardingModal';
+import YearGreetingModal from './YearGreetingModal';
+import { DONATION_URL } from '../constants/notices';
 
 export default function Layout() {
   const { user, logout } = useAuthStore();
@@ -491,7 +493,7 @@ export default function Layout() {
             )}
           </p>
           <a
-            href="https://paypal.me/mroedig"
+            href={DONATION_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-1 flex items-center justify-center gap-1.5 text-xs text-center text-gray-400 hover:text-primary transition-colors"
@@ -659,6 +661,7 @@ export default function Layout() {
       />
 
       <OnboardingModal />
+      <YearGreetingModal />
     </div>
   );
 }

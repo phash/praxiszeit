@@ -32,6 +32,7 @@ async function loginAs(browser: Browser, username: string, password: string, mob
   const api = new ApiHelper();
   const login = await api.login(username, password);
   await api.post('/auth/onboarding/complete').catch(() => {});
+  await api.dismissOneTimeNotices(); // Migration 082: Jahresgruß (nur Admins)
   const user = { ...login.user, onboarding_completed_at: new Date().toISOString() };
   const context = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 } } : {});
   await context.addCookies([{

@@ -154,6 +154,8 @@ def _accounts(engine) -> dict:
         conn.execute(text(
             "CREATE TABLE IF NOT EXISTS vacation_supplements (tenant_id uuid, user_id uuid, "
             "year integer, days numeric(5, 2))"))
+        # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (ORM lädt die Spalte mit)
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_notice varchar(40)"))
         with Session(bind=conn) as db:
             for uid in PEOPLE:
                 user = db.get(User, uuid.UUID(uid))

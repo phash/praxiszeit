@@ -101,7 +101,8 @@ def test_round_trip_081_keeps_existing_data(scratch):
 
 def test_tenant_isolation_cascade_and_entitlement(scratch):
     url, engine = scratch
-    _alembic(url, "upgrade", HEAD_REV)
+    # "head": das ORM (``User``) kennt die Spalten späterer Migrationen (082).
+    _alembic(url, "upgrade", "head")
     role = f"pz081_app_{uuid.uuid4().hex[:8]}"
     with engine.begin() as conn:
         _seed(conn)
