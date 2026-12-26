@@ -1974,7 +1974,9 @@ eine Summenzeile wie beim verschobenen Beschäftigungszeitraum (§9.1; die Vorsc
 die Schließung vor oder nach der Arbeitszeit-Änderung eingetragen wurde. **Verliert** ein
 Schließtag durch die Änderung sein Soll (R-RF-03, seit 1.29.0), entfällt seine Zeile
 (`closure_split_service.remove_closure_days_without_target`, dieselbe Regel wie das
-Neuspeichern der Schließung, §9.1): nur Tage, die vorher gebucht worden wären, nur offene
+Neuspeichern der Schließung, §9.1): nur bei aktiven Teilnehmenden (Zeilen von Personen, die
+nicht mehr teilnehmen oder inaktiv sind, bleiben mit 0 h stehen und bekommen beim Löschen der
+Änderung ihre Stunden zurück), nur Tage, die vorher gebucht worden wären, nur offene
 Jahre, Summenzeile je Schließung im Änderungsprotokoll der Person, Hinweis „Betriebsferien an
 Tagen ohne Soll entfernt: N Schließtage“, die Vorschauen rechnen gleich und schreiben nichts.
 Saldo und Urlaub ändern sich dadurch nicht (der Tag kostete ohnehin nichts, §8.4). Schließtage,

@@ -261,7 +261,10 @@ def set_vacation_supplement(
     user = _user_in_tenant(db, user_id, current_user)
     if year < 2000 or year > 2100:
         raise HTTPException(status_code=400, detail=f"Ungültiges Jahr: {year} (erlaubt 2000–2100)")
-    # Ankersperre: parallele Ergänzungen derselben Person nacheinander.
+    # Erst die Jahresabschluss-Sperre dieses Jahres (ein paralleler Abschluss friert den
+    # Rest sonst ohne die Ergänzung ein, Release-Review 1.29.0; Reihenfolge wie
+    # delete_carryover), dann die Ankersperre: parallele Ergänzungen nacheinander.
+    lock_year_closing(db, current_user.tenant_id, year)
     lock_user_row(db, current_user.tenant_id, user.id)
     db.refresh(user)
     if calculation_service.closed_years_in_range(db, current_user.tenant_id, [year]):

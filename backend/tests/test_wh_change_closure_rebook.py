@@ -292,3 +292,26 @@ def test_overtime_closure_rows_follow_new_daily_target_314(db, c):
     assert r.status_code in (200, 201), r.text
     assert _rows(db, uid, *JAN) == _rows(db, ref, *JAN)
     assert {h for *_, h in _rows(db, uid, *JAN)} == {6.0}
+
+
+@pytest.mark.parametrize("field", ["receives_company_closures", "is_active"])
+def test_non_participant_keeps_closure_row_through_change_and_delete(db, c, field):
+    """Release-Review 1.29.0: wer (nicht mehr) teilnimmt oder inaktiv ist, behält
+    stehengebliebene Schließtag-Zeilen (R-RF-02 lässt sie als Beleg stehen) — die
+    R-RF-03-Aufräumung fasst sie wie B5 nicht an, sonst bucht das Löschen der
+    Änderung den Tag nie wieder (Nachbuchen gilt nur für Teilnehmende)."""
+    uid = _user(c, f"frnt{field[:4]}", fri=8)
+    _closure(c, "2027-01-04", "2027-01-08")
+    before = _rows(db, uid, *JAN)
+    assert [d.day for d, *_ in before] == [4, 5, 6, 7, 8]
+    u = db.get(User, uuid.UUID(uid))
+    setattr(u, field, False)
+    db.commit()
+
+    r = _change(c, uid, "2027-01-01", fri=0)
+    assert r.status_code in (200, 201), r.text
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7, 8]
+    assert "Tagen ohne Soll entfernt" not in (r.json().get("warning") or "")
+    r = c.request("DELETE", f"/api/admin/users/{uid}/working-hours-changes/{r.json()['id']}", json={})
+    assert r.status_code in (200, 204), r.text
+    assert _rows(db, uid, *JAN) == before

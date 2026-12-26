@@ -724,6 +724,12 @@ def remove_closure_days_without_target(db: Session, user: User, before: Dict[dat
 
     if not before:
         return 0
+    # Wie B5 (update_closure): nur aktive Teilnehmende. Stehengebliebene Zeilen
+    # Nicht-(mehr-)Teilnehmender/Inaktiver bleiben — retarget_absence_hours hat sie
+    # schon auf 0 h gezogen und zieht sie beim Löschen der Änderung zurück; das
+    # Nachbuchen (rebook_freed_closure_days) gilt für sie nicht (Release-Review 1.29.0).
+    if not user.is_active or not user.receives_company_closures:
+        return 0
     rows = calculation_service.user_wh_changes(db, user)
     lost = {d for d, was in before.items()
             if was and not calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)}
