@@ -539,7 +539,8 @@ def closure_billable_days(db: Session, user: User, lo: date, hi: date) -> Dict[d
 
 
 def rebook_closure_days_with_new_target(db: Session, user: User, before: Dict[date, bool],
-                                        acting_user: User, lock: bool = True) -> int:
+                                        acting_user: User, lock: bool = True,
+                                        audit: bool = True) -> int:
     """R-RF-01: Schließtage, die durch eine Arbeitszeit-Änderung (Anlegen oder
     Löschen) NEU ein Soll bekommen, nachbuchen — in der Transaktion des
     Aufrufers, nach dem Anwenden der Änderung und vor der #314-Neuaufteilung
@@ -552,7 +553,13 @@ def rebook_closure_days_with_new_target(db: Session, user: User, before: Dict[da
     bestehende Abwesenheiten, Teilnahme) — auch vergangene Tage offener Jahre,
     wie bei R4-B2-01; abgeschlossene Jahre stehen nicht in ``before``.
 
+    Protokoll wie beim verschobenen Beschäftigungszeitraum (R5-E1-02): je
+    Schließung eine Sammelzeile bei der Person — nur mit ``audit=True``; die
+    Vorschauen rufen mit ``audit=False`` (sie protokollieren nie).
+
     Rückgabe: Zahl der gebuchten Schließtage."""
+    from app.routers.company_closures import _audit_closure_absence_booking
+
     if not before:
         return 0
     rows = calculation_service.user_wh_changes(db, user)
@@ -561,18 +568,35 @@ def rebook_closure_days_with_new_target(db: Session, user: User, before: Dict[da
     if not gained:
         return 0
 
-    def _count() -> int:
-        return db.query(Absence.id).filter(
+    def _count() -> Dict:
+        out: Dict = {}
+        for (cid,) in db.query(Absence.closure_id).filter(
             Absence.tenant_id == user.tenant_id,  # F-026
             Absence.user_id == user.id,
             Absence.closure_id.isnot(None),
             Absence.date.in_(sorted(gained)),
-        ).count()
+        ).all():
+            out[cid] = out.get(cid, 0) + 1
+        return out
 
     n_before = _count()
     rebook_freed_closure_days(db, user.tenant_id, user.id, gained, acting_user, lock=lock)
     db.flush()
-    return _count() - n_before
+    booked = 0
+    for cid, n in _count().items():
+        added = n - n_before.get(cid, 0)
+        booked += added
+        if added and audit:
+            closure = db.query(CompanyClosure).filter(
+                CompanyClosure.tenant_id == user.tenant_id,  # F-026
+                CompanyClosure.id == cid,
+            ).first()
+            if closure is not None:
+                _audit_closure_absence_booking(
+                    db, acting_user, closure, added,
+                    "Tag mit neuem Soll nach einer Arbeitszeit-Änderung", user.id,
+                )
+    return booked
 
 
 def closure_rebook_hint(n: int) -> Optional[str]:

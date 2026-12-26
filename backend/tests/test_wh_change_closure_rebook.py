@@ -179,3 +179,40 @@ def test_closure_day_deleted_on_purpose_stays_empty(db, c):
     r = _change(c, uid, "2027-01-01", fri=8)
     assert r.status_code in (200, 201), r.text
     assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 8]
+
+
+def _closure_rebook_logs(db, uid):
+    db.expire_all()
+    return [r.new_note for r in db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.user_id == uuid.UUID(uid),
+        TimeEntryAuditLog.time_entry_id.is_(None),
+        TimeEntryAuditLog.action == "create",
+        TimeEntryAuditLog.new_note.like("Betriebsferien %nachgebucht%"),
+    )]
+
+
+def test_rebooking_writes_summary_row_like_window_change(db, c):
+    """Wie beim verschobenen Beschäftigungszeitraum (R5-E1-02): das Nachbuchen
+    steht als Sammelzeile im Protokoll der Person — beim Anlegen und beim
+    Löschen der Änderung, nie in der Vorschau."""
+    uid = _user(c, "frlog", fri=0)
+    _closure(c, "2027-01-04", "2027-01-08")
+    body = dict(effective_from="2027-01-01", vacation_days=30, **_plan(8))
+    p = c.post(f"/api/admin/users/{uid}/working-hours-changes/preview", json=body)
+    assert p.status_code == 200, p.text
+    assert _closure_rebook_logs(db, uid) == []
+
+    r = c.post(f"/api/admin/users/{uid}/working-hours-changes", json=body)
+    assert r.status_code in (200, 201), r.text
+    notes = _closure_rebook_logs(db, uid)
+    assert len(notes) == 1 and "1 Abwesenheit(en) nachgebucht" in notes[0], notes
+    assert "Winterpause" in notes[0]
+
+    uid2 = _user(c, "frlogdel", fri=8)
+    r = _change(c, uid2, "2027-01-01", fri=0)
+    wid = r.json()["id"]
+    _closure(c, "2027-01-11", "2027-01-15", name="Zweite Pause")
+    r = c.request("DELETE", f"/api/admin/users/{uid2}/working-hours-changes/{wid}", json={})
+    assert r.status_code in (200, 204), r.text
+    notes = [n for n in _closure_rebook_logs(db, uid2) if "Zweite Pause" in n]
+    assert len(notes) == 1 and "1 Abwesenheit(en) nachgebucht" in notes[0], notes

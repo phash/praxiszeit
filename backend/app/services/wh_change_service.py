@@ -527,7 +527,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         ).first()
         if acting is not None:
             closure_rebooked = closure_split_service.rebook_closure_days_with_new_target(
-                db, user, closure_before, acting, lock=not preview)
+                db, user, closure_before, acting, lock=not preview, audit=not preview)
 
     # Schritt 7
     ent_after = _entitlements(db, user, ent_years)
