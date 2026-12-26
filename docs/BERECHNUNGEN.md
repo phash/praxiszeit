@@ -1109,6 +1109,20 @@ per Flag abwählen).
   **Anlegen** einer Person mit erstem Arbeitstag in der Vergangenheit (`POST /api/admin/users`,
   R5-B2-02): gleicher Helfer mit leerem altem Fenster, gleicher Hinweis. Ohne ersten Arbeitstag
   bucht das Anlegen nur laufende und künftige Schließungen (#290)
+- Tagen von Personen, die nicht (mehr) teilnehmen. Wird die **Teilnahme nachträglich
+  umgeschaltet** (`PUT /api/admin/users/{id}` mit `receives_company_closures`, R-RF-02, seit
+  1.29.0), folgen die Betriebsferien in derselben Transaktion
+  (`closure_split_service.rebook_closures_for_participation_change`): **aus** entfernt die
+  gebuchten Schließtage mit Datum **nach** heute (heutige und vergangene bleiben, Privaturlaub
+  nie); **an** bucht alle Schließtage offener Jahre im Beschäftigungsfenster, auch vergangene,
+  mit den Regeln dieses Abschnitts (ein Zeiteintrag gewinnt, eine vorhandene Abwesenheit wird
+  nie überschrieben) — wie beim Anlegen einer Person mit vergangenem Eintritt. Abgeschlossene
+  Jahre bleiben unverändert (Hinweis „Betriebsferien in abgeschlossenen Jahren (…) nicht
+  gebucht“). Summenzeile je Schließung im Änderungsprotokoll der Person, Hinweis in der Antwort
+  („Künftige Betriebsferien entfernt (Teilnahme beendet): n Schließtage“ bzw. „Betriebsferien
+  nachgebucht (Teilnahme eingeschaltet): n Schließtage“), danach die #314-Neuaufteilung (§9.4).
+  Bis 1.28 blieben beim Ausschalten künftige Schließtage stehen, und das Einschalten buchte nur
+  laufende und künftige Schließungen (#290) — das Ergebnis hing von der Reihenfolge ab
 - Tagen, an denen der MA bereits **irgendeine** Abwesenheit hat (eine Fremd-Absence wird
   nie überschrieben). Fällt diese Abwesenheit später weg (Antrag zurückgezogen/storniert,
   Abwesenheit gelöscht, Änderungsantrag löscht oder verschiebt sie), bucht
@@ -1514,6 +1528,16 @@ nennt vorher die Zahl der von Hand gepflegten Überträge (`manual_carryover_cou
 eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
 `source = 'year_closing'`; von Hand gepflegte bleiben. Als „abgeschlossen" für die Warnung unten
 gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
+
+**Übertrag löschen (R-RF-04, seit 1.29.0):** Ein eingetragener Übertrag ist immer ein
+**Startpunkt** des Überstundenkontos am 01.01. seines Jahres — auch mit 0 Überstunden (§7.2);
+ohne Übertrag beginnt das Konto am 1. des Monats des ersten Zeiteintrags. Deshalb stellt „0/0 eintragen“ den
+Zustand ohne Übertrag nicht wieder her. `DELETE /api/admin/users/{id}/carryovers/{jahr}`
+(Knopf „Übertrag löschen“ mit Rückfrage) löscht einen Übertrag mit `source = 'manual'`; einen aus
+dem Jahresabschluss (`year_closing`) nur „Jahresabschluss löschen“ (sonst 409). Danach gilt das
+Jahr wie ohne Übertrag: Urlaubsanspruch ohne die übertragenen Tage, Überstundenkonto ohne diesen
+Startpunkt. Protokollzeile `carryover_delete`, #314-Neuaufteilung des Jahres (§9.4), Warnung,
+wenn das Jahr selbst schon abgeschlossen ist.
 
 > **Rückwirkende Änderungen an einem bereits abgeschlossenen Jahr** (z. B. Storno eines
 > genehmigten Urlaubs, Löschen einer Betriebsferien-Schließung) machen dessen Carryover
@@ -1942,18 +1966,31 @@ und leer ist, wurde bewusst entfernt und bleibt leer (#511). Danach folgt die
 und zeigen so dieselben Zahlen wie das Speichern; die Antwort meldet „Betriebsferien an Tagen
 mit neuem Soll nachgebucht: N Schließtage“, das Änderungsprotokoll der Person erhält je Schließung
 eine Summenzeile wie beim verschobenen Beschäftigungszeitraum (§9.1; die Vorschauen protokollieren nicht). Das Ergebnis hängt damit nicht mehr davon ab, ob
-die Schließung vor oder nach der Arbeitszeit-Änderung eingetragen wurde. Wird ein Schließtag
-dagegen soll-frei, bleibt seine Zeile stehen und kostet nichts (§8.4).
+die Schließung vor oder nach der Arbeitszeit-Änderung eingetragen wurde. **Verliert** ein
+Schließtag durch die Änderung sein Soll (R-RF-03, seit 1.29.0), entfällt seine Zeile
+(`closure_split_service.remove_closure_days_without_target`, dieselbe Regel wie das
+Neuspeichern der Schließung, §9.1): nur Tage, die vorher gebucht worden wären, nur offene
+Jahre, Summenzeile je Schließung im Änderungsprotokoll der Person, Hinweis „Betriebsferien an
+Tagen ohne Soll entfernt: N Schließtage“, die Vorschauen rechnen gleich und schreiben nichts.
+Saldo und Urlaub ändern sich dadurch nicht (der Tag kostete ohnehin nichts, §8.4). Schließtage,
+die als Überstundenausgleich gebucht sind (§9.4), zieht die Rückrechnung wie Urlaubs-Schließtage
+auf das neue Tagessoll (vorher behielten sie die alten Stunden).
 
 Bewusst ausgenommen:
 
 * `OVERTIME` — Freizeitausgleich trägt explizit beantragte Stunden, kein abgeleitetes
-  Tagessoll.
+  Tagessoll. Ausnahme seit 1.29.0: Schließtage als Überstundenausgleich (`closure_id`, §9.4)
+  tragen das Tagessoll und werden mitgezogen (auch `RetargetWindow` berücksichtigt sie).
 * `track_hours = False` — dort zählt ausschließlich die Tageszählung.
 * Wochenenden und Feiertage — sie werden übersprungen, nicht auf 0 gesetzt.
-* Tage ohne Soll (freier Wochentag im Tagesplan, Wochentag ohne Blöcke) — übersprungen,
-  **außer** bei `SICK`/`TRAINING`: deren `hours` sind Ist-Gutschrift und werden dort auf 0
-  gesetzt (kein Soll, keine Gutschrift, §4.2). Bis 1.20.0 blieben sie auf dem alten
+* Tage ohne Soll (freier Wochentag im Tagesplan, Wochentag ohne Blöcke) — Schließtage
+  entfallen (siehe oben), alle übrigen Zeilen bleiben als Beleg stehen und ihre `hours` gehen
+  auf 0 (`raw_hours` behält den Buchungswert). Bis 1.28 galt das nur für `SICK`/`TRAINING`;
+  Urlaub, bezahlte und unbezahlte Freistellung behielten die Stunden des letzten Vertrags mit
+  Soll, und der Wert hing von der Reihenfolge der Änderungen ab (R-RF-03). Saldo und
+  Urlaubstage ändert das nicht (ein Tag ohne Soll kostet nichts), nur die Spalte „Urlaub
+  (Std)“ der Berichte und den Kalender. Bei `SICK`/`TRAINING` sind die `hours` Ist-Gutschrift:
+  dort ist das Nullsetzen saldo-wirksam (kein Soll, keine Gutschrift, §4.2). Bis 1.20.0 blieben sie auf dem alten
   Tagessoll stehen; weil `credit_day_weight` einen Wochentag mit 1,0 wertet, stand dann
   Soll 0 gegen die volle Gutschrift (Krankentag am künftig freien Dienstag, 7,5 h →
   +7:30 h Überstunden), ohne Zeile in der Vorschau und ohne Protokoll. Jetzt erscheint die
