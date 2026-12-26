@@ -1472,14 +1472,17 @@ def test_funktionsrumpf_mit_on_conflict_do_nothing_geht_durch(srv, tmp_path):
 
 
 _FIXTURE_DUMP = Path(__file__).resolve().parent / "fixtures" / "restore" / "pg_dump_076_schema.sql"
+# Stand der Fixture (pg_dump 18.6 einer frisch migrierten, geleerten DB). Nach jeder
+# Funktions-/Schemaänderung ab 076 neu erzeugen und diese Revision nachziehen.
+_FIXTURE_REV = "082_user_last_seen_notice"
 
 
 def test_echter_pg_dump_der_aktuellen_datenbank_geht_durch(srv, tmp_path):
     """Gegenprobe: echte Ausgabe von pg_dump 18.6 einer PraxisZeit-Datenbank auf
-    Stand 076 (Schema samt RLS-Policies, Grants, den Protokollfunktionen und
-    -Triggern aus Migration 076, alembic_version; ohne Personendaten)."""
+    Stand ``_FIXTURE_REV`` (Schema samt RLS-Policies, Grants, den Protokollfunktionen
+    und -Triggern aus Migration 076, alembic_version; ohne Personendaten)."""
     text = _FIXTURE_DUMP.read_text(encoding="utf-8")
-    assert "\\restrict " in text and "pz_audit_guard" in text and "076_audit_chain" in text
+    assert "\\restrict " in text and "pz_audit_guard" in text and _FIXTURE_REV in text
     p = tmp_path / "d.sql"
     p.write_text(text, encoding="utf-8")
     srv.validate_restore_dump(p)  # wirft nicht
@@ -1498,7 +1501,7 @@ def test_prepare_laesst_eigentuemer_nur_beim_eingeschraenkten_laden_weg(srv, tmp
     out = p.read_text(encoding="utf-8")
     assert " OWNER TO " not in out
     assert "ALTER DEFAULT PRIVILEGES FOR ROLE" not in out
-    assert "CREATE FUNCTION public.pz_audit_guard()" in out and "076_audit_chain" in out
+    assert "CREATE FUNCTION public.pz_audit_guard()" in out and _FIXTURE_REV in out
     # Sonst bleibt alles gleich (nur die eigenen restrict-Zeilen sind ersetzt).
     kept = [line for line in text.splitlines()
             if " OWNER TO " not in line and not line.startswith(("\\restrict", "\\unrestrict",
@@ -1607,8 +1610,8 @@ def test_erwartete_funktionen_entsprechen_einem_echten_pg_dump(srv):
     """Was aus dem Quelltext der Migrationen gelesen wird, ist Zeichen fuer
     Zeichen das, was PostgreSQL speichert und pg_dump schreibt (Rumpf,
     SECURITY DEFINER, Trigger samt Definition) - geprueft am echten pg_dump
-    18.6 auf Stand 076."""
-    functions, triggers = srv.expected_db_routines(_VERSIONS, "076_audit_chain")
+    18.6 auf Stand ``_FIXTURE_REV``."""
+    functions, triggers = srv.expected_db_routines(_VERSIONS, _FIXTURE_REV)
     fx_functions, fx_triggers = _fixture_routines(srv)
     assert set(functions) == set(fx_functions) and "pz_audit_tombstoned" in functions
     # Review-Runde 7: keine aufrufbare Vergabefunktion mehr, nur der Trigger
@@ -1624,8 +1627,8 @@ def test_erwartete_funktionen_entsprechen_einem_echten_pg_dump(srv):
 def test_erwarteter_zeilenschutz_entspricht_einem_echten_pg_dump(srv):
     """ENABLE/FORCE ROW LEVEL SECURITY und die Policy-Namen, die aus den
     Migrationen (Schleifen ueber Tabellenlisten, f-Strings, Konstanten)
-    gelesen werden, sind genau die des echten pg_dump auf Stand 076."""
-    rls = srv.expected_db_rls(_VERSIONS, "076_audit_chain")
+    gelesen werden, sind genau die des echten pg_dump auf Stand ``_FIXTURE_REV``."""
+    rls = srv.expected_db_rls(_VERSIONS, _FIXTURE_REV)
     text = _FIXTURE_DUMP.read_text(encoding="utf-8")
     enabled = set(re.findall(r"^ALTER TABLE public\.(\w+) ENABLE ROW LEVEL SECURITY;$", text, re.M))
     forced = set(re.findall(r"^ALTER TABLE (?:ONLY )?public\.(\w+) FORCE ROW LEVEL SECURITY;$",
@@ -1958,7 +1961,7 @@ def test_rechte_ruecksetzung_erfasst_tabellen_spalten_sequenzen_und_funktionen(s
 def test_erwartete_tabellen_entsprechen_einem_echten_pg_dump(srv):
     text = _FIXTURE_DUMP.read_text(encoding="utf-8")
     dumped = set(re.findall(r"^CREATE TABLE public\.(\w+) ", text, re.M))
-    tables = srv.expected_db_tables(_VERSIONS, "076_audit_chain")
+    tables = srv.expected_db_tables(_VERSIONS, _FIXTURE_REV)
     assert tables | {"alembic_version"} == dumped
     assert {"audit_log_ids", "audit_log_tombstones", "users"} <= tables
     assert "audit_log_ids" not in srv.expected_db_tables(_VERSIONS, "075_contract_history")
