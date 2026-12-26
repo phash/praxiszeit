@@ -497,8 +497,8 @@ OPS: List[Op] = [
     _mk("Uebertrag_VZ", lambda w, op: w.call(
         op, "PUT", f"/api/admin/users/{w.uid('VZ')}/carryovers/2026", {"overtime_hours": 0, "vacation_days": 2}),
         ["carryover:2026"], undo=lambda w: w.call(
-            "Uebertrag_VZ~", "PUT", f"/api/admin/users/{w.uid('VZ')}/carryovers/2026",
-            {"overtime_hours": 0, "vacation_days": 0}), text="VZ manueller Übertrag 2026 = 2 Tage"),
+            "Uebertrag_VZ~", "DELETE", f"/api/admin/users/{w.uid('VZ')}/carryovers/2026"),
+        text="VZ manueller Übertrag 2026 = 2 Tage"),
     _mk("Jahresabschluss_2025", _year_closing, ["carryover:2026"],
         undo=lambda w: w.call("Jahresabschluss_2025~", "DELETE", "/api/admin/year-closing/2025"),
         text="Jahresabschluss 2025"),
@@ -836,11 +836,6 @@ KNOWN: Dict[frozenset, Tuple[str, Tuple[bool, ...]]] = {
     # R-RF-01 behoben (neu soll-tragende Tage werden nachgebucht); beim Wechsel bleibt
     # nur die Schließtag-Zeile am soll-frei gewordenen 04.01.2027 (kostet 0) → R-RF-03
     frozenset({"AZ_Wechsel_WE", "BF_aendern"}): ("R-RF-03 (Wechsel: Zeile an soll-frei gewordenem Tag)", BOTH),
-    # R-RF-02 (neu, Entscheidung): „Teilnahme aus“ lässt gebuchte künftige Betriebsferien stehen
-    frozenset({"BF_anlegen", "Teilnahme_aus_TP"}): ("R-RF-02", BOTH),
-    frozenset({"BF_aendern", "Teilnahme_aus_TP"}): ("R-RF-02", BOTH),
-    # seit R-RF-01 bucht die Blöcke-Änderung die neuen Dienstage; „Teilnahme aus“ danach lässt sie stehen
-    frozenset({"AZ_Bloecke_TP", "Teilnahme_aus_TP"}): ("R-RF-02 (nach Nachbuchen durch Arbeitszeit-Änderung)", BOTH),
     # R-RF-03 (neu, niedrig): Stunden/Zeilen der Betriebsferien nach Arbeitszeit-Änderung (nur Anzeige)
     frozenset({"AZ_Tage_VZ", "BF_anlegen"}): ("R-RF-03", BOTH),
     frozenset({"AZ_Tage_VZ", "BF_aendern"}): ("R-RF-03", BOTH),
@@ -867,6 +862,8 @@ FAST_PAIRS: List[Tuple[str, str]] = [
     ("AZ_Stunden_VE", "Eintritt_vor_VE"), ("AZ_Stunden_NE", "Austritt_vor_NE"),
     # R-RF-01 behoben: Arbeitszeit-Änderung bucht Betriebsferien an neu soll-tragenden Tagen
     ("BF_aendern", "AZ_Bloecke_TP"),
+    # R-RF-02 behoben (Teilnahme aus entfernt künftige Schließtage, an bucht alle offenen Jahre)
+    ("BF_anlegen", "Teilnahme_aus_TP"), ("BF_aendern", "Teilnahme_aus_TP"), ("AZ_Bloecke_TP", "Teilnahme_aus_TP"),
 ]
 
 ALL_PAIRS = [(a.name, b.name) for a, b in itertools.combinations(OPS, 2) if compatible((a.name, b.name))]
@@ -914,15 +911,15 @@ def test_pair_order_independent(monkeypatch, a, b, toggle):
 # ---------------------------------------------------------------------------
 
 UNDO_KNOWN: Dict[str, str] = {
-    "Teilnahme_an_MJ": "R-RF-02 (Teilnahme wieder aus: gebuchte Betriebsferien bleiben)",
-    "Uebertrag_VZ": "R-RF-04 (Übertrag 0/0 ≠ kein Übertrag: Startpunkt des Überstundenkontos)",
     # R-RF-01 bucht neu soll-tragende Schließtage; das Löschen der Änderung lässt die Zeile
     # am wieder soll-freien Tag stehen (kostet 0, Zahlen gleich)
     "AZ_Bloecke_TP": "R-RF-03 (Löschen lässt nachgebuchte Zeile am soll-freien Tag stehen)",
     "AZ_Wechsel_WE": "R-RF-03 (Löschen lässt nachgebuchte Zeile am soll-freien Tag stehen)",
 }
 FAST_UNDO = ["BF_anlegen", "Eintritt_vor_NE", "AZ_Stunden_NE", "Urlaub_ergaenzen_VZ", "Jahresabschluss_2025",
-             "Krank_VZ_BF", *UNDO_KNOWN]
+             "Krank_VZ_BF",
+             # R-RF-02/R-RF-04 behoben (Entscheidung 2026-12-26), bleiben als Wächter
+             "Teilnahme_an_MJ", "Teilnahme_aus_TP", "Uebertrag_VZ", *UNDO_KNOWN]
 
 
 def _undo_params():

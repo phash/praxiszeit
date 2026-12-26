@@ -133,6 +133,59 @@ def upsert_carryover(
     return carryover
 
 
+CARRYOVER_FROM_YEAR_CLOSING_DETAIL = (
+    "Dieser Übertrag stammt aus dem Jahresabschluss {prev}. Er lässt sich nur über "
+    "„Jahresabschluss löschen“ entfernen."
+)
+
+
+@router.delete("/users/{user_id}/carryovers/{year}")
+def delete_carryover(
+    user_id: str,
+    year: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """R-RF-04 (Entscheidung 2026-12-26): einen MANUELL eingetragenen Übertrag löschen.
+
+    Eine eingetragene 0 ist ein Startpunkt des Überstundenkontos (01.01. des
+    Jahres) — erst das Löschen stellt „kein Übertrag“ wieder her. Überträge aus
+    dem Jahresabschluss (``source='year_closing'``) nur über
+    ``DELETE /year-closing/{year-1}`` (409). Protokoll ``carryover_delete``,
+    #314-Neuaufteilung (Budget ändert sich), Hinweis bei abgeschlossenem Jahr."""
+    user = db.query(User).filter(
+        User.id == user_id,
+        User.tenant_id == current_user.tenant_id,  # F-026
+    ).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
+    if year < 2000 or year > 2100:
+        raise HTTPException(status_code=400, detail=f"Ungültiges Jahr: {year} (erlaubt 2000–2100)")
+    lock_user_row(db, current_user.tenant_id, user.id)
+    carryover = db.query(YearCarryover).filter(
+        YearCarryover.user_id == user.id,
+        YearCarryover.tenant_id == current_user.tenant_id,  # F-026
+        YearCarryover.year == year,
+    ).first()
+    if carryover is None:
+        raise HTTPException(status_code=404, detail=f"Kein Übertrag für {year} eingetragen")
+    if carryover.source != "manual":
+        raise HTTPException(status_code=409,
+                            detail=CARRYOVER_FROM_YEAR_CLOSING_DETAIL.format(prev=year - 1))
+    admin_change_audit.log_carryover(
+        db, carryover_user_id=user.id, tenant_id=current_user.tenant_id,
+        changed_by=current_user.id, year=year,
+        before=admin_change_audit.carryover_state(carryover), after=None,
+        source=admin_change_audit.SOURCE_CARRYOVER,
+    )
+    db.delete(carryover)
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {year}, [user.id])
+    stale = calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
+    db.commit()
+    return {"year": year, "deleted": True,
+            "warning": " ".join(w for w in (stale, hint) if w) or None}
+
+
 # ---- R2-D-01: „Urlaub ergänzen“ -------------------------------------------------
 
 SUPPLEMENT_CLOSED_YEAR_DETAIL = (
