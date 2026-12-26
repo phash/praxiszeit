@@ -32,13 +32,18 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 
 > ### Update auf 1.29.0
 >
-> Zwei Migrationen laufen beim ersten Start automatisch: `080_wh_change_rotation`
+> Drei Migrationen laufen beim ersten Start automatisch: `080_wh_change_rotation`
 > (Arbeitszeit im Wechsel alle N Wochen, eine neue, leere Spalte in
-> `working_hours_changes`) und `081_vacation_supplements` (neue Tabelle für
-> „Urlaub ergänzen“). Das Update geht aus 1.28.2 oder älter ohne Zwischenschritte.
+> `working_hours_changes`), `081_vacation_supplements` (neue Tabelle für
+> „Urlaub ergänzen“) und `082_user_last_seen_notice` (neue, leere Spalte in
+> `users`: merkt sich je Verwaltungskonto, dass der einmalige Jahresgruß gesehen
+> wurde). Das Update geht aus 1.28.2 oder älter ohne Zwischenschritte.
 > **Zurück auf 1.28.x nur über das Backup** von vor dem Update: ein
 > Schema-Downgrade bricht ab, sobald eine Arbeitszeit im Wechsel oder ergänzter
 > Urlaub eingetragen ist. Außerdem neu:
+> - **Einmaliger Jahresgruß** für Personen mit Verwaltungsrolle beim ersten Öffnen
+>   (Dank, Feedback-Feld, Link zur Homepage); nur bis 28.02.2027, Mitarbeitende
+>   sehen ihn nie.
 > - **Einige angezeigte Zahlen ändern sich** (Korrekturen, meist nur in
 >   Sonderfällen) — was wen betrifft: [Was sich bei Ihren Zahlen ändern kann](#was-sich-bei-ihren-zahlen-ändern-kann).
 > - **Automatische Abmeldung** nach 12 Stunden ohne Nutzung (spätestens 7 Tage

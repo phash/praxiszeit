@@ -2848,6 +2848,13 @@ export const praxisleitung: Handbook = {
             'Eine Anleitung für die Ersteinrichtung finden Sie jederzeit über den Knopf [[Schnellstart]] unten links in der Seitenleiste.',
         },
         {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Jahresgruß zum ersten Jahr:** Nach dem Update auf 1.29 sieht jede Person mit Verwaltungsrolle beim ersten Öffnen einmal ein kurzes Fenster mit einem Dank, einem Feld für Feedback zum direkten Abschicken (nur Ihr Text und technische Angaben wie Version und Betriebssystem, keine Daten aus der Zeiterfassung, nicht öffentlich) und dem Link zur Homepage. ' +
+            'Es erscheint je Konto nur einmal (auch auf anderen Geräten), nie für Mitarbeitende, nicht unter „Login als“ und ab dem 01.03.2027 nicht mehr. Feedback geben Sie später jederzeit über **Hilfe → Fehler melden / Feedback**.',
+        },
+        {
           kind: 'task',
           id: 'jahresende-projektion',
           title: 'Wie blende ich den voraussichtlichen Saldo zum Jahresende aus?',

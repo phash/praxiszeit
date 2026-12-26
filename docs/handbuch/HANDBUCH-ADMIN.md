@@ -881,6 +881,8 @@ Die beiden Bereiche **Onboarding / Willkommens-Tour** und **Schichtplanung** ste
 
 > **Gut zu wissen:** Die Schichtplanung ist ein reines Planungswerkzeug und verändert **keine** Zeiterfassungs-, Urlaubs- oder Überstundendaten. Ist sie eingeschaltet, wählen Sie darunter die **geplanten Wochentage** (Standard Montag bis Freitag, mindestens ein Tag bleibt aktiv) und klicken auf `Wochentage speichern`. Eine Anleitung für die Ersteinrichtung finden Sie jederzeit über den Knopf `Schnellstart` unten links in der Seitenleiste.
 
+> **Gut zu wissen:** **Jahresgruß zum ersten Jahr:** Nach dem Update auf 1.29 sieht jede Person mit Verwaltungsrolle beim ersten Öffnen einmal ein kurzes Fenster mit einem Dank, einem Feld für Feedback zum direkten Abschicken (nur Ihr Text und technische Angaben wie Version und Betriebssystem, keine Daten aus der Zeiterfassung, nicht öffentlich) und dem Link zur Homepage. Es erscheint je Konto nur einmal (auch auf anderen Geräten), nie für Mitarbeitende, nicht unter „Login als“ und ab dem 01.03.2027 nicht mehr. Feedback geben Sie später jederzeit über **Hilfe → Fehler melden / Feedback**.
+
 <a id="jahresende-projektion"></a>
 ### Wie blende ich den voraussichtlichen Saldo zum Jahresende aus?
 

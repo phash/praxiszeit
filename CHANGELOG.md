@@ -9,6 +9,8 @@
 
 - **„Übertrag löschen“.** Im Dialog „Vorjahresübernahme“ lässt sich ein von Hand eingetragener Übertrag jetzt mit Rückfrage löschen. Ein eingetragener Übertrag ist immer ein Startpunkt des Überstundenkontos zum 01.01. – auch mit 0 Überstunden; bisher ließ er sich nicht mehr entfernen, „0“ eintragen stellte den Zustand ohne Übertrag nicht wieder her. Überträge aus dem Jahresabschluss entfernt weiterhin nur „Jahresabschluss löschen“. Das Löschen steht im Änderungsprotokoll der Person.
 
+- **Jahresgruß für die Praxisleitung (einmalig).** Beim ersten Öffnen nach dem Update sieht jede Person mit Verwaltungsrolle einmal ein kurzes Fenster: Dank fürs erste Jahr mit PraxisZeit, Hinweis aufs Jahresende und die Auswertungen und ein Feld für Feedback, das sich direkt abschicken lässt (über den vorhandenen Weg „Fehler melden / Feedback“; mitgesendet werden nur technische Angaben wie Version und Betriebssystem, kein Protokoll, keine Daten aus der Zeiterfassung; die Nachricht ist nicht öffentlich). Mitarbeitende sehen es nie, ebenso nicht unter „Login als“; es erscheint nicht zusammen mit der Willkommens-Tour und ab dem 01.03.2027 gar nicht mehr. Ob es gesehen wurde, merkt sich PraxisZeit je Konto auf dem Server (neues Feld, Migration 082), also auch auf anderen Geräten nur einmal.
+
 ### ⚠️ Geänderte Zahlen nach dem Update
 
 Folgende Korrekturen ändern angezeigte Werte bestehender Daten. Eingefrorene Jahresabschlüsse (Überträge) ändern sich in keinem Fall; wo die Anzeige eines abgeschlossenen Jahres abweicht, lässt sich der Jahresabschluss bei Bedarf wiederholen.
