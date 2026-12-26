@@ -184,7 +184,7 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 - **Privaturlaub geht vor (bei AN):** auch nach eingetragenen Betriebsferien bis zum Urlaubsbudget (Anspruch + Übertrag) buchbar; die letzten Schließtage werden dann Überstundenausgleich
 - **Anspruch geändert** („Urlaub ergänzen", Übertrag, Jahresabschluss, Urlaubs-/Arbeitstage, Ein-/Austritt) → sofort neu aufgeteilt, Meldung „Betriebsferien neu aufgeteilt: …" (abgeschlossene Jahre nie)
 
-**Feiertagsänderung** (eigener Feiertag, Bundesland – auch unverändert erneut gespeichert –, 24./31.12. „frei", verkürzte Tage) → Betriebsferien an diesen Tagen werden neu gebucht (Protokoll „Feiertag geändert, wird neu gebucht" bzw. „Sondertag oder verkürzter Tag geändert, wird neu gebucht"); abgeschlossene Jahre nur Hinweis. Beim Start oder nachts nachgetragene Feiertage teilen nur die Betriebsferien neu auf.
+**Feiertagsänderung** (eigener Feiertag, Bundesland – auch unverändert erneut gespeichert –, 24./31.12. „frei", verkürzte Tage) → Betriebsferien an diesen Tagen werden neu gebucht (entfernte Buchungen als Sammelzeile bei der handelnden Person: „… gelöscht — Feiertag geändert, wird neu gebucht" bzw. „… Sondertag oder verkürzter Tag geändert, wird neu gebucht"; neu gebuchte Tage erscheinen dort nicht); abgeschlossene Jahre nur Hinweis. Beim Start oder nachts nachgetragene Feiertage teilen nur die Betriebsferien neu auf.
 
 ---
 

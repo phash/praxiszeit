@@ -1160,7 +1160,9 @@ betroffenen Betriebsferien automatisch neu** (`company_closures.resave_closures_
 Grund im Änderungsprotokoll: „Sondertag oder verkürzter Tag geändert, wird neu gebucht").
 Dasselbe gilt seit R2-B2-01/-02 für **Feiertage**: einen eigenen Feiertag anlegen, verschieben
 oder löschen und der Bundesland-Wechsel buchen die Schließtage an den betroffenen Daten neu
-(Grund „Feiertag geändert, wird neu gebucht"). Fällt ein Feiertag in Betriebsferien weg, wird
+(Grund „Feiertag geändert, wird neu gebucht"). Protokolliert werden dabei nur die gelöschten
+Schließtag-Zeilen, als Sammelzeile bei der handelnden Verwaltung (`_audit_closure_absence_deletion`,
+nichts bei 0); neu angelegte Schließtage erzeugen keine Protokollzeile. Fällt ein Feiertag in Betriebsferien weg, wird
 der Tag als Schließtag gebucht; auf einem neuen Feiertag entfällt die Buchung. Danach läuft der
 #314-Re-Split (§9.4) für jedes betroffene offene Jahr — auch wenn keine Schließung das Datum
 überdeckt (ein Privaturlaubstag auf einem neuen Feiertag, freien 24./31.12. oder verkürzten
