@@ -43,7 +43,11 @@ export default function VacationSupplementModal({ userId, userName, warning, cur
   const editing = current !== undefined;
   const isNew = !editing || current.days === 0;
   const year = current?.year ?? warning?.year ?? new Date().getFullYear();
-  const [days, setDays] = useState<number | null>(editing ? current.days : (warning?.missing_days ?? null));
+  // R4-F-03: ein neues Jahr (``current.days === 0``) startet leer — sonst meldet das
+  // Feld schon vor der ersten Eingabe „nur in Schritten von 0,1 Tagen …“.
+  const [days, setDays] = useState<number | null>(
+    editing ? (current.days > 0 ? current.days : null) : (warning?.missing_days ?? null),
+  );
   const [note, setNote] = useState(
     editing ? (current.note ?? '') : 'Ergänzung auf den gesetzlichen Mindesturlaub',
   );

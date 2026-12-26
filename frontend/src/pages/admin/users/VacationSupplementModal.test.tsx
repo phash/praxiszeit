@@ -100,6 +100,22 @@ describe('VacationSupplementModal: Bearbeiten und Schrittweite (R3-F-02, R3-B1-0
     expect(onSaved).toHaveBeenCalledWith([]);
   });
 
+  it('neues Jahr („Urlaub 2027 ergänzen…“): leeres Feld, keine Fehlermeldung vor der Eingabe (R4-F-03)', async () => {
+    put.mockResolvedValue({ data: { year: 2027, days: 2, warnings: [], warning: null } });
+    render(<VacationSupplementModal userId="u1" userName="Petra Schulz"
+      current={{ year: 2027, days: 0, note: null }} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByRole('dialog', { name: 'Urlaub ergänzen 2027: Petra Schulz' })).toBeInTheDocument();
+    const input = screen.getByLabelText('Ergänzter Urlaub 2027 insgesamt (Tage)') as HTMLInputElement;
+    expect(input.value).toBe('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByRole('button', { name: 'Urlaub ergänzen' })).toBeDisabled();
+    await userEvent.type(input, '2');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Urlaub ergänzen' }));
+    expect(put).toHaveBeenCalledWith('/admin/users/u1/vacation-supplements/2027', { days: 2, note: null });
+  });
+
   it('Hundertstel: Meldung, aria-invalid, kein Speichern', async () => {
     renderModal();
     const input = screen.getByLabelText('Zusätzliche Urlaubstage für 2026');
