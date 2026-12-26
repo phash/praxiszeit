@@ -171,7 +171,9 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 - → Alle MA **mit „Nimmt an Betriebsferien teil"** (Standard) erhalten automatisch Einträge an ihren **Arbeitstagen** – rollenunabhängig (auch Admins, die MA sind)
 - **Nicht gebucht:** Wochenende, Feiertage, freie Wochentage (Teilzeit), Zeiträume mit 0 Wochenstunden (z. B. Elternzeit; ältere Einträge dort entfernt erneutes Speichern der Betriebsferien), „Frei"-Sondertage (24./31.12.), außerhalb des Beschäftigungszeitraums (Eintritt/Austritt), Tage mit vorhandener Abwesenheit – fällt sie später weg, wird der Schließtag nachgebucht (außer bei Arbeitszeit am Tag)
 - **Verrechnung:** *Als Urlaub werten* (**Standard**, zieht 1 Urlaubstag je Tag, an einem Halbtags-Sondertag 24./31.12. nur 0,5, #394) **oder** *Bezahlte Freistellung* (kein Urlaubsabzug, saldoneutral)
-- Nachträglich Berechtigte: Option setzen → Einträge werden **automatisch** für laufende und künftige Betriebsferien nachgetragen (Neu-Speichern nicht nötig)
+- Nachträglich Berechtigte: Option setzen → beim Speichern werden **alle** Betriebsferien offener Jahre im Beschäftigungszeitraum nachgetragen, **auch vergangene** (kostet rückwirkend Urlaub; Tage mit Arbeitszeit/anderer Abwesenheit bleiben, abgeschlossene Jahre nur Hinweis)
+- Option entfernt: Betriebsferien **ab morgen** fallen weg, heutige und vergangene bleiben (Formular sagt es vorher, Meldung nennt die Zahl, Sammelzeile im Änderungsprotokoll)
+- Arbeitszeit-Änderung nimmt einem Schließtag das Soll → Schließtag entfällt („Betriebsferien an Tagen ohne Soll entfernt: N Schließtage“)
 - Neue Person mit Eintritt in der Vergangenheit: auch vergangene Betriebsferien seit dem Eintritt werden beim Anlegen gebucht (abgeschlossene Jahre nur Hinweis)
 - Löschen: Einträge werden bei allen MA automatisch entfernt
 - **Abgeschlossenes Jahr:** ändert Anlegen/Speichern/Löschen dort Buchungen (z. B. Neu-Speichern entfernt 0-h-Altbestand) → Hinweis „Carryover … veraltet" → Übertrag unter *Jahresabschluss* prüfen/korrigieren (wird nicht automatisch neu berechnet)
@@ -345,6 +347,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 |--------|--------|--------------|
 | **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr |
 | **Löschen** | 🔴 Abschluss löschen | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
+| **Übertrag einer Person löschen** | Benutzerverwaltung → Vorjahresübernahme → „Übertrag ‹Jahr› löschen“ | Nur von Hand eingetragene Überträge, mit Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist ein **Startpunkt** des Überstundenkontos zum 01.01. |
 
 **Wo:** Admin-Dashboard → Jahresübersicht → Jahr auswählen → Button klicken
 **Achtung:** Löschen betrifft **alle** Mitarbeiter und kann nicht rückgängig gemacht werden. Bestätigungsdialog lesen!
