@@ -289,7 +289,7 @@ export default function ReducedDaysCard() {
                           </button>
                         )}
                         <button onClick={() => remove(d)} disabled={busy}
-                          className="flex items-center gap-1 px-3 py-1.5 text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50">
+                          className="flex items-center gap-1 px-3 py-1.5 text-red-600 border border-red-200 rounded-lg hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
                           <Trash2 size={14} />
                           Löschen
                         </button>

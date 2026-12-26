@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
-import apiClient from '../api/client';
+import apiClient, { BACKGROUND_REQUEST } from '../api/client';
+import type { AxiosRequestConfig } from 'axios';
+import { isAuthPollFailure } from '../utils/polling';
 import { useAuthStore } from '../stores/authStore';
 import { useSystemStore } from '../stores/systemStore';
 import {
@@ -43,7 +45,7 @@ export default function BackupStatusBanner() {
       return;
     }
     let cancelled = false;
-    const load = () => {
+    const load = (config?: AxiosRequestConfig) => {
       const now = Date.now();
       if (now - cache.lastFetchAt < BACKUP_STATUS_MIN_INTERVAL_MS) {
         setState(cache.lastState);
@@ -51,18 +53,25 @@ export default function BackupStatusBanner() {
       }
       cache.lastFetchAt = now;
       apiClient
-        .get<BackupOverviewLike>('/admin/backups')
+        .get<BackupOverviewLike>('/admin/backups', config)
         .then((r) => {
           cache.lastState = backupBannerState(r.data, Date.now());
           if (!cancelled) setState(cache.lastState);
         })
-        .catch(() => {
+        .catch((err) => {
+          // R2-E1-01: abgelaufene Sitzung bei einer Hintergrundabfrage — Stand
+          // behalten und beim nächsten Fokus erneut fragen.
+          if (config?.background && isAuthPollFailure(err)) {
+            cache.lastFetchAt = 0;
+            return;
+          }
           cache.lastState = null;
           if (!cancelled) setState(null);
         });
     };
     load();
-    const onFocus = () => load();
+    // R2-E1-01: Fensterfokus ist keine Nutzeraktion im Sinn der Leerlaufgrenze.
+    const onFocus = () => load(BACKGROUND_REQUEST);
     const onChanged = () => setState(cache.lastState);
     window.addEventListener('focus', onFocus);
     window.addEventListener(BACKUP_STATUS_CHANGED_EVENT, onChanged);

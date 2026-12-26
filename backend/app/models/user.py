@@ -74,6 +74,8 @@ class User(Base):
     profile_picture = Column(Text, nullable=True)  # Base64 data URI
     deactivated_at = Column(DateTime(timezone=True), nullable=True)  # Grace-Period-Start bei Deaktivierung
     onboarding_completed_at = Column(DateTime(timezone=True), nullable=True)  # NULL = Onboarding (Erst-Login-Tour) noch nicht gesehen
+    # Migration 082: Schlüssel des zuletzt gesehenen Verwaltungs-Hinweises (app.core.notices); NULL = keiner
+    last_seen_notice = Column(String(40), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

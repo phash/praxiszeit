@@ -1043,3 +1043,89 @@ def test_aushilfe_purge_leaves_everything_else(full_tenant, app_engine, monkeypa
     finally:
         db.close()
     assert _read(app_engine, count) == before
+
+
+def test_wechsel_dates_stay_in_week_one():
+    """Zusatzdaten ``wechsel``: Beginn ist ein Montag, die Stichtag-Woche ist Woche 1
+    (gerader Abstand), der lange Mittwoch liegt in einer Woche 1 vor dem Stichtag."""
+    seed = _load_seed()
+    monday = STICHTAG - timedelta(days=STICHTAG.weekday())
+    d = seed.wechsel_dates(STICHTAG, set())
+    assert d["first_work_day"].weekday() == 0 and d["first_work_day"] >= seed.data_start(STICHTAG)
+    assert ((monday - d["anchor"]).days // 7) % 2 == 0
+    assert d["long_day"].weekday() == 2 and d["long_day"] < monday
+    assert ((d["long_day"] - d["anchor"]).days // 7) % 2 == 0
+    # Feiertag am jüngsten Kandidaten → zwei Wochen früher
+    h = seed.wechsel_dates(STICHTAG, {d["long_day"]})
+    assert h["long_day"] == d["long_day"] - timedelta(weeks=2) or h["long_day"] is None
+
+
+def test_wechsel_fixture_rotation_and_continuous_work(full_tenant, app_engine, monkeypatch):
+    """Lars Becker: eine Verlaufszeile mit Wechsel über 2 Wochen (Mittelspalten, die
+    Benutzerzeile ohne Wechsel), Stichtag-Woche = Woche 1 mit 07:00–15:00, und am langen
+    Mittwoch 6:15 h am Stück → § 4 Satz 3 verletzt, Satz 1 erfüllt."""
+    from app.models import TimeEntry
+    from app.services import break_validation_service, calculation_service
+
+    seed = _load_seed()
+    _run_seed(app_engine, seed, monkeypatch)
+    db = SessionLocal(bind=app_engine)
+    try:
+        set_superadmin_context(db)
+        seed.create_wechsel(db, STICHTAG, {SEED_HOLIDAY})
+    finally:
+        db.close()
+
+    def collect(db):
+        lars = db.query(User).filter(User.tenant_id == TENANT_ID, User.username == "lars").one()
+        rows = db.query(WorkingHoursChange).filter(WorkingHoursChange.tenant_id == TENANT_ID,
+                                                   WorkingHoursChange.user_id == lars.id).all()
+        sched = calculation_service.get_schedule_for_date(db, lars, STICHTAG)
+        entries = (db.query(TimeEntry).filter(TimeEntry.tenant_id == TENANT_ID, TimeEntry.user_id == lars.id)
+                   .order_by(TimeEntry.start_time).all())
+        mins = lambda t: t.hour * 60 + t.minute  # noqa: E731
+        blocks = [break_validation_service.BreakBlock(mins(e.start_time), mins(e.end_time), e.break_minutes or 0,
+                                                      e.uncredited_minutes or 0, ()) for e in entries]
+        s1 = break_validation_service.day_break_error(blocks)
+        return {
+            "n_rows": len(rows), "rot_weeks": len(rows[0].rotation["weeks"]), "row_blocks": rows[0].blocks,
+            "weekly": float(rows[0].weekly_hours), "user_weekly": float(lars.weekly_hours),
+            "week": sched.rotation.week if sched.rotation else None,
+            "wed_target": float(calculation_service.get_daily_target_for_date(
+                lars, STICHTAG - timedelta(days=STICHTAG.weekday()) + timedelta(days=2), sched)),
+            "n_entries": len(entries),
+            "violations": break_validation_service.continuous_work_violations(blocks),
+            "day_error": s1,
+        }
+
+    r = _read(app_engine, collect)
+    assert r["n_rows"] == 1 and r["rot_weeks"] == 2 and r["row_blocks"] is None
+    assert r["weekly"] == r["user_weekly"] == 27.0        # (37,5 + 16,5) / 2
+    assert r["week"] == 0                                 # Stichtag-Woche = Woche 1
+    assert r["wed_target"] == 7.5
+    assert r["n_entries"] == 2 and r["violations"] and r["day_error"]
+
+
+def test_fixture_purge_removes_supplement_and_rotation_person(full_tenant, app_engine, monkeypatch):
+    """``--mindesturlaub off`` / ``--wechsel off`` entfernen die Person samt ergänztem
+    Urlaub bzw. Verlaufszeile und Einträgen — alles andere bleibt."""
+    from app.models import TimeEntry, VacationSupplement
+
+    seed = _load_seed()
+    _run_seed(app_engine, seed, monkeypatch)
+    count = lambda db: (db.query(User).filter(User.tenant_id == TENANT_ID).count(),  # noqa: E731
+                        db.query(TimeEntry).filter(TimeEntry.tenant_id == TENANT_ID).count(),
+                        db.query(WorkingHoursChange).filter(WorkingHoursChange.tenant_id == TENANT_ID).count(),
+                        db.query(VacationSupplement).filter(VacationSupplement.tenant_id == TENANT_ID).count())
+    before = _read(app_engine, count)
+    db = SessionLocal(bind=app_engine)
+    try:
+        set_superadmin_context(db)
+        clara = seed.create_mindesturlaub(db, STICHTAG)
+        seed.create_mindesturlaub_supplement(db, clara, STICHTAG)
+        seed.create_wechsel(db, STICHTAG, {SEED_HOLIDAY})
+        assert count(db)[3] == before[3] + 1
+        seed._purge_users(db, [seed.MINDESTURLAUB["username"], seed.WECHSEL["username"]])
+    finally:
+        db.close()
+    assert _read(app_engine, count) == before

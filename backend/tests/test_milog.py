@@ -567,7 +567,7 @@ def test_agreed_monthly_hours_survives_create_and_list(db, admin):
     r = client.post(f"{USERS}", json={
         "username": "mj_monthly", "first_name": "M", "last_name": "J",
         "role": "employee", "weekly_hours": 20.0, "vacation_days": 30,
-        "work_days_per_week": 5, "password": "MonthlyPass2025!",
+        "work_days_per_week": 5, "password": "Kiesel-Laterne-45Abend",
         "milog_working_time_account": True, "agreed_monthly_hours": 33,
     })
     assert r.status_code == 201, r.text

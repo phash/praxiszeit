@@ -16,7 +16,7 @@ Two endpoints:
 """
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session, aliased
 
 from app.database import get_db
@@ -144,13 +144,12 @@ def start_impersonation(
 
 @router.get("/impersonation-sessions")
 def list_impersonation_sessions(
-    limit: int = 200,
+    limit: int = Query(200, ge=1, le=500),  # R3-E2-01: Grenzen sichtbar, außerhalb → 422
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
     """#370: the DSGVO Art. 5(2) accountability log — who viewed the app as whom,
     and when. Admin-only, tenant-scoped (RLS + F-026), most recent first."""
-    limit = max(1, min(limit, 500))
     imp = aliased(User)
     tgt = aliased(User)
     rows = (

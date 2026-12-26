@@ -73,7 +73,7 @@ interface StepIndicatorProps {
 
 function StepIndicator({ step }: StepIndicatorProps) {
   return (
-    <div className="flex items-center mb-8">
+    <div className="flex flex-wrap items-center gap-y-2 mb-8">
       {WIZARD_STEPS.map((s, idx) => {
         const isActive = step === s.key;
         const isDone =
@@ -84,7 +84,7 @@ function StepIndicator({ step }: StepIndicatorProps) {
             <div className="flex items-center gap-2">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold
-                  ${isActive ? 'bg-primary text-white' : isDone ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-500'}`}
+                  ${isActive ? 'bg-primary text-white' : isDone ? 'bg-green-700 text-white' : 'bg-gray-200 text-gray-500'}`}
               >
                 {isDone ? '✓' : idx + 1}
               </div>
@@ -93,7 +93,7 @@ function StepIndicator({ step }: StepIndicatorProps) {
               </span>
             </div>
             {idx < WIZARD_STEPS.length - 1 && (
-              <div className="h-0.5 w-10 bg-gray-200 mx-3" />
+              <div className="h-0.5 w-6 sm:w-10 bg-gray-200 mx-2 sm:mx-3" />
             )}
           </div>
         );
@@ -217,7 +217,7 @@ export default function ImportXls() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
         <div>
           <label htmlFor="import-user" className="block text-sm font-medium text-gray-700 mb-1">
-            Benutzer <span className="text-red-500">*</span>
+            Benutzer <span className="text-red-600">*</span>
           </label>
           <select
             id="import-user"
@@ -237,7 +237,7 @@ export default function ImportXls() {
 
         <div>
           <label htmlFor="import-file" className="block text-sm font-medium text-gray-700 mb-1">
-            XLS-Datei <span className="text-red-500">*</span>
+            XLS-Datei <span className="text-red-600">*</span>
           </label>
           <div
             role="button"
@@ -340,7 +340,7 @@ export default function ImportXls() {
             </span>
           )}
           {noteCount > 0 && (
-            <span className="text-amber-600 font-medium">
+            <span className="text-amber-700 font-medium">
               <AlertTriangle size={14} className="inline mr-1" />
               {/* #462: Die Zeilen-Warnungen tragen seit dem Kappungs-Hinweis nicht mehr
                   nur ArbZG-Verstoesse — das Label darf das nicht laenger behaupten.
@@ -477,7 +477,7 @@ export default function ImportXls() {
         <div className="grid grid-cols-3 gap-4 max-w-sm mb-6">
           <div className="bg-green-50 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-green-700">{result.imported}</div>
-            <div className="text-xs text-green-600 mt-1">Importiert</div>
+            <div className="text-xs text-green-700 mt-1">Importiert</div>
           </div>
           <div className="bg-red-50 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-red-700">{result.overwritten}</div>
@@ -485,7 +485,7 @@ export default function ImportXls() {
           </div>
           <div className="bg-amber-50 rounded-lg p-4 text-center">
             <div className="text-2xl font-bold text-amber-700">{result.warnings.length}</div>
-            <div className="text-xs text-amber-600 mt-1">Hinweise</div>
+            <div className="text-xs text-amber-700 mt-1">Hinweise</div>
           </div>
         </div>
 

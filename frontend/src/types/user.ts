@@ -70,6 +70,8 @@ export interface User {
   use_fixed_monthly_target?: boolean; // #377 Baustein 2b: festes Monats-Soll = agreed_monthly_hours
   profile_picture?: string | null; // aus Login-Response ausgeschlossen (~690 KB)
   onboarding_completed_at?: string | null; // NULL = Onboarding noch nicht gesehen
+  /** Migration 082: zuletzt gesehener Verwaltungs-Hinweis; fehlt (undefined), solange /auth/me nicht geladen ist. */
+  last_seen_notice?: string | null;
   vacation_carryover_deadline?: string | null;
   // Spec 2026-10-08 (11.1/11.5): Rohwert der User-Zeile und die für HEUTE
   // datumsaufgelösten Blöcke (Admin-Liste/-Detail, Login). Nur Anzeige — die

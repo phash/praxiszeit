@@ -24,10 +24,18 @@ from app.models.system_setting import SystemSetting
 from app.models.vacation_request import VacationRequest, VacationRequestStatus
 from app.services import auth_service
 from tests.conftest import DEFAULT_TENANT_ID, engine, TestingSessionLocal
+from tests.wh_change_helpers import freeze
 
 # 4 closure workdays in March 2027 (Mon..Thu) + 2 private vacation days in Jan 2027.
 C_MON, C_THU = date(2027, 3, 1), date(2027, 3, 4)
 PV1, PV2 = date(2027, 1, 5), date(2027, 1, 6)  # Tue, Wed
+TODAY = date(2026, 12, 1)  # before PV1: storno is only allowed before the start
+
+
+@pytest.fixture(autouse=True)
+def _frozen_today(monkeypatch):
+    """Pin „today“ before PV1 — otherwise the storno is refused once PV1 has begun."""
+    freeze(monkeypatch, TODAY)
 
 
 def _create_test_app() -> FastAPI:

@@ -271,7 +271,9 @@ describe('Release-Review 1.17.0 Fund 2: editingUser-Sync darf offene Eingaben ni
     // user-14: Wechsel bei offenem Formular fragt vorher nach
     fireEvent.click(await screen.findByRole('button', { name: 'Wechseln' }));
     await waitFor(() => expect(screen.getByTestId('display-weekly-hours')).toHaveTextContent('30'));
-    expect(screen.getByLabelText('Abteilung (unsaved)')).toHaveValue('');
+    // Der Reset läuft im useEffect NACH dem Commit. In der Vollsuite unter
+    // React 19 war er beim direkten Prüfen einmal noch nicht gelaufen → warten.
+    await waitFor(() => expect(screen.getByLabelText('Abteilung (unsaved)')).toHaveValue(''));
   });
 });
 
@@ -700,5 +702,67 @@ describe('Bestehende „Gleichmäßig"-Verträge mit weniger als 5 Arbeitstagen'
     renderPage();
     await screen.findAllByText(/Doe/);
     expect(screen.queryByText(/Tagessoll prüfen/)).toBeNull();
+  });
+});
+
+describe('R2-D-01: Mindesturlaub-Hinweis mit „Urlaub ergänzen“', () => {
+  const warning = {
+    year: 2026, entered_days: 13.3, statutory_days: 20, missing_days: 6.7, supplement_days: 0,
+    reason_code: 'full_exit', reason: 'Austritt nach dem 30.06.',
+    text: 'Urlaub 2026: eingetragen 13,3 Tage, gesetzlicher Mindesturlaub 20 Tage – es fehlen 6,7 Tage.',
+  };
+  let warnings: (typeof warning)[] = [];
+  beforeEach(() => {
+    warnings = [warning];
+    getMock.mockImplementation((url: string) => Promise.resolve({
+      data: String(url).includes('users-overview')
+        ? [{ user_id: 'u1', track_hours: true, vacation: { remaining_days: 13.3, budget_days: 13.3 },
+          overtime: { overtime: 0 }, vacation_minimum_warnings: warnings }]
+        : [makeUser()],
+    }));
+  });
+
+  it('zeigt Hinweis + Kennzeichen; Ergänzen speichert erst nach Bestätigung, danach ist der Hinweis weg', async () => {
+    putMock.mockImplementation(() => {
+      warnings = [];
+      return Promise.resolve({ data: { year: 2026, days: 6.7, warnings: [] } });
+    });
+    renderPage();
+    const banner = await screen.findByTestId('vacation-minimum-banner');
+    expect(within(banner).getByText(/es fehlen 6,7 Tage/)).toBeInTheDocument();
+    expect(screen.getAllByText('Mindesturlaub')).toHaveLength(2); // Tabelle + mobile Karte
+    fireEvent.click(within(banner).getByRole('button', { name: 'Urlaub ergänzen 2026: Jane Doe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Urlaub ergänzen 2026: Jane Doe' });
+    expect(putMock).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Urlaub ergänzen' }));
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith(
+      '/admin/users/u1/vacation-supplements/2026', expect.objectContaining({ days: 6.7 })));
+    await waitFor(() => expect(screen.queryByTestId('vacation-minimum-banner')).toBeNull());
+    expect(screen.queryByText('Mindesturlaub')).toBeNull();
+  });
+});
+
+// Audit R2-C-04 (WCAG 2.5.8): die Symbolknöpfe der Aktionsspalte waren 16×16 px.
+// Jeder Knopf braucht ein Klickziel von mindestens 24×24 px (min-w-6 min-h-6).
+describe('Audit R2-C-04: Klickziele der Benutzertabelle', () => {
+  it.each([
+    ['aktiv mit 2FA', { totp_enabled: true }],
+    ['deaktiviert', { is_active: false, deactivated_at: '2020-01-01T00:00:00Z' }],
+    ['anonymisiert', { is_active: false, username: 'deleted_abc', deactivated_at: '2020-01-01T00:00:00Z' }],
+  ])('%s: alle Aktionsknöpfe mindestens 24×24', async (_label, overrides) => {
+    getMock.mockImplementation((url: string) => {
+      if (String(url) === '/admin/users') return Promise.resolve({ data: [makeUser(overrides as Partial<User>)] });
+      return Promise.resolve({ data: [] });
+    });
+    renderPage();
+    const cell = (await screen.findAllByText('Doe, Jane'))
+      .map((el) => el.closest('tr'))
+      .find((tr): tr is HTMLTableRowElement => !!tr)!
+      .querySelector('td:last-child')!;
+    const buttons = Array.from(cell.querySelectorAll('button'));
+    expect(buttons.length).toBeGreaterThanOrEqual(5);
+    for (const b of buttons) {
+      expect(b.className.split(/\s+/), b.title).toEqual(expect.arrayContaining(['min-w-6', 'min-h-6']));
+    }
   });
 });

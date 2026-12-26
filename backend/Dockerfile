@@ -9,32 +9,36 @@
 #
 # F-038: Multi-stage build.
 #
-# Stage 1 (builder): full python-slim + gcc to compile native wheels for
-# bcrypt, psycopg2-binary etc. into /wheels.
+# Stage 1 (builder): installiert die Python-Abhaengigkeiten in ein venv
+# /opt/venv — Audit 2026-12 (R1-E1-01): ausschliesslich aus requirements.lock
+# (exakte Versionen, SHA256 je Datei, `pip install --require-hashes`), wie die
+# nativen Pakete (S3-05). Vorher loeste `pip wheel -r requirements.txt` die
+# Wertebereiche am Bautag neu auf — jedes Kunden-Image hatte andere Versionen
+# als die im Release gepruefte. Nur Binaerpakete (--only-binary :all:); die
+# einzige Ausnahme odfpy (nur Quellarchiv, reines Python) baut mit dem gehashten
+# setuptools aus requirements-build.lock ohne Build-Isolation. Kein Compiler
+# noetig. Lock neu erzeugen: bash tools/lock-requirements.sh (loest fuer
+# Python >= 3.12 auf; tests/test_requirements_lock.py prueft beides).
 #
-# Stage 2 (runtime): python-slim without gcc — installs the prebuilt wheels
-# via --no-index so the final image has no C compiler and no build
-# toolchain. Shrinks the attack surface and the image size (~200MB saved).
+# Stage 2 (runtime): python-slim ohne Build-Werkzeuge, uebernimmt das fertige
+# venv. pytest & Co. stehen bewusst im Lock (die Suite laeuft im Image,
+# local-ci Schritt 1); die Tests selbst liegen nicht im Docker-Bundle.
 #
 # psycopg2-binary ships its own libpq so runtime does NOT need
-# postgresql-client. It was only needed at build time for compiling
-# psycopg2 from source (not done since we use -binary).
+# postgresql-client for the driver (pg_dump kommt unten aus PGDG).
 
 FROM python:3.12.16-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS builder
 
 WORKDIR /build
 
-# Build-time dependencies only
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        gcc \
-        libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+COPY requirements.lock requirements-build.lock ./
 
-COPY requirements.txt .
-
-# Produce wheels into /wheels so the runtime stage can install without
-# network access or a compiler.
-RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes --only-binary :all: \
+        -r requirements-build.lock \
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes --only-binary :all: \
+        --no-binary odfpy --no-build-isolation -r requirements.lock \
+    && /opt/venv/bin/pip check
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -57,11 +61,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get purge -y curl gnupg && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
-# Install the prebuilt wheels (no index → no network fetch)
-COPY --from=builder /wheels /wheels
-COPY requirements.txt .
-RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt \
-    && rm -rf /wheels
+# Fertiges venv aus dem Builder (kein Netz, kein Compiler im Laufzeit-Image).
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH \
+    VIRTUAL_ENV=/opt/venv
 
 # Copy application code
 COPY . .

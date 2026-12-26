@@ -32,6 +32,10 @@ SOURCE_YEAR_CLOSING = "year_closing"    # Jahresabschluss anlegen/loeschen
 SOURCE_SETTINGS = "settings"
 SOURCE_HOLIDAYS = "holidays"
 SOURCE_USER_ADMIN = "user_admin"        # Benutzerverwaltung (PUT /admin/users)
+# R2-D-01: „Urlaub ergänzen“ (ergänzter Jahresurlaub, ``VacationSupplement``)
+ACTION_SUPPLEMENT_SET = "vacation_supplement_set"
+ACTION_SUPPLEMENT_DELETE = "vacation_supplement_delete"
+SOURCE_VACATION_SUPPLEMENT = "vacation_supplement"
 
 # A1-17: Felder der Benutzerverwaltung, die ArbZG-Auswertungen oder das
 # Beschaeftigungsfenster steuern. § 18 nimmt eine Person aus allen
@@ -95,6 +99,31 @@ def carryover_state(carryover):
         Decimal(str(carryover.overtime_hours or 0)),
         Decimal(str(carryover.vacation_days or 0)),
         carryover.source,
+    )
+
+
+def supplement_text(year: int, days, note: Optional[str]) -> str:
+    text = f"Urlaub ergänzt {year}: {_num(days, 2)} Tage"
+    return f"{text} – {note}" if note else text
+
+
+def supplement_state(row):
+    """(Tage, Notiz) einer ``VacationSupplement``-Zeile oder None."""
+    if row is None:
+        return None
+    return (Decimal(str(row.days or 0)), row.note)
+
+
+def log_supplement(db: Session, *, user_id, tenant_id, changed_by, year: int, before, after) -> None:
+    """R2-D-01: ``before``/``after`` = ``supplement_state`` — Zeile über die Person."""
+    if before == after:
+        return
+    log_change(
+        db, tenant_id=tenant_id, user_id=user_id, changed_by=changed_by,
+        action=ACTION_SUPPLEMENT_SET if after is not None else ACTION_SUPPLEMENT_DELETE,
+        source=SOURCE_VACATION_SUPPLEMENT,
+        old_text=supplement_text(year, *before) if before is not None else None,
+        new_text=supplement_text(year, *after) if after is not None else None,
     )
 
 

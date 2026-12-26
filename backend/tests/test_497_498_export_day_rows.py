@@ -547,11 +547,15 @@ class TestF901UntrackedDaysOfMixedPerson:
         assert sum(d["balance"] for d in journal["days"]) == pytest.approx(
             _month_saldo(db, mixed_month), abs=0.005)
 
-    def test_never_tracked_person_keeps_old_diff(self, db, test_user):
-        """Wer NIE Stunden zählt, behält die bisherige Tageszeile."""
+    def test_never_tracked_person_has_no_diff(self, db, test_user):
+        """Audit 2026-12 (R1-B3-01): auch wer NIE Stunden zählt, hat an keinem Tag
+        eine Differenz (§12.1 „kein Soll/Ist") — bis 1.28.2 stand hier die
+        Stempelzeit (+4,0). Netto bleibt als Stempelzeit sichtbar."""
         test_user.track_hours = False
         db.commit()
         _entry(db, test_user, WORK_DAY, time(8, 0), time(12, 0))
         sheet = _xlsx_employee_sheet(export_service.generate_monthly_report(
             db, YEAR, MONTH, tenant_id=DEFAULT_TENANT_ID), test_user)
-        assert _xlsx_day_rows(sheet)[WORK_DAY][7] == pytest.approx(4.0)
+        row = _xlsx_day_rows(sheet)[WORK_DAY]
+        assert row[7] == pytest.approx(0.0)
+        assert pytest.approx(4.0) in row

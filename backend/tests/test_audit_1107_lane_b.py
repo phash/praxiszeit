@@ -354,4 +354,4 @@ def test_clock_in_rest_warning_counts_real_hours_over_dst(db, employee, client_a
     r = client_as(employee).post("/api/time-entries/clock-in", json={})
     assert r.status_code == 201, r.text
     rest = [w for w in r.json()["warnings"] if w.startswith("REST_TIME_WARNING")]
-    assert rest and "Nur 10.0h" in rest[0], r.json()["warnings"]
+    assert rest and "Nur 10:00 h" in rest[0], r.json()["warnings"]

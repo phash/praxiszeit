@@ -167,17 +167,16 @@ def test_monthly_actual_mid_month_switch_parity(db, test_user):
     assert cs.get_monthly_actual(db, test_user, 2026, 7) == Decimal(9 * len(tracked_july))
 
 
-def test_never_tracked_person_keeps_actual_hours(db, test_user):
-    """F001: Wer NIE Stunden zählt, behält den alten Ist-Pfad (bitgleich) —
-    die Stempelzeit bleibt im Ist, ob mit oder ohne Verlaufszeilen."""
+def test_never_tracked_person_has_no_actual_hours(db, test_user):
+    """Audit 2026-12 (R1-B3-01): auch wer NIE Stunden zählt, hat kein Ist
+    (BERECHNUNGEN §12.1 „kein Soll/Ist") — ob mit oder ohne Verlaufszeilen.
+    Bis 1.28.2 blieb die Stempelzeit im Ist (Saldo +Ist neben Konto 0)."""
     _seed_entries(db, test_user, end=date(2026, 3, 31))
     test_user.track_hours = False
     db.commit()
-    march = list(_weekdays(date(2026, 3, 1), date(2026, 3, 31)))
-    without_rows = cs.get_monthly_actual(db, test_user, 2026, 3)
-    assert without_rows == Decimal(9 * len(march)).quantize(Decimal("0.01"))
+    assert cs.get_monthly_actual(db, test_user, 2026, 3) == Decimal("0")
     add_row(db, test_user, date(2026, 1, 1), weekly_hours=40, track_hours=False)
-    assert cs.get_monthly_actual(db, test_user, 2026, 3) == without_rows
+    assert cs.get_monthly_actual(db, test_user, 2026, 3) == Decimal("0")
 
 
 def test_never_tracked_target_is_bare_zero(db, test_user):
@@ -212,15 +211,14 @@ def test_always_untracked_person_with_year_carryover_unchanged(db, test_user):
 def test_only_tracked_row_in_the_future_leaves_the_past_untouched(db, test_user):
     """F135 (4): die einzige ZÄHLENDE Zeile liegt in der Zukunft (ab 2027), davor
     steht die Basiszeile ohne Stundenzählung — 2026 behält Soll 0, erst 2027 hat
-    ein Soll. Das Ist folgt dem Tag (F001): sobald die Person irgendwann zählt,
-    zählt die Stempelzeit der Tage OHNE Stundenzählung nicht mehr mit (0 statt der
-    Stempelzeit einer nie zählenden Person). Ohne Basiszeile wäre die erste Zeile
-    die Vorgabe für die Vergangenheit — der Schreibweg legt sie deshalb an."""
+    ein Soll. Das Ist folgt dem Tag (F001): die Stempelzeit der Tage OHNE
+    Stundenzählung zählt nicht (wie bei einer nie zählenden Person, R1-B3-01).
+    Ohne Basiszeile wäre die erste Zeile die Vorgabe für die Vergangenheit — der
+    Schreibweg legt sie deshalb an."""
     _seed_entries(db, test_user, end=date(2026, 3, 31))
     test_user.track_hours = False
     db.commit()
-    never_tracked_actual = cs.get_monthly_actual(db, test_user, 2026, 3)
-    assert never_tracked_actual > Decimal("0")
+    assert cs.get_monthly_actual(db, test_user, 2026, 3) == Decimal("0")
     add_row(db, test_user, date(2020, 1, 1), weekly_hours=40, track_hours=False)
     add_row(db, test_user, date(2027, 1, 1), weekly_hours=40, track_hours=True)
     assert cs.get_monthly_target(db, test_user, 2026, 3) == Decimal("0")

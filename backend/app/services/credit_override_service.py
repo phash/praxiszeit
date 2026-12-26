@@ -13,6 +13,7 @@ from typing import Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.hours_format import format_hours_hm
 from app.models import TimeEntry, TimeEntryAuditLog, User
 from app.services import (
     absence_retarget_audit, calculation_service, presence_service, work_window_service,
@@ -212,7 +213,7 @@ def override_warnings(db: Session, user, entry: TimeEntry, *, include_weekly: bo
         presence_service.closed_entries(db, user, entry.date, entry.date)) / 60
     if day_hours > MAX_DAILY_HOURS_HARD:
         out.append(
-            f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {day_hours:.1f}h und überschreitet "
+            f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {format_hours_hm(day_hours)} h und überschreitet "
             f"die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
         )
     elif day_hours > MAX_DAILY_HOURS_WARN:

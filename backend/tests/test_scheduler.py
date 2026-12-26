@@ -51,7 +51,7 @@ def test_start_scheduler_registers_daily_cron_jobs():
     assert sched is not None
     try:
         jobs = sched.get_jobs()
-        assert len(jobs) == 4
+        assert len(jobs) == 5
 
         job_ids = {j.id for j in jobs}
         assert job_ids == {
@@ -59,6 +59,7 @@ def test_start_scheduler_registers_daily_cron_jobs():
             scheduler_service.JOB_CLEANUP_OLD_ERRORS,
             scheduler_service.JOB_SCHEDULED_BACKUP,
             scheduler_service.JOB_AUDIT_INTEGRITY_CHECK,  # #537
+            scheduler_service.JOB_HOLIDAY_SYNC,  # R1-B1-01 (nur on-prem)
         }
 
         # The four lifecycle jobs are daily crons at the documented time. The
@@ -79,6 +80,12 @@ def test_start_scheduler_registers_daily_cron_jobs():
                 assert fields["hour"] == str(scheduler_service.DAILY_HOUR)
                 assert fields["minute"] == str(scheduler_service.DAILY_MINUTE + 15)
                 continue
+            if job.id == scheduler_service.JOB_HOLIDAY_SYNC:
+                # R1-B1-01: Feiertage nach den Aufräum-Läufen um 03:00.
+                fields = {f.name: str(f) for f in job.trigger.fields}
+                assert fields["hour"] == str(scheduler_service.DAILY_HOUR)
+                assert fields["minute"] == str(scheduler_service.DAILY_MINUTE + 5)
+                continue
             fields = {f.name: str(f) for f in job.trigger.fields}
             assert fields["hour"] == str(scheduler_service.DAILY_HOUR)
             assert fields["minute"] == str(scheduler_service.DAILY_MINUTE)
@@ -94,7 +101,7 @@ def test_start_scheduler_is_idempotent():
 
     try:
         assert first is second
-        assert len(first.get_jobs()) == 4
+        assert len(first.get_jobs()) == 5
     finally:
         first.shutdown(wait=False)
 

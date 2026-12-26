@@ -37,7 +37,7 @@ from typing import Optional
 
 from fastapi import FastAPI
 
-from app.database import SessionLocal, set_superadmin_context
+from app.database import SessionLocal, set_superadmin_context, set_tenant_context
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +81,29 @@ def _run_audit_integrity_check() -> None:
             logger.error("scheduler: audit integrity check failed for %d tenant(s)", failed)
     except Exception:  # noqa: BLE001
         logger.exception("scheduler: audit integrity check failed")
+    finally:
+        db.close()
+
+
+def _run_holiday_sync() -> None:
+    """R1-B1-01: gesetzliche Feiertage täglich nachziehen (on-prem, Standard-
+    Mandant) — wie Startschritt 6 in ``main.py``: das neue Folgejahr nach dem
+    Jahreswechsel ohne Neustart und Jahre, in die seit dem Start erstmals Daten
+    nachgetragen wurden (``holiday_service.sync_current_and_next_year``)."""
+    import uuid
+    from app.services import holiday_service
+    DEFAULT_TENANT_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+    db = SessionLocal()
+    try:
+        set_tenant_context(db, str(DEFAULT_TENANT_ID))
+        state = holiday_service.get_holiday_state(db, tenant_id=DEFAULT_TENANT_ID)
+        result = holiday_service.sync_current_and_next_year(db, state=state, tenant_id=DEFAULT_TENANT_ID)
+        if result["filled_years"] or result["current_count"] or result["next_count"]:
+            logger.info("scheduler: holidays synced (%s), filled years %s",
+                        result["state"], result["filled_years"])
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.exception("scheduler: holiday sync failed")
     finally:
         db.close()
 
@@ -216,6 +239,7 @@ JOB_APPLY_SCHEDULED_DELETIONS = "apply_scheduled_deletions"
 JOB_CLEANUP_OLD_ERRORS = "cleanup_old_errors"
 JOB_SCHEDULED_BACKUP = "scheduled_backup"  # #213
 JOB_AUDIT_INTEGRITY_CHECK = "audit_integrity_check"  # #537
+JOB_HOLIDAY_SYNC = "holiday_sync"  # R1-B1-01 (on-prem)
 JOB_SUSPEND_EXPIRED_TRIALS = "suspend_expired_trials"  # Fix #4 (saas only)
 JOB_SUSPEND_CANCELED_AFTER_GRACE = "suspend_canceled_after_grace"  # Fix #4 (saas only)
 
@@ -311,6 +335,20 @@ def start_scheduler(app: FastAPI):  # noqa: ARG001  (kept for future use)
         # 1 s). Bis HH:59 nachholen; die Stundenprüfung im Job bleibt gültig.
         misfire_grace_time=29 * 60,
     )
+
+    from app.core.deployment import is_onprem
+    if is_onprem():
+        # R1-B1-01: Feiertage täglich nachziehen (Jahreswechsel ohne Neustart,
+        # nachgetragene Vorjahre); 03:05, nach den Aufräum-Läufen um 03:00.
+        scheduler.add_job(
+            _run_holiday_sync,
+            trigger=CronTrigger(hour=DAILY_HOUR, minute=DAILY_MINUTE + 5),
+            id=JOB_HOLIDAY_SYNC,
+            name="R1-B1-01: gesetzliche Feiertage für alle Jahre mit Daten anlegen",
+            replace_existing=True,
+            coalesce=True,
+            max_instances=1,
+        )
 
     # Fix #4: SaaS billing enforcement — these flip tenants to 'suspended' based
     # on Stripe/trial state and must NOT run on-prem (would suspend the single

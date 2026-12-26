@@ -20,7 +20,8 @@ const book = HANDBOOKS['so-rechnet'];
 
 const EXPECTED_CHAPTERS = [
   'grundbegriffe', 'tagessoll', 'ist-pausen', 'bloecke-kappung', 'monatssaldo', 'abwesenheiten',
-  'urlaubskonto', 'betriebsferien', 'sondertage', 'minijob', 'jahresabschluss',
+  'misch-tag', 'urlaubskonto', 'betriebsferien', 'feiertage', 'sondertage', 'minijob',
+  'ohne-stundenzaehlung', 'jahresabschluss',
 ];
 /** Diagramm je Kapitel (Spec 6.6: Diagramm, wo eines passt). */
 const DIAGRAM_OF: Record<string, string> = {
@@ -42,7 +43,7 @@ const tables = (ch: Chapter) => ch.blocks.filter((b): b is Extract<Block, { kind
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 describe('So rechnet PraxisZeit: Aufbau', () => {
-  it('hat die elf Themen in der Reihenfolge des Spec', () => {
+  it('hat die Themen in der festgelegten Reihenfolge (Spec 6.6 + 1.29.0)', () => {
     expect(book.chapters.map((c) => c.id)).toEqual(EXPECTED_CHAPTERS);
   });
   for (const id of EXPECTED_CHAPTERS) {

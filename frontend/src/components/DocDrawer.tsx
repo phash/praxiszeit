@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { DocViewerContent, type DocTab } from './DocViewer';
 import { lockBodyScroll, unlockBodyScroll } from '../utils/bodyScrollLock';
+import DialogFocusTrap from './DialogFocusTrap';
 
 interface DocDrawerProps {
   open: boolean;
   onClose: () => void;
   isAdmin: boolean;
   initialTab?: DocTab;
+  /** Fokusziel beim Schließen statt des Auslösers (R4-C-01). */
+  returnFocus?: () => HTMLElement | null;
 }
 
 function getDownloadUrl(isAdmin: boolean, tab: DocTab): string {
@@ -18,7 +21,7 @@ function getDownloadUrl(isAdmin: boolean, tab: DocTab): string {
   return isAdmin ? '/help/CHEATSHEET-ADMIN.md' : '/help/CHEATSHEET-MITARBEITER.md';
 }
 
-export function DocDrawer({ open, onClose, isAdmin, initialTab = 'cheatsheet' }: DocDrawerProps) {
+export function DocDrawer({ open, onClose, isAdmin, initialTab = 'cheatsheet', returnFocus }: DocDrawerProps) {
   const [activeTab, setActiveTab] = useState<DocTab>(initialTab);
   const [mounted, setMounted] = useState(open);
   useEffect(() => {
@@ -42,43 +45,6 @@ export function DocDrawer({ open, onClose, isAdmin, initialTab = 'cheatsheet' }:
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  // Focus management: save trigger element, trap focus inside drawer, restore on close
-  const triggerElementRef = useRef<Element | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      triggerElementRef.current = document.activeElement;
-    } else {
-      if (triggerElementRef.current && triggerElementRef.current instanceof HTMLElement) {
-        triggerElementRef.current.focus();
-        triggerElementRef.current = null;
-      }
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open || !drawerRef.current) return;
-    // Focus the close button on open
-    closeButtonRef.current?.focus();
-
-    function handleTab(e: KeyboardEvent) {
-      if (e.key !== 'Tab' || !drawerRef.current) return;
-      const focusable = Array.from(drawerRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      ));
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey) {
-        if (document.activeElement === first) { e.preventDefault(); last.focus(); }
-      } else {
-        if (document.activeElement === last) { e.preventDefault(); first.focus(); }
-      }
-    }
-    document.addEventListener('keydown', handleTab);
-    return () => document.removeEventListener('keydown', handleTab);
-  }, [open]);
-
   // Body scroll lock on mobile (ref-gezählt -> kollidiert nicht mit anderen Overlays)
   useEffect(() => {
     if (!open) return;
@@ -100,7 +66,21 @@ export function DocDrawer({ open, onClose, isAdmin, initialTab = 'cheatsheet' }:
         aria-hidden="true"
       />
 
-      {/* Drawer — desktop: right side; mobile: bottom sheet */}
+      {/* Drawer — desktop: right side; mobile: bottom sheet.
+          R4-C-02 (WCAG 2.4.3): beim Öffnen sofort sichtbar und nur `transform` animieren —
+          solange `visibility` noch überging, scheiterte der Anfangsfokus still. Die Falle
+          setzt den Fokus auf „Schließen“ und gibt ihn beim Schließen zurück. */}
+      <DialogFocusTrap
+        active={open}
+        focusTrapOptions={{
+          initialFocus: () => closeButtonRef.current ?? false,
+          fallbackFocus: () => drawerRef.current ?? document.body,
+          allowOutsideClick: true,
+          escapeDeactivates: false,
+          returnFocusOnDeactivate: true,
+          setReturnFocus: (previous) => returnFocus?.() ?? previous,
+        }}
+      >
       <div
         ref={drawerRef}
         role="dialog"
@@ -108,13 +88,13 @@ export function DocDrawer({ open, onClose, isAdmin, initialTab = 'cheatsheet' }:
         aria-label="Dokumentation"
         aria-hidden={!open}
         className={`
-          fixed z-50 bg-white flex flex-col shadow-2xl transition-[transform,visibility] duration-300
+          fixed z-50 bg-white flex flex-col shadow-2xl duration-300
           md:inset-y-0 md:right-0 md:w-[70%] md:max-w-2xl
           inset-x-0 bottom-0 h-[80vh] rounded-t-2xl
           md:rounded-none md:h-auto
           ${open
-            ? 'md:translate-x-0 translate-y-0'
-            : 'md:translate-x-full translate-y-full invisible'
+            ? 'transition-transform md:translate-x-0 translate-y-0'
+            : 'transition-[transform,visibility] md:translate-x-full translate-y-full invisible'
           }
         `}
       >
@@ -157,6 +137,7 @@ export function DocDrawer({ open, onClose, isAdmin, initialTab = 'cheatsheet' }:
           )}
         </div>
       </div>
+      </DialogFocusTrap>
     </>
   );
 }

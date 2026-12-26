@@ -22,6 +22,9 @@ import DecimalInput from '../../../components/DecimalInput';
 import type { User } from '../../../types/user';
 import type { RotationDisplay } from '../../../types/rotation';
 import type { WeekBlocks } from '../../../types/workBlocks';
+import { PASSWORD_RULE_HINT } from '../../../utils/passwordRule';
+import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
+import { showResponseWarning } from '../../../utils/arbzgWarnings';
 
 // Wortgleich mit `admin_users.ADMIN_STEPUP_REQUIRED_DETAIL` (422 ohne
 // `current_password`); UserForm.adminStepUp.test.tsx liest den Servertext.
@@ -344,10 +347,11 @@ export default function UserForm({
       // change can never write stale values into a DIFFERENT year's row.
       const writeCarryover = async (userId: string, year: number) => {
         try {
-          await apiClient.put(`/admin/users/${userId}/carryovers/${year}`, {
+          const res = await apiClient.put(`/admin/users/${userId}/carryovers/${year}`, {
             overtime_hours: overtime_carryover,
             vacation_days: vacation_carryover,
           });
+          showResponseWarning(toast, res?.data); // R3-B2-01 / abgeschlossenes Jahr
         } catch (e: any) {
           // Primary save succeeded — surface a softer warning, don't abort.
           toast.error(getErrorMessage(e, 'Benutzer gespeichert, aber Anfangssaldo konnte nicht gesetzt werden'));
@@ -384,7 +388,8 @@ export default function UserForm({
         } = payload;
         // P4.4: nur beim Bearbeiten (UserCreate kennt das Feld nicht); leer → null = Standard.
         const updateData = { ...rest, vacation_carryover_deadline: vacation_carryover_deadline || null, ...stepUp };
-        await apiClient.put(`/admin/users/${editUser.id}`, updateData);
+        const updated = await apiClient.put(`/admin/users/${editUser.id}`, updateData);
+        showResponseWarning(toast, updated?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
         // #158/#383: nur schreiben, wenn (a) die Felder erfolgreich für EIN Jahr
         // geladen sind (loadedCarryoverYear !== null) — sonst würde ein Ladefehler
         // die Felder auf 0 clobbern — UND (b) ein Saldo gesetzt ist oder bereits
@@ -411,6 +416,7 @@ export default function UserForm({
           setCurrentUser(meRes.data);
         }
         toast.success('Benutzer erfolgreich aktualisiert');
+        showVacationMinimumWarnings(toast, updated?.data); // R2-D-01
       } else {
         // Spec 4.2: der Server leitet aus `work_blocks` erneut ab und
         // überschreibt; die mitgeschickten Werte halten den Payload in sich stimmig.
@@ -435,6 +441,8 @@ export default function UserForm({
           await writeCarryover(newId, carryoverYear);
         }
         toast.success('Benutzer erfolgreich erstellt');
+        showResponseWarning(toast, res?.data); // R5-B2-02: vergangene Betriebsferien nachgebucht
+        showVacationMinimumWarnings(toast, res?.data); // R2-D-01
       }
       onSaved();
       return true;
@@ -558,7 +566,12 @@ export default function UserForm({
             <label htmlFor="f-email" className="block text-sm font-medium text-gray-700 mb-1">E-Mail (optional)</label>
             <input
               id="f-email"
-              type="email"
+              // R4-F-01: kein type="email" — die Browser-Prüfung lehnt Umlaute ab, die der Server
+              // annimmt, und sperrt das ganze Formular. Die Formatprüfung macht der Server.
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              spellCheck={false}
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
@@ -578,7 +591,7 @@ export default function UserForm({
                 placeholder="Mind. 10 Zeichen"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+                {PASSWORD_RULE_HINT}
               </p>
             </div>
           )}
@@ -891,7 +904,7 @@ export default function UserForm({
               id="exempt_from_arbzg"
               checked={formData.exempt_from_arbzg}
               onChange={(e) => setFormData({ ...formData, exempt_from_arbzg: e.target.checked })}
-              className="w-4 h-4 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+              className="w-4 h-4 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
             />
             <label htmlFor="exempt_from_arbzg" className="text-sm font-medium text-gray-700 cursor-pointer">
               ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte)
@@ -926,6 +939,21 @@ export default function UserForm({
             </label>
             <HandbookHint hintId="user-company-closures" />
           </div>
+          {/* R-RF-02: nachträgliches Umschalten bucht bzw. entfernt Schließtage beim
+              Speichern — vorher klar sagen (die Zahl nennt die Antwort danach). */}
+          {editUser && (formData.receives_company_closures ?? true) !== (editUser.receives_company_closures ?? true) && (
+            <div
+              data-testid="closure-participation-notice"
+              role="note"
+              className="md:col-span-2 -mt-2 p-3 text-sm rounded-lg border border-amber-300 bg-amber-50 text-gray-800"
+            >
+              {(formData.receives_company_closures ?? true)
+                ? (formData.first_work_day
+                  ? 'Beim Speichern trägt PraxisZeit alle Betriebsferien offener Jahre im Beschäftigungszeitraum für diese Person ein – auch vergangene. '
+                  : 'Beim Speichern trägt PraxisZeit die laufenden und künftigen Betriebsferien für diese Person ein (ohne Ersten Arbeitstag keine vergangenen). ') + 'Das kostet rückwirkend Urlaub (ist der Überstundenabbau für Betriebsferien eingeschaltet, über den Resturlaub hinaus Überstunden). Tage mit erfasster Arbeitszeit und vorhandene Abwesenheiten bleiben, Jahre mit Jahresabschluss werden nicht geändert.'
+                : 'Beim Speichern werden die eingetragenen Betriebsferien dieser Person ab morgen entfernt. Heutige und vergangene Betriebsferien bleiben stehen, ebenso Jahre mit Jahresabschluss; privater Urlaub wird nicht angefasst.'}
+            </div>
+          )}
 
           {/* #297: Kalenderfarbe — vom Admin für jede:n Mitarbeiter:in setzbar
               (ergänzt die Selbst-Auswahl im Profil). */}
@@ -1085,7 +1113,7 @@ export default function UserForm({
                     </div>
                   </fieldset>
                   {effFixedTarget && !createBlocksActive && !formData.use_daily_schedule && (
-                    <p className="text-xs text-amber-600 mb-2">
+                    <p className="text-xs text-amber-700 mb-2">
                       Empfehlung bei fester Monatsarbeitszeit: hier die geplante Anwesenheit hinterlegen, damit
                       Feiertage/Fehltage korrekt gutgeschrieben werden (das Monats-Soll selbst bleibt fest).
                     </p>
@@ -1118,7 +1146,7 @@ export default function UserForm({
                       <div className="col-span-5 text-xs text-gray-500 mt-1">
                         Summe: {formatFixedDe((formData.hours_monday + formData.hours_tuesday + formData.hours_wednesday + formData.hours_thursday + formData.hours_friday), 1)}h/Woche
                         {formData.weekly_hours > 0 && (formData.hours_monday + formData.hours_tuesday + formData.hours_wednesday + formData.hours_thursday + formData.hours_friday) !== formData.weekly_hours && (
-                          <span className="text-amber-600 ml-2">
+                          <span className="text-amber-700 ml-2">
                             (Gesamtwochenstunden: {formData.weekly_hours}h – bitte anpassen!)
                           </span>
                         )}

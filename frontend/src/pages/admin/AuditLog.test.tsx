@@ -69,3 +69,12 @@ describe('AuditLog', () => {
     });
   });
 });
+
+// Audit R1-C-04: der Personenfilter trägt einen zugänglichen Namen.
+describe('AuditLog Beschriftungen', () => {
+  it('Personenfilter ist benannt', async () => {
+    h.get.mockResolvedValue({ data: [] });
+    render(<AuditLog />);
+    expect(await screen.findByRole('combobox', { name: 'Mitarbeitende filtern' })).toBeInTheDocument();
+  });
+});

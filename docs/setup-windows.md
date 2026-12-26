@@ -199,6 +199,7 @@ Das Backend prüft:
 - mindestens **1 Kleinbuchstabe**
 - mindestens **1 Ziffer**
 - **nicht** in der Liste typischer Default-/Beispielpasswörter (z. B. `change`, `secret`, `password`, `12345`, `BITTE_AENDERN…`)
+- kein gängiges Passwort und kein naheliegendes Wort (z. B. `Sommer2026!`, `Praxis2026!`, der eigene Name, auch als Teil wie `Petra-Schulz-77`) — beim Anlegen des Start-Kontos nur ein Hinweis im Log; in der Anwendung (Konto anlegen, Passwort setzen/ändern) wird ein solches Passwort abgelehnt
 - praktisch **min. 12 Zeichen** — kürzere Passwörter lösen einen Sicherheitshinweis im Log aus
 
 Das `[admin].password` wird beim Start gelesen, um das Admin-Konto anzulegen, **falls noch gar kein Admin-Konto existiert** (auch kein umbenanntes); existiert eines, bleibt der Wert unberührt. Spätere Passwortänderungen erfolgen über das Frontend (Profil → Passwort ändern) — der Wert in der Datei wird dabei **nicht** nachgeführt und ist danach falsch.
@@ -355,7 +356,7 @@ Navigation: **Benutzerverwaltung → „Neue:r Mitarbeiter:in"**
 | **Benutzername** | `m.hoffmann` | 1–100 Zeichen, eindeutig im Mandanten |
 | **Vorname** | `Maria` | 1–100 Zeichen |
 | **Nachname** | `Hoffmann` | 1–100 Zeichen |
-| **Passwort** | `Start-Pwd-2026!` | Min. 10 Zeichen, mind. 1 Groß-, 1 Klein-, 1 Ziffer (nicht aus Default-Liste) |
+| **Passwort** | `Start-Pwd-2026!` | 10–128 Zeichen, mind. 1 Groß-, 1 Klein-, 1 Ziffer; kein gängiges Passwort, kein naheliegendes Wort (Praxis, Monat, eigener Name …) |
 | **Rolle** | Mitarbeiter:in | Admin oder Mitarbeiter:in |
 | **Wochenstunden** | `40` | 0–60 Stunden |
 | **Urlaubstage** | `30` | 0–50 Tage pro Jahr |
@@ -363,7 +364,7 @@ Navigation: **Benutzerverwaltung → „Neue:r Mitarbeiter:in"**
 
 ### Optionale, aber praktisch wichtige Felder
 
-- **E-Mail** — für Kontakt und Passwort-Reset (kann leer bleiben)
+- **E-Mail** — für Kontakt (kann leer bleiben; ein Zurücksetzen des Passworts per E-Mail gibt es nicht — das macht die Verwaltung). Interne Adressen wie `name@praxis.local` sind erlaubt
 - **Erster Arbeitstag** — wichtig für die korrekte Soll-Stunden-Berechnung im Eintrittsmonat. Vor diesem Datum kann sich die Person **nicht einstempeln** („Datum liegt vor dem ersten Arbeitstag").
 - **Letzter Arbeitstag** — analog für Austritt
 - **Individuelle Tagesstunden** (Mo–Fr) — wenn z. B. Freitags nur halbtags gearbeitet wird

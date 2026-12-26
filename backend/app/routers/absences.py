@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.date_filters import date_in_year, date_in_month, parse_year_month
 from typing import List, Optional
 from datetime import date
@@ -21,6 +22,13 @@ from app.services.closure_split_service import rebook_freed_closure_days, respli
 from app.routers.admin_helpers import (
     _create_audit_log, ensure_vacation_budget, lock_user_row, zero_hours_absence_detail,
 )
+
+
+# R5-E2-03: Höchstdauer einer direkten Buchung (Tage Abstand Beginn → Ende),
+# wie ``vacation_requests``/``company_closures``; Frontend-Zwilling
+# ``utils/absenceRules.ts::MAX_SPAN_DAYS``.
+MAX_ABSENCE_SPAN_DAYS = 366
+ABSENCE_SPAN_DETAIL = "Der Zeitraum darf maximal ein Jahr umfassen"
 
 router = APIRouter(prefix="/api/absences", tags=["absences"])
 
@@ -98,7 +106,7 @@ def _hide_health_data(request: Request, current_user: User, absence: Absence) ->
 
 @router.get("/daily-target")
 def get_daily_target_for_date_endpoint(
-    target_date: date = Query(..., alias="date"),
+    target_date: PlausibleDate = Query(..., alias="date"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -454,6 +462,12 @@ def create_absence(
             status_code=400,
             detail="Enddatum darf nicht vor dem Startdatum liegen"
         )
+    # R5-E2-03: höchstens ein Jahr je Buchung, alle Rollen — gleiche Grenze und
+    # gleicher Wortlaut wie Urlaubsantrag und Betriebsferien. Ein Zahlendreher im
+    # Jahr buchte sonst tausende Tage (und ohne ``keep_time_entries`` löschte der
+    # Verwaltungsweg die Zeiteinträge dieser Tage).
+    if (end_date - start_date).days > MAX_ABSENCE_SPAN_DAYS:
+        raise HTTPException(status_code=400, detail=ABSENCE_SPAN_DETAIL)
 
     # abw-12: Überstundenausgleich mit 0 Stunden bucht 0-h-Zeilen ohne Wirkung.
     if absence_data.type == AbsenceType.OVERTIME and float(absence_data.hours) <= 0:

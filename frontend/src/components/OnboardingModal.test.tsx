@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import type React from 'react';
 
-vi.mock('../api/client', () => ({ default: { post: vi.fn(), get: vi.fn() } }));
+vi.mock('../api/client', () => ({ default: { post: vi.fn().mockResolvedValue({ data: {} }), get: vi.fn() } }));
+// Audit R1-C-03: der Dialog steckt in der gemeinsamen Fokusfalle (focus-trap-react ist
+// in jsdom ohnehin ein Platzhalter — hier wird nur die Verdrahtung geprüft).
+vi.mock('./DialogFocusTrap', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <div data-testid="focus-trap">{children}</div>,
+}));
 
 import OnboardingModal from './OnboardingModal';
 import { useAuthStore } from '../stores/authStore';
@@ -39,5 +45,14 @@ describe('OnboardingModal', () => {
     setUser({ onboarding_completed_at: null });
     render(<OnboardingModal />);
     expect(screen.getByRole('button', { name: "Los geht's" })).toBeInTheDocument();
+  });
+
+  it('R1-C-03: Dialog liegt in der Fokusfalle, Esc schließt ihn', () => {
+    setUser({ onboarding_completed_at: null });
+    render(<OnboardingModal />);
+    const dialog = within(screen.getByTestId('focus-trap')).getByRole('dialog', { name: 'Willkommen bei PraxisZeit' });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

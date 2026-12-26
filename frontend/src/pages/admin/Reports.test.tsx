@@ -311,7 +311,12 @@ describe('<Reports /> ArbZG-Auswertungen (Audit 2026-11-07)', () => {
           break_exceptions: [{ date: '2026-10-13', start_time: '07:00', end_time: '14:00', break_minutes: 0,
             reason: 'Notfall, keine Pause möglich' }],
           break_shortfalls: [{ date: '2026-10-20', worked_hours: 10, break_minutes: 0, required_minutes: 45,
-            shortfall_minutes: 45, auto_closed: false, credit_override: false, waiver_request: 'rejected' }],
+            shortfall_minutes: 45, continuous_blocks: ['07:00–17:00'], auto_closed: false, credit_override: false,
+            waiver_request: 'rejected' },
+          // R1-D-02: Tagespause gedeckt, aber 7 h am Stück (§ 4 Satz 3)
+          { date: '2026-10-21', worked_hours: 7.08, break_minutes: 30, required_minutes: 30,
+            shortfall_minutes: 0, continuous_blocks: ['07:30–14:30'], auto_closed: false, credit_override: false,
+            waiver_request: null }],
         }],
       },
     });
@@ -329,7 +334,10 @@ describe('<Reports /> ArbZG-Auswertungen (Audit 2026-11-07)', () => {
     expect(within(short).getByText('20.10.2026')).toBeInTheDocument();
     expect(within(short).getByText('0 von 45 Min.')).toBeInTheDocument();
     expect(within(short).getByText('Ausnahme abgelehnt')).toBeInTheDocument();
-    expect(within(c).getByText(/1 Tag\(e\) mit zu kurzer Pause/)).toBeInTheDocument();
+    expect(within(short).getByText('07:00–17:00')).toBeInTheDocument();
+    expect(within(short).getByText('07:30–14:30')).toBeInTheDocument();
+    expect(within(short).getByText('30 von 30 Min.')).toBeInTheDocument();
+    expect(within(c).getByText(/2 Tag\(e\) mit zu kurzer Pause/)).toBeInTheDocument();
     expect(getMock).toHaveBeenCalledWith('/admin/reports/arbzg-limits?year=' + new Date().getFullYear() + '&month=10');
   });
 
@@ -355,5 +363,17 @@ describe('<Reports /> ArbZG-Auswertungen (Audit 2026-11-07)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Excel (.xlsx)' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Excel (.xlsx)' }));
     expect(getMock).toHaveBeenLastCalledWith(expect.stringContaining('&include_hidden=true'), expect.anything());
+  });
+});
+
+// Audit R1-C-04: Monat-/Jahresfelder der Exporte und Prüfberichte über ihr Label erreichbar.
+describe('<Reports /> Beschriftungen', () => {
+  it('jedes Monat-/Jahresfeld hat ein verknüpftes Label', () => {
+    getMock.mockResolvedValue({ data: [] });
+    render(<Reports />);
+    expect(screen.getByLabelText('Monat auswählen')).toHaveAttribute('type', 'month');
+    expect(screen.getByLabelText('Jahr auswählen')).toHaveAttribute('type', 'number');
+    expect(screen.getAllByLabelText('Jahr')).toHaveLength(5);
+    expect(screen.getAllByLabelText('Monat (optional)').map((e) => e.tagName)).toEqual(['SELECT', 'SELECT']);
   });
 });

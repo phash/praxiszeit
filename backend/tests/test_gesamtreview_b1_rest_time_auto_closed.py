@@ -111,7 +111,7 @@ def test_clock_in_still_warns_against_the_effective_end(_db_session, employee_us
     18:15 → 04:00 = 9,75 h."""
     _auto_closed_monday(_db_session, employee_user)
     [w] = _rest_warnings(_clock_in_tuesday(employee_client, monkeypatch, at=time(4, 0)))
-    assert "Nur 9.8h" in w
+    assert "Nur 9:45 h" in w  # R1-D-01: H:MM statt gerundeter Dezimalstunden
 
 
 def test_clock_in_keeps_a_real_2359_stamp(_db_session, employee_user, employee_client,
@@ -119,7 +119,7 @@ def test_clock_in_keeps_a_real_2359_stamp(_db_session, employee_user, employee_c
     _entry(_db_session, employee_user, MON, time(8), time(18, 15),
            raw_end_time=time(23, 59), auto_closed=False)
     [w] = _rest_warnings(_clock_in_tuesday(employee_client, monkeypatch))
-    assert "Nur 7.5h" in w
+    assert "Nur 7:31 h" in w
 
 
 # ── XLS-Vorschau (Spec 7.3, Vortag aus der Datenbank) ───────────────────────
@@ -139,4 +139,4 @@ def test_xls_preview_keeps_a_real_2359_stamp(db, test_user):
     _entry(db, test_user, MON, time(8), time(18, 15), raw_end_time=time(23, 59),
            auto_closed=False)
     [w] = _preview_tuesday(db, test_user)
-    assert w.startswith("§5 ArbZG: Ruhezeit 7.5h"), w
+    assert w.startswith("§5 ArbZG: Ruhezeit 7:31 h"), w

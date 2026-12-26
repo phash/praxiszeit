@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+from app.core.hours_format import format_hours_hm
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.date_filters import date_in_year, date_in_month
 from typing import List, Optional
 from datetime import datetime, date, time, timezone
@@ -11,7 +13,7 @@ from app.models import (
     ChangeRequest, ChangeRequestType, ChangeRequestStatus,
 )
 from app.services import settings_service, milog_service, calculation_service, presence_service, special_days_service
-from app.services import entry_guard_service
+from app.services import entry_guard_service, mixed_day_service, rest_time_service
 from app.middleware.auth import get_current_user
 from app.schemas.time_entry import (
     TimeEntryCreate, TimeEntryUpdate, TimeEntryResponse,
@@ -310,6 +312,7 @@ def _close_stale_entry(
     *,
     changed_by_id=None,
     attempted_end: Optional[datetime] = None,
+    reclamp_mixed_day: bool = True,
 ) -> str:
     """Close a stale open entry of a previous day.
 
@@ -393,6 +396,13 @@ def _close_stale_entry(
     )
     db.add(audit)
     db.flush()
+    # R1-B2-E2: Misch-Tag neu klemmen. ``reclamp_mixed_day=False`` nur für die
+    # Arbeitszeit-Änderung (``wh_change_service.run_change``): deren Schritt 6
+    # klemmt den Wirkungsbereich selbst, ihre Vorschau schreibt kein Protokoll.
+    if reclamp_mixed_day:
+        mixed_day_service.reclamp_days(db, owner, [entry.date],
+                                       changed_by=changed_by_id or entry.user_id,
+                                       source="auto_close")
     return auto_close_notice(entry, findings)
 
 
@@ -648,7 +658,7 @@ def get_clock_status(
 
 @router.get("/day-blocks", response_model=DayBlocksResponse)
 def get_day_blocks(
-    day: date = Query(..., alias="date", description="Tag (YYYY-MM-DD)"),
+    day: PlausibleDate = Query(..., alias="date", description="Tag (YYYY-MM-DD)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -797,37 +807,14 @@ def clock_in(
         )
         if _gap_warn:
             clock_in_warnings.append(_gap_warn)
-    if not current_user.exempt_from_arbzg:
-        last_entry = db.query(TimeEntry).filter(
-            TimeEntry.user_id == current_user.id,
-            TimeEntry.tenant_id == current_user.tenant_id,  # F-026
-            TimeEntry.end_time.isnot(None),
-            # MZ-01: nur Einträge VOR HEUTE — §5 ist die Ruhezeit ZWISCHEN
-            # Arbeitstagen. Ein früherer ausgestempelter Eintrag am selben Tag
-            # (geteilte Sprechzeit: vormittags aus, nachmittags wieder ein) ist
-            # eine Pause innerhalb des Arbeitstags (§4), keine §5-Ruhezeit — sonst
-            # feuert die Warnung beim 2. Einstempeln fälschlich.
-            TimeEntry.date < now.date(),
-        ).order_by(TimeEntry.date.desc(), TimeEntry.end_time.desc()).first()
-
-        if last_entry:
-            # F-030: DST transitions (spring-forward / fall-back) must yield
-            # the real elapsed time — see ``hours_between`` (#540 A1-10).
-            # §5 misst die TATSÄCHLICHE Anwesenheit → Rohstempel (#201), nicht die
-            # work-window-gekappten Zeiten (sonst wird die Lücke zu groß gerechnet
-            # und ein echter Verstoß bleibt unentdeckt). Fallback auf die gekappten.
-            # Gesamtreview 1.20 (B1): beim automatisch geschlossenen Eintrag
-            # (auch dem eben im selben Request geschlossenen) ist 23:59 kein
-            # Stempel — ``presence_end`` nimmt dort das wirksame Ende (P18).
-            # #540 (A1-10): F-030 wirkte nicht (gleiches tzinfo → Python rechnet
-            # in Wanduhrzeit); ``hours_between`` rechnet über UTC.
-            from app.services.timezone_service import hours_between
-            rest_hours = hours_between(
-                last_entry.date, work_window_service.presence_end(last_entry),
-                now.date(), entry.raw_start_time or entry.start_time,
-            )
-            if rest_hours < 11:
-                clock_in_warnings.append(f"REST_TIME_WARNING: Nur {rest_hours:.1f}h Ruhezeit seit letztem Arbeitsende (Minimum: 11h, §5 ArbZG)")
+    # §5 ArbZG (11 h Ruhezeit) — R1-D-01: dieselbe Prüfung wie an allen
+    # Schreibwegen (``rest_time_service.rest_time_warnings``): Rohstempel, beim
+    # automatisch geschlossenen Vortag (auch dem eben im selben Request
+    # geschlossenen) das wirksame Ende statt 23:59 (P18, Gesamtreview 1.20 B1),
+    # über UTC (#540 A1-10). MZ-01: ein früherer Eintrag am selben Tag
+    # (geteilter Dienst) ist Pause, keine Ruhezeit — dann beginnt dieser
+    # Eintrag den Tag nicht und es wird nichts gemeldet.
+    clock_in_warnings.extend(rest_time_service.rest_time_warnings(db, current_user, entry))
 
     db.add(entry)
     db.commit()
@@ -975,6 +962,9 @@ def clock_out(
     # ohne Angabe bleibt ein vorhandener Grund stehen.
     if body.sunday_exception_reason:
         open_entry.sunday_exception_reason = body.sunday_exception_reason
+    # R1-B2-E2: Misch-Tag — erst mit dem Ende hat der Eintrag Arbeitszeit.
+    mixed_day_service.reclamp_days(db, current_user, [open_entry.date], changed_by=current_user.id,
+                                   source="clock_out")
 
     db.commit()
     db.refresh(open_entry)
@@ -1072,7 +1062,7 @@ def clock_out(
             # geschlossen (nicht blockiert), der Verstoß wird hier deutlich
             # gemeldet, damit er sichtbar/auditierbar bleibt.
             clock_out_warnings.append(
-                f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {daily_hours:.1f}h und "
+                f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h und "
                 f"überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
             )
         elif daily_hours > MAX_DAILY_HOURS_WARN:
@@ -1100,7 +1090,7 @@ def clock_out(
             and daily_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             clock_out_warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
@@ -1321,7 +1311,7 @@ def create_time_entry(
     if not exempt and daily_hours > MAX_DAILY_HOURS_HARD:
         raise HTTPException(
             status_code=422,
-            detail=f"Tagesarbeitszeit würde {daily_hours:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
+            detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
         )
 
     # #144 §4 ArbZG: a documented exception when the mandatory break was not
@@ -1445,7 +1435,7 @@ def create_time_entry(
             and daily_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
@@ -1486,9 +1476,17 @@ def create_time_entry(
         source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
         tenant_id=current_user.tenant_id,
     )
+    # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit am Tag neu klemmen.
+    mixed_day_service.reclamp_days(db, current_user, [entry.date], changed_by=current_user.id,
+                                   source="manual")
 
     db.commit()
     db.refresh(entry)
+
+    # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) wie beim Einstempeln.
+    warnings.extend(rest_time_service.rest_time_warnings(
+        db, current_user, entry, exclude_entry_id=entry.id,
+    ))
 
     # Spec 8.3/8.4 (P14, P22): §4 „bestanden" = keine Ausnahme nötig (400 und
     # der 202-Antrag sind oben schon zurückgekehrt).
@@ -1512,6 +1510,10 @@ def create_time_entry(
             warnings.append(milog_service.monthly_exceeded_warning_text(_mx))
 
     response = TimeEntryResponse.model_validate(entry)
+    # R2-F-04: Tag in einem abgeschlossenen Jahr → Übertrag veraltet (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(db, current_user.tenant_id, [entry.date])
+    if _closed_warn:
+        warnings.append(_closed_warn)
     _enrich_response(response, entry, current_user, db, warnings=warnings)
     return response
 
@@ -1593,6 +1595,8 @@ def update_time_entry(
     # #144: snapshot the persisted values BEFORE mutating in-memory, so an
     # approval-required waiver can file an UPDATE ChangeRequest against the
     # unchanged entry without first committing the edit.
+    # R1-D-01: Anwesenheit vor der Änderung — §5 meldet nur, wenn sie sich ändert.
+    _orig_presence = rest_time_service.presence_key(entry)
     orig_snapshot = {
         "date": entry.date,
         "start_time": entry.start_time,
@@ -1775,7 +1779,12 @@ def update_time_entry(
     # scheiterte das erst am Index (IntegrityError → HTTP 500). Ohne Beginn oder
     # Datum im Update bleibt der gespeicherte Beginn stehen — dann keine
     # Kollision möglich. Vor §3/§4 und vor dem Antrag (202), wie beim Anlegen.
-    if "start_time" in update_data or "date" in update_data:
+    # R2-B1-01: seit beide Seiten aus EINEM Kappungslauf geschrieben werden,
+    # kann auch ein Teil-Update nur mit Ende den Beginn verschieben
+    # (zusammengezogener Eintrag) — geprüft wird jeder geänderte Beginn.
+    _times_in_update = any(k in update_data for k in ("start_time", "end_time", "date"))
+    if ("start_time" in update_data or "date" in update_data
+            or (_times_in_update and _eff_start != orig_snapshot["start_time"])):
         _dup = db.query(TimeEntry.id).filter(
             TimeEntry.user_id == entry.user_id,
             TimeEntry.tenant_id == current_user.tenant_id,  # F-026
@@ -1798,11 +1807,18 @@ def update_time_entry(
     # Wochentag kappt neu — das gespeicherte Paar gehört zum alten Tag. Die
     # Rücksetzung oben liefert dafür den Rohstempel, die Kappung rechnet ihn
     # gegen die Blöcke des NEUEN Datums.
-    _times_written = any(k in update_data for k in ("start_time", "end_time", "date"))
-    if "start_time" in update_data or "date" in update_data:
+    #
+    # R2-B1-01: kommt irgendein Zeit- oder Datumsfeld mit, werden BEIDE Seiten
+    # aus diesem einen Kappungslauf geschrieben. Die fehlende Seite ist oben aus
+    # den Rohstempeln rekonstruiert (``unclamp_input``/``end_input_for``) und
+    # bleibt im Normalfall bitgleich; bei einem zusammengezogenen Eintrag
+    # (Beginn = Ende = Rohbeginn) verschiebt die neue Kappung aber auch die
+    # nicht geschickte Seite. Nur eine Seite zu übernehmen liess die andere
+    # ungekappt stehen — die Kappung war per Teil-Update umgehbar.
+    _times_written = _times_in_update
+    if _times_written:
         entry.start_time = _eff_start
         entry.raw_start_time = _raw_start
-    if "end_time" in update_data or "date" in update_data:
         entry.end_time = _eff_end
         entry.raw_end_time = _raw_end
     if _times_written:
@@ -1877,7 +1893,7 @@ def update_time_entry(
         if daily_hours > MAX_DAILY_HOURS_HARD:
             raise HTTPException(
                 status_code=422,
-                detail=f"Tagesarbeitszeit würde {daily_hours:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
+                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
             )
 
     # #144 §4 ArbZG: documented break-exception (only non-exempt users).
@@ -1995,6 +2011,9 @@ def update_time_entry(
         source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
         tenant_id=current_user.tenant_id,
     )
+    # R1-B2-E2: Misch-Tag — alter und neuer Tag (Datumswechsel) neu klemmen.
+    mixed_day_service.reclamp_days(db, _entry_owner, [orig_snapshot["date"], entry.date],
+                                   changed_by=current_user.id, source="manual")
 
     db.commit()
     db.refresh(entry)
@@ -2096,9 +2115,16 @@ def update_time_entry(
             and saved_hours > MAX_NIGHT_WORKER_DAILY_WARN
         ):
             update_warnings.append(
-                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({saved_hours:.1f}h). "
+                f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(saved_hours)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
+
+    # R1-D-01: §5-Ruhezeit (weich) für die Person des Eintrags, nur wenn sich
+    # Datum oder Anwesenheit geändert haben.
+    if rest_time_service.presence_key(entry) != _orig_presence:
+        update_warnings.extend(rest_time_service.rest_time_warnings(
+            db, _entry_owner, entry, exclude_entry_id=entry.id,
+        ))
 
     # Spec 8.3/8.4 (P14, P22): wie beim Anlegen; nur für geschlossene Einträge.
     # Die Person des Eintrags (``_entry_owner``) — auch wenn eine Admin hier
@@ -2125,6 +2151,11 @@ def update_time_entry(
             update_warnings.append(milog_service.monthly_exceeded_warning_text(_mx))
 
     response = TimeEntryResponse.model_validate(entry)
+    # R2-F-04: alter oder neuer Tag in einem abgeschlossenen Jahr (nur melden).
+    _closed_warn = mixed_day_service.closed_year_warning(
+        db, current_user.tenant_id, [orig_snapshot["date"], entry.date])
+    if _closed_warn:
+        update_warnings.append(_closed_warn)
     _enrich_response(response, entry, current_user, db, warnings=update_warnings)
     return response
 
@@ -2194,7 +2225,13 @@ def delete_time_entry(
         tenant_id=current_user.tenant_id,
     )
 
+    deleted_date = entry.date
     db.delete(entry)
+    # R1-B2-E2: Misch-Tag — ohne den Eintrag steht der Abwesenheit wieder der Tag zu.
+    owner = db.query(User).filter(User.id == _owner_id,
+                                  User.tenant_id == current_user.tenant_id).first()  # F-026
+    mixed_day_service.reclamp_days(db, owner, [deleted_date], changed_by=current_user.id,
+                                   source="manual")
     db.commit()
 
     return None

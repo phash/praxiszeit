@@ -298,27 +298,28 @@ def test_weekly_and_post_commit_daily_warnings_use_credited_time(_db_session, em
 # ergab 48.00000000000001 > 48.0 → WEEKLY_HOURS_WARNING bei genau 48:00 h.
 # presence_service rechnet in ganzen Minuten („angerechnet ≤ 10 h / ≤ 48 h");
 # an der Grenze meldeten beide Seiten gleichzeitig (P14/P22).
-# Pausen: Abstände 30 + 20 Min ≥ 45 (§4 bei > 9 h) — kein 400 aus der Pausenprüfung.
+# Pausen: Abstände 30 + 20 Min ≥ 45 (§4 bei > 9 h) — kein 400 aus der Pausenprüfung;
+# kein Block über 6 h am Stück (§4 Satz 3, R1-D-02).
 def _exact_10h_ma_create(db, user, request):
     _entry(db, user, time(6, 0), time(8, 0))
-    _entry(db, user, time(8, 30), time(14, 40))
+    _entry(db, user, time(8, 30), time(14, 30))
     return request.getfixturevalue("employee_client").post(
-        "/api/time-entries/", json={"date": MON.isoformat(), "start_time": "15:00",
+        "/api/time-entries/", json={"date": MON.isoformat(), "start_time": "14:50",
                                     "end_time": "16:50", "break_minutes": 0})
 
 
 def _exact_10h_admin_create(db, user, request):
     _entry(db, user, time(6, 0), time(8, 0))
-    _entry(db, user, time(8, 30), time(14, 40))
+    _entry(db, user, time(8, 30), time(14, 30))
     return request.getfixturevalue("admin_client").post(
         f"/api/admin/users/{user.id}/time-entries",
-        json={"date": MON.isoformat(), "start_time": "15:00", "end_time": "16:50", "break_minutes": 0})
+        json={"date": MON.isoformat(), "start_time": "14:50", "end_time": "16:50", "break_minutes": 0})
 
 
 def _exact_10h_clock_out(db, user, request):
     _entry(db, user, time(6, 0), time(8, 0))
-    _entry(db, user, time(8, 30), time(14, 40))
-    _entry(db, user, time(15, 0), None)
+    _entry(db, user, time(8, 30), time(14, 30))
+    _entry(db, user, time(14, 50), None)
     return request.getfixturevalue("employee_client").post(
         "/api/time-entries/clock-out", json={"break_minutes": 0})
 

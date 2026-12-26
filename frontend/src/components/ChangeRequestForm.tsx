@@ -48,7 +48,8 @@ interface Props {
    */
   actualEndRequired?: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  /** R1-D-01: `warnings` der Antwort (z. B. §5-Ruhezeit) — der Aufrufer zeigt sie über `showArbzgWarnings`. */
+  onSuccess: (warnings?: string[]) => void;
 }
 
 /**
@@ -141,7 +142,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
     setError('');
 
     try {
-      await apiClient.post('/change-requests', {
+      const res = await apiClient.post('/change-requests', {
         request_type: requestType,
         time_entry_id: entry?.id || null,
         proposed_date: requestType !== 'delete' ? formData.proposed_date : null,
@@ -159,7 +160,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
         proposed_sunday_exception_reason: showSundayReason && sundayReason.trim() ? sundayReason.trim() : null,
         ...(requestCredit ? { request_credit_override: true } : {}),
       });
-      onSuccess();
+      onSuccess(res?.data?.warnings);
     } catch (err: any) {
       const msg = getErrorMessage(err, 'Fehler beim Erstellen des Antrags');
       // §4-Pausenfehler enthält stets „Pause" (§3-10h-Cap nicht) → Ausnahme anbieten,
@@ -195,7 +196,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, initialFocus: false }}>
+      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true }}>
       {/* Gesamtreview 1.20 (Fund 16): als modaler Dialog angekündigt, Name = Überschrift. */}
       <div
         role="dialog"
@@ -203,9 +204,9 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
         aria-labelledby="cr-dialog-title"
         className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
       >
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-amber-500 text-white rounded-t-xl">
+        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-amber-500 text-gray-900 rounded-t-xl">
           <h2 id="cr-dialog-title" className="text-lg font-bold">Änderungsantrag: {requestCredit ? 'Anrechnung beantragen' : typeLabels[requestType]}</h2>
-          <button type="button" onClick={onClose} aria-label="Schließen" className="hover:bg-white/20 rounded-lg p-1 transition">
+          <button type="button" onClick={onClose} aria-label="Schließen" className="hover:bg-black/10 rounded-lg p-1 transition">
             <X size={20} aria-hidden="true" />
           </button>
         </div>
@@ -359,7 +360,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
           {/* Reason (always required) */}
           <div>
             <label htmlFor="cr-reason" className="block text-sm font-medium text-gray-700 mb-1">
-              Begründung <span className="text-red-500">*</span>
+              Begründung <span className="text-red-600">*</span>
             </label>
             <textarea
               id="cr-reason"
@@ -376,7 +377,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
           {showWaiver && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
               <label htmlFor="cr-break-waiver-reason" className="block text-sm font-medium text-amber-800">
-                Pflicht-Pause war nicht möglich – Begründung <span className="text-red-500">*</span>
+                Pflicht-Pause war nicht möglich – Begründung <span className="text-red-600">*</span>
               </label>
               <textarea
                 id="cr-break-waiver-reason"
@@ -402,7 +403,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition disabled:opacity-50"
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-lg transition disabled:opacity-50"
             >
               {submitting ? 'Wird gesendet...' : showWaiver ? 'Mit dokumentierter Ausnahme senden' : 'Antrag stellen'}
             </button>

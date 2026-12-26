@@ -113,7 +113,7 @@ export default function ContractTermsFields({
             onChange={(e) => set(e.target.checked
               ? { milog_working_time_account: true }
               : { milog_working_time_account: false, use_fixed_monthly_target: false, agreed_monthly_hours: null })}
-            className="w-4 h-4 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+            className="w-4 h-4 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
           />
           <label
             htmlFor={`${idPrefix}milog_working_time_account`}
@@ -178,7 +178,7 @@ export default function ContractTermsFields({
                   id={`${idPrefix}use_fixed_monthly_target`}
                   checked={value.use_fixed_monthly_target}
                   onChange={(e) => set({ use_fixed_monthly_target: e.target.checked })}
-                  className="w-4 h-4 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+                  className="w-4 h-4 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
                 />
                 <label
                   htmlFor={`${idPrefix}use_fixed_monthly_target`}

@@ -23,6 +23,7 @@ export const AUDIT_SOURCE_LABELS: Record<string, string> = {
   credit_override: 'Anrechnung anerkannt',
   // #537 (A2-5): Verwaltungsänderungen und Aufbewahrung
   carryover: 'Übertrag (manuell)',
+  vacation_supplement: 'Urlaub ergänzt',
   year_closing: 'Jahresabschluss',
   settings: 'Einstellungen',
   holidays: 'Feiertage',

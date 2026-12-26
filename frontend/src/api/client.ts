@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 import { withCollectionSlash } from '../utils/apiPaths';
 import { AUTH_REFRESHED_EVENT } from '../utils/polling';
 import { useReportStore } from '../stores/reportStore';
@@ -31,6 +31,21 @@ export function setAccessToken(token: string | null) {
 export function getAccessToken(): string | null {
   return accessToken;
 }
+
+// Audit 2026-12 (R2-E1-01): Abfragen, die nicht auf eine Nutzeraktion
+// zurückgehen (Polling im Minutentakt, Neuladen bei Rückkehr in den Tab oder
+// beim Fokus des Fensters), tragen dieses Kennzeichen. Ein 401 darauf startet
+// KEINEN Refresh — sonst verlängerte jede Hintergrundabfrage das Refresh-Cookie
+// um REFRESH_TOKEN_IDLE_HOURS, und die Leerlaufgrenze griffe bei offener Seite nie.
+// Das Polling pausiert dann (utils/polling.ts) bis zur nächsten echten Aktion,
+// deren Anfrage wie gewohnt erneuert. Wächter: utils/backgroundPolling.guard.test.ts.
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    background?: boolean;
+  }
+}
+
+export const BACKGROUND_REQUEST: AxiosRequestConfig = Object.freeze({ background: true });
 
 // Create axios instance
 // withCredentials: true ensures the HttpOnly refresh-token cookie is sent
@@ -200,6 +215,12 @@ apiClient.interceptors.response.use(
       url.includes('/auth/refresh/logout') ||
       url.includes('/auth/logout')
     ) {
+      return Promise.reject(error);
+    }
+
+    // R2-E1-01: Hintergrundabfragen erneuern die Sitzung nie (auch kein
+    // Rücksprung aus „Login als“) — der 401 geht an den Aufrufer, der pausiert.
+    if (error.response?.status === 401 && originalRequest?.background) {
       return Promise.reject(error);
     }
 

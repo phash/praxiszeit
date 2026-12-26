@@ -35,7 +35,7 @@ LATER = legacy_week(mon=("09:00", "17:00"))
 ADMIN_OWN = legacy_week(tue=("10:00", "14:00"))
 NEW_USER = {
     "username": "neu", "first_name": "Neu", "last_name": "Person", "weekly_hours": 40.0,
-    "vacation_days": 30, "work_days_per_week": 5, "password": "NeuPerson2025!",
+    "vacation_days": 30, "work_days_per_week": 5, "password": "Kiesel-Laterne-43Abend",
 }
 
 

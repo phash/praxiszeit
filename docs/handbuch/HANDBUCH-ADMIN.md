@@ -38,6 +38,8 @@ Die Reihenfolge aus dem Schnellstart – einmal durchgehen, danach läuft die Ze
 4. **Arbeitszeit hinterlegen:** gleichmäßig (nicht bei weniger als 5 Arbeitstagen), nach Tagen oder als Arbeitszeit-Blöcke, siehe [Arbeitszeit-Blöcke hinterlegen](#bloecke-hinterlegen).
 5. **Erste Zeiterfassung prüfen:** Die Mitarbeitenden melden sich an und stempeln; im `Admin-Dashboard` sehen Sie Stunden, Salden und fehlende Buchungen.
 
+> **Gut zu wissen:** **Anmeldung und Sitzung:** Nach 12 Stunden ohne Nutzung meldet PraxisZeit ab, auch bei offener Seite, spätestens 7 Tage nach der Anmeldung. Wer die Zwei-Faktor-Anmeldung einschaltet oder das Passwort ändert, meldet damit alle anderen eigenen Sitzungen ab. Neue Passwörter brauchen mindestens 10 Zeichen mit Groß- und Kleinbuchstabe und Ziffer; gängige Passwörter und der eigene Name, Benutzername oder Praxisname werden abgelehnt. Bestehende Passwörter bleiben gültig. Wie Profil, Passwort und Zwei-Faktor funktionieren: [Handbuch für Mitarbeitende](HANDBUCH-MITARBEITER.md#passwort-aendern).
+
 <a id="bundesland-einstellen"></a>
 ### Wie stelle ich das Bundesland für die Feiertage ein?
 
@@ -49,7 +51,9 @@ Klicken Sie in der Navigation auf `Einstellungen`.
 2. Wählen Sie Ihr **Bundesland**. PraxisZeit trägt dessen gesetzliche Feiertage ein; an Feiertagen gibt es kein Soll.
 3. Klicken Sie auf `Speichern`.
 
-> **Achtung:** **Später das Bundesland wechseln?** Dann berechnet PraxisZeit die gesetzlichen Feiertage aller Jahre neu – auch zurückliegender; Soll und Salden dieser Jahre ändern sich entsprechend. Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin.
+> **Achtung:** **Später das Bundesland wechseln?** Dann berechnet PraxisZeit die gesetzlichen Feiertage aller Jahre neu – auch zurückliegender; Soll und Salden dieser Jahre ändern sich entsprechend. Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin. Fällt ein Feiertag weg, der mitten in einer gebuchten Abwesenheit lag, nennt PraxisZeit die betroffenen Personen und Tage – nachgebucht wird nicht automatisch.
+
+> **Gut zu wissen:** **Zeiten früherer Jahre nachgetragen?** PraxisZeit legt die gesetzlichen Feiertage für jedes Jahr an, in dem es Zeiteinträge, Abwesenheiten oder ein Eintrittsdatum gibt – beim Start und jede Nacht. Fehlen sie in einem bereits abgeschlossenen Jahr, ergänzt PraxisZeit sie nicht von selbst: Speichern Sie das Bundesland dann einmal erneut (auch unverändert) und führen Sie den Jahresabschluss danach noch einmal aus.
 
 > **Gut zu wissen:** **Aufbewahrungspflicht (§ 16 ArbZG):** Arbeitszeitaufzeichnungen sind mindestens 2 Jahre aufzubewahren. Sorgen Sie von Anfang an für Datensicherungen.
 
@@ -74,7 +78,7 @@ Auf Ihrem eigenen `Dashboard` steht oben ein gelber Kasten, sobald im Team etwas
 
 Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt alle aktiven, nicht ausgeblendeten Mitarbeitenden, dazu Ausgeschiedene mit Einträgen in diesem Monat.
 
-![Admin-Dashboard, Monatsübersicht Oktober: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank](img/pl-admin-dashboard.webp)
+![Admin-Dashboard, Monatsübersicht des laufenden Monats: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank](img/pl-admin-dashboard.webp)
 
 1. Mit `Monat` und `Woche` schalten Sie zwischen Monats- und Wochenansicht um. Ihre Wahl merkt sich der Browser.
 2. Mit den Pfeilen blättern Sie monats- bzw. wochenweise.
@@ -87,8 +91,9 @@ Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt 
 | Außerdem auf dem Admin-Dashboard | Bedeutung |
 | --- | --- |
 | **Ø Saldo** | Durchschnitt der Salden des gewählten Monats oder der Woche. Personen ohne Stundenzählung zählen nie mit, nach § 18 ArbZG ausgenommene nur mit dem Haken `Leitende MA einrechnen` (er erscheint nur, wenn es solche Personen gibt). |
+| **„—“ bei Soll, Ist und Saldo** | Die Person hatte im gewählten Zeitraum keine Stundenzählung. Ihre Zeiteinträge bleiben gespeichert und stehen im Detailfenster, im Monatsjournal und in den Exporten; Ist und Saldo gibt es für sie nicht. |
 | `Krankheitstage anzeigen` | Ohne den Haken steht bei „Krank“ ein Strich. Mit dem Haken zeigen Monats- und Jahresübersicht die Krankheitstage; jeder Abruf wird protokolliert (Art. 9 DSGVO). |
-| Hinweis „Neue Version … verfügbar“ | erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link `Zur Downloadseite`. Unter macOS und Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach. |
+| Hinweis „Neue Version … verfügbar“ | erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link `Zur Downloadseite`. Unter Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach. |
 
 <a id="mitarbeiter-details-ansehen"></a>
 ### Wie sehe ich die Einträge einer Person?
@@ -111,7 +116,14 @@ Klicken Sie in der Navigation auf `Arbeitszeiten im Team`. Je Person stehen die 
 1. **Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.
 2. `Alle` oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.
 3. **Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.
-4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste. Bei Personen im Wechsel stehen „Ø … h/Woche“ und der Vermerk „Woche 1 von 2“; gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt.
+4. Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.
+
+<a id="team-wechsel"></a>
+### Wie erscheinen Personen, die im Wechsel arbeiten?
+
+![Arbeitszeiten im Team: bei Lars Becker, der im Wechsel arbeitet, „Ø 27,0 h/Woche“ und der Vermerk „Woche 1 von 2“ mit den Blöcken der laufenden Woche](img/pl-team-wechsel.webp)
+
+1. Statt der Wochenstunden steht das Mittel über alle Wochen („Ø … h/Woche“), darunter der Vermerk „Woche 1 von 2“. Gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt – ein Tag in der nächsten Woche zeigt die andere Woche.
 
 > **Gut zu wissen:** Steht bei einer Person „ab … neu“, ist für sie eine spätere Änderung hinterlegt; die neuen Zeiten stehen im Tooltip. Wer am gewählten Tag außerhalb seines Beschäftigungszeitraums liegt, wird nicht aufgeführt.
 
@@ -157,6 +169,45 @@ Die Symbole stehen rechts in der Spalte **Aktionen**; ist das Fenster schmal, sc
 3. **Arbeitszeit \& Wochenstunden** (Uhr): Arbeitszeit und Vertragsdaten mit Wirkungsdatum ändern.
 4. **Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über `Inaktive anzeigen` holen Sie sie mit „Reaktivieren“ zurück.
 
+<a id="mindesturlaub"></a>
+### Was bedeutet der Hinweis „Mindesturlaub“?
+
+PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. Liegt der eingetragene Anspruch darunter, steht über der Liste der gelbe Kasten **Urlaubsanspruch unter dem gesetzlichen Mindesturlaub**, und die Person trägt das Kennzeichen **Mindesturlaub**. Direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung erscheint zusätzlich eine kurze Einblendung mit Jahr und fehlenden Tagen. Mitarbeitende sehen den Hinweis nicht.
+
+![Benutzerverwaltung mit dem gelben Kasten „Urlaubsanspruch unter dem gesetzlichen Mindesturlaub“ für Clara Vogt, dem Knopf „Urlaub ergänzen“ und dem Kennzeichen „Mindesturlaub“ in ihrer Zeile](img/pl-mindesturlaub.webp)
+
+1. Der Kasten nennt je Person und Jahr den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.
+2. `Urlaub ergänzen` öffnet den Dialog für diese Person und dieses Jahr (siehe nächster Abschnitt).
+3. Das Kennzeichen **Mindesturlaub** steht in der Zeile der Person; der Tooltip wiederholt den Hinweis.
+
+<a id="urlaub-ergaenzen"></a>
+### Wie ergänze ich die fehlenden Tage?
+
+Klicken Sie im gelben Kasten auf `Urlaub ergänzen`.
+
+![Dialog „Urlaub ergänzen“ für Clara Vogt: Hinweis mit eingetragenem und gesetzlichem Urlaub und den fehlenden Tagen, das Feld mit den vorgeschlagenen zusätzlichen Urlaubstagen, die Notiz für das Protokoll und der Knopf „Urlaub ergänzen“](img/pl-urlaub-ergaenzen.webp)
+
+1. Oben im Dialog steht noch einmal der Hinweis mit eingetragenem und gesetzlichem Urlaub.
+2. Das Feld schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.
+3. Erst mit `Urlaub ergänzen` im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Exporte, Jahresabschluss). Sind die fehlenden Tage ergänzt, verschwindet der Hinweis sofort.
+4. Eingeben lassen sich Schritte von 0,1 Tagen (zum Beispiel 2,5). Die Notiz steht im Änderungsprotokoll – tragen Sie dort keine Gesundheitsangaben ein.
+5. Kleine Rundungsreste zeigt PraxisZeit nicht als Lücke: Ergibt die Rechnung zum Beispiel 3,33 gesetzliche Tage und sind 3,3 eingetragen, erscheint kein Hinweis.
+
+<a id="urlaub-ergaenzt-aendern"></a>
+### Wie ändere oder entferne ich ergänzten Urlaub?
+
+Klicken Sie in der `Benutzerverwaltung` in der Zeile der Person auf `Vorjahresübernahme`. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub**.
+
+![Dialog „Vorjahresübernahme“ für Clara Vogt mit dem Abschnitt „Ergänzter Urlaub“: ein Jahr mit ergänzten Tagen, Notiz und letzter Änderung, den Knöpfen „Ändern“ und „Entfernen“ und darunter dem Knopf zum Ergänzen für das laufende Jahr](img/pl-ergaenzter-urlaub.webp)
+
+1. Jedes Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.
+2. **Ändern:** Klicken Sie beim Jahr auf `Ändern`. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf `Speichern`.
+3. **Entfernen:** Klicken Sie auf `Entfernen` und bestätigen Sie mit `Ja, entfernen`. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.
+4. **Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.
+5. Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.
+
+> **Achtung:** **Nur ein Hinweis:** PraxisZeit ändert von sich aus keine Zahl und sperrt nichts. Die Prüfung rechnet mit 4 Wochen je Jahr (5-Tage-Woche 20 Tage), im Ein- und Austrittsjahr anteilig nur in den Fällen des § 5 BUrlG – wer am 1. Juli oder später eintritt, bekommt im Eintrittsjahr nur Teilurlaub. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub bei einem früheren Arbeitgeber im selben Jahr kennt PraxisZeit nicht. Der Hinweis ist keine Rechtsberatung.
+
 > **Gut zu wissen:** Weitere Symbole: **Passwort setzen**, **Vorjahresübernahme**, **Ausblenden** und **Als diese:n Mitarbeiter:in ansehen (nur Lesen)**. Diese Ansicht zeigt PraxisZeit aus Sicht der Person, ändern lässt sich dort nichts; ein Banner führt mit `Zurück zu Admin` zurück. Jede solche Sitzung wird protokolliert, Gesundheitsdaten erscheinen dort nur als „Abwesend“.
 
 > **Gut zu wissen:** **Mit Ihrem Passwort bestätigen:** Wer ein fremdes Passwort setzt oder Admin-Rechte vergibt, kann das Konto übernehmen. Deshalb fragt PraxisZeit dabei nach **Ihrem eigenen** Passwort (Feld `Ihr Passwort`): bei **Passwort setzen**, beim Anlegen eines Kontos mit der Rolle **Administrator**, wenn Sie eine Person zum Administrator machen und wenn Sie ein deaktiviertes Administrator-Konto **reaktivieren**. Auch **Zwei-Faktor zurücksetzen** (Symbol nur bei Konten mit aktiver Zwei-Faktor-Anmeldung) fragt nach Ihrem Passwort. Andere Änderungen, auch an bestehenden Admin-Konten, gehen ohne Rückfrage. Nach 5 falschen Eingaben in 15 Minuten meldet PraxisZeit Sie ab; neu anmelden können Sie sich erst nach 15 Minuten.
@@ -181,8 +232,8 @@ Klicken Sie in der Benutzerverwaltung auf `Neue:r Mitarbeiter:in`. Über der Lis
 
 ![Formular „Neue:n Benutzer:in anlegen“ für Lena Wagner mit Benutzername, Passwort, 30 Wochenstunden, 4 Arbeitstagen und der Urlaubs-Empfehlung 24 Tage](img/pl-neu-anlegen.webp)
 
-1. **Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.
-2. **Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.
+1. **Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail. Erlaubt ist jede Adresse der Form name@domain, auch interne wie name@praxis.local und Adressen mit Umlaut; ob die Domain existiert, prüft PraxisZeit nicht.
+2. **Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“), der Name der Person und der Praxisname werden abgelehnt. Die Person ändert es danach selbst.
 3. **Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).
 4. **Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten `Nach Tagen` oder `Nach Arbeitsblöcken`, siehe [Weitere Felder](#mitarbeiter-optionen).
 5. **Urlaubstage:** Jahresanspruch in Tagen. Der Vorschlag rechnet 30 × Arbeitstage ÷ 5 – bei 4 Tagen also 24; `Übernehmen` trägt ihn ein, Sie können ihn überschreiben.
@@ -196,14 +247,16 @@ Scrollen Sie im Formular nach unten.
 
 1. **Stundenzählung aktiv** (weiter oben): Haken weg für Mitarbeitende ohne Stundenzählung – kein Soll und Ist, keine Überstunden; Urlaub und Krankheit werden trotzdem tagebasiert geführt.
 2. **ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte):** nur für Personen, die tatsächlich unter § 18 ArbZG fallen. Darunter: **Nachtarbeitnehmer** (§ 6 ArbZG).
-3. **Nimmt an Betriebsferien teil:** Die Person bekommt bei Betriebsferien automatisch die Abwesenheiten – unabhängig von der Rolle. Für reine Verwaltungskonten abwählbar.
+3. **Nimmt an Betriebsferien teil:** Die Person bekommt bei Betriebsferien automatisch die Abwesenheiten – unabhängig von der Rolle. Für reine Verwaltungskonten abwählbar. Nachträglich umgestellt, trägt PraxisZeit die Betriebsferien nach bzw. entfernt die künftigen – siehe [Betriebsferien eintragen](#betriebsferien-anlegen).
 4. **Erster / Letzter Arbeitstag:** Soll wird nur innerhalb dieses Zeitraums berechnet, der Urlaubsanspruch im Ein- und Austrittsjahr anteilig.
 5. **Arbeitszeit:** `Gleichmäßig` (nicht bei weniger als 5 Arbeitstagen pro Woche), `Nach Tagen` (Stunden je Wochentag) oder `Nach Arbeitsblöcken` (Zeiten je Wochentag).
 6. Klicken Sie auf `Speichern`.
 
 > **Achtung:** **Weniger als 5 Arbeitstage pro Woche:** `Gleichmäßig` geht hier nicht, weil es die Stunden auf alle fünf Werktage verteilt. Wählen Sie `Nach Tagen` oder `Nach Arbeitsblöcken` – sonst lehnt PraxisZeit das Speichern ab, beim Anlegen wie beim Ändern. Ausgenommen sind Mitarbeitende ohne Stundenzählung und Verträge mit 0 Wochenstunden; auch mit festem Monats-Soll gilt die Regel. Bestehende Verträge dieser Art rechnen unverändert weiter; die Benutzerverwaltung kennzeichnet sie mit „Tagessoll prüfen“. Stellen Sie diese über `Arbeitszeit anpassen…` um.
 
-> **Achtung:** **Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt.
+> **Achtung:** **Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt. Das Überstundenkonto beginnt ohne Übertrag erst mit dem Monat des ersten Zeiteintrags, auch mit eingetragenem Ersten Arbeitstag; Monatssaldo und Benutzerübersicht rechnen ab dem Eintritt. Liegen dazwischen Monate ohne Zeiteinträge, weichen die Zahlen deshalb voneinander ab. Soll das Konto diese Zeit enthalten, tragen Sie einen Überstunden-Übertrag ein.
+
+> **Gut zu wissen:** **Ersten oder letzten Arbeitstag nachträglich verschoben?** Eingetragene Betriebsferien folgen sofort: Schließtage im neu hinzugekommenen Zeitraum bucht PraxisZeit nach (auch vergangene, außer an Tagen mit erfasster Arbeitszeit und in abgeschlossenen Jahren) und meldet „Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht …“; Schließtage außerhalb des verkürzten Zeitraums entfallen („… entfernt …“). Beides steht im Änderungsprotokoll der Person. Genauso beim Anlegen einer Person mit erstem Arbeitstag in der Vergangenheit: bereits vergangene Betriebsferien seit dem Eintritt werden gleich mitgebucht. Liegt der neue erste Arbeitstag vor der ersten Arbeitszeit-Änderung, gilt für die neuen Tage der Vertrag, der am bisherigen ersten Arbeitstag galt (Zeile „Automatisch erfasster Ausgangswert …“ im Arbeitszeitverlauf), nicht der heutige.
 
 > **Gut zu wissen:** **Zwei getrennte Haken:** „Stundenzählung aktiv“ entscheidet nur, ob Soll und Ist geführt werden; mit § 18 ArbZG hat das nichts zu tun. Die § 18-Ausnahme ist eine eigene Einstellung – beide lassen sich frei kombinieren. Wer aus einem anderen System kommt, trägt den bisherigen Stand unter **Anfangssaldo Überstunden** und **Übertrag Urlaubstage** ein.
 
@@ -230,6 +283,8 @@ Klicken Sie auf `Arbeitszeit anpassen…` oder in der Benutzerliste auf das Uhr-
 2. Unter **Urlaub und Abrechnung** stehen „Urlaubsanspruch pro Jahr ab diesem Datum“, „Stundenzählung aktiv“ und die Minijob-Einstellungen. Ändern Sie die Arbeitstage, passt der Dialog den Anspruch im gleichen Verhältnis an (im Wechsel nicht, siehe [Arbeitszeit im Wechsel](#arbeitszeit-im-wechsel)). Haben Sie ihn selbst geändert, bleibt Ihr Wert stehen und `Vorschlag übernehmen (N)` steht daneben.
 3. Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf `Speichern`. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.
 4. **Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.
+
+> **Gut zu wissen:** **Betriebsferien schon eingetragen?** Wird durch die Änderung (oder ihr Löschen) ein Schließtag zum Arbeitstag – etwa ein zusätzlicher Freitag –, bucht PraxisZeit die Betriebsferien dort nach (auch vergangene, außer an Tagen mit erfasster Arbeitszeit und in abgeschlossenen Jahren) und meldet „Betriebsferien an Tagen mit neuem Soll nachgebucht …“; das Änderungsprotokoll der Person nennt es ebenfalls. Die Auswirkung über dem Knopf rechnet das schon mit ein.
 
 > **Gut zu wissen:** **Anspruch wechselt im Jahr:** Dann rechnet PraxisZeit jeden Abschnitt anteilig nach Monaten. Beispiel: 16 Tage bis September, 18 Tage ab 1. Oktober ergeben 16 × 9/12 + 18 × 3/12 = **16,5 Tage** für das Jahr, ab dem Folgejahr 18. Mehr dazu: [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto).
 
@@ -459,12 +514,14 @@ Klicken Sie in der Navigation unter Administration auf `Abwesenheiten`. Die Seit
 
 1. Wählen Sie unter **Mitarbeiter** die Person – oder klicken Sie in der Liste bei ihr auf `+ Eintragen`. Oben rechts steht dann `Abwesenheit eintragen`.
 2. Mehrere Tage? Setzen Sie den Haken bei `Zeitraum (mehrere Tage)`. Für einen einzelnen Tag gibt es `Halber Tag (zählt als 0,5 Tag)` – nicht bei Krank und Überstundenausgleich.
-3. Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**. Anders als die Mitarbeitenden tragen Sie auch vergangene Tage direkt ein.
+3. Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis** (höchstens ein Jahr je Eintrag, wie bei Urlaubsanträgen und Betriebsferien). Anders als die Mitarbeitenden tragen Sie auch vergangene Tage direkt ein.
 4. **Typ:** Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Bezahlte Freistellung (kein Urlaubsabzug), Sonstiges – oder unter „Eigene Gründe“ ein Grund Ihrer Praxis.
 5. **Stunden:** Das Feld bleibt ausgegraut, solange es nichts einzutragen gibt – gebucht wird immer das Tagessoll des Tages laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich (auch als eigener Grund „Überstundenabbau“) ist das Feld frei: Der eingetragene Wert wird an der Abwesenheit gespeichert, bei Personen mit Tagesplan stattdessen das Tagessoll des Tages. Das Überstundenkonto sinkt in jedem Fall um das Tagessoll, nicht um den eingetragenen Wert.
 6. Klicken Sie auf `Speichern`.
 
 > **Achtung:** **Nur an Arbeitstagen:** Wochenenden, Feiertage, als „frei“ eingestellte Sondertage und Tage ohne geplante Arbeitszeit (freie Wochentage, 0 Wochenstunden etwa in der Elternzeit) bleiben ausgenommen; bei Mitarbeitenden ohne Stundenzählung zählt jeder Werktag. Zeiteinträge der eingetragenen Tage werden ersetzt, Einträge an ausgenommenen Tagen bleiben stehen. Liegt im Zeitraum kein einziger Tag mit geplanter Arbeitszeit, lehnt PraxisZeit die Buchung ab. **Halbtage:** Auch ohne Stundenzählung zählt ein halber freier Tag (Option „Halber Tag“) **0,5 Urlaubstage**.
+
+> **Gut zu wissen:** **Abwesenheit und Arbeit am selben Tag:** Steht neben Krank oder Fortbildung ein Zeiteintrag, schreibt PraxisZeit nur den nicht gearbeiteten Rest des Tagessolls gut. Ändern, löschen oder ergänzen Sie den Zeiteintrag, passt PraxisZeit die Gutschrift sofort an und vermerkt das im Änderungsprotokoll („… an die geänderte Arbeitszeit des Tages angeglichen“). Mehr dazu: [So rechnet PraxisZeit: Abwesenheit und Arbeit am selben Tag](SO-RECHNET-PRAXISZEIT.md#misch-tag).
 
 > **Gut zu wissen:** **Löschen:** Ohne gewählte Person klappt ein Klick auf den Namen die Abwesenheiten auf; der Papierkorb (`Löschen`) löscht eine Abwesenheit. Mitarbeitende beantragen die Löschung einer vergangenen Abwesenheit mit `Löschung beantragen` – der Antrag kommt als **Löschung** unter `Änderungsanträge` zu Ihnen. Gelöscht wird nur dieser eine Tag; ein zugehöriger genehmigter Antrag bleibt „Genehmigt“. Lag der Tag in Betriebsferien, etwa eine Krankmeldung, bucht PraxisZeit dort wieder den Betriebsferien-Tag. Betriebsferien-Tage ändert nur die Verwaltung.
 
@@ -480,7 +537,7 @@ Wechseln Sie auf derselben Seite zum Tab `Betriebsferien` und klicken Sie oben r
 3. **Verrechnung:** `Als Urlaub werten` (Standard) zieht jeden gebuchten Schließtag vom Urlaubskonto ab – 1 Tag je Arbeitstag. `Bezahlte Freistellung` wirkt wie ein Feiertag: kein Urlaubsabzug, das Überstundenkonto bleibt unberührt.
 4. Klicken Sie auf `Betriebsferien erstellen & Urlaub eintragen`. Jede teilnehmende Person bekommt für jeden ihrer Arbeitstage im Zeitraum eine Abwesenheit; vorhandene Zeiteinträge dieser Tage werden ersetzt (im Änderungsprotokoll dokumentiert).
 
-> **Gut zu wissen:** **Wer bekommt die Tage?** Alle aktiven Mitarbeitenden mit dem Haken **Nimmt an Betriebsferien teil** (Standard) – unabhängig von der Rolle. Kein Eintrag entsteht an Wochenenden, Feiertagen, „frei“ eingestellten Sondertagen, Tagen ohne geplante Arbeitszeit, außerhalb des Beschäftigungszeitraums und an Tagen mit einer anderen Abwesenheit. Fällt diese später weg, bucht PraxisZeit den Schließtag nach – außer es steht inzwischen ein Zeiteintrag am Tag. Setzen Sie den Haken nachträglich, trägt PraxisZeit die laufenden und künftigen Betriebsferien automatisch nach.
+> **Gut zu wissen:** **Wer bekommt die Tage?** Alle aktiven Mitarbeitenden mit dem Haken **Nimmt an Betriebsferien teil** (Standard) – unabhängig von der Rolle. Kein Eintrag entsteht an Wochenenden, Feiertagen, „frei“ eingestellten Sondertagen, Tagen ohne geplante Arbeitszeit, außerhalb des Beschäftigungszeitraums und an Tagen mit einer anderen Abwesenheit. Fällt diese später weg, bucht PraxisZeit den Schließtag nach – außer es steht inzwischen ein Zeiteintrag am Tag. Setzen Sie den Haken nachträglich, trägt PraxisZeit beim Speichern **alle** Betriebsferien offener Jahre im Beschäftigungszeitraum nach – auch vergangene (ohne eingetragenen Ersten Arbeitstag nur laufende und künftige). Das kostet rückwirkend Urlaub; Tage mit erfasster Arbeitszeit und andere Abwesenheiten bleiben. Nehmen Sie den Haken weg, entfernt PraxisZeit die eingetragenen Betriebsferien ab morgen; heutige und vergangene bleiben stehen, ebenso Jahre mit Jahresabschluss. Das Formular sagt das vor dem Speichern, die Meldung danach nennt die Zahl der Tage.
 
 <a id="betriebsferien-aendern"></a>
 ### Wie ändere oder lösche ich Betriebsferien?
@@ -504,6 +561,8 @@ Das steuert ein Schalter unter `Einstellungen` → **Betriebsferien \& Urlaub**.
 1. **Überzählige Betriebsferien als Überstundenabbau** – aus (Standard): Alle Schließtage zählen als Urlaub, reicht der Resturlaub nicht, entstehen Minus-Urlaubstage. An: Erst wird der Urlaub aufgezehrt, die übrigen Tage bucht PraxisZeit als Überstundenausgleich – das Überstundenkonto darf dabei ins Minus gehen.
 2. Klicken Sie auf `Speichern`.
 3. Der Schalter wirkt beim Anlegen und erneuten Speichern. Bereits eingetragene Betriebsferien öffnen Sie einmal und speichern sie erneut – dann rechnet PraxisZeit sie nach derselben Regel neu.
+4. Privaturlaub geht vor: Ist der Schalter an, lässt sich Urlaub auch dann noch bis zum Urlaubsbudget (Jahresanspruch plus Übertrag) buchen, wenn die Betriebsferien schon eingetragen sind. PraxisZeit bucht danach die letzten Schließtage als Überstundenausgleich um – dasselbe Ergebnis, als wäre der Urlaub zuerst eingetragen worden.
+5. Ändert sich der Urlaubsanspruch – „Urlaub ergänzen“, ein Übertrag, der Jahresabschluss (für das Folgejahr), Urlaubstage oder Arbeitstage im Vertrag, erster oder letzter Arbeitstag –, teilt PraxisZeit die Betriebsferien sofort neu auf und meldet „Betriebsferien neu aufgeteilt …“. Mehr Anspruch macht Schließtage wieder zu Urlaub, weniger Anspruch macht die letzten Schließtage zu Überstundenausgleich; der Überstundensaldo ändert sich dann. Abgeschlossene Jahre bleiben unverändert.
 
 > **Gut zu wissen:** **Pflichturlaub darf ins Minus:** Betriebsferien werden zwingend gebucht, auch über das Urlaubsbudget hinaus – anders als ein Urlaubsantrag oder eine direkte Buchung, die PraxisZeit bei fehlendem Resturlaub ablehnt. Mit eingeschaltetem Schalter verteilt PraxisZeit den Urlaub nach Datum (frühere Schließung zuerst); privater Urlaub im selben Jahr geht immer vor. Mehr dazu: [So rechnet PraxisZeit: Betriebsferien](SO-RECHNET-PRAXISZEIT.md#betriebsferien).
 
@@ -527,7 +586,7 @@ Klicken Sie auf `Einstellungen` und scrollen Sie zum Abschnitt **Sondertage (24.
 | --- | --- | --- |
 | Arbeitstag | volles Tagessoll | 1 Tag |
 | Halbtag | halbes Tagessoll | 0,5 Tage |
-| Frei | 0, wie ein Feiertag | mit Anrechnung „Urlaub“ zieht der Tag selbst 1 Urlaubstag ab; mit „Bezahlte Freistellung“ nichts |
+| Frei | 0, wie ein Feiertag | mit Anrechnung „Urlaub“ zieht der Tag selbst 1 Urlaubstag ab (auch wenn dort schon Urlaub gebucht war – nur einmal); mit „Bezahlte Freistellung“ nichts, auch nicht ein vorher gebuchter Urlaub |
 | Verkürzt auf X Stunden | die kleinere Zahl aus Tagessoll und X | 0,5 Tage |
 
 > **Gut zu wissen:** Die Einstellung gilt für **alle Jahre**, auch zurückliegende. Betroffene Betriebsferien bucht PraxisZeit beim Speichern selbst neu; ändert sich ein Jahr mit Jahresabschluss, erscheint dort nur der Hinweis auf den veralteten Übertrag. Wechselt ein Tag zwischen „Frei“ und Arbeitstag bzw. Halbtag, nennt PraxisZeit bestehende Zeiteinträge dieses Tages, deren Anrechnung sich ändern müsste – unverändert neu speichern berechnet sie neu. Mehr dazu: [So rechnet PraxisZeit: Sondertage und verkürzte Tage](SO-RECHNET-PRAXISZEIT.md#sondertage).
@@ -634,7 +693,18 @@ Im Abschnitt **Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG**.
 1. Wählen Sie das **Jahr**, optional einen **Monat**, und klicken Sie auf `Prüfen`.
 2. Die Zähler: Tage \> 10 h, Wochen \> 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.
 3. Ein Klick auf die Person klappt die Einzelheiten auf.
-4. **Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.
+4. **Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht oder länger als 6 Stunden am Stück ohne Pause gearbeitet wurde (Spalte „Am Stück \> 6 h“) und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.
+
+<a id="arbzg-am-stueck"></a>
+### Was bedeutet „Am Stück > 6 h“?
+
+Nach § 4 ArbZG darf niemand länger als 6 Stunden ohne Pause arbeiten – auch dann nicht, wenn die Pausen des Tages zusammen reichen.
+
+![Auswertung „Höchstarbeitszeit und Pausenausnahmen“: aufgeklappt bei Lars Becker die Tabelle „Pause zu kurz“ mit einem Tag, an dem länger als 6 Stunden am Stück gearbeitet wurde, Spalte „Am Stück > 6 h“](img/pl-arbzg-am-stueck.webp)
+
+1. Klappen Sie die Person auf.
+2. Unter **Pause zu kurz** steht jeder Tag mit Arbeitszeit, Pause und dem, was fehlt.
+3. Die Spalte **Am Stück \> 6 h** nennt den Abschnitt, der länger als 6 Stunden ohne Pause dauerte. Eine Lücke zwischen zwei Zeiteinträgen zählt erst ab 15 Minuten als Pause.
 
 <a id="pflicht-pause-ausnahme"></a>
 ### Wie lege ich fest, ob eine fehlende Pause begründet werden darf?
@@ -647,7 +717,9 @@ Klicken Sie auf `Einstellungen` und scrollen Sie zum Abschnitt **Pflicht-Pause-A
 2. `Genehmigung erforderlich` (Standard: aus): Ist er an, wird eine Ausnahme aus der Zeiterfassung erst nach Ihrer Genehmigung gespeichert (4-Augen-Prinzip). Beim Ausstempeln wird der Eintrag sofort mit der echten Zeit geschlossen, die Ausnahme ist nur beantragt: Es entsteht ein Änderungsantrag mit unveränderten Zeiten und der Begründung.
 3. Klicken Sie auf `Speichern`.
 
-> **Achtung:** **§ 4 ArbZG:** mindestens 30 Minuten Pause bei mehr als 6 Stunden, 45 Minuten bei mehr als 9 Stunden. Maßstab ist der ganze Tag; eine Unterbrechung zählt erst ab 15 Minuten als Pause. Fehlt die Pause, sperrt PraxisZeit an jedem Erfassungsweg – auch beim Ausstempeln –, bis eine Pause eingetragen oder, falls erlaubt, eine Ausnahme mit mindestens 10 Zeichen begründet ist.
+> **Achtung:** **§ 4 ArbZG:** mindestens 30 Minuten Pause bei mehr als 6 Stunden, 45 Minuten bei mehr als 9 Stunden. Maßstab ist der ganze Tag; eine Unterbrechung zählt erst ab 15 Minuten als Pause. Außerdem darf niemand länger als 6 Stunden am Stück ohne Pause arbeiten (§ 4 Satz 3): Einträge mit weniger als 15 Minuten Abstand gelten als ein Block; eine eingetragene Pause zählt für ihren eigenen Eintrag, ihre genaue Lage kennt PraxisZeit nicht. Fehlt die Pause, sperrt PraxisZeit an jedem Erfassungsweg – auch beim Ausstempeln –, bis eine Pause eingetragen oder, falls erlaubt, eine Ausnahme mit mindestens 10 Zeichen begründet ist.
+
+> **Gut zu wissen:** **Eigene Einträge der Verwaltung:** Speichern Sie im Admin-Dashboard oder im Monatsjournal einen Eintrag ohne ausreichende Pause – beim Bearbeiten wie bei einem neuen Eintrag (`Neuer Eintrag` im Admin-Dashboard, „+“ im Monatsjournal) –, fragt PraxisZeit nach einer Begründung (mindestens 10 Zeichen) und speichert ihn damit als dokumentierte Ausnahme. Ist die Ausnahme abgeschaltet, erscheint nur der Hinweis; tragen Sie dann die Pause ein.
 
 > **Gut zu wissen:** **Beantragte Ausnahme entscheiden:** Den Antrag finden Sie unter `Änderungsanträge`. Genehmigt, steht die Ausnahme am Eintrag; abgelehnt, bleibt der Eintrag ohne Ausnahme und erscheint unter „Pause zu kurz“. Ihre **eigene** Ausnahme genehmigt ein weiteres Admin-Konto. Gibt es nur eines, lässt sie sich nur ablehnen – brauchen Sie dann selbst Ausnahmen, schalten Sie „Genehmigung erforderlich“ aus.
 
@@ -655,10 +727,10 @@ Klicken Sie auf `Einstellungen` und scrollen Sie zum Abschnitt **Pflicht-Pause-A
 | --- | --- |
 | § 3: mehr als 10 Stunden am Tag | beim Ausstempeln Warnung (die Zeit ist geleistet), bei manueller Eingabe und im Antrag Sperre |
 | § 3: mehr als 8 Stunden am Tag, mehr als 48 Stunden in der Woche | Warnung |
-| § 4: Pause fehlt | Sperre, auch beim Ausstempeln; Ausnahme mit Begründung, sofern erlaubt |
-| § 5: weniger als 11 Stunden Ruhezeit | Warnung beim Einstempeln |
+| § 4: Pause fehlt oder mehr als 6 Stunden am Stück ohne Pause | Sperre, auch beim Ausstempeln; Ausnahme mit Begründung, sofern erlaubt |
+| § 5: weniger als 11 Stunden Ruhezeit (zum Vortag oder zum nächsten Arbeitstag) | Warnung beim Einstempeln, beim Eintragen und Bearbeiten (auch durch die Verwaltung) und beim Antrag (Stellen und Genehmigen) |
 | § 6: Nachtarbeitnehmer über 8 Stunden | Warnung |
-| Arbeit an Sonn- und Feiertagen | Warnung; ohne Ausnahmegrund nach § 10 ArbZG fordert PraxisZeit ihn an (Feld auch beim Ausstempeln) |
+| Arbeit an Sonn- und Feiertagen | Warnung; ohne Ausnahmegrund nach § 10 ArbZG bittet PraxisZeit darum (Feld auch beim Ausstempeln), gespeichert wird trotzdem |
 | Dienst über Mitternacht | nicht unterstützt: Ein Eintrag endet spätestens um 23:59 am selben Tag, geprüft wird je Kalendertag |
 
 <a id="gruende-kind-krank-minijob"></a>
@@ -740,7 +812,7 @@ Für Minijobber:innen auf **Arbeitszeitkonto** (§ 2 Abs. 2 MiLoG, „sonstige f
 
 > **Gut zu wissen:** **Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, damit Urlaub und Feiertage das Konto nicht belasten.
 
-> **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
+> **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
 
 > **Achtung:** **Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.
 
@@ -779,7 +851,9 @@ Im Bereich **Eigene Feiertage** unter `Einstellungen`. Gesetzliche Feiertage ste
 3. Wählen Sie das **Datum**.
 4. Klicken Sie auf `Hinzufügen`. In der Liste bearbeiten Sie einen eigenen Feiertag mit dem Stift und löschen ihn mit dem Papierkorb.
 
-> **Gut zu wissen:** Eigene Feiertage senken das Soll wie gesetzliche Feiertage und bleiben erhalten, wenn Sie das Bundesland wechseln.
+> **Gut zu wissen:** Eigene Feiertage senken das Soll wie gesetzliche Feiertage und bleiben erhalten, wenn Sie das Bundesland wechseln. Ist an dem Tag schon Urlaub gebucht, kostet er ab dann keinen Urlaubstag mehr; die Abwesenheit bleibt im Kalender stehen.
+
+> **Achtung:** **Feiertag gelöscht, verschoben oder durch ein anderes Bundesland weggefallen?** Wurde über diesen Tag Urlaub, Krankheit oder eine andere Abwesenheit gebucht, hat PraxisZeit den Feiertag damals übersprungen – der Tag steht jetzt ohne Buchung und mit vollem Tagessoll da. PraxisZeit bucht dort nichts nach, sondern nennt nach dem Speichern jede betroffene Person mit Datum. Prüfen Sie den Tag und tragen Sie die Abwesenheit bei Bedarf nach. Betriebsferien bucht PraxisZeit selbst nach.
 
 > **Achtung:** **Liegt der Tag in einem abgeschlossenen Jahr,** weist PraxisZeit auf den veralteten Übertrag hin, sobald Sie einen eigenen Feiertag anlegen, verschieben oder löschen; ein reines Umbenennen löst keinen Hinweis aus. Stehen am Tag schon Zeiteinträge von Mitarbeitenden mit Arbeitszeit-Blöcken, nennt PraxisZeit sie – sie behalten ihre Anrechnung, bis Sie sie unverändert neu speichern. Siehe [Übertrag korrigieren](#vorjahresuebernahme).
 
@@ -806,6 +880,8 @@ Die beiden Bereiche **Onboarding / Willkommens-Tour** und **Schichtplanung** ste
 2. `Schichtplanung aktivieren` (Standard: aus): Erst dann gibt es Wochen-Schichtpläne, Arbeitsplätze und Standorte. Solange der Schalter aus ist, sehen weder Admins noch Mitarbeitende die Schichtplanung.
 
 > **Gut zu wissen:** Die Schichtplanung ist ein reines Planungswerkzeug und verändert **keine** Zeiterfassungs-, Urlaubs- oder Überstundendaten. Ist sie eingeschaltet, wählen Sie darunter die **geplanten Wochentage** (Standard Montag bis Freitag, mindestens ein Tag bleibt aktiv) und klicken auf `Wochentage speichern`. Eine Anleitung für die Ersteinrichtung finden Sie jederzeit über den Knopf `Schnellstart` unten links in der Seitenleiste.
+
+> **Gut zu wissen:** **Jahresgruß zum ersten Jahr:** Nach dem Update auf 1.29 sieht jede Person mit Verwaltungsrolle beim ersten Öffnen einmal ein kurzes Fenster mit einem Dank, einem Feld für Feedback zum direkten Abschicken (Ihr Text, auf Wunsch eine E-Mail-Adresse und technische Angaben wie Version, Betriebssystem, Installationskennung und ggf. Lizenzkennung; keine Daten aus der Zeiterfassung; nicht öffentlich, lesen können der Entwickler und das Kundenkonto Ihrer Praxis – was genau mitgeht, zeigt das Fenster unter „Was wird gesendet?“) und dem Link zur Homepage. Es erscheint je Konto nur einmal (auch auf anderen Geräten), nie für Mitarbeitende, nicht unter „Login als“ und ab dem 01.03.2027 nicht mehr. Feedback geben Sie später jederzeit über **Hilfe → Fehler melden / Feedback**.
 
 <a id="jahresende-projektion"></a>
 ### Wie blende ich den voraussichtlichen Saldo zum Jahresende aus?
@@ -907,8 +983,10 @@ Für einzelne Personen, etwa beim Start mit PraxisZeit oder nach einer Korrektur
 2. **Überstunden aus Vorjahr (Stunden):** positiv ist ein Guthaben, negativ sind Minusstunden.
 3. **Resturlaub aus Vorjahr (Tage):** wird zum Jahresurlaub des gewählten Jahres addiert.
 4. Klicken Sie auf `Speichern`. Unter „Gespeicherte Übernahmen“ stehen alle Jahre der Person; ein Klick auf eine Zeile lädt ihre Werte ins Formular.
+5. **Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag \<Jahr\> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Abschluss löschen** im Admin-Dashboard. Ein Übertrag, den Sie vor Version 1.12.3 von Hand eingetragen haben, gilt als Jahresabschluss-Übertrag: speichern Sie ihn einmal unverändert, dann erscheint der Knopf.
+6. Darunter steht der Abschnitt **Ergänzter Urlaub** – siehe [Ergänzten Urlaub ändern oder entfernen](#urlaub-ergaenzt-aendern).
 
-> **Achtung:** **Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage –, meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.
+> **Achtung:** **Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage, ein angelegter, geänderter oder gelöschter Zeiteintrag (auch per Änderungsantrag, Import oder Anerkennen) –, meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.
 
 <a id="import"></a>
 ## Import
@@ -918,9 +996,10 @@ Für einzelne Personen, etwa beim Start mit PraxisZeit oder nach einer Korrektur
 | Anforderung | Wert |
 | --- | --- |
 | Format | echtes .xls (TimeRec-Export, BIFF) – keine .xlsx- und keine CSV-Dateien |
-| Größe | höchstens 5 MB |
+| Größe | höchstens 5 MB und höchstens 1000 Zeiteinträge je Datei (ein ganzes Jahr passt meist); größere Dateien in kleineren Zeiträumen exportieren und einzeln importieren |
 | Tabellenblatt | „Zeiterfassung“ mit den Spalten Datum, Tag, Total, Ein, Aus, Tagesnotiz |
 | Vorlage | Es gibt keine Vorlagendatei zum Herunterladen. |
+| Zellen | Beginn und Ende als Uhrzeit, Datum zwischen 01.01.1900 und 31.12.2100. Ist eine Zelle leer oder ungültig (z. B. ein in TimeRec noch offener Eintrag), erscheint nach `Datei analysieren` statt der Vorschau eine Meldung mit der Zeile, etwa „Zeile 12: Ende ist keine gültige Zeitangabe …“; übernommen wird nichts. Korrigieren oder entfernen Sie die Zeile in der Datei und laden Sie sie erneut hoch. |
 
 <a id="import-hochladen"></a>
 ### Wie lade ich eine TimeRec-Datei hoch?
@@ -953,7 +1032,7 @@ Die Vorschau zeigt alle gefundenen Einträge mit Datum, Von, Bis, Pause und Nett
 | Zeilen mit einem Datum nach heute | „Wird übersprungen — Datum liegt in der Zukunft.“ |
 | Zeilen, deren Ende nicht nach dem Beginn liegt (z. B. ein Dienst über Mitternacht) | nichts – die Vorschau markiert sie nicht, erst das Ergebnis nennt sie |
 
-> **Gut zu wissen:** **Die Pause rechnet der Import je Tag:** Mehrere Zeilen desselben Tages (z. B. ein geteilter Dienst) und dort schon vorhandene Einträge zählen zusammen; ein Abstand von mindestens 15 Minuten zwischen zwei Einträgen deckt die Pausenpflicht ab. Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages. Reicht das nicht, übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.
+> **Gut zu wissen:** **Die Pause rechnet der Import je Tag:** Mehrere Zeilen desselben Tages (z. B. ein geteilter Dienst) und dort schon vorhandene Einträge zählen zusammen; ein Abstand von mindestens 15 Minuten zwischen zwei Einträgen deckt die Pausenpflicht ab. Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages, und zwar die kleinste Pause, mit der die Prüfung wie bei der Erfassung von Hand besteht: 08:00–17:15 ohne Pause bekommt 30 Minuten (danach 8:45 h Arbeit), erst ab 9:45 h Spanne 45 Minuten; zwischen 9:30 und 9:45 h so viel, dass 9 h Arbeit bleiben. Läuft ein Block länger als 6 Stunden ohne Pause (§ 4 Satz 3), bekommt er zuerst einen Abschnitt von 15 Minuten; die übrige Tagespause ergänzt der Import danach. Lässt sich die fehlende Pause mit den Zeilen der Datei nicht abziehen (etwa weil sie in einen schon vorhandenen Eintrag gehört), übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.
 
 > **Achtung:** **Altdaten:** Prüfen Sie vorher, dass als **Erster Arbeitstag** der tatsächliche Eintritt eingetragen ist und nicht der Starttag von PraxisZeit – Zeilen davor überspringt der Import. Eine Zeile ganz außerhalb der Arbeitszeit-Blöcke (z. B. 18:00–20:00 bei einem Block 08:00–12:00) übernimmt er dagegen wie jeden gestempelten Eintrag: angerechnet werden 0 Stunden, die Zeiten bleiben als Rohstempel gespeichert.
 
@@ -991,11 +1070,12 @@ Klicken Sie in der Navigation auf `Änderungsprotokoll`. Die Tabelle zeigt die �
 | Was PraxisZeit protokolliert | Beispiele |
 | --- | --- |
 | Zeiteinträge | Erstellen, Ändern, Löschen, Ausstempeln – auch Einträge, die Mitarbeitende selbst am selben Tag anlegen |
-| Abwesenheiten | neue Abwesenheiten, Stornierungen |
+| Abwesenheiten | neue Abwesenheiten, Stornierungen; an einem Tag mit Arbeit und Abwesenheit auch die angeglichene Gutschrift („… an die geänderte Arbeitszeit des Tages angeglichen“); nach einer Feiertags- oder Sondertagsänderung entfernte Betriebsferien-Buchungen als Sammelzeile bei der handelnden Person („… generierte Abwesenheit(en) gelöscht — Feiertag geändert, wird neu gebucht“; neu hinzugekommene Schließtage stehen dort nicht) |
 | Anträge | die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst |
 | Arbeitszeit-Änderungen und Anerkennungen | je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“ |
 | Pflicht-Pause-Ausnahmen | die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“) |
 | Überträge und Jahresabschluss | manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses |
+| Ergänzter Urlaub | „Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“) |
 | Einstellungen, Feiertage, verkürzte Tage | jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“) |
 | Benutzerangaben mit Wirkung auf Auswertungen | „Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“) |
 | Lesen und Exportieren | zum Beispiel „Gesundheitsdaten gelesen“, „Gesundheitsdaten exportiert“, „Änderungsprotokoll gelesen“ oder „Eigene Daten exportiert“ |
@@ -1108,7 +1188,7 @@ Klicken Sie in der Navigation auf `Datensicherung`. Eine Sicherung ist ein kompr
 
 1. `Jetzt sichern` erstellt sofort eine vollständige Sicherung. Sie erscheint danach in der Liste.
 2. Haken bei `Tägliche automatische Sicherung aktivieren`, wenn PraxisZeit täglich selbst sichern soll. Ein Hinweis unter dem Haken sagt, dass die folgenden Einstellungen für die Docker-Installation gelten und native Installationen über das Betriebssystem sichern.
-3. **Uhrzeit (Stunde, 0–23), nur Docker:** lokale Zeit (Europe/Berlin); die Sicherung läuft um HH:30. Das gilt für die Docker-Installation; nativ sichert der Timer des Betriebssystems (Linux 02:00, Windows und macOS 03:00).
+3. **Uhrzeit (Stunde, 0–23), nur Docker:** lokale Zeit (Europe/Berlin); die Sicherung läuft um HH:30. Das gilt für die Docker-Installation; nativ sichert der Timer des Betriebssystems (Linux 02:00, Windows 03:00).
 4. **Aufbewahrung (Tage):** ältere Sicherungen löscht PraxisZeit automatisch, in Docker nach jeder Sicherung, nativ bei jedem `Jetzt sichern`. Nativ trifft das auch die Sicherungen des Betriebssystem-Zeitplans im selben Ordner; stellen Sie den Wert dort also nicht kürzer ein als retention\_days im Abschnitt \[backup\] der Datei config/praxiszeit.conf (Standard 31 Tage), das der nächtliche Timer selbst anwendet. Für § 16 ArbZG sind mindestens 2 Jahre (730 Tage) nötig; die Seite schlägt zunächst 30 Tage vor. Sonst zusätzlich Jahresarchive außerhalb des Servers ablegen.
 5. **Speicherort (optional):** leer bedeutet Standardverzeichnis. Tragen Sie einen **absoluten Pfad** ein (relative Pfade lehnt PraxisZeit ab); er muss für den Dienst beschreibbar sein. Zum Zurücksetzen auf das Standardverzeichnis leeren Sie das Feld und speichern. Nativ ändert der Speicherort, wohin `Jetzt sichern` schreibt und welchen Ordner die Liste zeigt (auch Herunterladen und Löschen). Die nächtlichen Sicherungen des Betriebssystems bleiben in data/backups und stehen dann nicht mehr in der Liste; der Hinweis „älter als 36 Stunden“ kann dann erscheinen, obwohl der Timer sichert.
 6. Klicken Sie auf `Einstellungen speichern`. Erst dann gelten Uhrzeit, Aufbewahrung und Speicherort. Die Uhrzeit wirkt nur in der Docker-Installation; nativ steuert der Timer des Betriebssystems die geplante Sicherung.
@@ -1116,7 +1196,7 @@ Klicken Sie in der Navigation auf `Datensicherung`. Eine Sicherung ist ein kompr
 
 > **Achtung:** **Hinweisband auf allen Seiten:** Ist die letzte Datensicherung fehlgeschlagen, sehen Admins oben auf jeder Seite „Die letzte Datensicherung ist fehlgeschlagen …“ mit dem Fehler und dem Link „Zur Datensicherung“. Wird planmäßig gesichert (Zeitplan auf dieser Seite eingeschaltet oder native Installation) und ist die neueste Sicherung älter als 36 Stunden, lautet der Hinweis „Die letzte Datensicherung ist älter als 36 Stunden …“. Sichern Sie dann mit `Jetzt sichern` und prüfen Sie Speicherplatz und Zeitplan; danach verschwindet das Band. Während „Ansicht als Mitarbeiter“ erscheint es nicht.
 
-> **Gut zu wissen:** **Wo die Sicherungen liegen:** Docker im Volume praxiszeit\_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die \*geplante\* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe, macOS: täglich 03:00 über launchd). Den Zeitplan auf dieser Seite nutzt nur die Docker-Variante; „Jetzt sichern“ und die Liste funktionieren überall. Nativ gelten Aufbewahrung und Speicherort dieser Seite für „Jetzt sichern“ und die Liste: Jedes „Jetzt sichern“ löscht ältere Sicherungen im Sicherungsordner, auch die des Timers, und ein gesetzter Speicherort blendet die Timer-Sicherungen in data/backups aus der Liste aus. Die Aufbewahrungsdauer der nativen Timer selbst steht in config/praxiszeit.conf (retention\_days, Standard 31 Tage). Unter Windows legt der Update-Assistent vor jedem Update eine Sicherung an (Name mit „preupdate“); die drei jüngsten davon löscht die Aufbewahrung nie. Unter Linux und macOS sichern Sie vor einem Update selbst. Eine zweite Kopie jeder geplanten nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror\_dir im Abschnitt \[backup\] der Datei config/praxiszeit.conf ein; `Jetzt sichern` kopiert nicht dorthin.
+> **Gut zu wissen:** **Wo die Sicherungen liegen:** Docker im Volume praxiszeit\_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die \*geplante\* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe). Den Zeitplan auf dieser Seite nutzt nur die Docker-Variante; „Jetzt sichern“ und die Liste funktionieren überall. Nativ gelten Aufbewahrung und Speicherort dieser Seite für „Jetzt sichern“ und die Liste: Jedes „Jetzt sichern“ löscht ältere Sicherungen im Sicherungsordner, auch die des Timers, und ein gesetzter Speicherort blendet die Timer-Sicherungen in data/backups aus der Liste aus. Die Aufbewahrungsdauer der nativen Timer selbst steht in config/praxiszeit.conf (retention\_days, Standard 31 Tage). Unter Windows legt der Update-Assistent vor jedem Update eine Sicherung an (Name mit „preupdate“); die drei jüngsten davon löscht die Aufbewahrung nie. Unter Linux sichern Sie vor einem Update selbst. Eine zweite Kopie jeder geplanten nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror\_dir im Abschnitt \[backup\] der Datei config/praxiszeit.conf ein; `Jetzt sichern` kopiert nicht dorthin.
 
 > **Gut zu wissen:** **Herunterladen und Löschen:** In der Liste lädt das Symbol „Herunterladen“ die Datei auf Ihren PC; vorher fragt PraxisZeit nach **Ihrem Passwort** (Dialog „Sicherung herunterladen“), weil die Datei die gesamte Datenbank mit allen Gesundheitsdaten enthält. Das Symbol „Löschen“ entfernt eine Sicherung nach Rückfrage endgültig. Erstellen, Herunterladen, Löschen und geänderte Einstellungen stehen unter „Konto-Vorgänge“, siehe [Konto-Vorgänge](#konto-vorgaenge).
 
@@ -1124,7 +1204,7 @@ Klicken Sie in der Navigation auf `Datensicherung`. Eine Sicherung ist ein kompr
 
 > **Achtung:** **Speicherort:** PraxisZeit lehnt Netzwerkpfade (\\\\Server\\Freigabe), Laufwerkswurzeln und die eigenen Programmordner ab, unter Windows auch Netzlaufwerke, Systemordner und alles unter C:\\Users, C:\\ProgramData und C:\\Program Files. Der übergeordnete Ordner muss schon existieren. Tragen Sie unter Windows am besten einen **neuen** Ordnernamen ein: PraxisZeit legt ihn an und gibt ihm die Rechte „nur SYSTEM und Administratoren“. Die Rechte eines bestehenden Ordners ändert PraxisZeit nicht; ist er für andere Konten zugänglich, lehnt PraxisZeit ihn ab und bittet um einen neuen Ordnernamen.
 
-> **Achtung:** **Den Schlüssel SECRET\_KEY mitsichern:** Für einen neuen Rechner reicht die Datenbanksicherung nicht. Der Schlüssel (Linux und macOS: Eintrag secret\_key in config/praxiszeit.conf; Windows: Datei config/.secret-key; Docker: SECRET\_KEY in der .env) verschlüsselt die Zwei-Faktor-Geheimnisse und bildet die Prüfsummen des Änderungsprotokolls. Bewahren Sie ihn einmalig, verschlüsselt und **getrennt** von den Sicherungen auf, zum Beispiel im Passwort-Safe der Praxis. Ohne ihn müssen alle die Zwei-Faktor-Anmeldung neu einrichten.
+> **Achtung:** **Den Schlüssel SECRET\_KEY mitsichern:** Für einen neuen Rechner reicht die Datenbanksicherung nicht. Der Schlüssel (Linux: Eintrag secret\_key in config/praxiszeit.conf; Windows: Datei config/.secret-key; Docker: SECRET\_KEY in der .env) verschlüsselt die Zwei-Faktor-Geheimnisse und bildet die Prüfsummen des Änderungsprotokolls. Bewahren Sie ihn einmalig, verschlüsselt und **getrennt** von den Sicherungen auf, zum Beispiel im Passwort-Safe der Praxis. Ohne ihn müssen alle die Zwei-Faktor-Anmeldung neu einrichten.
 
 **Wiederherstellen:** Die Oberfläche kann Sicherungen erstellen, laden und löschen, aber nicht einspielen. Das Einspielen geschieht auf dem Server mit einem Kommando. Eingespielt wird nur eine Sicherung mit passender **Signatur**: PraxisZeit signiert jede Sicherung mit dem SECRET\_KEY der Installation. Eine Sicherung von vor Version 1.23.0 oder von einer Installation mit anderem SECRET\_KEY geht nur mit dem Zusatz --force-unverified, und nur, wenn sie sicher aus der eigenen Praxis stammt. Bei der nativen Installation bricht das Einspielen ab, wenn die Sicherung von einer **neueren** Version stammt oder das Einspielen scheitert; die bisherige Datenbank bleibt dann unverändert.
 
@@ -1134,12 +1214,9 @@ Klicken Sie in der Navigation auf `Datensicherung`. Eine Sicherung ist ein kompr
 | Linux nativ, 1. Dienst anhalten | sudo systemctl stop praxiszeit |
 | Linux nativ, 2. Sicherung einspielen | sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore /opt/praxiszeit/data/backups/\<datei\>.sql.gz |
 | Linux nativ, 3. Dienst starten | sudo systemctl start praxiszeit |
-| macOS nativ, 1. Dienst anhalten | sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist |
-| macOS nativ, 2. Sicherung einspielen (Dienstkonto \_praxiszeit) | sudo -u \_praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore /usr/local/praxiszeit/data/backups/\<datei\>.sql.gz |
-| macOS nativ, 3. Dienst starten | sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist |
 | Windows nativ (Eingabeaufforderung als Administrator im Installationsordner) | restore-backup.bat data\\backups\\\<datei\>.sql.gz |
 
-> **Gut zu wissen:** **Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux und macOS muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. **Docker:** Sicherungen aus der Oberfläche liegen im Volume, nicht im Ordner backups/. Laden Sie die Datei vorher herunter und legen Sie sie dort ab. Alle Kommandozeilen-Varianten, auch das Sichern ohne Oberfläche, stehen in docs/BACKUP.md.
+> **Gut zu wissen:** **Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. **Docker:** Sicherungen aus der Oberfläche liegen im Volume, nicht im Ordner backups/. Laden Sie die Datei vorher herunter und legen Sie sie dort ab. Alle Kommandozeilen-Varianten, auch das Sichern ohne Oberfläche, stehen in docs/BACKUP.md.
 
 <a id="schichtplanung"></a>
 ## Schichtplanung
@@ -1290,13 +1367,12 @@ Führen Sie den Befehl für Ihre Installation aus. Die lange Form ist nötig: pr
 
 1. Öffnen Sie auf dem Server ein Terminal (Windows: Eingabeaufforderung **als Administrator** im Installationsordner).
 2. Führen Sie den Befehl aus der Tabelle aus.
-3. Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer.
+3. Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, kein gängiges Passwort und nicht der eigene Name oder Benutzername (auch nicht als Teil).
 4. Melden Sie sich mit dem Benutzernamen und dem neuen Passwort an. Alle laufenden Sitzungen dieses Kontos sind danach ungültig; wer damit angemeldet war, muss sich neu anmelden.
 
 | Installation | Befehl |
 | --- | --- |
 | Linux (Standardordner /opt/praxiszeit) | sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py reset-admin-password |
-| macOS (Standardordner /usr/local/praxiszeit, Dienstkonto \_praxiszeit mit Unterstrich) | sudo -u \_praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py reset-admin-password |
 | Windows (Installationsordner zum Beispiel C:\\PraxisZeit) | bin\\python\\python.exe praxiszeit-server.py reset-admin-password |
 | Docker (neben der docker-compose.yml) | docker compose exec backend python -m app.cli.reset\_admin\_password |
 

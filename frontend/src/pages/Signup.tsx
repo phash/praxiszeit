@@ -166,7 +166,7 @@ export default function Signup() {
           <span>Ich akzeptiere die <Link to="/privacy" className="text-primary hover:underline">Datenschutzerklärung</Link>.</span>
         </label>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
         <button
           type="submit"

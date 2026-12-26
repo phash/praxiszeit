@@ -142,7 +142,7 @@ export const testDataTest = authTest.extend<TestDataFixtures>({
     // CSS-Attribut-Selektoren, Sonderzeichen wären dort ein neuer Bruch.
     const unique = `${Date.now()}_${testInfo.workerIndex}_${testUserCounter}`;
     const username = `e2e_test_${unique}`;
-    const password = 'TestPass123!';
+    const password = 'Probelauf2026!';
     const userData = {
       username,
       password,
@@ -196,6 +196,7 @@ export const testDataTest = authTest.extend<TestDataFixtures>({
     // makes) and reflect it in the seeded user so the modal never renders.
     await api.post('/auth/onboarding/complete').catch(() => {});
     if (loginData.user) loginData.user.onboarding_completed_at = new Date().toISOString();
+    await api.dismissOneTimeNotices(); // Migration 082: Jahresgruß (nur Admins)
     await use({ api, access_token: loginData.access_token, user: loginData.user });
   },
 

@@ -64,7 +64,7 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build
 Updates: `git pull && docker compose pull db && docker compose build --pull && docker compose up -d`
 (bei aktivem SSL-Overlay beide `-f`-Dateien angeben). `pull db` holt den neuesten
 PostgreSQL-18-Patchstand — `up` allein nimmt das bereits vorhandene Image;
-`build --pull` zieht das Basis-Image des Frontends neu. Die Basis des Backends ist per Digest festgelegt (`backend/Dockerfile`, Lieferkette): ihre Debian-Sicherheitsupdates kommen nur mit einer PraxisZeit-Version, die den Digest bewusst anhebt.
+`build --pull` baut Backend und Frontend neu. Ihre Basis-Images (`python`, `node`, `nginx`) sind wie Prometheus und Grafana per Digest festgelegt (`backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`; Lieferkette): ihre Debian-/Alpine-Sicherheitsupdates kommen mit einer PraxisZeit-Version, die den Digest bewusst anhebt. Die Python-Pakete des Backends kommen nur aus `backend/requirements.lock` (Prüfsummen, `--require-hashes`).
 
 ---
 
@@ -90,7 +90,8 @@ PostgreSQL-18-Patchstand — `up` allein nimmt das bereits vorhandene Image;
 | Variable | Bedeutung |
 |----------|-----------|
 | `CORS_ORIGINS` | Erlaubte Origins (eigene Domain statt `localhost`) |
-| `ADMIN_USERNAME` / `ADMIN_EMAIL` | Initialer Admin |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | Initialer Admin (wird angelegt, solange es kein Admin-Konto gibt; eine E-Mail-Adresse ohne gültiges Format wird nicht übernommen und kann im Profil nachgetragen werden, interne Adressen wie `admin@praxis.local` sind erlaubt) |
+| `REFRESH_TOKEN_IDLE_HOURS` | Automatische Abmeldung nach so vielen Stunden ohne Nutzung (Vorgabe 12); spätestens nach `REFRESH_TOKEN_EXPIRE_DAYS` (Vorgabe 7) ab Anmeldung |
 | `PRACTICE_NAME` / `PRACTICE_ADDRESS` | Erscheint u.a. in Excel-Exporten (DSGVO); `PRACTICE_NAME` auch in der Kopfzeile des Schichtplan-Aushangs (PDF) |
 | `HOLIDAY_STATE` | Bundesland für Feiertage (z.B. `Bayern`) |
 | `FEEDBACK_REPORT_KEY` | Optional: Meldeschlüssel für „Problem melden“ (Protokoll mrd-report-1); leer = bisheriger Meldeweg. Erscheint nie in Logs, Vorschau oder gespeicherten Meldungen |

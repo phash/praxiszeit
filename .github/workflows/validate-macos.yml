@@ -5,29 +5,20 @@ name: validate-macos-release
 # das Bundle nur das EDB-DMG enthielt (statt entpackter Mach-O-Binaries) und
 # der Build auf Linux nicht auffallen konnte.
 #
-# Triggert auf:
-#   - Veroeffentlichtes Release (release: published) — validiert das Asset,
-#     das die Kundschaft tatsaechlich herunterlaedt.
-#   - Manueller Run via workflow_dispatch, optional mit URL zu einem
-#     extern gehosteten Tarball.
+# Triggert NUR noch von Hand (workflow_dispatch, mit URL zu einem Tarball):
+# PraxisZeit wird seit 1.29.0 nicht mehr fuer macOS angeboten (Entscheidung
+# 2026-12-25), Releases tragen keine macOS-Assets mehr. Der Workflow bleibt fuer
+# einen bewusst gebauten macOS-Tarball (tools/build-release.sh --macos-only).
 #
 # Security-Note: alle workflow_dispatch-Inputs werden ausschliesslich via
 # env: in run:-Bloecke gereicht (kein direktes ${{ inputs.* }}-Splicing in
 # Shell-Strings) — siehe https://github.blog/security/vulnerability-research/
 # how-to-catch-github-actions-workflow-injections-before-attackers-do/
 
-# Der frueher hier stehende push-Trigger auf "tools/build-release.sh" konnte
-# NIE gruen werden: der Workflow sucht das Tarball unter dist/, und dist/ ist
-# gitignored — im Checkout liegt es also nicht. Solange GitHub Actions
-# abgeschaltet war, fiel das nicht auf; mit eingeschalteter CI erzeugte jede
-# Versionsanhebung einen roten Lauf, der nichts ueber macOS aussagt.
-#
-# Jetzt zwei Wege, die beide tatsaechlich ein Artefakt haben:
-#   - release: published  -> validiert das VEROEFFENTLICHTE Asset
-#   - workflow_dispatch   -> mit URL, z. B. gegen ein Release-Asset
+# Frueher: push-Trigger auf "tools/build-release.sh" (konnte nie gruen werden,
+# dist/ ist gitignored) und danach release: published (validierte das
+# veroeffentlichte macOS-Asset). Beides entfallen.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tarball_url_x64:

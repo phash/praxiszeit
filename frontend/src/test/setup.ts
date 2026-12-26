@@ -59,7 +59,7 @@ function createMemoryStorage(): Storage {
 }
 
 function ensureWebStorage(name: 'localStorage' | 'sessionStorage'): void {
-  let usable = false;
+  let usable: boolean;
   try {
     const existing = (globalThis as unknown as Record<string, Storage | undefined>)[name];
     usable = !!existing && typeof existing.setItem === 'function';

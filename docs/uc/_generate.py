@@ -3,11 +3,12 @@
 
 Das JSON ist das Ergebnis des UC-Review-Workflows: ein Objekt mit
 {result: {ucs[], findingsActionable[], findingsLow[], counts{}}}.
-Aufruf:  python3 docs/uc/_generate.py <uc-review.json> [out.html]
+Aufruf:  python3 docs/uc/_generate.py [<uc-review.json>] [out.html]
+Ohne Argument liest es die gepflegte Quelle ``uc-inventory.json`` neben dem Skript.
 """
 import json, html, sys, datetime, collections, os
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else "uc-review.json"
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "uc-inventory.json")
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 
 d = json.load(open(SRC))

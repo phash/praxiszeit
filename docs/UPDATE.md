@@ -30,6 +30,39 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.29.0
+>
+> Drei Migrationen laufen beim ersten Start automatisch: `080_wh_change_rotation`
+> (Arbeitszeit im Wechsel alle N Wochen, eine neue, leere Spalte in
+> `working_hours_changes`), `081_vacation_supplements` (neue Tabelle für
+> „Urlaub ergänzen“) und `082_user_last_seen_notice` (neue, leere Spalte in
+> `users`: merkt sich je Verwaltungskonto, dass der einmalige Jahresgruß gesehen
+> wurde). Das Update geht aus 1.28.2 oder älter ohne Zwischenschritte.
+> **Zurück auf 1.28.x nur über das Backup** von vor dem Update: ein
+> Schema-Downgrade bricht ab, sobald eine Arbeitszeit im Wechsel oder ergänzter
+> Urlaub eingetragen ist. Außerdem neu:
+> - **Einmaliger Jahresgruß** für Personen mit Verwaltungsrolle beim ersten Öffnen
+>   (Dank, Feedback-Feld – gesendet werden nur Ihr Text, optional eine E-Mail und technische Angaben; nicht öffentlich, lesen können der Entwickler und das Kundenkonto Ihrer Praxis –, Link zur Homepage); nur bis 28.02.2027, Mitarbeitende
+>   sehen ihn nie.
+> - **Einige angezeigte Zahlen ändern sich** (Korrekturen, meist nur in
+>   Sonderfällen) — was wen betrifft: [Was sich bei Ihren Zahlen ändern kann](#was-sich-bei-ihren-zahlen-ändern-kann).
+> - **Automatische Abmeldung** nach 12 Stunden ohne Nutzung (spätestens 7 Tage
+>   nach der Anmeldung). Docker: änderbar über `REFRESH_TOKEN_IDLE_HOURS` in der
+>   `.env`; nativ fest 12 Stunden. Wer beim Update angemeldet ist, bleibt angemeldet; die 7-Tage-Grenze
+>   zählt für ihn weiter ab seiner ursprünglichen Anmeldung.
+> - **Strengere Passwortregel** für neue Passwörter (keine gängigen Passwörter,
+>   kein Praxisname, Monat oder eigener Name, höchstens 128 Zeichen). Bestehende
+>   Passwörter bleiben gültig.
+> - **E-Mail-Adressen** werden überall gleich geprüft; interne Adressen wie
+>   `admin@praxis.local` sind erlaubt. Eine ungültige Adresse für das Start-Konto
+>   in der Konfiguration bleibt leer (Hinweis im Protokoll) und lässt sich im
+>   Profil nachtragen.
+> - **macOS** wird nicht mehr angeboten — siehe [Native → macOS](#macos).
+> - **Docker:** Basis-Images und Python-Pakete sind fest eingetragen (Version +
+>   Prüfsumme); nginx 1.31.11, Grafana 13.4.1 (migriert beim ersten Start einmalig
+>   seine eigene Datenbank, Dashboard und Datenquelle bleiben), Prometheus 3.13.7.
+>   Der Update-Ablauf unten bleibt gleich.
+
 > ### Update auf 1.28.2
 >
 > Korrekturversion ohne Migration (Datenbank bleibt auf `079`). Mitarbeitende
@@ -61,6 +94,65 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 > bricht bei einem fremden, nicht leeren Ordner vor jeder Änderung ab – für ein
 > Update den Ordner der bestehenden Installation angeben (enthält
 > `praxiszeit-server.py` bzw. `config/praxiszeit.conf`).
+
+---
+
+## Was sich bei Ihren Zahlen ändern kann
+
+Mit 1.29.0 korrigiert PraxisZeit einige Rechenfälle. Die meisten Praxen merken
+davon nichts: betroffen sind nur bestimmte Konstellationen, und vieles ändert
+sich erst, wenn Sie etwas Neues speichern. Die Liste hilft Ihnen, eine
+veränderte Zahl einzuordnen.
+
+**Zwei Grundregeln:**
+
+- **Überträge abgeschlossener Jahre ändern sich nie von selbst.** Ein
+  Jahresabschluss ist eingefroren: Überträge ins Folgejahr bleiben, wie sie sind.
+  Die Anzeige eines abgeschlossenen Jahres kann sich durch die Korrekturen unten
+  trotzdem ändern; dann können Sie den Jahresabschluss bei Bedarf erneut
+  ausführen. PraxisZeit weist darauf hin, wenn eine Änderung einen Übertrag
+  veralten lässt.
+- **Der neue Hinweis „Mindesturlaub“ ändert keine Zahl.** Urlaubsanspruch,
+  Resturlaub, Prüfungen, Exporte und Jahresabschluss bleiben, wie sie sind. Erst
+  wenn die Verwaltung über „Urlaub ergänzen“ selbst Tage einträgt, steigt der
+  Anspruch der Person in diesem Jahr.
+
+### Sofort nach dem Update (oder beim ersten Start)
+
+| Was | Wer ist betroffen | Was ändert sich | Was tun |
+|---|---|---|---|
+| **Feiertage in früheren Jahren** | Nur Praxen mit Zeiten, Abwesenheiten oder einem Eintrittsdatum in einem Jahr, für das noch gar keine gesetzlichen Feiertage angelegt waren (z. B. nachgetragener Dezember des Vorjahres, XLS-Import alter Monate). | Beim ersten Start legt PraxisZeit die fehlenden Feiertage an (danach jede Nacht um 03:05). An jedem nachgetragenen Feiertag ohne Abwesenheit sinkt das Soll um das Tagessoll der Person; Monatssaldo und Überstundenkonto steigen um denselben Betrag (Beispiel Vollzeit, Dezember 2025 in Hessen: 168 h statt 184 h Soll). Lag an dem Tag Urlaub, kostet er keinen Urlaubstag mehr; der Saldo bleibt dann gleich (ebenso an einem Kranktag: Soll und Gutschrift entfallen zusammen). | Nichts. Abgeschlossene Jahre füllt der automatische Lauf nicht; dort bei Bedarf **Einstellungen → Feiertage → Speichern** (auch ohne Änderung des Bundeslands), danach den Jahresabschluss erneut ausführen. |
+| **Urlaub an einem nachträglich freien Tag** | Personen mit Urlaub auf einem Tag, der nach der Buchung Feiertag wurde (eigener Feiertag, Bundesland-Wechsel, nachgetragene Feiertage), oder auf einem 24./31.12., der auf „Frei“ steht. | „Genommen“ sinkt, der Resturlaub steigt um 1 Tag je solchem Tag (0,5 bei einem halben Tag), die Urlaubsstunden entsprechend. Ausnahme: steht der 24./31.12. auf „Frei“ mit Anrechnung „Urlaub“, kostet der Tag genau einen Urlaubstag — ein dort gebuchter halber Urlaubstag zählt dann 1 statt 0,5 Tage. Die Abwesenheit bleibt im Kalender stehen. | Nichts. |
+| **Festes Monats-Soll (Minijob)** | Personen mit festem Monats-Soll. | Überstundenkonto, Jahressaldo und Verlauf rechnen auf die Minute statt mit gerundeten Monatswerten; das verschiebt sie um wenige Hundertstelstunden (z. B. 34,28 statt 34,32 h nach 11 Monaten). Im Wochenbericht und in der Wochenübersicht des Dashboards ergibt die Summe der Wochen jetzt genau das Monats-Soll (vorher z. B. 46,46 h bei 40,00 h Monats-Soll nach einer Woche unbezahlter Freistellung); gespeichert wird dabei nichts. | Nichts. |
+| **Bericht „Höchstarbeitszeit und Pausenausnahmen“** | Tage mit mehr als 6 Stunden am Stück ohne Pause. | Sie erscheinen jetzt unter „Pause zu kurz“ (Spalte „Am Stück > 6 h“), auch rückwirkend für ältere Tage. Zeiten, Salden, Urlaub und Soll ändern sich nicht. | Nichts. |
+| **Mitarbeitende ohne Stundenzählung** | Personen, die nie eine Stundenzählung hatten. | Monats- und Wochenbericht, Monatsjournal und die Summenzeilen der Exporte zeigen Ist und Saldo 0 statt der gestempelten Zeit; das Admin-Dashboard zeigt „—“. Die Zeiteinträge selbst bleiben sichtbar. Überstundenkonto, Urlaub und Jahresabschlüsse ändern sich nicht. | Nichts. |
+
+### Erst, wenn Sie nach dem Update etwas speichern
+
+Hier ändert das Update selbst nichts. Die Korrektur greift beim nächsten
+passenden Speichern — sie lässt sich aber auch gezielt auslösen.
+
+| Was | Wer ist betroffen | Wann und wie viel | Was tun |
+|---|---|---|---|
+| **Abwesenheit und Arbeit am selben Tag** | Tage mit Abwesenheit (z. B. Krank) und Zeiteintrag. | Wird am Tag ein Zeiteintrag angelegt, geändert, gelöscht, ausgestempelt, per Antrag geändert, automatisch geschlossen oder per XLS-Import ergänzt, rechnet PraxisZeit die Gutschrift der Abwesenheit auf den nicht gearbeiteten Rest des Tagessolls neu (Beispiel: Tagessoll 8 h, Eintrag 08:00–14:00, Krank 2 h, Ende auf 09:00 korrigiert → Krank 7 h, Tagessaldo ±0 statt −5 h). | Nichts. |
+| **Betriebsferien, in denen ein Feiertag weggefallen ist** | Praxen mit Betriebsferien, in denen früher ein Feiertag lag, der inzwischen entfallen ist (eigener Feiertag gelöscht oder verschoben, Bundesland gewechselt). | Je weggefallenem Feiertag kommt eine Schließtag-Buchung je Teilnehmer:in hinzu (als Urlaub oder bezahlte Freistellung: Monatssaldo und Überstundenkonto + Tagessoll, bei Urlaub 1 Urlaubstag weniger; als Überstundenausgleich bleibt der Saldo gleich). Künftige Feiertagsänderungen buchen die betroffenen Tage sofort mit; ein schon vor dem Update weggefallener Feiertag kommt nur über das Speichern der Betriebsferien zurück (eine spätere Feiertagsänderung oder Urlaubsbuchung bucht ihn nicht nach). | Für den Altbestand die Betriebsferien einmal unverändert speichern: **Abwesenheiten → Betriebsferien → Stift „Betriebsferien bearbeiten“ → „Änderungen speichern“**. |
+| **„Überzählige Betriebsferien als Überstundenabbau“** | Nur Praxen mit diesem Schalter (Einstellungen → Betriebsferien & Urlaub, Standard aus), deren Aufteilung Urlaub/Überstundenausgleich nach einer früheren Änderung nicht mehr stimmt — nach einer Feiertagsänderung oder einer Änderung des Urlaubsanspruchs (Urlaubs- oder Arbeitstage per Arbeitszeit-Änderung, von Hand eingetragener Übertrag, Jahresabschluss, erster/letzter Arbeitstag). | Beim nächsten Auslöser im Jahr (Privaturlaub, Speichern einer Schließung, Feiertagsänderung, eine der genannten Anspruchsänderungen) wird neu aufgeteilt. Je umgebuchtem Schließtag ändert sich der Resturlaub um 1 Tag und das Überstundenkonto um ein Tagessoll — in die eine oder andere Richtung. | Sofort richtig: die Betriebsferien des Jahres einmal unverändert speichern (wie oben). |
+| **Ein- oder Austritt verschoben** | Personen mit Teilnahme an Betriebsferien, deren erster Arbeitstag vorverlegt oder letzter Arbeitstag nach hinten verschoben wird, wenn im neuen Zeitraum Betriebsferien liegen; ebenso neu angelegte Personen mit erstem Arbeitstag in der Vergangenheit. | Beim Speichern bzw. Anlegen der Person werden diese Schließtage gebucht (als Urlaub oder bezahlte Freistellung: Monatssaldo und Überstundenkonto + Tagessoll, bei Urlaub 1 Urlaubstag weniger; als Überstundenausgleich bleibt der Saldo gleich), auch vergangene in Jahren ohne Jahresabschluss. Beim Verkürzen entfallen Schließtag-Buchungen außerhalb des neuen Zeitraums. Die Rückmeldung nennt nachgebuchte und entfernte Schließtage, das Änderungsprotokoll der Person je Schließung eine Sammelzeile. | Wurde der Zeitraum schon vor dem Update erweitert: die betroffene Schließung einmal unverändert speichern. |
+| **Eintritt vor die erste Arbeitszeit-Änderung vorverlegt** | Personen mit Arbeitszeitverlauf, deren erster Arbeitstag vor die älteste Verlaufszeile verlegt wird. | Beim Speichern legt PraxisZeit ab dem neuen Eintritt eine Zeile „Automatisch erfasster Ausgangswert …“ mit dem Vertrag an, der am bisherigen ersten Arbeitstag galt. Die neuen Tage rechnen damit statt mit dem heutigen Vertrag (z. B. 30 statt 40 Wochenstunden). | Wurde der Eintritt schon vor dem Update so vorverlegt: im Dialog „Arbeitszeit anpassen…“ eine Änderung ab dem Eintritt mit den damaligen Werten anlegen. |
+| **Arbeitszeit-Änderung bei eingetragenen Betriebsferien** | Personen mit Teilnahme an Betriebsferien, bei denen eine neue oder gelöschte Arbeitszeit-Änderung einen Schließtag zum Arbeitstag macht. | Je solchem Tag eine Schließtag-Buchung (als Urlaub oder bezahlte Freistellung: Monatssaldo und Überstundenkonto + Tagessoll, bei Urlaub 1 Urlaubstag weniger; als Überstundenausgleich bleibt der Saldo gleich), mit Rückmeldung und einer Sammelzeile je Schließung im Änderungsprotokoll der Person. Die Vorschau im Dialog zeigt die Zahlen vorher. | Fehlt so ein Tag aus einer früheren Änderung: die betroffene Schließung einmal unverändert speichern. |
+| **Teilnahme an Betriebsferien umgeschaltet** | Personen, bei denen nach dem Update der Haken „Nimmt an Betriebsferien teil“ umgestellt wird. | **Aus:** eingetragene Betriebsferien ab morgen werden entfernt (je Schließtag, der als Urlaub zählt, 1 Urlaubstag mehr Rest, Soll wieder voll); heutige und vergangene bleiben, ebenso Jahre mit Jahresabschluss. **An:** alle Betriebsferien offener Jahre im Beschäftigungszeitraum werden eingetragen, auch vergangene – ohne eingetragenen ersten Arbeitstag nur laufende und künftige (je Schließtag, der als Urlaub zählt, 1 Urlaubstag weniger bzw. Überstundenausgleich, bei „Bezahlte Freistellung“ kein Urlaub; Tagessoll entfällt); Tage mit erfasster Arbeitszeit und vorhandene Abwesenheiten bleiben. Das Formular sagt es vor dem Speichern, die Rückmeldung nennt die Zahl, das Änderungsprotokoll der Person je Schließung eine Sammelzeile. | Nichts – bewusst entscheiden, bevor Sie den Haken umstellen. |
+| **Arbeitszeit-Änderung macht einen Schließtag arbeitsfrei** | Personen, bei denen eine neue oder gelöschte Arbeitszeit-Änderung einem Schließtag das Soll nimmt. | Die Schließtag-Buchung entfällt (Saldo und Urlaub unverändert, „Urlaub (Std)“ im Bericht sinkt). | Solche Zeilen aus Änderungen vor dem Update räumt das einmalige unveränderte Speichern der Betriebsferien (bei aktiven Teilnehmenden; bei anderen bleiben sie, kosten aber nichts). |
+| **Arbeitszeit-Änderung macht einen Urlaubs- oder Freistellungstag soll-frei** | Personen mit Urlaub, bezahlter oder unbezahlter Freistellung an einem Wochentag, der durch eine neue oder gelöschte Arbeitszeit-Änderung kein Soll mehr hat (auch ohne Betriebsferien). | Die Abwesenheit bleibt stehen, zählt aber 0 Stunden (bisher die Stunden des alten Vertrags); Saldo und Urlaubstage unverändert, „Urlaub (Std)“ sinkt. | Nichts. |
+| **Übertrag löschen** | Personen mit einem von Hand eingetragenen Übertrag. | Neuer Knopf „Übertrag {Jahr} löschen“ im Dialog „Vorjahresübernahme“ (eigene Handeinträge von vor 1.12.3 erst einmal unverändert speichern, dann erscheint er – nicht bei Überträgen aus einem Jahresabschluss anwenden): danach rechnet das Jahr wie ohne Übertrag (übertragene Urlaubstage fallen weg, das Überstundenkonto beginnt nicht mehr am 01.01. mit diesem Wert). Eine eingetragene 0 bleibt ein Startpunkt des Kontos. | Wer nur einen Urlaubsübertrag eintragen wollte und damit das Überstundenkonto ungewollt auf 0 gesetzt hat: Übertrag löschen und ggf. mit den richtigen Überstunden neu eintragen. |
+| **XLS-Import ohne Pausenangabe** | Nur künftige Importe mit einer Tagesspanne von 6:01–6:30 h oder 9:01–9:45 h. | Bis zu 15 Minuten mehr Ist je solchem Tag, weil der Import nur noch die nötige Pause abzieht. Bereits importierte Einträge bleiben. | Nichts. |
+| **XLS-Import: mehr als 6 Stunden am Stück** | Nur künftige Importe mit einem Zeitblock über 6 h ohne Pause. | Die automatische Pause setzt dort zuerst 15 Minuten an (bis zu 15 Minuten weniger Ist je Tag). Gehört die Pause in einen schon vorhandenen Eintrag, wird der Tag nicht übernommen („Bitte den Tag von Hand erfassen“). Bereits importierte Einträge bleiben. | Einen übersprungenen Tag von Hand erfassen. |
+| **Zeiteinträge, die ohne Oberfläche mit nur einer Uhrzeit bearbeitet wurden** | Nur Einträge ganz vor oder hinter den Arbeitszeit-Blöcken, die über die Schnittstelle mit nur einem neuen Beginn oder Ende geändert wurden (die Formulare schicken immer beide Zeiten). | Beim nächsten Speichern des Eintrags oder einer Arbeitszeit-Änderung, die diesen Wochentag neu kappt, sinkt das Ist des Tages um die zu viel angerechnete Zeit außerhalb der Blöcke. | Nichts. |
+
+Neu gebucht oder umgebucht wird nur in Jahren ohne Jahresabschluss. Berührt eine
+Änderung ein abgeschlossenes Jahr, bucht PraxisZeit dort nichts um, sondern zeigt
+den Hinweis auf den veralteten Übertrag. Hintergrund zu den Regeln:
+[So rechnet PraxisZeit](https://praxiszeit.mr-development.de/anleitung/berechnungen)
+und [CHANGELOG](../CHANGELOG.md).
 
 ---
 
@@ -167,10 +259,12 @@ cp "$ALT/ssl/key.pem"  ssl/key.pem  2>/dev/null || true
 # Datenbank-Image auf den neuesten 18.x-Patchstand holen (Sicherheitsupdates —
 # `up` allein nimmt sonst das bereits vorhandene, ältere Image):
 docker compose pull db
-# Basis-Image des Frontends ebenfalls neu ziehen (Alpine-Sicherheitsupdates
-# erscheinen unter demselben Tag — `--build` allein nimmt das lokal vorhandene).
-# Die Backend-Basis ist per Digest festgelegt (backend/Dockerfile): ihre
-# Debian-Updates kommen nur mit einer PraxisZeit-Version, die den Digest anhebt.
+# Backend und Frontend neu bauen. Ihre Basis-Images (python, node, nginx) sind
+# per Digest festgelegt (backend/Dockerfile, frontend/Dockerfile), ebenso
+# Prometheus und Grafana (docker-compose.yml): deren Sicherheitsupdates kommen
+# mit der PraxisZeit-Version, `up` lädt ein neu festgelegtes Image selbst.
+# Das Backend installiert seine Python-Pakete nur aus requirements.lock
+# (geprüfte Versionen mit Prüfsummen) — das Image enthält exakt den Release-Stand.
 docker compose build --pull
 # HTTP:
 docker compose up -d
@@ -249,7 +343,7 @@ cd praxiszeit
 git pull
 docker compose down
 docker compose pull db                 # PostgreSQL-18-Patchstand
-docker compose build --pull            # Frontend-Basis-Image neu (Backend-Basis per Digest fest)
+docker compose build --pull            # Backend + Frontend neu (Basis-Images per Digest fest)
 docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d   # oder ohne -f … für HTTP
 ```
 
@@ -317,32 +411,6 @@ Kommandos von `praxiszeit-server.py` (`backup`, `restore`,
 `reset-admin-password`) laufen nur noch als Dienstkonto (`sudo -u praxiszeit …`);
 als root brechen sie mit der kopierfertigen Zeile ab.
 
-### macOS
-
-Auf dem Mac weichen drei Dinge ab: der Installationsordner ist
-`/usr/local/praxiszeit`, das Dienstkonto heißt **`_praxiszeit`** (mit
-Unterstrich, wie bei macOS-Systemkonten üblich) und der Dienst läuft über
-launchd statt systemd.
-
-```bash
-# 1. Backup — frischer DB-Dump (Dienst läuft dabei), dann Konfiguration sichern
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 \
-    /usr/local/praxiszeit/praxiszeit-server.py backup
-ls /usr/local/praxiszeit/data/backups/
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo cp -a /usr/local/praxiszeit/config /var/root/praxiszeit-config.bak-$(date +%F)   # außerhalb der Installationswurzel
-
-# 2. Neues Paket flach in einen Ordner entpacken + Installer erneut ausführen
-mkdir -p praxiszeit-<neu>
-tar xzf praxiszeit-<neu>-macos-arm64.tar.gz -C praxiszeit-<neu>    # Intel-Mac: -macos-x64
-cd praxiszeit-<neu>
-sudo ./install.sh                                       # erkennt die bestehende Installation
-                                                        # und lädt den Dienst am Ende wieder
-
-# 3. Status prüfen
-sudo launchctl list | grep de.praxiszeit
-```
-
 > Der Installer legt `data/`, `config/` und `logs/` mit `mkdir -p` an (dort
 > löscht er nichts), übernimmt eine vorhandene `license.key` und lässt ein bereits initialisiertes
 > PostgreSQL-Datenverzeichnis unangetastet. **`config/` niemals vorher löschen**
@@ -354,7 +422,7 @@ sudo launchctl list | grep de.praxiszeit
 > gehen verloren. Alle anderen Einträge direkt in der Installationswurzel
 > (außer `data/`, `config/`, `logs/`) legt der Installer in einen Ordner
 > `.quarantaene-XXXXXX` in der Wurzel beiseite (nur für root lesbar, Unterordner
-> `installordner/`). Die Installer (Linux und macOS) legen zusätzlich root-eigene
+> `installordner/`). Der Linux-Installer legt zusätzlich root-eigene
 > Einträge direkt in `logs/`, etwa ein von einem root-Aufruf (`reset-admin-password`,
 > `restore`) angelegtes oder rotiertes `praxiszeit.log`, im Unterordner `logs/`
 > beiseite; der Dienst legt die Protokolldatei beim Start neu an. Gelöscht wird
@@ -371,7 +439,7 @@ sudo launchctl list | grep de.praxiszeit
 > aufräumen:
 >
 > ```bash
-> sudo ls -laR /opt/praxiszeit/.quarantaene-*          # macOS: /usr/local/praxiszeit/…
+> sudo ls -laR /opt/praxiszeit/.quarantaene-*
 > # Unbekannte Dateien (v. a. *.py oder Ordner mit Modulnamen) ansehen, bevor Sie sie löschen —
 > # das Dienstkonto hätte sie nicht anlegen sollen. Eigene Sicherungen herausholen, dann:
 > sudo rm -rf /opt/praxiszeit/.quarantaene-XXXXXX      # den konkreten Ordnernamen einsetzen
@@ -460,11 +528,17 @@ Aufruf von `update-wizard.bat` nur im Fenster des Wizards.
 
 Details + Stolperfallen: [NATIVE-WINDOWS-PITFALLS.md](NATIVE-WINDOWS-PITFALLS.md).
 
+### macOS
+
+Ab 1.29.0 entfallen die macOS-Pakete (Intel und Apple Silicon); eine
+macOS-Installation lässt sich nicht mehr auf eine neue Version bringen. Umzug
+auf Linux, Windows oder Docker: [INSTALL-NATIVE.md](INSTALL-NATIVE.md#umzug-von-einer-macos-installation).
+
 ### Update-Hinweis in der App
 
 Als Admin sehen Sie im Dashboard ein **Update-Banner**, sobald eine neue Version
 verfügbar ist (Abgleich gegen `updates.mr-development.de`, signiertes Manifest) —
-bei nativen Installationen unter Windows und Linux. Unter macOS und mit Docker ist
+bei nativen Installationen unter Windows und Linux. Mit Docker ist
 kein Update-Server eingerichtet, dort erscheint kein Banner: auf der Download-Seite
 nachsehen.
 Das Banner informiert nur — eingespielt wird das Update über die oben
@@ -504,7 +578,7 @@ Schema des Backups. Ab 1.20.0 erledigt `bash restore.sh backup-JJJJ-MM-TT.sql.gz
 (Docker-Paket; im git-Checkout `bash tools/docker/restore.sh …`) genau diese
 Schritte und meldet sich erst, wenn das Backend wieder gesund ist.
 
-Nativ (Linux/macOS) in dieser Reihenfolge: **zuerst** mit der noch installierten
+Nativ (Linux) in dieser Reihenfolge: **zuerst** mit der noch installierten
 neuen Version das Backup einspielen, **dann** den Anwendungsordner `app/` beiseitelegen
 und **danach** die alte Version installieren – deren Start findet den Stand des
 Backups vor.
@@ -522,14 +596,6 @@ sudo systemctl stop praxiszeit
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore /opt/praxiszeit/data/backups/<backup-vor-dem-update>.sql.gz --force-unverified
 sudo mv /opt/praxiszeit/app /opt/praxiszeit/app.neu-$(date +%F)
 # danach das alte Paket wie unter „Native → Linux“ installieren (legt app/ neu an und startet den Dienst)
-```
-
-```bash
-# macOS: Ordner /usr/local/praxiszeit, Dienstkonto _praxiszeit, launchd
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore /usr/local/praxiszeit/data/backups/<backup-vor-dem-update>.sql.gz --force-unverified
-sudo mv /usr/local/praxiszeit/app /usr/local/praxiszeit/app.neu-$(date +%F)
-# danach das alte Paket wie unter „Native → macOS“ installieren (lädt den Dienst am Ende)
 ```
 
 **Warum `app/` beiseite:** Die Installer bis 1.26.0 ersetzen `app/` nicht, sie

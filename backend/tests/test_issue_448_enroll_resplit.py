@@ -28,14 +28,23 @@ from app.models import Absence, AbsenceType, CompanyClosure
 from app.models.system_setting import SystemSetting
 from tests.conftest import DEFAULT_TENANT_ID
 from tests.test_endpoints import test_app
+from tests.wh_change_helpers import freeze
 
 # Wegwerf-Passwort, aus Teilen gebaut (Secret-Scanner faerbt ein Literal rot).
-_TEST_PASSWORD = "Test" + "Pass" + "2026" + "!"
+_TEST_PASSWORD = "Probe" + "lauf" + "2026" + "!"
 
 # Zwei disjunkte 3-Werktage-Fenster (Mo-Mi) im selben Jahr, weit in der Zukunft,
 # ohne Feiertagsberuehrung (keine Feiertage in der Test-DB geseedet).
 SEP_MON, SEP_TUE, SEP_WED = date(2027, 9, 6), date(2027, 9, 7), date(2027, 9, 8)
 DEC_MON, DEC_TUE, DEC_WED = date(2027, 12, 6), date(2027, 12, 7), date(2027, 12, 8)
+# „Heute“ fest davor: der Enroll-Pfad bucht nur offene (künftige) Schließungen.
+TODAY = date(2026, 12, 1)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_today(monkeypatch):
+    """Pin „heute“ — sonst sind die Schließungen ab Sep. 2027 nicht mehr offen."""
+    freeze(monkeypatch, TODAY)
 
 
 @pytest.fixture

@@ -52,13 +52,13 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
 <body>
 <header>
   <h1>PraxisZeit — Use-Case-Verzeichnis</h1>
-  <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-06-28</div>
+  <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-12-25</div>
   <div class="stats">
-    <div class="stat"><b>177</b><span>Use-Cases</span></div>
+    <div class="stat"><b>182</b><span>Use-Cases</span></div>
     <div class="stat"><b>10</b><span>Bereiche</span></div>
-    <div class="stat"><b>137</b><span>dokumentiert</span></div>
-    <div class="stat"><b>40</b><span>nicht dokumentiert</span></div>
-    <div class="stat"><b>8</b><span>Impl.-Abweichungen</span></div>
+    <div class="stat"><b>143</b><span>dokumentiert</span></div>
+    <div class="stat"><b>39</b><span>nicht dokumentiert</span></div>
+    <div class="stat"><b>7</b><span>Impl.-Abweichungen</span></div>
     <div class="stat"><b>0</b><span>Findings ≥ medium</span></div>
   </div>
 </header>
@@ -108,19 +108,19 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">(ergänzt im UC-Review)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">DSGVO Art.32 (TOTP-Secret Fernet-verschluesselt, Migration on-login); Replay-Schutz per Counter; ±30s Fenster</span></div>
           </div>
-        </div><div class="uc" data-actor="System" data-area="Authentifizierung &amp; Account" data-doc="0" data-impl="1" data-text="auth-03 access-token-refresh ueber refresh-cookie post /api/auth/refresh liest httponly-cookie, decode + type==refresh, token_version-pruefung gegen db, tenant-aktiv, neuer access-token + rotiertes csrf-cookie. refresh-token selbst wird nicht rotiert (7 tage gueltig). post /api/auth/refresh">
+        </div><div class="uc" data-actor="System" data-area="Authentifizierung &amp; Account" data-doc="1" data-impl="1" data-text="auth-03 access-token-refresh ueber refresh-cookie post /api/auth/refresh liest httponly-cookie, decode + type==refresh, token_version-prüfung gegen db, tenant-aktiv, neuer access-token + rotiertes csrf-cookie. seit 1.29.0 stellt jeder refresh ein neues refresh-cookie aus: ablauf min(jetzt + refresh_token_idle_hours (12 h), anmeldung + refresh_token_expire_days (7 tage)); hintergrundabfragen (polling, tab-rückkehr) lösen keinen refresh aus. post /api/auth/refresh">
           <div class="uc-head">
             <code class="uc-id">AUTH-03</code>
             <span class="uc-title">Access-Token-Refresh ueber Refresh-Cookie</span>
             <span class="actor actor-system">System</span>
-            <span class="badge warn">nicht dokumentiert</span> <span class="badge ok">korrekt</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Frontend-Interceptor bei 401/Ablauf des Access-Tokens</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/auth/refresh liest HttpOnly-Cookie, decode + type==refresh, token_version-Pruefung gegen DB, Tenant-aktiv, neuer Access-Token + rotiertes CSRF-Cookie. Refresh-Token selbst wird NICHT rotiert (7 Tage gueltig).</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/auth/refresh liest HttpOnly-Cookie, decode + type==refresh, token_version-Prüfung gegen DB, Tenant-aktiv, neuer Access-Token + rotiertes CSRF-Cookie. Seit 1.29.0 stellt jeder Refresh ein neues Refresh-Cookie aus: Ablauf min(jetzt + REFRESH_TOKEN_IDLE_HOURS (12 h), Anmeldung + REFRESH_TOKEN_EXPIRE_DAYS (7 Tage)); Hintergrundabfragen (Polling, Tab-Rückkehr) lösen keinen Refresh aus.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/auth/refresh</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/api/client.ts (Interceptor)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">FEHLT (internes Mechanismus, kein Handbuch-Bedarf)</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">Handbuch (automatische Abmeldung nach 12 Stunden ohne Nutzung); docs/ARC42.md §8.1</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">token_version-Revocation; Tenant-aktiv-Check; CSRF-Rotation; COOKIE_SECURE/SAMESITE</span></div>
           </div>
         </div><div class="uc" data-actor="Mitarbeiter" data-area="Authentifizierung &amp; Account" data-doc="1" data-impl="1" data-text="auth-04 logout (alle sitzungen invalidieren) post /api/auth/logout (auth-pflichtig): token_version++, refresh- + csrf-cookie loeschen, security-log. post /api/auth/logout">
@@ -138,7 +138,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">Implizit; HANDBUCH-MITARBEITER §1; Interceptor-Ausschluss /auth/logout in CLAUDE.md dokumentiert</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">token_version-Bump invalidiert ALLE Tokens; 401-Interceptor muss /auth/logout ausschliessen (CLAUDE.md-Regel)</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Authentifizierung &amp; Account" data-doc="1" data-impl="1" data-text="auth-05 passwort aendern post /api/auth/change-password (3/min): aktuelles pw verifizieren, komplexitaet (min10+gross+klein+ziffer, backend+frontend), hash setzen, token_version++, neuer access-token in response. post /api/auth/change-password">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Authentifizierung &amp; Account" data-doc="1" data-impl="1" data-text="auth-05 passwort aendern post /api/auth/change-password: aktuelles pw über confirm_current_password (eigenes budget je konto), passwortregel app/core/password_policy.py (10–128 zeichen, groß/klein/ziffer, liste gängiger passwörter, naheliegende wörter inkl. name/benutzername/e-mail/praxisname), hash setzen, token_version++, neuer access-token in response. post /api/auth/change-password">
           <div class="uc-head">
             <code class="uc-id">AUTH-05</code>
             <span class="uc-title">Passwort aendern</span>
@@ -147,11 +147,11 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Profil -&gt; Passwort aendern</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/auth/change-password (3/min): aktuelles PW verifizieren, Komplexitaet (min10+Gross+Klein+Ziffer, Backend+Frontend), Hash setzen, token_version++, NEUER Access-Token in Response.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/auth/change-password: aktuelles PW über confirm_current_password (eigenes Budget je Konto), Passwortregel app/core/password_policy.py (10–128 Zeichen, Groß/klein/Ziffer, Liste gängiger Passwörter, naheliegende Wörter inkl. Name/Benutzername/E-Mail/Praxisname), Hash setzen, token_version++, NEUER Access-Token in Response.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/auth/change-password</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Profile.tsx (handlePasswordChange)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER.md §7 Passwort aendern; CHEATSHEET-MITARBEITER.md; DocViewer</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">Passwort-Komplexitaet doppelt validiert; token_version invalidiert andere Sitzungen (im Handbuch zugesichert); Rate-Limit 3/min</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Eine Passwortregel für Anlegen, Setzen, Wechsel, reset-admin-password; nur beim Setzen geprüft; token_version invalidiert andere Sitzungen</span></div>
           </div>
         </div><div class="uc" data-actor="Mitarbeiter" data-area="Authentifizierung &amp; Account" data-doc="0" data-impl="1" data-text="auth-06 profil bearbeiten (name/e-mail, dsgvo art.16) put /api/auth/profile: first_name/last_name/email aendern; e-mail-format-validierung; bei e-mail-aenderung audit-row (action=profile_update, source=self_service) mit alt-&gt;neu. put /api/auth/profile">
           <div class="uc-head">
@@ -243,7 +243,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">FEHLT</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">S-L03 Sessions invalidieren bei sicherheitsrelevanter Aenderung; Passwortbestaetigung Pflicht</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Authentifizierung &amp; Account" data-doc="0" data-impl="1" data-text="auth-12 dsgvo selbstauskunft/export (art.15) - vollstaendig get /api/me/data-export (5/tag/ip): build_self_export_payload (stammdaten, zeiteintraege, abwesenheiten, urlaubs-/aenderungsantraege, audit-logs), rfc-5987-dateiname, audit-row source=self_data_export. get /api/me/data-export">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Authentifizierung &amp; Account" data-doc="0" data-impl="1" data-text="auth-12 dsgvo selbstauskunft/export (art.15) - vollstaendig get /api/me/data-export (5/tag/ip): build_self_export_payload (stammdaten, zeiteintraege, abwesenheiten, urlaubs-/aenderungsantraege, ergänzten urlaub und jahresüberträge, audit-logs), rfc-5987-dateiname, audit-row source=self_data_export. get /api/me/data-export">
           <div class="uc-head">
             <code class="uc-id">AUTH-12</code>
             <span class="uc-title">DSGVO Selbstauskunft/Export (Art.15) - vollstaendig</span>
@@ -252,7 +252,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Profil -&gt; Meine Daten exportieren -&gt; JSON herunterladen</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">GET /api/me/data-export (5/Tag/IP): build_self_export_payload (Stammdaten, Zeiteintraege, Abwesenheiten, Urlaubs-/Aenderungsantraege, Audit-Logs), RFC-5987-Dateiname, Audit-Row source=self_data_export.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">GET /api/me/data-export (5/Tag/IP): build_self_export_payload (Stammdaten, Zeiteintraege, Abwesenheiten, Urlaubs-/Aenderungsantraege, ergänzten Urlaub und Jahresüberträge, Audit-Logs), RFC-5987-Dateiname, Audit-Row source=self_data_export.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/me/data-export</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Profile.tsx (handleDataExport)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">Nur in UI-Text; FEHLT im Handbuch/Cheatsheet/DocViewer</span></div>
@@ -942,7 +942,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">Self-dokumentierend (Privacy.tsx)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Öffentlich/pre-login zugänglich (Art.13 Informationspflicht); nennt Art.9-Maskierung in Exporten; Stand Juni 2026</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Sonstiges" data-doc="1" data-impl="1" data-text="ms-06 dsgvo self-service-datenexport (art.15 auskunft + art.20 portabilität) get /api/me/data-export (rate-limit 5/tag/ip). lifecycle_service.build_self_export_payload sammelt eigene timeentries, absences, vacationrequests, changerequests, audit-logs (als subjekt oder akteur), reichert reviewer-uuids zu klartext-namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (pflichtangaben a–h). schreibt einen audit-log-eintrag (action/source=&#x27;self_data_export&#x27;). liefert json-download mit rfc-5987-codiertem dateinamen. get /api/me/data-export">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Sonstiges" data-doc="1" data-impl="1" data-text="ms-06 dsgvo self-service-datenexport (art.15 auskunft + art.20 portabilität) get /api/me/data-export (rate-limit 5/tag/ip). lifecycle_service.build_self_export_payload sammelt eigene timeentries, absences, vacationrequests, changerequests, ergänzten urlaub und jahresüberträge, audit-logs (als subjekt oder akteur), reichert reviewer-uuids zu klartext-namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (pflichtangaben a–h). schreibt einen audit-log-eintrag (action/source=&#x27;self_data_export&#x27;). liefert json-download mit rfc-5987-codiertem dateinamen. get /api/me/data-export">
           <div class="uc-head">
             <code class="uc-id">MS-06</code>
             <span class="uc-title">DSGVO Self-Service-Datenexport (Art.15 Auskunft + Art.20 Portabilität)</span>
@@ -951,7 +951,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Mitarbeiter klickt im Profil &#x27;Meine Daten exportieren → JSON herunterladen&#x27;</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">GET /api/me/data-export (Rate-Limit 5/Tag/IP). lifecycle_service.build_self_export_payload sammelt eigene TimeEntries, Absences, VacationRequests, ChangeRequests, Audit-Logs (als Subjekt ODER Akteur), reichert Reviewer-UUIDs zu Klartext-Namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (Pflichtangaben a–h). Schreibt einen Audit-Log-Eintrag (action/source=&#x27;self_data_export&#x27;). Liefert JSON-Download mit RFC-5987-codiertem Dateinamen.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">GET /api/me/data-export (Rate-Limit 5/Tag/IP). lifecycle_service.build_self_export_payload sammelt eigene TimeEntries, Absences, VacationRequests, ChangeRequests, ergänzten Urlaub und Jahresüberträge, Audit-Logs (als Subjekt ODER Akteur), reichert Reviewer-UUIDs zu Klartext-Namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (Pflichtangaben a–h). Schreibt einen Audit-Log-Eintrag (action/source=&#x27;self_data_export&#x27;). Liefert JSON-Download mit RFC-5987-codiertem Dateinamen.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/me/data-export</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/Profile.tsx (&#x27;Meine Daten exportieren&#x27;, Z.723)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">Privacy.tsx Abschnitt 6 (Verweis &#x27;Profil → Weitere Einstellungen&#x27;); Profile.tsx Tooltip — FEHLT in HANDBUCH-MITARBEITER.md / CHEATSHEET / DocViewer</span></div>
@@ -974,7 +974,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
         </div>
     </section><section class="area" data-area="Admin-Benutzerverwaltung">
-      <h2>Admin-Benutzerverwaltung <span class="count">22</span></h2>
+      <h2>Admin-Benutzerverwaltung <span class="count">25</span></h2>
       <div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-01 benutzer anlegen userform sammelt stammdaten + flags; post /api/admin/users; username-eindeutigkeit pro tenant geprueft, lizenz-/seat-limit geprueft (check_employee_limit + check_seat_limit), passwort gehasht; user mit tenant_id angelegt; danach auto-enrollment in laufende/kuenftige betriebsferien (#290); optional anfangssaldo-carryover (#158) per separatem put. post /api/admin/users">
           <div class="uc-head">
             <code class="uc-id">ABV-01</code>
@@ -1065,7 +1065,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">FEHLT (kein Handbuch-/Cheatsheet-/In-App-Eintrag fuer Ausblenden)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Sichtbarkeit getrennt von Aktiv-Status</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-07 dsgvo-anonymisierung (art.17) post /api/admin/users/{id}/anonymize; pruefen: inaktiv + nicht bereits anonymisiert + 14-tage-grace abgelaufen; name/username/email/profilbild/totp/department geleert, token_version++; absences bleiben (note + reason_id geleert, saldo unveraendert); zeiteintraege bleiben (§16); audit-log. post /api/admin/users/{user_id}/anonymize">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-07 dsgvo-anonymisierung (art.17) post /api/admin/users/{id}/anonymize; pruefen: inaktiv + nicht bereits anonymisiert + 14-tage-grace abgelaufen; name/username/email/profilbild/totp/department geleert, token_version++; absences bleiben (notiz + eigener grund geleert, saldo unveraendert); zeiteintraege bleiben (§16); audit-log. post /api/admin/users/{user_id}/anonymize">
           <div class="uc-head">
             <code class="uc-id">ABV-07</code>
             <span class="uc-title">DSGVO-Anonymisierung (Art.17)</span>
@@ -1140,22 +1140,22 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.189 + DocViewer Z.404</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Urlaub tagebasiert; #313 Stichtag; &#x27;—&#x27; bei track_hours=False</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-12 wochenstunden-historie (anzeigen/anlegen/loeschen) get/post/delete /api/admin/users/{id}/working-hours-changes; duplikat-datum 400; bei effective_from&lt;=heute wird user.weekly_hours auf juengsten eintrag gecacht; calc nutzt get_weekly_hours_for_date (historie). get/post/delete /api/admin/users/{user_id}/working-hours-changes[/{change_id}]">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-12 arbeitszeit-änderung (vertragsverlauf anzeigen/anlegen/löschen, mit vorschau) dialog „arbeitszeit anpassen…“: post …/working-hours-changes (+ /preview, /{id}/delete-preview, delete) über wh_change_service.run_change unter ankersperre: offene alteinträge schließen, neukappung, retarget_absence_hours, nachbuchen von schließtagen mit neuem soll (r-rf-01), #314-neuaufteilung ab wirkungsjahr, klassifikation verkürzung (schutzpaket), protokoll; hinweis „mindesturlaub“ in der antwort. vollständiger vertrags-snapshot je zeile (stunden, modus, tageswerte, blöcke, wechsel, urlaubsanspruch, stundenzählung, minijob-felder). get/post/delete /api/admin/users/{user_id}/working-hours-changes[/{change_id}], post …/preview, get …/{change_id}/delete-preview">
           <div class="uc-head">
             <code class="uc-id">ABV-12</code>
-            <span class="uc-title">Wochenstunden-Historie (anzeigen/anlegen/loeschen)</span>
+            <span class="uc-title">Arbeitszeit-Änderung (Vertragsverlauf anzeigen/anlegen/löschen, mit Vorschau)</span>
             <span class="actor actor-admin">Admin</span>
             <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin oeffnet Stundenverlauf-Modal</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">GET/POST/DELETE /api/admin/users/{id}/working-hours-changes; Duplikat-Datum 400; bei effective_from&lt;=heute wird user.weekly_hours auf juengsten Eintrag gecacht; Calc nutzt get_weekly_hours_for_date (Historie).</span></div>
-            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET/POST/DELETE /api/admin/users/{user_id}/working-hours-changes[/{change_id}]</code></span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET/POST/DELETE /api/admin/users/{user_id}/working-hours-changes[/{change_id}], POST …/preview, GET …/{change_id}/delete-preview</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">WorkingHoursModal.tsx</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.232 + DocViewer Z.195/403</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">F-026; historisch korrekte Soll-Berechnung; nie user.weekly_hours direkt lesen</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-bearbeiten, pl-vertragsverlauf, pl-rueckwirkend, pl-auswirkung); docs/BERECHNUNGEN.md TZ-E/TZ-F/TZ-G</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">F-026; Snapshot #431/075, nie Live-Feld der User-Zeile; § 106 GewO Schutzpaket bei rückwirkender Verkürzung; abgeschlossene Jahre nur Warnung</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-13 vorjahresuebernahme (carryover) je user get /carryovers, put /carryovers/{year}; jahr 2000-2100 validiert; upsert overtime_hours + vacation_days. get /api/admin/users/{id}/carryovers, put /api/admin/users/{id}/carryovers/{year}">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-13 vorjahresuebernahme (carryover) je user get /carryovers, put /carryovers/{year}; jahr 2000-2100 validiert; upsert overtime_hours + vacation_days (source=manual); danach #314-neuaufteilung des jahres (resplit_after_budget_change). im dialog „vorjahresübernahme“ zusätzlich abschnitt „ergänzter urlaub“ (s. abv-25). ein übertrag lässt sich nicht löschen; 0 ist ein wert, kein „kein übertrag“. get /api/admin/users/{id}/carryovers, put /api/admin/users/{id}/carryovers/{year}">
           <div class="uc-head">
             <code class="uc-id">ABV-13</code>
             <span class="uc-title">Vorjahresuebernahme (Carryover) je User</span>
@@ -1164,10 +1164,10 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin oeffnet Vorjahresuebernahme-Modal</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">GET /carryovers, PUT /carryovers/{year}; Jahr 2000-2100 validiert; Upsert overtime_hours + vacation_days.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">GET /carryovers, PUT /carryovers/{year}; Jahr 2000-2100 validiert; Upsert overtime_hours + vacation_days (source=manual); danach #314-Neuaufteilung des Jahres (resplit_after_budget_change). Im Dialog „Vorjahresübernahme“ zusätzlich Abschnitt „Ergänzter Urlaub“ (s. ABV-25). Ein Übertrag lässt sich nicht löschen; 0 ist ein Wert, kein „kein Übertrag“.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/users/{id}/carryovers, PUT /api/admin/users/{id}/carryovers/{year}</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">CarryoverModal.tsx + UserForm (Anfangssaldo)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md (Vorjahresuebernahme/Anfangssaldo Z.180) + CHEATSHEET Z.249</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-uebernahme); docs/BERECHNUNGEN.md §11</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Ueberstunden in Stunden, Urlaub in Tagen</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-14 jahresabschluss erstellen post /api/admin/year-closing/{year}; pg_advisory_xact_lock pro (tenant,year); 409 bei offenen changerequests des jahres; berechnet ueberstundensaldo + resturlaub per 31.12. fuer aktive user mit track_hours==true; upsert yearcarryover fuer year+1. post /api/admin/year-closing/{year}">
@@ -1215,7 +1215,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.195-208 + CHEATSHEET Z.37 + DocViewer Z.187/359</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">#191; Urlaub tagebasiert auch bei daily_target==0; Trennung von §18</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-17 beschaeftigungsfenster first/last_work_day #193 soll- und ist-berechnung nur innerhalb des fensters (_within_employment_window); urlaubsanspruch pro-rata; betriebsferien-buchung respektiert fenster (#298). post/put /api/admin/users">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-17 beschaeftigungsfenster first/last_work_day #193 soll- und ist-berechnung nur innerhalb des fensters (_within_employment_window); urlaubsanspruch pro-rata; betriebsferien-buchung respektiert fenster (#298). wird das fenster verschoben, folgen die betriebsferien (rebook_closures_for_window_change, auch vergangene offener jahre) und die #314-neuaufteilung; vorverlegen vor die älteste verlaufszeile legt eine zeile mit dem bisher frühesten vertrag an; danach hinweis „mindesturlaub“. post/put /api/admin/users">
           <div class="uc-head">
             <code class="uc-id">ABV-17</code>
             <span class="uc-title">Beschaeftigungsfenster first/last_work_day #193</span>
@@ -1224,26 +1224,26 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Felder Erster/Letzter Arbeitstag im UserForm</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Soll- und Ist-Berechnung nur innerhalb des Fensters (_within_employment_window); Urlaubsanspruch pro-rata; Betriebsferien-Buchung respektiert Fenster (#298).</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Soll- und Ist-Berechnung nur innerhalb des Fensters (_within_employment_window); Urlaubsanspruch pro-rata; Betriebsferien-Buchung respektiert Fenster (#298). Wird das Fenster verschoben, folgen die Betriebsferien (rebook_closures_for_window_change, auch vergangene offener Jahre) und die #314-Neuaufteilung; Vorverlegen vor die älteste Verlaufszeile legt eine Zeile mit dem bisher frühesten Vertrag an; danach Hinweis „Mindesturlaub“.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST/PUT /api/admin/users</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">UserForm.tsx</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.177 + DocViewer Z.404</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-neu-anlegen-optionen, pl-vertrag-ab-eintritt); docs/BERECHNUNGEN.md §9.1/§12.3/TZ-E</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">#193/#195/#298; first&lt;last (Validator); pro-rata Urlaub</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-18 arbeitszeit-fenster (scheduled_start/end je wochentag) #201 optionale soll-beginn/-ende mo-fr; clamp() kappt stempel auf [soll-beginn-puffer, soll-ende+puffer]; rohwerte erhalten (§16); opt-in. post/put /api/admin/users">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-18 arbeitszeit-blöcke je wochentag (ersetzt arbeitszeit-fenster #201, ab 1.20.0) blöcke (bis 3 je tag, pause innerhalb der blöcke) im vertrags-snapshot working_hours_changes.blocks; soll wird beim speichern abgeleitet (derive_targets); clamp() kappt stempel auf die hülle, lücken zählen als nicht angerechnet (uncredited_minutes); rohwerte erhalten (§16); anerkennen über credit_override. altfenster aus migration 073 nur kappung. post /api/admin/users (anlegen), post …/working-hours-changes (ändern)">
           <div class="uc-head">
             <code class="uc-id">ABV-18</code>
-            <span class="uc-title">Arbeitszeit-Fenster (scheduled_start/end je Wochentag) #201</span>
+            <span class="uc-title">Arbeitszeit-Blöcke je Wochentag (ersetzt Arbeitszeit-Fenster #201, ab 1.20.0)</span>
             <span class="actor actor-admin">Admin</span>
             <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Bereich &#x27;Soll-Arbeitszeiten je Wochentag&#x27; im UserForm</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Optionale Soll-Beginn/-Ende Mo-Fr; clamp() kappt Stempel auf [Soll-Beginn-Puffer, Soll-Ende+Puffer]; Rohwerte erhalten (§16); opt-in.</span></div>
-            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST/PUT /api/admin/users</code></span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Blöcke (bis 3 je Tag, Pause innerhalb der Blöcke) im Vertrags-Snapshot working_hours_changes.blocks; Soll wird beim Speichern abgeleitet (derive_targets); clamp() kappt Stempel auf die Hülle, Lücken zählen als nicht angerechnet (uncredited_minutes); Rohwerte erhalten (§16); Anerkennen über credit_override. Altfenster aus Migration 073 nur Kappung.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/admin/users (Anlegen), POST …/working-hours-changes (Ändern)</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">UserForm.tsx (Soll-Arbeitszeiten)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.210-219 + DocViewer Z.406</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">#201; Soll-Beginn&lt;Soll-Ende (Validator); §16 Rohstempel; uebersprungen bei track_hours=False</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-bloecke, pl-anerkennen, pl-puffer); docs/BERECHNUNGEN.md §3.3/§4.1; docs/BACKEND-ARCHITEKTUR.md</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">§16 Rohstempel; nicht bei track_hours=False/credit_override; §18 wird gekappt</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-19 kalenderfarbe je ma setzen (admin) #297 calendar_color (pattern #rrggbb) im user-payload; ueberschreibt/ergaenzt profil-selbstwahl. post/put /api/admin/users">
           <div class="uc-head">
@@ -1305,10 +1305,55 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md (Monatsjournal) / Users.tsx Tooltip</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026 via _get_user_in_tenant</span></div>
           </div>
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-23 arbeitszeit im wechsel alle n wochen (#613) dialog „arbeitszeit anpassen…“ → „nach tagen“ oder „nach arbeitsblöcken“ → schalter „im wechsel alle n wochen“, stichtag „woche 1 beginnt am“ (montag), je woche tagesstunden bzw. blöcke. gespeichert in working_hours_changes.rotation (migration 080), zeilenspalten tragen das mittel. get_schedule_for_date löst die zykluswoche je datum auf; soll, krank-gutschrift, kappung, urlaub und berichte folgen ihr. teamübersicht zeigt „woche k von n“, ziehen dort gesperrt. beim anlegen einer person kein wechsel. post /api/admin/users/{user_id}/working-hours-changes (rotation), …/preview">
+          <div class="uc-head">
+            <code class="uc-id">ABV-23</code>
+            <span class="uc-title">Arbeitszeit im Wechsel alle N Wochen (#613)</span>
+            <span class="actor actor-admin">Admin</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Person arbeitet in einem festen Rhythmus über 2–12 Wochen</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Dialog „Arbeitszeit anpassen…“ → „Nach Tagen“ oder „Nach Arbeitsblöcken“ → Schalter „Im Wechsel alle N Wochen“, Stichtag „Woche 1 beginnt am“ (Montag), je Woche Tagesstunden bzw. Blöcke. Gespeichert in working_hours_changes.rotation (Migration 080), Zeilenspalten tragen das Mittel. get_schedule_for_date löst die Zykluswoche je Datum auf; Soll, Krank-Gutschrift, Kappung, Urlaub und Berichte folgen ihr. Teamübersicht zeigt „Woche k von N“, Ziehen dort gesperrt. Beim Anlegen einer Person kein Wechsel.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/admin/users/{user_id}/working-hours-changes (rotation), …/preview</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/users/WorkingHoursModal.tsx + RotationEditor.tsx, pages/admin/TeamSchedule.tsx, components/MyWorkScheduleCard.tsx</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-wechsel, FAQ „Wie hinterlege ich eine Arbeitszeit im Wechsel“); docs/BERECHNUNGEN.md §3.3a; GLOSSAR „Wechsel“, „Zykluswoche“</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Vertrags-Snapshot; nie gerade/ungerade KW; Neukappung je Datum; Urlaubsanspruch bleibt ausdrückliches Feld</span></div>
+          </div>
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-24 hinweis „urlaubsanspruch unter dem gesetzlichen mindesturlaub“ calculation_service.statutory_vacation_shortfall vergleicht jahresanspruch (vertrag + ergänzt, ohne übertrag) mit dem gesetzlichen wert (§§ 3–5 burlg, wartezeit, teilurlaub ab 0,5 aufgerundet) für das laufende und nächste jahr ohne jahresabschluss; lücke ≥ 0,05 → warnung. gelber kasten + kennzeichen „mindesturlaub“ in der benutzerverwaltung, einblendung nach anlegen, nach ändern von erstem/letztem arbeitstag und nach arbeitszeit-änderung. ändert keine zahl. get /api/admin/users-overview (vacation_minimum_warnings), post /api/admin/users, put /api/admin/users/{id}, post …/working-hours-changes">
+          <div class="uc-head">
+            <code class="uc-id">ABV-24</code>
+            <span class="uc-title">Hinweis „Urlaubsanspruch unter dem gesetzlichen Mindesturlaub“</span>
+            <span class="actor actor-admin">Admin</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Anteiliger Anspruch im Ein-/Austrittsjahr (oder ein niedriger Vertragswert) liegt unter dem Mindesturlaub nach BUrlG</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">calculation_service.statutory_vacation_shortfall vergleicht Jahresanspruch (Vertrag + ergänzt, ohne Übertrag) mit dem gesetzlichen Wert (§§ 3–5 BUrlG, Wartezeit, Teilurlaub ab 0,5 aufgerundet) für das laufende und nächste Jahr ohne Jahresabschluss; Lücke ≥ 0,05 → Warnung. Gelber Kasten + Kennzeichen „Mindesturlaub“ in der Benutzerverwaltung, Einblendung nach Anlegen, nach Ändern von erstem/letztem Arbeitstag und nach Arbeitszeit-Änderung. Ändert keine Zahl.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/users-overview (vacation_minimum_warnings), POST /api/admin/users, PUT /api/admin/users/{id}, POST …/working-hours-changes</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/Users.tsx, utils/vacationMinimum.ts</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (FAQ „Was bedeutet der Hinweis Mindesturlaub“); docs/BERECHNUNGEN.md §8.1.1; GLOSSAR „Gesetzlicher Mindesturlaub“</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">BUrlG §§ 3–5 (BAG 9 AZR 179/15); nur Verwaltung, nie Mitarbeitende; nur Hinweis, keine Rechtsberatung; Zusatzurlaub unbekannt</span></div>
+          </div>
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-25 urlaub ergänzen / ergänzten urlaub ändern oder entfernen put …/vacation-supplements/{year} setzt den gesamtwert (0,1-schritte, 0 = entfernen, nach rückfrage); nur offene jahre im beschäftigungsfenster (abgeschlossen → 409); protokoll „urlaub ergänzt“ (admin_change_audit); danach #314-neuaufteilung des jahres. ergänzte tage gelten genau für dieses jahr, ungekürzt, wie jahresurlaub; im eigenen datenauszug enthalten. get /api/admin/users/{user_id}/vacation-supplements, put /api/admin/users/{user_id}/vacation-supplements/{year}">
+          <div class="uc-head">
+            <code class="uc-id">ABV-25</code>
+            <span class="uc-title">Urlaub ergänzen / ergänzten Urlaub ändern oder entfernen</span>
+            <span class="actor actor-admin">Admin</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Knopf „Urlaub ergänzen“ im Mindesturlaub-Kasten oder Abschnitt „Ergänzter Urlaub“ im Dialog „Vorjahresübernahme“</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">PUT …/vacation-supplements/{year} setzt den Gesamtwert (0,1-Schritte, 0 = entfernen, nach Rückfrage); nur offene Jahre im Beschäftigungsfenster (abgeschlossen → 409); Protokoll „Urlaub ergänzt“ (admin_change_audit); danach #314-Neuaufteilung des Jahres. Ergänzte Tage gelten genau für dieses Jahr, ungekürzt, wie Jahresurlaub; im eigenen Datenauszug enthalten.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/users/{user_id}/vacation-supplements, PUT /api/admin/users/{user_id}/vacation-supplements/{year}</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/users/VacationSupplementModal.tsx, VacationSupplementList.tsx (im CarryoverModal)</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (FAQ „Wie ändere oder entferne ich ergänzten Urlaub“); docs/BERECHNUNGEN.md §8.1; GLOSSAR „Ergänzter Urlaub“</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Tabelle vacation_supplements (Migration 081, RLS, F-026, purge_user); keine Gesundheitsangaben in der Notiz; Downgrade 081 bricht bei Daten ab</span></div>
+          </div>
         </div>
     </section><section class="area" data-area="Admin-Berichte &amp; Datenaustausch">
       <h2>Admin-Berichte &amp; Datenaustausch <span class="count">19</span></h2>
-      <div class="uc" data-actor="Admin" data-area="Admin-Berichte &amp; Datenaustausch" data-doc="1" data-impl="1" data-text="imp-01 xls-import vorschau (timerec) datei &lt;=5mb, magic-byte-guard (nur ole2/biff .xls; .xlsx/zip + fremdformat abgelehnt 400), parse_xls (sheet &#x27;zeiterfassung&#x27;), soll-fenster-kappung (#201, raw_* erhalten), arbzg-warnungen (§3/§4 tagesaggregation, §5 inkl. db-vorlauf, §6, §18-bypass), konflikt-erkennung. kein schreiben. post /api/admin/import/preview (multipart: file, user_id)">
+      <div class="uc" data-actor="Admin" data-area="Admin-Berichte &amp; Datenaustausch" data-doc="1" data-impl="1" data-text="imp-01 xls-import vorschau (timerec) datei &lt;=5mb, höchstens 1000 einträge, magic-byte-guard (nur ole2/biff .xls; .xlsx/zip + fremdformat abgelehnt 400), parse_xls (sheet zeiterfassung; ungültige zeit-/datumszellen mit zeilenangabe), kappung an arbeitszeit-blöcken (raw_* erhalten), automatikpause je tag (zuerst satz-3-abschnitte, dann die kleinste pause, mit der die tagesprüfung besteht, r4-d-02), tag mit verbleibendem §4-fehlbetrag oder §3 &gt; 10 h wird übersprungen, überschneidungen, beschäftigungsfenster, §5/§6-hinweise. kein schreiben. post /api/admin/import/preview (multipart: file, user_id)">
           <div class="uc-head">
             <code class="uc-id">IMP-01</code>
             <span class="uc-title">XLS-Import Vorschau (TimeRec)</span>
@@ -1317,11 +1362,11 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Import → Datei analysieren</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Datei &lt;=5MB, Magic-Byte-Guard (nur OLE2/BIFF .xls; .xlsx/ZIP + Fremdformat abgelehnt 400), parse_xls (Sheet &#x27;Zeiterfassung&#x27;), Soll-Fenster-Kappung (#201, raw_* erhalten), ArbZG-Warnungen (§3/§4 Tagesaggregation, §5 inkl. DB-Vorlauf, §6, §18-bypass), Konflikt-Erkennung. KEIN Schreiben.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Datei &lt;=5MB, höchstens 1000 Einträge, Magic-Byte-Guard (nur OLE2/BIFF .xls; .xlsx/ZIP + Fremdformat abgelehnt 400), parse_xls (Sheet Zeiterfassung; ungültige Zeit-/Datumszellen mit Zeilenangabe), Kappung an Arbeitszeit-Blöcken (raw_* erhalten), Automatikpause je Tag (zuerst Satz-3-Abschnitte, dann die kleinste Pause, mit der die Tagesprüfung besteht, R4-D-02), Tag mit verbleibendem §4-Fehlbetrag oder §3 &gt; 10 h wird übersprungen, Überschneidungen, Beschäftigungsfenster, §5/§6-Hinweise. KEIN Schreiben.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/admin/import/preview (multipart: file, user_id)</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">ImportXls.tsx (Wizard Schritt 1→2)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">in In-App-Hilfe; HANDBUCH-ADMIN.md §12 vorhanden aber FALSCH (s. Finding) (ergänzt im UC-Review)</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">ArbZG §3/§4/§5/§6/§18; #201 work_window; F-026 (User tenant-scoped im Router); 5MB-Limit</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-import-hochladen, pl-import-vorschau, pl-import-bestaetigen); docs/BERECHNUNGEN.md §4.1 ArbZG (Automatikpause)</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">ArbZG §3/§4 (Satz 1–3)/§5/§6/§18; F-026; 5MB-Limit, 1000 Einträge</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Admin-Berichte &amp; Datenaustausch" data-doc="0" data-impl="1" data-text="imp-02 xls-import ausführen execute_import: pro eintrag end&gt;start-guard (sonst skip+warnung, kein phantom-0h-eintrag, §3-bypass verhindert), konflikt-recheck (nicht client-flag vertrauen), overwrite→audit update / neu→audit create, raw_* übernommen (§16). f-042 voller try/except mit rollback + separater fehler-audit. summary-audit. audit source/action &lt;40 zeichen. post /api/admin/import/confirm">
           <div class="uc-head">
@@ -1595,7 +1640,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
         </div>
     </section><section class="area" data-area="Admin-Genehmigungen &amp; Kalender">
-      <h2>Admin-Genehmigungen &amp; Kalender <span class="count">19</span></h2>
+      <h2>Admin-Genehmigungen &amp; Kalender <span class="count">20</span></h2>
       <div class="uc" data-actor="Admin" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-01 korrekturantrag (änderungsantrag) genehmigen row mit with_for_update sperren (f-028) → status==pending prüfen → 4-augen-checks (eigene pflicht-pause-ausnahme nie selbst; eigener cr nur wenn weiterer aktiver admin existiert) → preconditions vor statuswechsel: duplikat-/existenz-check, §3-10h-hardcap + §4-pause auf geclampter zeit re-validieren (waiver excused §4, nie §3) → status=approved → timeentry/absence materialisieren (soll-window-clamp, audit-log) → commit → §6/§3-warnungen post-commit post /api/admin/change-requests/{id}/review (action=approve)">
           <div class="uc-head">
             <code class="uc-id">AC-01</code>
@@ -1806,7 +1851,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md §11</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">list via get_current_user (alle auth lesbar); F-026</span></div>
           </div>
-        </div><div class="uc" data-actor="System" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-15 überzählige betriebsferien als überstundenabbau (#314) pro ma chronologisch: solange resturlaub-budget&gt;=1 tag vacation buchen (snapshot pro jahr lazy), danach overtime (konto darf ins minus); untracked ma behalten vacation (kein überstundenkonto); übersprungene tage verbrauchen kein budget post/put /api/company-closures (verhalten in _create_closure_absences)">
+        </div><div class="uc" data-actor="System" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-15 überzählige betriebsferien als überstundenabbau (#314) pro ma chronologisch: solange resturlaub ≥ tageskosten (1 bzw. 0,5 am halbtags-sondertag) vacation, danach overtime (konto darf ins minus); untracked ma behalten vacation; übersprungene tage verbrauchen kein budget. neuaufteilung bei jeder urlaubs-, schließungs-, feiertags- und budget-änderung (ergänzter urlaub, übertrag, jahresabschluss, arbeitszeit-änderung, fenster); privaturlaub hat vorrang (private_vacation_available_days). post/put /api/company-closures (verhalten in _create_closure_absences)">
           <div class="uc-head">
             <code class="uc-id">AC-15</code>
             <span class="uc-title">Überzählige Betriebsferien als Überstundenabbau (#314)</span>
@@ -1815,10 +1860,10 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Setting closure_overtime_after_vacation aktiv + Betriebsferien als Urlaub angelegt/neu gespeichert</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Pro MA chronologisch: solange Resturlaub-Budget&gt;=1 Tag VACATION buchen (Snapshot pro Jahr lazy), danach OVERTIME (Konto darf ins Minus); untracked MA behalten VACATION (kein Überstundenkonto); übersprungene Tage verbrauchen kein Budget</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Pro MA chronologisch: solange Resturlaub ≥ Tageskosten (1 bzw. 0,5 am Halbtags-Sondertag) VACATION, danach OVERTIME (Konto darf ins Minus); untracked MA behalten VACATION; übersprungene Tage verbrauchen kein Budget. Neuaufteilung bei jeder Urlaubs-, Schließungs-, Feiertags- und Budget-Änderung (ergänzter Urlaub, Übertrag, Jahresabschluss, Arbeitszeit-Änderung, Fenster); Privaturlaub hat Vorrang (private_vacation_available_days).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST/PUT /api/company-closures (Verhalten in _create_closure_absences)</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">admin/AdminAbsences.tsx + Settings.tsx (Toggle)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md §11 (Tipp #314); DocViewer.tsx &#x27;5.&#x27;</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-betriebsferien-urlaub); docs/BERECHNUNGEN.md §9.4</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Tagesprinzip Budget in Tagen; NIE Minus-Urlaub; Snapshot ohne eigene Closure-Tage; emp_split nur track_hours</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-16 eigene feiertage anlegen/bearbeiten/löschen create: duplikat-check (tenant+datum) → is_custom=true, source=admin, year aus datum → cache invalidieren; update/delete nur custom (gesetzliche → 403), duplikat-check bei datumswechsel, cache (alt+neu jahr) invalidieren post/put/delete /api/holidays/{id}">
@@ -1880,6 +1925,21 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">UI</span><span class="v">admin/AdminAbsences.tsx (Tab Mitarbeiter-Abwesenheiten)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md (Abwesenheiten verwalten); DocViewer.tsx</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">#312 reason_id Etikett, type treibt Calc; #167 half_day nicht bei sick/overtime; Tagessoll-Buchung in beiden Pfaden</span></div>
+          </div>
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-20 verkürzte tage (z. b. rosenmontag) anlegen/ändern/löschen einstellungen → „verkürzte tage“: datum, bezeichnung, „höchstens (stunden)“; tagessoll = min(tagessoll, x) (special_day_target), urlaub 0,5 tage, gutschrift min(t, x) ÷ t; 24./31.12. dort ausgeschlossen (sondertag-einstellung „verkürzt auf x stunden“). jede änderung bucht betroffene betriebsferien neu und löst die #314-neuaufteilung aus; abgeschlossene jahre nur hinweis. get/post/put/delete /api/admin/reduced-days, get /api/reduced-days?year=">
+          <div class="uc-head">
+            <code class="uc-id">AC-20</code>
+            <span class="uc-title">Verkürzte Tage (z. B. Rosenmontag) anlegen/ändern/löschen</span>
+            <span class="actor actor-admin">Admin</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Praxis arbeitet an einem Tag kürzer</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Einstellungen → „Verkürzte Tage“: Datum, Bezeichnung, „Höchstens (Stunden)“; Tagessoll = min(Tagessoll, X) (special_day_target), Urlaub 0,5 Tage, Gutschrift min(t, X) ÷ t; 24./31.12. dort ausgeschlossen (Sondertag-Einstellung „Verkürzt auf X Stunden“). Jede Änderung bucht betroffene Betriebsferien neu und löst die #314-Neuaufteilung aus; abgeschlossene Jahre nur Hinweis.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET/POST/PUT/DELETE /api/admin/reduced-days, GET /api/reduced-days?year=</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/Settings.tsx</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-verkuerzte-tage); docs/BERECHNUNGEN.md §12.2</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Tabelle reduced_days (Migration 074, RLS, F-026); nicht im öffentlichen /api/settings</span></div>
           </div>
         </div>
     </section><section class="area" data-area="Admin-Schichtplanung">
@@ -2172,7 +2232,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md §13</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Bool-Normalisierung true/false; unbekannter Key → 400; work_window_grace_minutes int&gt;=0</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Betrieb" data-doc="1" data-impl="1" data-text="adm-03 bundesland setzen + feiertage neu generieren put holiday_state: validiert gegen supported_states, löscht workalendar-feiertage (custom bleiben), sync_current_and_next_year in einer transaktion put /api/admin/settings/holiday_state">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Betrieb" data-doc="1" data-impl="1" data-text="adm-03 bundesland setzen + feiertage neu generieren put holiday_state: validiert gegen supported_states, holiday_service.resync_state erzeugt die gesetzlichen feiertage aller jahre mit daten (data_years) + laufendes/nächstes jahr neu, custom bleiben, in einer transaktion; geänderte feiertage buchen betriebsferien neu (resave_closures_for_dates) und lösen die #314-neuaufteilung aus; hinweis bei abgeschlossenen jahren und bei einem weggefallenen feiertag mitten in einer abwesenheit. speichern ohne änderung legt fehlende feiertage an. put /api/admin/settings/holiday_state">
           <div class="uc-head">
             <code class="uc-id">ADM-03</code>
             <span class="uc-title">Bundesland setzen + Feiertage neu generieren</span>
@@ -2181,10 +2241,10 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Speichern Bundesland</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">PUT holiday_state: validiert gegen SUPPORTED_STATES, löscht workalendar-Feiertage (Custom bleiben), sync_current_and_next_year in einer Transaktion</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">PUT holiday_state: validiert gegen SUPPORTED_STATES, holiday_service.resync_state erzeugt die gesetzlichen Feiertage aller Jahre mit Daten (data_years) + laufendes/nächstes Jahr neu, Custom bleiben, in einer Transaktion; geänderte Feiertage buchen Betriebsferien neu (resave_closures_for_dates) und lösen die #314-Neuaufteilung aus; Hinweis bei abgeschlossenen Jahren und bei einem weggefallenen Feiertag mitten in einer Abwesenheit. Speichern ohne Änderung legt fehlende Feiertage an.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>PUT /api/admin/settings/holiday_state</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Settings.tsx saveHolidayState; Feiertage-Block</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md §13 (Feiertage)</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-bundesland); docs/BERECHNUNGEN.md §9.3/§11</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Tenant-scoped Holiday-Sync; #143 admin-Custom-Feiertage überleben Resync; atomar mit Rollback</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Admin-Betrieb" data-doc="1" data-impl="1" data-text="adm-04 sondertage 24./31.12. konfigurieren vier puts (mode + counts_as_vacation je tag); backend validiert modus gegen valid_modes und bool put /api/admin/settings/special_day_dec24_mode|_counts_as_vacation|dec31_*">
@@ -2504,36 +2564,36 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
         </div>
     </section><section class="area" data-area="Querschnitt &amp; System">
-      <h2>Querschnitt &amp; System <span class="count">17</span></h2>
-      <div class="uc" data-actor="Mitarbeiter" data-area="Querschnitt &amp; System" data-doc="1" data-impl="1" data-text="cs-01 §4 arbzg pausenprüfung in echtzeit (stempeln + manueller eintrag) validate_daily_break gruppiert alle tageseinträge, summiert brutto-zeit, zieht nur &gt;=15min-pausenabschnitte + lücken ab; &gt;6h netto erfordert 30min, &gt;9h 45min pause. verstoß blockiert nicht hart, sondern erlaubt dokumentierte ausnahme (break_waiver). post /api/time-entries/clock-out, post /api/time-entries, put /api/time-entries/{id}">
+      <h2>Querschnitt &amp; System <span class="count">18</span></h2>
+      <div class="uc" data-actor="Mitarbeiter" data-area="Querschnitt &amp; System" data-doc="1" data-impl="1" data-text="cs-01 §4 arbzg pausenprüfung in echtzeit inkl. satz 3 (an allen schreibwegen) validate_daily_break gruppiert alle tageseinträge, summiert brutto-zeit, zieht nur &gt;=15min-pausenabschnitte + lücken ab; &gt;6h netto erfordert 30min, &gt;9h 45min pause. seit 1.29.0 gehört satz 3 dazu (continuous_work_violations: nie &gt; 6 h am stück ohne pause; einträge mit &lt; 15 min abstand = ein block, eine erfasste pause teilt nur ihren eigenen eintrag). sperre an allen schreibwegen (auch clock_out, antrag, anerkennen, auto-close); ausnahme mit begründung über break_waiver_rejection, sofern break_exception_allowed. §18 ausgenommen. post /api/time-entries/clock-out, post /api/time-entries, put /api/time-entries/{id}, admin-zeiteinträge, änderungsanträge">
           <div class="uc-head">
             <code class="uc-id">CS-01</code>
-            <span class="uc-title">§4 ArbZG Pausenprüfung in Echtzeit (Stempeln + manueller Eintrag)</span>
+            <span class="uc-title">§4 ArbZG Pausenprüfung in Echtzeit inkl. Satz 3 (an allen Schreibwegen)</span>
             <span class="actor actor-mitarbeiter">Mitarbeiter</span>
             <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Ausstempeln / Erfassen / Korrigieren eines Zeiteintrags</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">validate_daily_break gruppiert alle Tageseinträge, summiert Brutto-Zeit, zieht nur &gt;=15min-Pausenabschnitte + Lücken ab; &gt;6h netto erfordert 30min, &gt;9h 45min Pause. Verstoß blockiert nicht hart, sondern erlaubt dokumentierte Ausnahme (break_waiver).</span></div>
-            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/time-entries/clock-out, POST /api/time-entries, PUT /api/time-entries/{id}</code></span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">validate_daily_break gruppiert alle Tageseinträge, summiert Brutto-Zeit, zieht nur &gt;=15min-Pausenabschnitte + Lücken ab; &gt;6h netto erfordert 30min, &gt;9h 45min Pause. Seit 1.29.0 gehört Satz 3 dazu (continuous_work_violations: nie &gt; 6 h am Stück ohne Pause; Einträge mit &lt; 15 Min Abstand = ein Block, eine erfasste Pause teilt nur ihren eigenen Eintrag). Sperre an allen Schreibwegen (auch clock_out, Antrag, Anerkennen, Auto-Close); Ausnahme mit Begründung über break_waiver_rejection, sofern break_exception_allowed. §18 ausgenommen.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/time-entries/clock-out, POST /api/time-entries, PUT /api/time-entries/{id}, Admin-Zeiteinträge, Änderungsanträge</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Stempel-Widget / Zeiteintrag-Dialog (Pause-Feld + gelber Hinweis + Begründung)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">docs/handbuch/HANDBUCH-MITARBEITER.md (Pause §4) + HANDBUCH-ADMIN.md Abschnitt §4/Pflicht-Pause-Ausnahme</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">§4 ArbZG: Pause auf Netto-Arbeitszeit bezogen, Pausenabschnitte &gt;=15min (§4 S.2)</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER (Pause §4), HANDBUCH-ADMIN (pl-pflicht-pause, pl-arbzg-hoechstarbeitszeit); docs/BERECHNUNGEN.md §4.1 ArbZG; docs/specs/arbzg/arbzg-compliance.md</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">§4 ArbZG Satz 1–3: Pause auf Netto-Arbeitszeit bezogen, Pausenabschnitte &gt;=15min, nie &gt; 6 h am Stück (R1-D-02); #499 Tagesprüfung als Sperre</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Querschnitt &amp; System" data-doc="1" data-impl="0" data-text="cs-02 §5 arbzg ruhezeit-echtzeitwarnung beim einstempeln sucht letzten beendeten eintrag, berechnet tz-aware (europe/berlin, dst-sicher) die ruhezeit seit letztem arbeitsende; &lt;11h -&gt; nicht-blockierende rest_time_warning. exempt_from_arbzg übersprungen. post /api/time-entries/clock-in">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Querschnitt &amp; System" data-doc="1" data-impl="1" data-text="cs-02 §5 arbzg ruhezeit-warnung an allen schreibwegen rest_time_service.rest_time_warnings: zum letzten arbeitsende eines vortags, wenn der eintrag den tag beginnt, und zum ersten beginn des nächsten arbeitstags, wenn er ihn beendet; rohstempel, ende über presence_end (23:59 beim auto-close kein ende); stunden über timezone_service.hours_between (utc, sommerzeitsicher); &lt; 11 h -&gt; weiche rest_time_warning (h:mm, abgerundet). beim einstempeln, ma-/admin-anlegen und -bearbeiten (nur bei geänderter anwesenheit), antrag stellen und genehmigen (seit 1.29.0, r1-d-01). exempt_from_arbzg übersprungen. post /api/time-entries/clock-in, post/put /api/time-entries, admin-zeiteinträge, post /api/change-requests, antrags-genehmigung">
           <div class="uc-head">
             <code class="uc-id">CS-02</code>
-            <span class="uc-title">§5 ArbZG Ruhezeit-Echtzeitwarnung beim Einstempeln</span>
+            <span class="uc-title">§5 ArbZG Ruhezeit-Warnung an allen Schreibwegen</span>
             <span class="actor actor-mitarbeiter">Mitarbeiter</span>
-            <span class="badge ok">dokumentiert</span> <span class="badge warn">Abweichung</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Einstempeln (clock-in)</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Sucht letzten beendeten Eintrag, berechnet TZ-aware (Europe/Berlin, DST-sicher) die Ruhezeit seit letztem Arbeitsende; &lt;11h -&gt; nicht-blockierende REST_TIME_WARNING. exempt_from_arbzg übersprungen.</span></div>
-            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/time-entries/clock-in</code></span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">rest_time_service.rest_time_warnings: zum letzten Arbeitsende eines Vortags, wenn der Eintrag den Tag beginnt, und zum ersten Beginn des nächsten Arbeitstags, wenn er ihn beendet; Rohstempel, Ende über presence_end (23:59 beim Auto-Close kein Ende); Stunden über timezone_service.hours_between (UTC, sommerzeitsicher); &lt; 11 h -&gt; weiche REST_TIME_WARNING (H:MM, abgerundet). Beim Einstempeln, MA-/Admin-Anlegen und -Bearbeiten (nur bei geänderter Anwesenheit), Antrag stellen und genehmigen (seit 1.29.0, R1-D-01). exempt_from_arbzg übersprungen.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/time-entries/clock-in, POST/PUT /api/time-entries, Admin-Zeiteinträge, POST /api/change-requests, Antrags-Genehmigung</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Stempel-Widget (Toast-Warnung)</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">docs/handbuch/HANDBUCH-ADMIN.md §5 (Report); Echtzeit-Warnung in MA-Handbuch nicht explizit</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">§5 ArbZG 11h Ruhezeit; F-030 DST-Korrektur; F-026 tenant-scope</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER (Ruhezeit), HANDBUCH-ADMIN §5-Bericht; docs/BERECHNUNGEN.md §4.1 ArbZG; docs/specs/arbzg/arbzg-compliance.md §5</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">§5 ArbZG 11h Ruhezeit, nie sperrend (§5 Abs. 2/§7); F-030 DST-Korrektur; F-026 tenant-scope</span></div>
           </div>
         </div><div class="uc" data-actor="Mitarbeiter" data-area="Querschnitt &amp; System" data-doc="1" data-impl="1" data-text="cs-03 §3/§6 arbzg tageshöchst- + nachtarbeit-warnung daily_net_hours geprüft: &gt;10h harte sperre an pfaden mit frei wählbarer zeit, beim ausstempeln nur warnung (zeit bereits geleistet, kein 422). nachtarbeiter (is_night_worker) + is_night_work + &gt;8h -&gt; §6-warnung. post /api/time-entries/clock-out, post/put /api/time-entries">
           <div class="uc-head">
@@ -2730,19 +2790,19 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">docs/INSTALLATION.md / ARC42 (Default-Tenant); Modus-Schalter in CLAUDE.md</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">DEPLOYMENT_MODE onprem/saas; RLS superadmin-context beim Bootstrap</span></div>
           </div>
-        </div><div class="uc" data-actor="System" data-area="Querschnitt &amp; System" data-doc="0" data-impl="1" data-text="cs-16 lifecycle-/dsgvo-scheduler (täglich 03:00 + stündl. backup) täglich 03:00: vacation-audit-purge (730d), apply_scheduled_suspends/deletions, error-log-cleanup (90d). stündlich :30: backup zur konfigurierten stunde (nur docker; native via systemd-timer). pytest-no-op. intern + post /api/superadmin/cron/trial-check (manueller trigger)">
+        </div><div class="uc" data-actor="System" data-area="Querschnitt &amp; System" data-doc="0" data-impl="1" data-text="cs-16 lifecycle-/dsgvo-scheduler (täglich 03:00/03:05/03:15 + stündl. backup) täglich 03:00: vacation-audit-purge (730d), error-log-cleanup (90d); 03:05 (nur on-prem): feiertage nachziehen (laufendes + nächstes jahr und jedes jahr mit daten ohne gesetzliche feiertage, r1-b1-01; danach #314-neuaufteilung der nachgetragenen offenen jahre); 03:15: änderungsprotokoll versiegeln und prüfen (#537); nur saas: apply_scheduled_suspends/deletions, trial-/billing-suspends. stündlich :30: backup zur konfigurierten stunde (nur docker; nativ sichert der systemd-timer). pytest-no-op. intern + post /api/superadmin/cron/trial-check (manueller trigger)">
           <div class="uc-head">
             <code class="uc-id">CS-16</code>
-            <span class="uc-title">Lifecycle-/DSGVO-Scheduler (täglich 03:00 + stündl. Backup)</span>
+            <span class="uc-title">Lifecycle-/DSGVO-Scheduler (täglich 03:00/03:05/03:15 + stündl. Backup)</span>
             <span class="actor actor-system">System</span>
             <span class="badge warn">nicht dokumentiert</span> <span class="badge ok">korrekt</span>
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">APScheduler (Europe/Berlin)</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Täglich 03:00: vacation-audit-purge (730d), apply_scheduled_suspends/deletions, error-log-cleanup (90d). Stündlich :30: Backup zur konfigurierten Stunde (nur Docker; native via systemd-Timer). pytest-No-op.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Täglich 03:00: vacation-audit-purge (730d), error-log-cleanup (90d); 03:05 (nur on-prem): Feiertage nachziehen (laufendes + nächstes Jahr und jedes Jahr mit Daten ohne gesetzliche Feiertage, R1-B1-01; danach #314-Neuaufteilung der nachgetragenen offenen Jahre); 03:15: Änderungsprotokoll versiegeln und prüfen (#537); nur SaaS: apply_scheduled_suspends/deletions, Trial-/Billing-Suspends. Stündlich :30: Backup zur konfigurierten Stunde (nur Docker; nativ sichert der systemd-Timer). pytest-No-op.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>intern + POST /api/superadmin/cron/trial-check (manueller Trigger)</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">-</span></div>
-            <div class="row"><span class="k">Doku</span><span class="v">docs/specs (#126); Backup docs/BACKUP.md</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">docs/ARC42.md §8.7; docs/BERECHNUNGEN.md §11 (Feiertage für alle Jahre mit Datenbestand); Backup docs/BACKUP.md</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">DSGVO Art.5(1)(e) Speicherbegrenzung; §16 Time-Entry-Audits NICHT gepurged</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Querschnitt &amp; System" data-doc="1" data-impl="1" data-text="cs-17 update-check (native, admin) check_for_updates ruft signiertes manifest vom update-server (allowlist-host), ed25519-signatur verifiziert, version-vergleich; liefert update_available + download-seite. get /api/admin/updates/status, post /api/admin/updates/check">
@@ -2760,10 +2820,25 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">docs/UPDATE.md</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Manifest-Signatur (Ed25519); _ALLOWED_UPDATE_HOSTS; native-only</span></div>
           </div>
+        </div><div class="uc" data-actor="System" data-area="Querschnitt &amp; System" data-doc="1" data-impl="1" data-text="cs-18 feiertage für alle jahre mit daten nachziehen (start + 03:05) holiday_service.sync_current_and_next_year legt die gesetzlichen feiertage für das laufende und nächste jahr sowie für jedes jahr ohne gesetzliche feiertage zwischen frühestem und spätestem datenbestand (zeiteintrag, abwesenheit, eintrittsdatum) an; jahre mit feiertagen und eigene feiertage bleiben; abgeschlossene jahre nur log-warnung. danach #314-neuaufteilung der nachgetragenen offenen jahre. intern (lifespan, scheduler)">
+          <div class="uc-head">
+            <code class="uc-id">CS-18</code>
+            <span class="uc-title">Feiertage für alle Jahre mit Daten nachziehen (Start + 03:05)</span>
+            <span class="actor actor-system">System</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Dienststart, täglicher Lauf 03:05 (on-prem)</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">holiday_service.sync_current_and_next_year legt die gesetzlichen Feiertage für das laufende und nächste Jahr sowie für jedes Jahr ohne gesetzliche Feiertage zwischen frühestem und spätestem Datenbestand (Zeiteintrag, Abwesenheit, Eintrittsdatum) an; Jahre mit Feiertagen und eigene Feiertage bleiben; abgeschlossene Jahre nur Log-Warnung. Danach #314-Neuaufteilung der nachgetragenen offenen Jahre.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>intern (Lifespan, Scheduler)</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">—</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">docs/BERECHNUNGEN.md §11; CHANGELOG 1.29.0 „Geänderte Zahlen“; docs/ARC42.md §8.10</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">R1-B1-01; Fix #5 abgeschlossene Jahre nie automatisch neu rechnen</span></div>
+          </div>
         </div>
     </section>
 </div>
-<footer>PraxisZeit UC-Inventar · 177 Use-Cases · generiert aus dem UC-Review-Workflow</footer>
+<footer>PraxisZeit UC-Inventar · 182 Use-Cases · generiert aus dem UC-Review-Workflow</footer>
 <script>
 const q=document.getElementById('q'),fa=document.getElementById('fActor'),far=document.getElementById('fArea'),fu=document.getElementById('fUndoc'),fi=document.getElementById('fImpl');
 function apply(){

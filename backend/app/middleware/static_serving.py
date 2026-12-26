@@ -61,6 +61,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             response.headers["Strict-Transport-Security"] = (
                 "max-age=31536000; includeSubDomains"
             )
+        # Audit 2026-12 (R1-E2-06): API-Antworten tragen Personendaten (auch
+        # Datei-Exporte) — am gemeinsam genutzten Praxis-PC nicht im
+        # Browser-Cache ablegen. Eine Route mit eigenem Cache-Control behält ihn.
+        if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-store"
         return response
 
 

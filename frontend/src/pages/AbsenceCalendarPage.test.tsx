@@ -286,3 +286,28 @@ describe('<AbsenceCalendarPage /> Löschen im abgeschlossenen Jahr', () => {
     }
   });
 });
+
+// Audit R1-C-04/R1-C-05: Kopfknopf und Formularfelder tragen einen zugänglichen Namen
+// (der Knopftext ist unter sm per CSS ausgeblendet, die Labels waren nicht verknüpft).
+describe('<AbsenceCalendarPage /> Barrierefreiheit', () => {
+  it('Kopfknopf hat einen Namen unabhängig vom sichtbaren Text', async () => {
+    mockApi();
+    render(<MemoryRouter><AbsenceCalendarPage /></MemoryRouter>);
+    const btn = await screen.findByRole('button', { name: 'Abwesenheit eintragen' });
+    expect(btn).toHaveAttribute('aria-label', 'Abwesenheit eintragen');
+    fireEvent.click(btn);
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveAttribute('aria-label', 'Abbrechen');
+  });
+
+  it('Formularfelder sind über ihr Label erreichbar', async () => {
+    mockApi();
+    render(<MemoryRouter><AbsenceCalendarPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Abwesenheit eintragen' }));
+    expect(await screen.findByLabelText('Datum')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Typ').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Notiz')).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByLabelText(/Zeitraum/));
+    expect(screen.getByLabelText('Von')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Bis')).toHaveAttribute('type', 'date');
+  });
+});

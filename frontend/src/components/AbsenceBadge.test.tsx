@@ -21,4 +21,14 @@ describe('AbsenceBadge', () => {
     // #6B7280 fallback (rgb(107, 114, 128)) — accept hex or rgb serialisation
     expect(style).toMatch(/6b7280|107, ?114, ?128/);
   });
+
+  // Audit R1-C-02: die Schrift steht kontrastsicher (pickTextColor) direkt auf der
+  // Mittelfarbe — keine Kontur/kein Schatten, die den Kontrast verfälschen.
+  it('setzt die Schrift ohne Kontur in der kontrastsicheren Farbe', () => {
+    render(<AbsenceBadge type="absent" userColor="#000000" initials="XY" />);
+    const style = (screen.getByText('XY').getAttribute('style') || '').toLowerCase();
+    expect(style).not.toMatch(/text-stroke|text-shadow/);
+    expect(style).toMatch(/color: (#ffffff|rgb\(255, ?255, ?255\))/);
+  });
 });
+

@@ -36,7 +36,8 @@ from app.routers.admin_helpers import (
 )
 from app.services.date_filters import date_in_year
 from app.middleware.auth import require_admin
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
+from app.schemas.validators import EMPLOYMENT_ORDER_DETAIL, employment_order_violated
+from app.schemas.user import AdminUserUpdateResponse, UserCreate, UserUpdate, UserResponse, UserCreateResponse, AdminSetPassword, UserListResponse, PasswordConfirmation, AdminStepUp
 from app.schemas.working_hours_change import (
     EFFECTIVE_FROM_RANGE_DETAIL, WorkingHoursChangeCreate, WorkingHoursChangeDelete, WorkingHoursChangePreview,
     WorkingHoursChangeResponse, effective_from_plausible,
@@ -49,9 +50,15 @@ from app.services import (
 # #448: gleiche Single Source of Truth wie absences.py/admin_vacations.py/
 # vacation_requests.py/admin_change_requests.py — direkt aus dem Service
 # importiert (kein Router-Zirkelimport).
-from app.services.closure_split_service import resplit_year_closures
+from app.services.closure_split_service import (
+    closure_rebook_hint, closure_removed_hint, rebook_closures_for_participation_change,
+    rebook_closures_for_window_change, resplit_after_budget_change,
+    resplit_year_closures, vacation_closure_years,
+)
 from app.services.reclamp_audit import BASELINE_ROW_NOTE
 from app.routers.time_entries import ENTRY_NOT_FOUND
+from app.core import password_policy
+from app.core.email_rules import email_format_error
 from app.core.license import check_employee_limit
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -738,12 +745,9 @@ def _log_account_event(db: Session, current_user: User, event: str, subject: Use
 
 
 def _check_email_format(email: str) -> None:
-    """Gleiche Formatpruefung wie die Selbstaenderung im Profil (``UpdateProfileRequest``)."""
-    from email_validator import validate_email, EmailNotValidError
-    try:
-        validate_email(email, check_deliverability=False)
-    except EmailNotValidError as exc:
-        raise HTTPException(status_code=422, detail=f"Ungültiges E-Mail-Format: {exc}")
+    """R3-E2-03: EINE Regel für Anlegen, Verwaltung und Profil (``app.core.email_rules``)."""
+    if err := email_format_error(email):
+        raise HTTPException(status_code=422, detail=err)
 
 
 ANONYMIZED_USERNAME_PREFIX = "deleted_"
@@ -776,7 +780,7 @@ def list_users(
     include_inactive: bool = False,
     include_hidden: bool = False,
     skip: int = Query(0, ge=0, le=1_000_000),  # Audit 2026-11-07 (S2-2): OFFSET-Überlauf → 422
-    limit: int = Query(default=100, le=500),
+    limit: int = Query(default=100, ge=1, le=500),  # R3-E2-01: negativ → 422 statt 500
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin)
 ):
@@ -837,6 +841,9 @@ def users_overview(
     ).all()}
     _wh_by_user = calculation_service.wh_changes_by_user(
         db, current_user.tenant_id, [u.id for u in users])
+    # R2-D-01: abgeschlossene Jahre EINMAL je Anfrage (mandantenweit).
+    _closed_years = set(calculation_service.closed_years_in_range(
+        db, current_user.tenant_id, [today.year, today.year + 1]))
     result = []
     for u in users:
         _uwh = _wh_by_user.get(u.id, [])
@@ -906,6 +913,9 @@ def users_overview(
             milog_warnings=_milog_w,  # #377
             even_schedule_warning=_even_schedule_warning(
                 calculation_service.get_schedule_for_date(db, u, today, wh_changes=_uwh)),
+            # R2-D-01: unabhängig vom angezeigten ``year`` immer laufendes + nächstes Jahr.
+            vacation_minimum_warnings=calculation_service.statutory_vacation_warnings(
+                db, u, today, wh_changes=_uwh, closed_years=_closed_years),
         ))
     return result
 
@@ -1193,6 +1203,13 @@ def anonymize_user(
         Absence.user_id == user.id,
         Absence.tenant_id == current_user.tenant_id,  # F-026
     ).update({Absence.note: None, Absence.reason_id: None}, synchronize_session=False)
+    # R2-D-01: Notiz zu „Urlaub ergänzen“ ist Verwaltungs-Freitext; die Tage
+    # bleiben (Urlaubskonto der Aufbewahrungsjahre, wie bei den Abwesenheiten).
+    from app.models import VacationSupplement
+    db.query(VacationSupplement).filter(
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
+    ).update({VacationSupplement.note: None}, synchronize_session=False)
 
     # Fund F (Abschluss-Review #431): die #415/#431-Vertragshistorie
     # (``working_hours_changes``) bleibt bewusst stehen — sie traegt das
@@ -1461,6 +1478,17 @@ def purge_user(
         | (ImpersonationSession.target_id == user.id),
         ImpersonationSession.tenant_id == current_user.tenant_id,
     ).delete(synchronize_session=False)
+    # R2-D-01: vacation_supplements.user_id ist ON DELETE CASCADE (Postgres),
+    # updated_by ON DELETE SET NULL — explizit für SQLite (FK aus). F-026.
+    from app.models import VacationSupplement
+    db.query(VacationSupplement).filter(
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.tenant_id == current_user.tenant_id,
+    ).delete(synchronize_session=False)
+    db.query(VacationSupplement).filter(
+        VacationSupplement.updated_by == user.id,
+        VacationSupplement.tenant_id == current_user.tenant_id,
+    ).update({VacationSupplement.updated_by: None}, synchronize_session=False)
     db.delete(user)
     db.commit()
 
@@ -1547,6 +1575,8 @@ def create_user(
     if user_data.role == UserRole.ADMIN:
         _require_admin_stepup(db, request, current_user, user_data.current_password,
                               purpose="Admin-Konto anlegen")
+    # R1-E1-02: Name/Benutzername prüft UserCreate, hier noch der Praxisname.
+    _require_password_rule(db, user_data.password, user_data, current_user.tenant_id)
     # F-026: usernames are unique per (tenant_id, username) — scope the
     # uniqueness probe to the caller's tenant so the same username can exist in
     # different tenants, and so the check does not silently depend on RLS.
@@ -1632,14 +1662,48 @@ def create_user(
     # so the admin never needs the data-destroying closure re-save workaround.
     _enroll_user_in_open_closures(db, new_user, current_user)
     db.commit()
+    closure_hint = _book_past_closures_for_new_user(db, new_user, current_user)
 
     calculation_service.attach_work_blocks_today(db, [new_user], today_local())
     return UserCreateResponse(
-        user=UserResponse.model_validate(new_user)
+        user=UserResponse.model_validate(new_user),
+        vacation_minimum_warnings=calculation_service.statutory_vacation_warnings(
+            db, new_user, today_local()),
+        warning=closure_hint,
     )
 
 
-@router.put("/users/{user_id}", response_model=UserResponse)
+def _book_past_closures_for_new_user(db: Session, user: User, current_user: User) -> Optional[str]:
+    """R5-B2-02: Anlegen mit Eintritt in der Vergangenheit bucht die Betriebsferien
+    offener Jahre im Beschäftigungsfenster genau wie das spätere Vorverlegen des
+    Eintritts (``rebook_closures_for_window_change`` mit leerem altem Fenster;
+    abgeschlossene Jahre nur Hinweis, #314-Re-Split inklusive) — der Endzustand
+    hängt nicht von der Reihenfolge der Eingaben ab. ``_enroll_user_in_open_closures``
+    hat laufende/künftige Schließungen schon gebucht; sie zählen nicht doppelt.
+    Ohne ``first_work_day`` bleibt es bei #290 (laufende und künftige): ein
+    unbekannter Eintritt bucht keine Vergangenheit.
+
+    Best-effort wie die #290-Aufnahme: das Konto ist schon committet, ein Fehler
+    rollt nur die Nachbuchung zurück (Reparatur: Schließung neu speichern)."""
+    first = user.first_work_day
+    if not (first and first < today_local() and user.receives_company_closures and user.is_active):
+        return None
+    try:
+        _lock_and_reload(db, current_user, user)
+        empty = {"first_work_day": first, "last_work_day": first - timedelta(days=1)}
+        new = {"first_work_day": user.first_work_day, "last_work_day": user.last_work_day}
+        hint = rebook_closures_for_window_change(
+            db, current_user.tenant_id, user, empty, new, current_user)
+        db.commit()
+        db.refresh(user)
+        return hint
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.warning("past closure booking failed for new user %s", user.id, exc_info=True)
+        return None
+
+
+@router.put("/users/{user_id}", response_model=AdminUserUpdateResponse)
 def update_user(
     user_id: str,
     user_data: UserUpdate,
@@ -1720,23 +1784,6 @@ def update_user(
         if _email and _email != user.email:
             _check_email_format(_email)
 
-    # Release-Review 1.16.0: Beschäftigungsfenster ebenfalls
-    # gegen den EFFEKTIVEN Zustand prüfen, nicht nur gegen den Payload.
-    # `validate_employment_order` im Schema sieht nur die mitgeschickten
-    # Felder: ein Partial-PUT mit ausschliesslich `last_work_day` kommt an ihm vorbei
-    # (first_work_day ist dort None) und schreibt first > last in die DB. Danach
-    # wirft der `UserResponse`-Validator beim SERIALISIEREN — also erst in der
-    # Antwort und anschliessend bei jedem weiteren Endpoint, der den Nutzer
-    # ausliefert (500, Benutzerliste unbenutzbar). Deshalb: gesendeter Wert,
-    # sonst der gespeicherte — der effektive Zustand nach dem PUT.
-    _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
-    _eff_first, _eff_last = _eff('first_work_day'), _eff('last_work_day')
-    if _eff_first and _eff_last and _eff_first > _eff_last:
-        raise HTTPException(
-            status_code=400,
-            detail="Erster Arbeitstag darf nicht nach dem letzten Arbeitstag liegen.",
-        )
-
     # VULN-010: invalidate existing JWTs when role is changed
     role_changed = False
     old_role = user.role
@@ -1771,11 +1818,6 @@ def update_user(
         if role_changed and update_data['role'] == UserRole.ADMIN:
             _require_admin_stepup(db, request, current_user, user_data.current_password,
                                   purpose="Zur Verwaltung befördern")
-    # #290: did this update turn closure participation ON? Then enrol below.
-    closures_enabled = (
-        update_data.get('receives_company_closures') is True
-        and not user.receives_company_closures
-    )
 
     # S1-03: Umbenennen des Anmeldenamens protokollieren (ohne die Namen selbst:
     # die Zeile ueberlebt eine Anonymisierung).
@@ -1784,10 +1826,43 @@ def update_user(
         and update_data['username'].lower() != (user.username or '').lower()
     )
 
+    # R4-B2-01: ein verschobenes Fenster bucht Betriebsferien nach bzw. raeumt sie
+    # ab — Ankersperre VOR dem ersten Schreiben, danach den gesperrten Stand lesen.
+    if any(f in update_data for f in ('first_work_day', 'last_work_day')):
+        _lock_and_reload(db, current_user, user)
+        # Release-Review 1.16.0 / R5-B3-01: Beschäftigungsfenster gegen den
+        # EFFEKTIVEN Zustand prüfen (gesendeter Wert, sonst der gespeicherte) —
+        # `validate_employment_order` im Schema sieht nur die mitgeschickten
+        # Felder, ein Teil-PUT mit nur `last_work_day` kam an ihm vorbei. Gleiche
+        # Regel wie das Schema (erster < letzter, auch kein Ein-Tages-Fenster),
+        # NACH der Sperre (ein paralleles PUT des anderen Felds ist dann sichtbar),
+        # nur wenn ein Fensterfeld gesendet wurde: ein Altbestand mit verletzter
+        # Regel sperrt andere Änderungen nicht und bleibt korrigierbar.
+        _eff = lambda name: update_data.get(name, getattr(user, name, None))  # noqa: E731
+        if employment_order_violated(_eff('first_work_day'), _eff('last_work_day')):
+            raise HTTPException(status_code=400, detail=EMPLOYMENT_ORDER_DETAIL)
+
+    # R-RF-02: Teilnahme an Betriebsferien umgeschaltet → Schließtage folgen
+    # (unten, in derselben Transaktion). Entschieden am gesperrten Stand.
+    participation_changed = False
+    if update_data.get('receives_company_closures') is not None:
+        if not any(f in update_data for f in ('first_work_day', 'last_work_day')):
+            _lock_and_reload(db, current_user, user)
+        participation_changed = (
+            bool(update_data['receives_company_closures']) != bool(user.receives_company_closures))
+
     # A1-17: § 18, Nachtarbeit und Beschaeftigungsfenster nachweisbar aendern
     # (gleiche Transaktion; vor dem Zuweisen, damit die alten Werte lesbar sind).
     admin_change_audit.log_user_fields(db, current_user=current_user, user=user,
                                        update_data=update_data)
+
+    window_changed = any(
+        field in update_data and update_data[field] != getattr(user, field)
+        for field in ('first_work_day', 'last_work_day')
+    )
+    old_window = {f: getattr(user, f) for f in ('first_work_day', 'last_work_day')}
+    old_coverage = (_soll_coverage_start(db, user, current_user.tenant_id)
+                    if window_changed else None)
 
     hidden_changed = (
         'is_hidden' in update_data and update_data['is_hidden'] is not None
@@ -1814,17 +1889,53 @@ def update_user(
             detail=f"Rolle {_role_label(old_role)} → {_role_label(user.role)}",
         )
 
+    # R3-B2-01: Ein-/Austritt verschoben → anteiliges Urlaubsbudget ändert sich →
+    # #314-Aufteilung der betroffenen offenen Jahre in derselben Transaktion.
+    # R4-B2-01/R4-B1-03: vorher die Betriebsferien dem neuen Fenster folgen lassen
+    # (neu abgedeckte Schließtage buchen, Schließtage außerhalb entfernen).
+    resplit_hint = None
+    if window_changed:
+        new_window = {f: getattr(user, f) for f in ('first_work_day', 'last_work_day')}
+        # R4-B1-01: vor der Buchung, sie liest das Tagessoll aus dem Snapshot.
+        _freeze_contract_before_earlier_start(db, user, current_user.tenant_id, old_coverage)
+        closure_hint = rebook_closures_for_window_change(
+            db, current_user.tenant_id, user, old_window, new_window, current_user)
+        resplit_hint = resplit_after_budget_change(
+            db, current_user.tenant_id,
+            _window_budget_years(db, current_user.tenant_id, old_window, new_window), [user.id])
+        resplit_hint = " ".join(h for h in (closure_hint, resplit_hint) if h) or None
+
+    # R-RF-02 (Entscheidung 2026-12-26): Teilnahme aus → künftige Schließtage
+    # entfernen; an → alle Schließtage offener Jahre im Fenster buchen, auch
+    # vergangene (ersetzt die #290-Aufnahme nur laufender/künftiger Schließungen,
+    # die das Ergebnis von der Reihenfolge abhängig machte). Danach #314.
+    if participation_changed:
+        part_hint, removed_years = rebook_closures_for_participation_change(
+            db, current_user.tenant_id, user, bool(user.receives_company_closures),
+            current_user, today_local())
+        split_hint = (resplit_after_budget_change(
+            db, current_user.tenant_id, removed_years, [user.id]) if removed_years else None)
+        resplit_hint = " ".join(h for h in (resplit_hint, part_hint, split_hint) if h) or None
+
     db.commit()
     db.refresh(user)
-
-    # #290: a user newly toggled into Betriebsferien-participation is enrolled
-    # into current/future closures here (never deletes logged work), so no
-    # closure re-save is needed.
-    if closures_enabled:
-        _enroll_user_in_open_closures(db, user, current_user)
-        db.commit()
     calculation_service.attach_work_blocks_today(db, [user], today_local())
+    # R2-D-01: Ein-/Austritt geändert → Mindesturlaub prüfen (nur Hinweis).
+    user.vacation_minimum_warnings = (
+        calculation_service.statutory_vacation_warnings(db, user, today_local())
+        if window_changed else []
+    )
+    user.warning = resplit_hint
     return user
+
+
+def _require_password_rule(db: Session, password: str, user, tenant_id=None) -> None:
+    """R1-E1-02: Passwortregel samt Kontextwörtern; 422 wie die Schemaprüfung."""
+    error = password_policy.password_rule_error(
+        password, password_policy.context_for_user(db, user, tenant_id),
+    )
+    if error:
+        raise HTTPException(status_code=422, detail=error)
 
 
 @router.post("/users/{user_id}/set-password")
@@ -1853,6 +1964,8 @@ def set_password(
     # das einer zweiten Verwaltungsperson) — nur mit Passwort-Rueckfrage.
     _require_admin_stepup(db, request, current_user, body.current_password,
                           purpose="Passwort setzen")
+    # R1-E1-02: Kontextwörter (Name, Benutzername, Praxisname) der Zielperson.
+    _require_password_rule(db, body.password, user)
 
     user.password_hash = auth_service.hash_password(body.password)
     user.token_version += 1  # Invalidate all existing tokens
@@ -2275,6 +2388,44 @@ def _freeze_gap_before(db: Session, user: User, tenant_id, first_row: date, cove
         db.add(_frozen_row(user, tenant_id, coverage, current))
 
 
+def _freeze_contract_before_earlier_start(db: Session, user: User, tenant_id,
+                                          old_coverage: Optional[date]) -> None:
+    """R4-B1-01: Eintritt (bzw. Beginn der Soll-Rechnung) vor die älteste
+    Verlaufszeile vorverlegt → Zeile ab dem neuen Beginn mit dem Vertrag des bisher
+    frühesten gedeckten Tages (``BASELINE_ROW_NOTE``).
+
+    Vor der ältesten Zeile löst ``get_schedule_for_date`` die User-Zeile auf (=
+    heutiger Vertrag). Ohne diese Zeile rechneten die neu abgedeckten Tage mit
+    dem heutigen statt mit dem bei Eintritt gültigen Vertrag (BERECHNUNGEN TZ-E,
+    Lückenzeile). Bezugstag ist immer der bisher früheste gedeckte Tag
+    (``old_coverage``): ``get_schedule_for_date`` liefert dort den Vertrag, der am
+    bisherigen Beginn tatsächlich galt — vor der ältesten Zeile die User-Zeile,
+    sonst die Verlaufszeile samt Wechsel (#613) und Blöcken. R5-B1-01: die älteste
+    Zeile selbst ist oft die Ankerzeile am Vortag der ersten Änderung mit den
+    Anlagewerten, die am bisherigen Eintritt nie galten. Nur ohne bisherigen
+    Beginn (``old_coverage`` None) die älteste Zeile bzw. bei künftiger ältester
+    Zeile der Tag davor. Ohne Verlauf: nichts zu tun, alle Tage rechnen ohnehin
+    mit der User-Zeile."""
+    earliest = _earliest_row(db, user, tenant_id)
+    if earliest is None:
+        return
+    new_coverage = _soll_coverage_start(db, user, tenant_id)
+    if new_coverage is None or new_coverage >= earliest.effective_from:
+        return
+    if old_coverage is not None and new_coverage >= old_coverage:
+        return
+    if old_coverage is not None:
+        ref = old_coverage
+    elif earliest.effective_from <= today_local():
+        ref = earliest.effective_from
+    else:
+        # Älteste Zeile liegt in der Zukunft: bis dahin gilt die User-Zeile.
+        ref = earliest.effective_from - timedelta(days=1)
+    schedule = calculation_service.get_schedule_for_date(db, user, ref)
+    db.add(_frozen_row(user, tenant_id, new_coverage, schedule))
+    db.flush()
+
+
 def _earliest_row(db: Session, user: User, tenant_id) -> Optional[WorkingHoursChange]:
     """Früheste Verlaufszeile der Person (None ohne Verlauf)."""
     return db.query(WorkingHoursChange).filter(
@@ -2497,6 +2648,37 @@ def _log_reclamp(db: Session, *, user: User, admin: User, impact, effective_from
     ))
 
 
+def _resplit_from(db: Session, tenant_id, effective_from: date, user: User) -> Optional[str]:
+    """R3-B2-01: #314-Aufteilung aller offenen Jahre ab dem Wirkungsjahr einer
+    Arbeitszeit-Änderung (``closure_split_service.resplit_after_budget_change``)."""
+    years = vacation_closure_years(db, tenant_id, lo=date(effective_from.year, 1, 1))
+    return resplit_after_budget_change(db, tenant_id, years, [user.id])
+
+
+def _window_budget_years(db: Session, tenant_id, old: dict, new: dict) -> set:
+    """R3-B2-01: Jahre, deren Urlaubsbudget ein verschobenes Beschäftigungsfenster
+    ändert (anteiliger Anspruch). ``None`` = offen (vor dem ersten bzw. nach dem
+    letzten Tag ohne Grenze)."""
+    years: set = set()
+    for field in ('first_work_day', 'last_work_day'):
+        a, b = old.get(field), new.get(field)
+        if a == b:
+            continue
+        known = [d for d in (a, b) if d is not None]
+        lo, hi = min(known), max(known)
+        if None in (a, b):
+            if field == 'first_work_day':
+                lo = None
+            else:
+                hi = None
+        years |= vacation_closure_years(
+            db, tenant_id,
+            lo=date(lo.year, 1, 1) if lo is not None else None,
+            hi=date(hi.year, 12, 31) if hi is not None else None,
+        )
+    return years
+
+
 @router.post("/users/{user_id}/working-hours-changes", response_model=WorkingHoursChangeResponse, status_code=status.HTTP_201_CREATED)
 def create_working_hours_change(
     user_id: str,
@@ -2567,7 +2749,7 @@ def create_working_hours_change(
 
     try:
         impact = wh_change_service.run_change(
-            db, user, admin_id=current_user.id, effective_from=change_data.effective_from, apply=_apply,
+            db, user, admin_id=current_user.id, preview=False, effective_from=change_data.effective_from, apply=_apply,
             recognize_entry_ids=recognize, lock_recognized=True,
             new_has_rotation=change_data.rotation is not None or bool(reset_schedule and reset_schedule.rotation))
     except HTTPException:
@@ -2600,6 +2782,13 @@ def create_working_hours_change(
         db, current_user.tenant_id, range(impact.window.start.year, impact.window.end.year + 1))
     if change_data.effective_from <= today_local():
         _sync_user_to_current_change(db, user, current_user.tenant_id)  # Schritt 10
+    # R3-B2-01: der Vertrag (``vacation_days``, Arbeitstage) bestimmt das Urlaubs-
+    # budget ab dem Wirkungsjahr → #314-Aufteilung dieser offenen Jahre nachziehen.
+    hint = _resplit_from(db, current_user.tenant_id, change_data.effective_from, user)
+    # R-RF-01: in ``run_change`` nachgebuchte Schließtage melden; R-RF-03: entfernte.
+    rebooked = closure_rebook_hint(impact.closure_rebooked)
+    removed = closure_removed_hint(impact.closure_removed)
+    warning = " ".join(w for w in (warning, rebooked, removed, hint) if w) or None
     db.commit()
     db.refresh(change)
     # Die API-Zusage bleibt je eine ZAHL — die Einzelheiten stehen im Protokoll.
@@ -2608,6 +2797,9 @@ def create_working_hours_change(
     change.adjusted_time_entries = len(impact.logged_changes)
     change.skipped_time_entries = len(impact.reclamp.skipped)
     change.warning = warning
+    # R2-D-01: Vertrag/Urlaubstage geändert → Mindesturlaub prüfen (nur Hinweis).
+    change.vacation_minimum_warnings = calculation_service.statutory_vacation_warnings(
+        db, user, today_local())
     return change
 
 
@@ -2957,7 +3149,7 @@ def preview_working_hours_change(
                                                   new_blocks, new_pauses, replace=replace_row),
                 after_close=lambda: before.append(_preview_account(db, user, today, cutoff, vacation_year)),
                 recognize_entry_ids=ids, lock_recognized=False,  # Vorschau: keine Zeilensperre
-                new_has_rotation=norm.rotation is not None,
+                new_has_rotation=norm.rotation is not None, preview=True,
             )
             return impact, before[0], _preview_account(db, user, today, cutoff, vacation_year)
 
@@ -3168,7 +3360,7 @@ def delete_preview_working_hours_change(
                 db, user, admin_id=current_user.id, effective_from=effective_from,
                 apply=lambda: _delete_change_row(db, user, current_user, change),
                 after_close=lambda: before.append(_preview_account(db, user, today, cutoff, vacation_year)),
-                new_has_rotation=predecessor.rotation is not None,
+                new_has_rotation=predecessor.rotation is not None, preview=True,
             )
             overtime_before, vacation_before = before[0]
             overtime_after, vacation_after = _preview_account(db, user, today, cutoff, vacation_year)
@@ -3255,7 +3447,7 @@ def delete_working_hours_change(
 
     predecessor = calculation_service.get_schedule_for_date(db, user, effective_from - timedelta(days=1))
     impact = wh_change_service.run_change(
-        db, user, admin_id=current_user.id, effective_from=effective_from,
+        db, user, admin_id=current_user.id, preview=False, effective_from=effective_from,
         apply=lambda: _delete_change_row(db, user, current_user, change),
         new_has_rotation=predecessor.rotation is not None)
     earliest = impact.earliest_lossless_date
@@ -3282,6 +3474,11 @@ def delete_working_hours_change(
     # Protokoll (Review Task 10) — #431: derselbe vollständige Snapshot-Resync.
     # Ohne verbleibende Zeile bleibt die User-Zeile die alleinige Quelle.
     _sync_user_to_current_change(db, user, current_user.tenant_id)
+    # R3-B2-01: wie beim Anlegen — das Budget ab dem Wirkungsjahr ändert sich.
+    hint = _resplit_from(db, current_user.tenant_id, effective_from, user)
+    rebooked = closure_rebook_hint(impact.closure_rebooked)  # R-RF-01
+    removed = closure_removed_hint(impact.closure_removed)  # R-RF-03
+    warning = " ".join(w for w in (warning, rebooked, removed, hint) if w) or None
     db.commit()
     if impact.absences or impact.reclamp.changed or warning:
         return JSONResponse(status_code=200, content={

@@ -25,7 +25,7 @@ Varianten (Native **und** Docker), ohne Kommandozeile:
 > herunter oder sichern das Volume/Verzeichnis zusätzlich extern (s. u.).
 >
 > **Native-Hinweis:** Die *geplante* Sicherung läuft nativ weiterhin über den
-> OS-Timer (systemd/launchd/Task, s. u.) — die In-App-Uhrzeit steuert nur die
+> OS-Timer (systemd/Aufgabenplanung, s. u.) — die In-App-Uhrzeit steuert nur die
 > **Docker**-Variante. Der **manuelle** Trigger + die Liste funktionieren auf
 > beiden. Nativ gelten **Aufbewahrung** und **Speicherort** der Seite trotzdem:
 > Jedes „Jetzt sichern“ löscht im Sicherungsordner alle `praxiszeit_*.sql.gz`,
@@ -61,7 +61,7 @@ verschlüsselten 2FA-Geheimnisse. PraxisZeit verschlüsselt die Dumps selbst
 **nicht** — das ist ein bewusst dokumentiertes Restrisiko des Vor-Ort-Betriebs.
 Deshalb:
 
-- **Auf dem Server** liegen die Dumps nur für den Dienst lesbar (Linux/macOS
+- **Auf dem Server** liegen die Dumps nur für den Dienst lesbar (Linux
   `0600`, Windows nur SYSTEM und Administratoren, die Docker-Skripte
   `backup.sh`/`backup-db.sh` ebenfalls `0600`).
 - **Kopie außer Haus nur verschlüsselt**, z. B.
@@ -107,7 +107,7 @@ Funktionsrümpfe mit dynamischem oder verschachteltem Code (`EXECUTE`, `DO`,
 `CREATE FUNCTION/TRIGGER/RULE`), mit E-Zeichenketten samt Backslash oder mit
 anderen `pg_*`-Namen als denen der eigenen Protokollfunktionen.
 
-Diese Liste ist nur die zweite Linie. **Nativ (`restore` unter Linux/macOS,
+Diese Liste ist nur die zweite Linie. **Nativ (`restore` unter Linux,
 `restore-backup.bat` unter Windows) lädt eine unverifizierte Sicherung als
 eigene, kurzlebige Datenbankrolle
 `praxiszeit_restore_load` ohne Superuser-Rechte** (kein `CREATEROLE`,
@@ -190,7 +190,7 @@ Zwei Auswege, in dieser Reihenfolge:
 
 | Variante | Wo liegt der Schlüssel? |
 |----------|--------------------------|
-| Native Linux/macOS | `[security] secret_key` in `config/praxiszeit.conf` (der Installer trägt ihn dort ein; eine Datei `config/.secret-key` gibt es dann nicht) |
+| Native Linux | `[security] secret_key` in `config/praxiszeit.conf` (der Installer trägt ihn dort ein; eine Datei `config/.secret-key` gibt es dann nicht) |
 | Native Windows | Datei `config/.secret-key` (bzw. `[security] secret_key` in `config/praxiszeit.conf`, falls dort von Hand gesetzt) |
 | Docker | `SECRET_KEY` in der `.env` |
 
@@ -209,7 +209,6 @@ dann prüft die Wiederherstellung auch die Signatur der alten Sicherungen.
 |----------|--------------|------------|--------|
 | **Native Linux** | ✅ ja | systemd-Timer `praxiszeit-backup.timer`, täglich **02:00** | `<install>/data/backups/` |
 | **Native Windows** | ✅ ja | Scheduled Task `PraxisZeit-Backup`, täglich **03:00** (ruft `backup.bat`); war der PC um 03:00 aus, holt Windows den Lauf nach dem Einschalten nach, auch im Akkubetrieb | `C:\PraxisZeit\data\backups\` |
-| **Native macOS** | ✅ ja | launchd `de.praxiszeit.backup.plist`, täglich **03:00** | `/usr/local/praxiszeit/data/backups/` |
 | **Docker** | ✅ optional | In-App **Datensicherung** aktivieren (täglich), oder Host-Cron mit `backup.sh` (s. u.) | Volume `praxiszeit_backups` bzw. `./backups/` neben der `docker-compose.yml` |
 
 > **Native:** Das Backup ruft intern `praxiszeit-server.py backup`. Der Dienst
@@ -229,7 +228,7 @@ dann prüft die Wiederherstellung auch die Signatur der alten Sicherungen.
 
 ## Manuelles Backup
 
-### Native (Linux / macOS / Windows)
+### Native (Linux / Windows)
 
 Erzeugt sofort ein Backup im konfigurierten `data/backups/`-Verzeichnis (gleiche
 Routine wie das automatische, inkl. Aufräumen alter Backups):
@@ -238,10 +237,6 @@ Routine wie das automatische, inkl. Aufräumen alter Backups):
 # Linux
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 \
     /opt/praxiszeit/praxiszeit-server.py backup
-
-# macOS (Dienstkonto mit Unterstrich, anderer Installationsordner)
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 \
-    /usr/local/praxiszeit/praxiszeit-server.py backup
 ```
 
 ```bat
@@ -376,7 +371,7 @@ mirror_dir = "D:\\PraxisZeit-Sicherung"     # Windows; Linux z. B. "/mnt/sicheru
 - Ein relativer Pfad gilt ab dem Installationsordner.
 - Angelegt wird nur der **letzte** Ordner selbst; das übergeordnete Verzeichnis
   (Laufwerk, Freigabe) muss existieren und für den Dienst beschreibbar sein —
-  unter Windows für das Konto SYSTEM, unter Linux/macOS für das Dienstkonto.
+  unter Windows für das Konto SYSTEM, unter Linux für das Dienstkonto.
 - **Linux (systemd):** Die Dienste laufen mit `ProtectSystem=strict` und dürfen
   nur unter `data/`, `logs/` und `config/` schreiben. Den Spiegelordner einmalig
   für beide Units freigeben, sonst scheitert jede Kopie:
@@ -410,7 +405,7 @@ mirror_dir = "D:\\PraxisZeit-Sicherung"     # Windows; Linux z. B. "/mnt/sicheru
 ### Native
 
 Die Backups sind **gzip-komprimierte Plain-SQL-Dumps** (`praxiszeit_<ts>.sql.gz`).
-Unter Linux und macOS spielt sie ab 1.20.0 der Prozessmanager ein — Dienst
+Unter Linux spielt sie ab 1.20.0 der Prozessmanager ein — Dienst
 anhalten, Backup einspielen, Dienst wieder starten:
 
 ```bash
@@ -418,11 +413,6 @@ anhalten, Backup einspielen, Dienst wieder starten:
 sudo systemctl stop praxiszeit
 sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore /opt/praxiszeit/data/backups/<datei>.sql.gz
 sudo systemctl start praxiszeit
-
-# macOS (Dienstkonto mit Unterstrich, launchd statt systemd)
-sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist
-sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore /usr/local/praxiszeit/data/backups/<datei>.sql.gz
-sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist
 ```
 
 `restore` prüft das Backup auf Vollständigkeit, startet PostgreSQL nur für die
@@ -443,7 +433,7 @@ beim Start des Dienstes). Danach die Ausgabe der Migrationen in
 > Backup-Datei muss für das Dienstkonto lesbar sein — eine Datei von außerhalb
 > als Dienstkonto nach `data/backups/` schreiben:
 > `sudo cat /pfad/backup.sql.gz | sudo -u praxiszeit sh -c 'umask 077; cat > /opt/praxiszeit/data/backups/backup.sql.gz'`
-> (macOS `sudo -u _praxiszeit`). **Nie** per `sudo cp`/`chown` als root in den
+> **Nie** per `sudo cp`/`chown` als root in den
 > Ordner des Dienstkontos (SR-01: root folgte dort einem vom Dienstkonto
 > angelegten Link).
 >
@@ -534,7 +524,7 @@ docker compose start backend
 - [ ] Automatisches Backup aktiv (Native: ja ab Installation; **Docker: in der Admin-Oberfläche *Datensicherung* aktivieren** oder Host-Cron)
 - [ ] Aufbewahrung deckt **mind. 2 Jahre** ab (`retention_days` erhöhen oder Jahresarchive extern)
 - [ ] Backup-Ziel liegt **nicht nur** auf demselben Server (externe Kopie, **verschlüsselt**)
-- [ ] `SECRET_KEY` (Linux/macOS `config/praxiszeit.conf`, Windows `config/.secret-key`, Docker `.env`) einmal getrennt und verschlüsselt aufbewahrt
+- [ ] `SECRET_KEY` (Linux `config/praxiszeit.conf`, Windows `config/.secret-key`, Docker `.env`) einmal getrennt und verschlüsselt aufbewahrt
 - [ ] Restore regelmäßig testen
 - [ ] Vor jedem **Update** zusätzlich ein Backup ziehen → [UPDATE.md](UPDATE.md)
 

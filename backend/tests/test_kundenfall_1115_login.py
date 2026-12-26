@@ -86,7 +86,7 @@ def test_create_user_strips_and_sees_legacy_trailing_space_duplicate(admin_clien
     employee_user.username = "employee "
     _db_session.commit()
     body = {"username": "  employee", "first_name": "E", "last_name": "M", "weekly_hours": 40.0,
-            "vacation_days": 30, "work_days_per_week": 5, "password": "EmployeeNeu2025!"}
+            "vacation_days": 30, "work_days_per_week": 5, "password": "Kiesel-Laterne-44Abend"}
     r = admin_client.post("/api/admin/users", json=body)
     assert r.status_code == 400 and "vergeben" in r.json()["detail"]
     r = admin_client.post("/api/admin/users", json={**body, "username": " neu "})

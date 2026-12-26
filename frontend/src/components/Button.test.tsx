@@ -16,10 +16,12 @@ describe('Button', () => {
     },
   );
 
-  it('Variante warning ist bernsteinfarben mit weißer Schrift', () => {
+  // R1-C-02: weiße Schrift auf amber-500 hatte 2,1:1 — dunkle Schrift 8,3:1.
+  it('Variante warning ist bernsteinfarben mit dunkler Schrift', () => {
     render(<Button variant="warning">Antrag</Button>);
     const button = screen.getByRole('button', { name: 'Antrag' });
     expect(button.className).toMatch(/(^|\s)bg-amber-500(\s|$)/);
-    expect(button.className).toMatch(/(^|\s)text-white(\s|$)/);
+    expect(button.className).toMatch(/(^|\s)text-gray-900(\s|$)/);
+    expect(button.className).not.toMatch(/(^|\s)text-white(\s|$)/);
   });
 });

@@ -20,6 +20,7 @@ from app.models.reduced_day import ReducedDay
 from app.models.vacation_request import VacationRequest, VacationRequestStatus
 from app.models.system_setting import SystemSetting
 from app.models.year_carryover import YearCarryover
+from app.models.vacation_supplement import VacationSupplement
 from app.models.signup_token import SignupToken, SignupAuditLog
 from app.models.stripe_event import StripeEvent
 from app.models.shift_planning import (
@@ -58,6 +59,7 @@ __all__ = [
     "VacationRequestStatus",
     "SystemSetting",
     "YearCarryover",
+    "VacationSupplement",
     "SignupToken",
     "SignupAuditLog",
     "StripeEvent",

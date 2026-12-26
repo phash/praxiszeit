@@ -1,9 +1,10 @@
 # ARC42 Architekturdokumentation – PraxisZeit
 
 > Erstellt nach dem arc42-Template (https://arc42.org/overview)
-> **Version: 2.0 | Stand: Juni 2026 | App-Version: 1.8.2**
+> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.29.0 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
 >
-> Diese Fassung wurde aus dem Code-Stand (Branch `master`, Commit-Stand 1.8.2) hergeleitet.
+> Die Fassung 2.0 wurde aus dem Code-Stand 1.8.2 hergeleitet; Fassung 2.1 zieht Zahlen und Querschnittskonzepte
+> auf 1.29.0 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
 > Sie ersetzt die ursprüngliche Fassung (v1.0, Februar 2026), die noch single-tenant war und
 > weder RLS, Lizenzierung, Native Installer noch den SaaS-Umbau kannte.
 
@@ -34,7 +35,7 @@ PraxisZeit ist ein webbasiertes Zeiterfassungssystem für Arztpraxen und kleine 
 | 3 | **Compliance** | Nachweisbare ArbZG- und DSGVO-Konformität (Audit-Trail, §16-Aufbewahrung, Betroffenenrechte) |
 | 4 | **Benutzerfreundlichkeit** | Praxispersonal ohne IT-Kenntnisse muss es bedienen können |
 | 5 | **Verfügbarkeit & Robustheit** | Tägliche Nutzung; Lizenz-/Update-Fehler dürfen den Dienst nie abschießen (Read-Only statt Crash) |
-| 6 | **Wartbarkeit & Portabilität** | Ein Code-Stand für Docker, SaaS und Native-Installer (Linux/Windows/macOS) |
+| 6 | **Wartbarkeit & Portabilität** | Ein Code-Stand für Docker, SaaS und Native-Installer (Linux/Windows; macOS seit 1.29.0 nicht mehr angeboten) |
 
 ### 1.3 Stakeholder
 
@@ -178,7 +179,7 @@ flowchart LR
 
 ### 1.5 Use-Case-Katalog
 
-Verdichteter Katalog (UC-Granularität, nicht jeder der 140 Endpoints einzeln). Rolle: 🟢 Mitarbeiter · 🔵 Admin · 🟣 Superadmin · ⚪ Public.
+Verdichteter Katalog (UC-Granularität, nicht jeder der rund 215 Endpoints einzeln). Rolle: 🟢 Mitarbeiter · 🔵 Admin · 🟣 Superadmin · ⚪ Public.
 
 | Bereich | Use Case | Rolle | Realisierung (Router/Endpoint, Auszug) |
 |---------|----------|-------|----------------------------------------|
@@ -202,7 +203,9 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der 140 Endpoints einzeln). 
 | Auswertung | Monatsjournal | 🟢/🔵 | `GET /api/journal/me`, `…/api/admin/users/{id}/journal` |
 | Auswertung | Fehlende Buchungen (eigen / Team) | 🟢/🔵 | `GET /api/dashboard/missing-bookings`, `…/team` |
 | Benutzer | MA CRUD + Passwort + Übersicht + Löschkandidaten | 🔵 | `…/api/admin/users`, `/users-overview`, `/deletion-candidates`, `/set-password` |
-| Benutzer | Arbeitszeit-Änderung (historisch, Arbeitszeit-Blöcke, mit Vorschau/Löschen) | 🔵 | `…/api/admin/users/{id}/working-hours-changes`, `/preview`, `/{change_id}/delete-preview`, `DELETE …/{change_id}` |
+| Benutzer | Arbeitszeit-Änderung (historisch, Arbeitszeit-Blöcke, Wechsel alle N Wochen, mit Vorschau/Löschen) | 🔵 | `…/api/admin/users/{id}/working-hours-changes`, `/preview`, `/{change_id}/delete-preview`, `DELETE …/{change_id}` |
+| Benutzer | Urlaub ergänzen (nach Hinweis „Mindesturlaub“) | 🔵 | `GET …/api/admin/users/{id}/vacation-supplements`, `PUT …/vacation-supplements/{year}`; Hinweise in `/users-overview` (`vacation_minimum_warnings`) |
+| Benutzer | Teamübersicht der Arbeitszeiten (lesend) | 🔵 | `GET /api/admin/team-schedule?date=` |
 | Organisation | Betriebsferien CRUD | 🔵 | `POST/PUT/DELETE /api/company-closures/...` (Ansicht 🟢) |
 | Organisation | Feiertage (custom) + Bundesländer | 🔵/🟢 | `POST/PUT/DELETE /api/holidays/...`, `GET /api/holidays/states` |
 | Organisation | Settings, Typ-Farben, Sondertage | 🔵 | `…/api/admin/settings`, `/settings/special-days`, `/settings/type-colors` |
@@ -222,7 +225,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der 140 Endpoints einzeln). 
 | Superadmin | Mandanten-Liste/Übersicht/Export | 🟣 | `GET /api/superadmin/tenants`, `/tenants-overview`, `/tenants/{id}/arbzg-export` |
 | Superadmin | MRR-Metriken / Cron-Jobs | 🟣 | `GET /api/superadmin/metrics/mrr`, `POST /cron/metrics-refresh`,`/cron/trial-check` |
 
-> Insgesamt **140 API-Endpoints** über 27 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
+> Insgesamt rund **215 API-Endpoints** (Stand 1.29.0: 211 Routen-Dekoratoren) über 32 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
 
 ---
 
@@ -232,8 +235,8 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der 140 Endpoints einzeln). 
 
 | Randbedingung | Begründung |
 |---------------|------------|
-| Frontend: **React 18.3 + TypeScript + Tailwind 4 + Vite 6** | Responsive SPA, PWA-fähig |
-| Backend: **FastAPI 0.115 (Python 3.12) + SQLAlchemy 2.0 + Alembic** | Async, automatische OpenAPI-Doku, Pydantic-Validierung |
+| Frontend: **React 19 + TypeScript 6 + Tailwind 4 + Vite 8** (zustand 5) | Responsive SPA, PWA-fähig |
+| Backend: **FastAPI 0.168 (Python 3.12) + SQLAlchemy 2.1 + Alembic** | Async, automatische OpenAPI-Doku, Pydantic-Validierung |
 | Datenbank: **PostgreSQL 18** | Row-Level-Security (Mandantentrennung), Transaktions-Locks, bewährt |
 | Auth: **JWT (HS256) + HttpOnly-Refresh-Cookie + optional TOTP-2FA** | Stateless Access-Token, sichere Sitzungserneuerung |
 | Zwei Deployment-Modelle: **Docker Compose** und **Native Installer** | Praxen ohne Docker (Windows-Server) bedienbar |
@@ -263,7 +266,7 @@ flowchart TB
     SPA["Browser / PWA — React SPA"] -->|REST/JSON über HTTPS| API
     API["FastAPI Backend<br/>JWT · RLS · Business Logic"] --> DB[("PostgreSQL 18<br/>Row-Level-Security")]
 
-    API -. Feiertage .-> WK["workalendar (lokal)"]
+    API -. Feiertage .-> WK["holidays (lokal)"]
     API -. Update/Lizenz/Feedback .-> PZ["pzweb<br/>updates.mr-development.de"]
     API -. Billing (nur SaaS) .-> ST["Stripe"]
     API -. Verifizierungsmails .-> SMTP["SMTP (optional)"]
@@ -275,7 +278,7 @@ flowchart TB
 |---------------|-----------|--------------|
 | Browser → Backend | REST/JSON über HTTPS | API-Aufrufe, JWT-Bearer + CSRF-Double-Submit |
 | Backend → DB | psycopg2 / SQLAlchemy | ORM-basiert; RLS-Kontext per Session-Variable |
-| Backend → workalendar | Python-Bibliothek | Feiertagsberechnung (lokal, offline) |
+| Backend → holidays (python-holidays) | Python-Bibliothek | Feiertagsberechnung (lokal, offline) |
 | Backend → pzweb | HTTPS (Ed25519-signiert) | Update-Manifest, Lizenz-Public-Key, Bug-Reports |
 | Backend → Stripe | HTTPS + Webhook | Abo-Verwaltung (nur SaaS, optional) |
 | Backend → SMTP | SMTP | Verifizierungsmails (optional, Fallback: Log) |
@@ -331,19 +334,22 @@ middleware/    # auth.py (get_current_user / require_admin / require_superadmin,
                # csrf.py · license.py (LicenseReadOnlyMiddleware) · static_serving.py (SecurityHeaders, SPA-Fallback, RequestSizeLimit)
 
 models/        # User · TimeEntry · Absence · ChangeRequest · VacationRequest · CompanyClosure
-               # WorkingHoursChange · YearCarryover · PublicHoliday · TimeEntryAuditLog
+               # WorkingHoursChange (Vertrags-Snapshot inkl. Blöcke + Wechsel) · YearCarryover · VacationSupplement
+               # PublicHoliday · ReducedDay · AbsenceReason · TimeEntryAuditLog · SecurityEvent · ImpersonationSession
+               # Location · Workstation · ShiftPlan · ShiftSlot · ShiftAssignment · WorkstationQualification
                # Tenant (+Billing/Lifecycle) · SystemSetting · ErrorLog · SignupToken · SignupAuditLog · StripeEvent · TenantInvoice
 
 schemas/       # Pydantic Request/Response
 
-routers/  (27 Module, 140 Endpoints)
+routers/  (32 Module, rund 215 Endpoints)
   auth · me · time_entries · absences · dashboard · holidays · change_requests · vacation_requests
-  company_closures · journal · feedback · reports · import_xls
+  company_closures · journal · feedback · reports · import_xls · absence_reasons · reduced_days
   admin (Koordinator) → admin_users · admin_time_entries · admin_vacations · admin_change_requests
-                        · admin_carryovers · admin_settings · admin_updates
-  error_logs · superadmin · billing · tenant_billing · public_signup
+                        · admin_carryovers · admin_settings · admin_updates · team_schedule
+  admin_backups (nur on-prem, direkt in main.py)
+  impersonation · shift_planning · error_logs · superadmin · billing · tenant_billing · public_signup
 
-services/  (40 Domain-Services)
+services/  (50 Domain-Services, Auszug)
   calculation_service       # Soll/Ist/Überstunden/Urlaubskonto — zentrale Autorität (get_weekly_hours_for_date)
   work_window_service       # Arbeitszeit-Blöcke: Kappung (Hülle + Lücken), Neukappung, Rohstempel-Erhalt
   work_blocks_service       # JSON-Form der Blöcke, derive_targets (Tagessoll aus Blöcken)
@@ -351,7 +357,10 @@ services/  (40 Domain-Services)
   wh_change_service         # Rückwirkung einer Arbeitszeit-Änderung (Neukappung, Klassifikation, Schutzpaket)
   credit_override_service   # „Anerkennen" nicht angerechneter Zeit · presence_service # weiche Anwesenheits-Warnungen
   work_schedule_service     # eigene Arbeitszeit (Blöcke + Verlauf) für Mitarbeitende
-  rest_time_service         # §5 Ruhezeit (11h) · break_validation_service # §4 Pausen · arbzg_utils # §6 Nachtarbeit
+  rest_time_service         # §5 Ruhezeit (11h, Warnung an allen Schreibwegen) · break_validation_service # §4 Pausen inkl. Satz 3 · arbzg_utils # §6 Nachtarbeit
+  entry_guard_service       # Überschneidungen, Ende in der Zukunft · mixed_day_service # Misch-Tag neu klemmen
+  closure_split_service     # Betriebsferien: #314-Neuaufteilung, Nachbuchen (Fenster, Arbeitszeit-Änderung)
+  holiday_gap_service · rotation_service (Wechsel alle N Wochen) · milog_service · audit_chain_service · admin_change_audit
   export_service / ods_export_service / avv_generator   # XLSX/ODS/PDF
   holiday_service · special_days_service · type_colors_service · journal_service · timezone_service
   auth_service              # bcrypt (v=2), JWT, TOTP, Token-Revocation
@@ -447,7 +456,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - **`praxiszeit-server.py`** orchestriert PostgreSQL + uvicorn (start/stop/status/init/backup).
 - **Linux**: `installer/linux/install.sh` → systemd-Service (non-root, Hardening), gebündeltes theseus-PG, Runtime-Libs via apt/dnf/zypper/pacman, Backup per systemd-Timer.
 - **Windows**: `installer/windows/setup.bat` → NSSM-Dienst + separater PG-NetworkService-Dienst (EDB-PG, VC++-Runtime).
-- **macOS**: analog Linux.
+- **macOS**: analog Linux (`installer/macos/`); seit 1.29.0 nicht mehr gebaut und angeboten, der Code bleibt im Repo.
 - **GUI-Installer**: `installer/setup/` (Avalonia / .NET 10), Wizard-basiert.
 - **`SERVE_FRONTEND=True`**: FastAPI liefert das Frontend selbst (nginx entfällt); `/metrics` und Proxy-Header-Vertrauen deaktiviert.
 
@@ -461,8 +470,12 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | `BETA_MODE` | Lizenzprüfung aus | `True` (vor Paid-Release auf `False`!) |
 | `SERVE_FRONTEND` | Native: Backend liefert SPA | `False` |
 | `COOKIE_SECURE` | Refresh-Cookie nur HTTPS | `True` (ohne SSL `False`) |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Laufzeit des Access-Tokens | `30` |
+| `REFRESH_TOKEN_IDLE_HOURS` | Refresh-Cookie läuft nach so vielen Stunden ohne Nutzung ab (seit 1.29.0) | `12` |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | absolute Grenze ab der Anmeldung | `7` |
+| `LOGIN_RATE_LIMIT` / `REFRESH_RATE_LIMIT` | slowapi-Grenzen (E2E erhöht sie) | `5/minute` / `10/minute` |
 | `CORS_ORIGINS` | Erlaubte Origins | (gesetzt, nicht `*` in Prod) |
-| `HOLIDAY_STATE` | Bundesland (workalendar) | `Bayern` |
+| `HOLIDAY_STATE` | Bundesland (holidays) | `Bayern` |
 | `LICENSE_KEY_PATH` / `LICENSE_DEMO_EXPIRES_AT` | Lizenz (on-prem) | – |
 | `ADMIN_USERNAME/EMAIL/PASSWORD` | Initial-Admin-Bootstrap | – |
 | `STRIPE_*` / `MAIL_*` / `SLACK_WEBHOOK_URL` | SaaS/optional | – |
@@ -476,6 +489,10 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - **bcrypt** (v=2, passlib-wire-kompatibel; passlib wegen VULN-014 entfernt).
 - RBAC: `get_current_user` / `require_admin` / `require_superadmin` als FastAPI-Dependencies.
 - **Token-Revocation** über `user.token_version`.
+- **Sitzung (seit 1.29.0):** `/auth/refresh` stellt jedes Mal ein neues Refresh-Cookie aus; es läuft nach `REFRESH_TOKEN_IDLE_HOURS` (12 h) ohne Nutzung ab, spätestens `REFRESH_TOKEN_EXPIRE_DAYS` (7 Tage) nach der Anmeldung (Claim `at`). Hintergrundabfragen (Polling, Tab-Rückkehr) verlängern die Sitzung nicht. Einschalten der 2FA meldet andere Sitzungen ab.
+- **Passwortregel** (`core/password_policy.py`, eine Regel für Anlegen, Setzen, Wechsel und `reset-admin-password`): 10–128 Zeichen, Groß/klein/Ziffer, nicht in einer Liste gängiger Passwörter, keine naheliegenden Wörter (Praxis, Name, Benutzername, E-Mail, Praxisname). Nur beim Setzen geprüft.
+- **Passwort-Rückfrage in offener Sitzung** nur über `auth.confirm_current_password` (eigenes Budget je Konto).
+- **E-Mail-Adresse** (`core/email_rules.email_format_error`, eine lockere Regel für `UserCreate`, `PUT /admin/users/{id}`, `PUT /auth/profile` und das Start-Konto): Form name@domain inkl. Umlaute und interner Domains (`.local`, `.lan`), keine DNS-Prüfung. Geprüft wird nur eine geänderte Adresse, der Bestand sperrt nie. SaaS-Signup bleibt `EmailStr`.
 
 ### 8.2 Mehrmandantenfähigkeit & RLS
 - `set_tenant_context(db, tid)` setzt `app.tenant_id` per `SET LOCAL`; `set_superadmin_context(db)` bypassed RLS. Event-Listener re-applied den Kontext nach `commit()` (SET LOCAL ist transaktionsgebunden).
@@ -488,12 +505,12 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - `BETA_MODE=True` (Default) gated den kompletten Lizenz-Block; Frontend zeigt BETA-Badge. Fehler → Read-Only, nie Crash.
 
 ### 8.4 Datenbankmigrationen
-- **Alembic**, aktuell **76 Migrationen** (`001`…`076`, `version_num varchar(32)`-Limit beachten).
-- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537).
+- **Alembic**, aktuell **81 Migrationen** (`001`…`081`, `version_num varchar(32)`-Limit beachten).
+- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren).
 - Migrationen auf Host erstellen + committen **vor** Container-Rebuild; gegen Prod-DB-Kopie testen.
 
 ### 8.5 ArbZG-Compliance
-- **§5 Ruhezeit** (11h, Echtzeit-Warnung beim Einstempeln), **§4 Pausen** (>6h → ≥30 min), **§6 Nachtarbeit**, **§9 Sonntag** (`sunday_exception_reason`), **Arbeitszeit-Blöcke** (Kappung vor, nach und zwischen den Blöcken; Rohstempel `raw_start/end_time` erhalten; weiche Anwesenheits-Hinweise `PRESENCE_*`).
+- **§5 Ruhezeit** (11h, weiche Warnung an allen Schreibwegen in beide Richtungen), **§4 Pausen** (>6h → ≥30 min, >9h → ≥45 min, nie > 6 h am Stück ohne Pause — Satz 3, an allen Schreibwegen), **§6 Nachtarbeit**, **§9 Sonntag** (`sunday_exception_reason`), **Arbeitszeit-Blöcke** (Kappung vor, nach und zwischen den Blöcken; Rohstempel `raw_start/end_time` erhalten; weiche Anwesenheits-Hinweise `PRESENCE_*`).
 - Dedizierte Admin-Reports: Ruhezeit-Verstöße, Sonntags-Summary, Nachtarbeit, Ausgleichsruhe, 24-Wochen-Durchschnitt.
 - **§16 Änderungsprotokoll** `time_entry_audit_logs` (`source`/`action` je `varchar(40)`), Stand #537 (Migration 076). Was gilt — und was nicht:
   - **Inhalt:** je Zeile HMAC `row_hash` (Schlüssel aus `SECRET_KEY`, liegt nicht in der DB) über Inhalt, `created_at`, Rohstempel (`raw_start/end`, Anwesenheitsende, nicht angerechnete Minuten) und feste Kopien der Fremdschlüssel (`entry_ref`, `changed_by_ref`, `change_request_ref`). Eine Änderung ohne Schlüssel fällt bei der Prüfung auf.
@@ -508,10 +525,11 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - Strukturiertes Error-Logging mit PII-Scrubbing + 90-Tage-Purge.
 
 ### 8.7 Scheduler (autonom)
-- APScheduler startet im Lifespan (deaktiviert unter pytest). On-Prem: Vacation-Audit-Purge, Error-Log-Cleanup (03:00), Prüfung des Änderungsprotokolls (03:15, #537), geplantes Backup (stündlich :30); nur SaaS zusätzlich Tenant-Suspend/-Deletion und Billing-Suspends (seit 1.20.3). Jobs nutzen `set_superadmin_context`.
+- APScheduler startet im Lifespan (deaktiviert unter pytest). On-Prem: Vacation-Audit-Purge, Error-Log-Cleanup (03:00), Feiertage nachziehen für das laufende/nächste Jahr und jedes Jahr mit Daten ohne gesetzliche Feiertage (03:05, nur on-prem, auch beim Start), Prüfung des Änderungsprotokolls (03:15, #537), geplantes Backup (stündlich :30); nur SaaS zusätzlich Tenant-Suspend/-Deletion und Billing-Suspends (seit 1.20.3). Jobs nutzen `set_superadmin_context`.
 
 ### 8.8 Sicherheits-Querschnitt
-- Middleware-Stack: CORS → CSRF (Double-Submit) → License-Read-Only → GZip → RequestSizeLimit (2 MB) → SecurityHeaders (CSP, X-Frame-Options, HSTS).
+- Middleware-Stack (von außen nach innen, `main.py`): CORS → ClientIpContext → TrustedHost → SecurityHeaders (CSP, X-Frame-Options, HSTS, `Cache-Control: no-store` für `/api/*`) → RequestSizeLimit (2 MB; XLS-Import und Feedback-Versand 6 MB je Anfrage, die XLS-Datei selbst höchstens 5 MB) → GZip → Impersonation-Read-Only → License-Read-Only → CSRF (Double-Submit) → InputGuard.
+- **Eingabeprüfung** (`core/input_guard.py`, nur `/api`): Steuerzeichen, einzelne UTF-16-Surrogate, `NaN`/`Infinity`/Überlauf und Datumswerte außerhalb 01.01.1900–31.12.2100 (nur unter Datumsnamen) → 422 statt 500; Validierungsfehler geben den Eingabewert nicht zurück.
 - Rate-Limiting (slowapi): Login 5/min, Refresh 10/min; Feedback 10/h; Signup 5/h.
 - Update-Kette: HTTPS-only, Host-Allowlist, Manifest-Ed25519-Signatur, Anti-Rollback, SHA256-Verify.
 
@@ -520,7 +538,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - Frontend: Toasts (severity-basierte Dauer), `showArbzgWarnings(...)`, `formatHoursHM()`, ConfirmDialog statt `alert()`.
 
 ### 8.10 Feiertage
-- workalendar (16 Bundesländer), Sync aktuelles + Folgejahr beim Start; Custom-Holidays mandanten-scoped.
+- Bibliothek `holidays` (16 Bundesländer; ersetzt workalendar, #270; die Quelle heißt in der Datenbank weiter `workalendar`). Beim Start und täglich 03:05 (on-prem) entstehen die gesetzlichen Feiertage für das laufende und das nächste Jahr sowie für jedes Jahr mit Daten, das noch keine hat (abgeschlossene Jahre nur Protokollhinweis); der Bundesland-Wechsel erzeugt alle Jahre mit Daten neu. Eigene Feiertage anlegen/verschieben/löschen und der Bundesland-Wechsel buchen betroffene Betriebsferien neu und teilen sie bei #314 neu auf; der Nachtrag beim Start und um 03:05 stößt nur die Neuaufteilung an. Custom-Holidays mandanten-scoped.
 
 ---
 
@@ -581,12 +599,12 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | Employment-Window-Filter an 6 Stellen | Niedrig | Tech-Debt: gemeinsamer Per-Tag-Helper statt 6 Filterstellen |
 | Doku-Drift `DocViewer.tsx` ↔ `docs/handbuch/*` | Niedrig | Bei Doku-Änderungen beides pflegen |
 | SaaS-Roadmap (#100) | – | 8-Phasen-Umbau; Phase 0–4/6 umgesetzt, Rest offen |
-| `workalendar` unmaintained (VULN-014) | Niedrig | Ablösung durch `python-holidays` erwägen |
+| ~~`workalendar` unmaintained (VULN-014)~~ | erledigt | durch `holidays` ersetzt (#270) |
 | `SERVE_FRONTEND` + Self-Signed → SW-Registrierung (#84) | Niedrig | Chrome-PWA-Limitierung dokumentiert |
 
-> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: **2072 Backend-Tests (SQLite-Suite) + 44 PostgreSQL-Integrationstests (RLS, Nebenläufigkeit, Art.-17-Purge) / 320 Frontend-Vitest-Tests / 145 E2E-Tests**, CORS gesetzt, slowapi aktiv.
+> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.29.0 **über 8000 Backend-Tests** (`pytest --collect-only`: 8076 in 439 Testdateien; SQLite-Suite plus 19 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 1700 Frontend-Vitest-Fälle in 158 Dateien / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
 >
-> **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` deckt den macOS-Installer ab. Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
+> **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` prüft einen bewusst gebauten macOS-Tarball, nur noch von Hand (macOS wird seit 1.29.0 nicht mehr ausgeliefert). Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
 
 ---
 
@@ -597,6 +615,8 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | **Soll-/Ist-/Überstunden** | Vertragsstunden/Tag · erfasste Zeit · Differenz (Saldo) |
 | **Urlaubskonto** | Anspruch (anteilig `30 × Arbeitstage/5`) minus genutzter Urlaub, tagebasiert |
 | **Carryover** | Jahresübertrag (Überstunden + Resturlaub) |
+| **Ergänzter Urlaub** | Zusätzliche Urlaubstage für genau ein Jahr („Urlaub ergänzen“, Tabelle `vacation_supplements`), meist nach dem Hinweis „Mindesturlaub“; der Hinweis selbst ändert keine Zahl |
+| **Wechsel alle N Wochen** | Arbeitszeit mit festem Rhythmus über 2–12 Wochen in einer Verlaufszeile (`working_hours_changes.rotation`) |
 | **Betriebsferien** | Admin-definierte Schließzeit; bucht Urlaub/bezahlte Freistellung für teilnehmende MA |
 | **Arbeitszeit-Fenster** | Soll-Start/-Ende je Wochentag; kappt Stempel auf `[Soll−Puffer, Soll+Puffer]` (#201, bis 1.19.x; ab 1.20.0 als Einblock-Altbestand „Arbeitszeit-Fenster (Altbestand, nur Kappung)") |
 | **Arbeitszeit-Block** | Vertraglicher Zeitraum „von–bis" je Wochentag (bis zu 3, ab 1.20.0); Tagessoll = Σ Blöcke − Pause; Zeit vor, nach und zwischen den Blöcken wird bis auf den Puffer nicht angerechnet (Hülle: Rohstempel in `raw_*`, Lücke: `uncredited_minutes`) |

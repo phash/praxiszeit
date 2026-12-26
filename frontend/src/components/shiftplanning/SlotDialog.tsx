@@ -263,7 +263,7 @@ export default function SlotDialog({
                 </p>
               )}
               {minStaff > 0 && userIds.length < minStaff && (
-                <p className="mt-1 text-xs text-amber-600">
+                <p className="mt-1 text-xs text-amber-700">
                   Unterbesetzt: {userIds.length}/{minStaff} zugewiesen.
                 </p>
               )}

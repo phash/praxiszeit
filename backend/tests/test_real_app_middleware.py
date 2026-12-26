@@ -97,7 +97,7 @@ ADMIN_USERNAME = settings.ADMIN_USERNAME
 ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 
 EMPLOYEE_USERNAME = "realapp_employee"
-EMPLOYEE_PASSWORD = "RealApp2026!Employee"
+EMPLOYEE_PASSWORD = "Kiesel-Laterne-46Abend"
 
 # Jeder Test bekommt eine eigene Client-IP, damit die (scharf gelassene)
 # Ratenbegrenzung nicht quer durch die Datei schlaegt.
@@ -618,6 +618,16 @@ class TestSecurityHeaders:
         )
         assert response.status_code == 401
         self._assert_headers(response)
+
+    def test_api_responses_are_not_stored(self, client_factory):
+        """Audit 2026-12 (R1-E2-06): API-Antworten (Personendaten, Exporte)
+        sollen am gemeinsam genutzten Praxis-PC nicht im Browser-Cache liegen."""
+        client = client_factory()
+        token = _login(client, ADMIN_USERNAME, ADMIN_PASSWORD)
+        r = client.get("/api/auth/me", headers=_auth_headers(client, token))
+        assert r.status_code == 200
+        assert r.headers.get("Cache-Control") == "no-store"
+        assert client_factory().get("/api/health").headers.get("Cache-Control") == "no-store"
 
     def test_no_hsts_over_plain_http(self, client_factory, monkeypatch):
         """F-050: HSTS ueber HTTP wuerde eine native Windows-Installation

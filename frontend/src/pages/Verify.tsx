@@ -52,7 +52,7 @@ export default function Verify() {
         )}
         {state === 'error' && (
           <>
-            <XCircle className="text-red-500 mx-auto mb-4" size={48} />
+            <XCircle className="text-red-600 mx-auto mb-4" size={48} />
             <h1 className="text-xl font-semibold mb-2">Bestätigung fehlgeschlagen</h1>
             <p className="text-sm text-gray-600 mb-4">{error}</p>
             <Link to="/login" className="text-primary hover:underline">Zurück zum Login</Link>

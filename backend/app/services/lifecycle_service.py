@@ -333,6 +333,13 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
         ShiftSlot.note.isnot(None),
     ).update({ShiftSlot.note: None}, synchronize_session=False)
 
+    # R2-D-01: Notiz zu „Urlaub ergänzen“ (Verwaltungs-Freitext); die Tage bleiben.
+    from app.models import VacationSupplement
+    db.query(VacationSupplement).filter(
+        VacationSupplement.tenant_id == tenant.id,  # F-026
+        VacationSupplement.note.isnot(None),
+    ).update({VacationSupplement.note: None}, synchronize_session=False)
+
     # Release-Review 1.19.0: ``security_events.detail`` nennt das betroffene Konto
     # im Klartext ("... (Konto admin)"). Die ZEILE muss bleiben — sie ist der
     # Nachweis nach Art. 5 Abs. 2, wer wann ein Konto uebernommen hat —, ihr
@@ -614,6 +621,8 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
         # totp_secret + last_totp_counter natuerlich NICHT)
         "totp_enabled": u.totp_enabled,
         "deactivated_at": u.deactivated_at.isoformat() if u.deactivated_at else None,
+        # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (Schlüssel, kein Freitext)
+        "last_seen_notice": u.last_seen_notice,
         "created_at": u.created_at.isoformat() if u.created_at else None,
         "updated_at": u.updated_at.isoformat() if u.updated_at else None,
         # #431: Vertrags-Snapshots ueber die Zeit — Numeric(4,2)-Felder MUESSEN
@@ -647,7 +656,60 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
             }
             for h in history
         ],
+        # R2-D-01 / R4-B3-03: ergänzter Urlaub und Überträge je Jahr — dieselbe
+        # Quelle wie der Art.-20-Export (``auth.export_my_data``).
+        "vacation_supplements": vacation_supplement_export_rows(db, u),
+        "year_carryovers": year_carryover_export_rows(db, u),
     }
+
+
+def vacation_supplement_export_rows(db: Session, u: User) -> list[dict[str, Any]]:
+    """Ergänzter Urlaub der Person je Jahr („Urlaub ergänzen“) für die
+    Datenauszüge (Art. 15 ``/me/data-export`` und Art. 20 ``/auth/me/export``).
+    Numeric → float() (rohes json.dumps, #383/#408); F-026."""
+    from app.models import VacationSupplement
+    rows = (
+        db.query(VacationSupplement)
+        .filter(
+            VacationSupplement.user_id == u.id,
+            VacationSupplement.tenant_id == u.tenant_id,  # F-026
+        )
+        .order_by(VacationSupplement.year.asc())
+        .all()
+    )
+    return [
+        {
+            "year": v.year,
+            "days": float(v.days),
+            "note": v.note,
+            "updated_at": v.updated_at.isoformat() if v.updated_at else None,
+        }
+        for v in rows
+    ]
+
+
+def year_carryover_export_rows(db: Session, u: User) -> list[dict[str, Any]]:
+    """Jahresüberträge der Person (Überstunden, Resturlaub, Herkunft) für die
+    Datenauszüge — eine Quelle für Art. 15 und Art. 20 (R4-B3-03). F-026."""
+    from app.models import YearCarryover
+    rows = (
+        db.query(YearCarryover)
+        .filter(
+            YearCarryover.user_id == u.id,
+            YearCarryover.tenant_id == u.tenant_id,  # F-026
+        )
+        .order_by(YearCarryover.year.asc())
+        .all()
+    )
+    return [
+        {
+            "year": c.year,
+            "overtime_hours": float(c.overtime_hours) if c.overtime_hours is not None else None,
+            "vacation_days": float(c.vacation_days) if c.vacation_days is not None else None,
+            "source": c.source,
+        }
+        for c in rows
+    ]
 
 
 def _time_entry_dict(te: TimeEntry) -> dict[str, Any]:

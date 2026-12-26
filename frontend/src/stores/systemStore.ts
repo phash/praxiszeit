@@ -26,6 +26,21 @@ export interface MinimumWage {
 // #371: default planner weekdays (Mo–Fr) when the config is missing/unloaded.
 export const DEFAULT_SHIFT_WEEKDAYS = [0, 1, 2, 3, 4];
 
+// Selektoren müssen bei unverändertem Zustand dieselbe Referenz liefern:
+// zustand 5 vergleicht wie React per Object.is, ein jedes Mal neu sortiertes
+// Array löst sonst eine Endlos-Render-Schleife aus
+// (useSystemStore((s) => s.getShiftPlanningWeekdays()) in ShiftPlanning).
+let weekdaysSource: number[] | undefined;
+let weekdaysSorted: number[] = DEFAULT_SHIFT_WEEKDAYS;
+function sortedWeekdays(wd: number[] | undefined): number[] {
+  if (!wd || wd.length === 0) return DEFAULT_SHIFT_WEEKDAYS;
+  if (wd !== weekdaysSource) {
+    weekdaysSource = wd;
+    weekdaysSorted = [...wd].sort((a, b) => a - b);
+  }
+  return weekdaysSorted;
+}
+
 interface SystemState {
   info: SystemInfo | null;
   isLoaded: boolean;
@@ -80,10 +95,7 @@ export const useSystemStore = create<SystemState>((set, get) => ({
   isShiftPlanningEnabled: () => get().info?.shift_planning_enabled === true,
   // #371: configured planner weekdays; falls back to Mo–Fr when unset/empty so
   // the week view always has at least the default columns.
-  getShiftPlanningWeekdays: () => {
-    const wd = get().info?.shift_planning_weekdays;
-    return wd && wd.length > 0 ? [...wd].sort((a, b) => a - b) : DEFAULT_SHIFT_WEEKDAYS;
-  },
+  getShiftPlanningWeekdays: () => sortedWeekdays(get().info?.shift_planning_weekdays),
   // #377: current statutory minimum wage (null until /system/info lands).
   getMinimumWage: () => get().info?.minimum_wage ?? null,
   // #499: Default AN (bisheriges Verhalten) — nur ein explizites false blendet

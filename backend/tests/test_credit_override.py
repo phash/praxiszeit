@@ -792,3 +792,30 @@ def test_without_audit_before_old_values_stay_the_entry(_db_session, employee_us
     [log] = _override_logs(_db_session)
     assert (log.old_start_time, log.old_end_time) == (time(7, 50), time(7, 50))
     assert log.old_note.startswith("angerechnet 0:00 h")
+
+
+def _close_year_2026(db, user):
+    from app.models import YearCarryover
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=user.id, year=2027,
+                         overtime_hours=0, vacation_days=0, source="year_closing"))
+    db.commit()
+
+
+def test_closed_year_is_named(_db_session, employee_user, admin_client):
+    """R3-B3-01: Anerkennen erhöht das Ist — im abgeschlossenen Jahr nur melden."""
+    e = _k7(_db_session, employee_user)
+    _close_year_2026(_db_session, employee_user)
+    r = _post(admin_client, e)
+    assert r.status_code == 200, r.text
+    assert any("Jahresabschluss" in w for w in r.json()["warnings"]), r.json()["warnings"]
+    # Erneutes Anerkennen ändert nichts → kein Hinweis.
+    assert _post(admin_client, e).json()["warnings"] == []
+
+
+def test_bulk_closed_year_is_named(_db_session, employee_user, admin_client):
+    e = _k7(_db_session, employee_user)
+    _close_year_2026(_db_session, employee_user)
+    r = admin_client.post(f"/api/admin/users/{employee_user.id}/time-entries/credit-override",
+                          json={"entry_ids": [str(e.id)]})
+    assert r.status_code == 200, r.text
+    assert any("Jahresabschluss" in w for w in r.json()["warnings"]), r.json()["warnings"]

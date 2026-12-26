@@ -15,13 +15,15 @@ export function readsAuditLog(def: ShotDef): boolean {
 
 /**
  * #578: Shots mit Zusatzdaten (`fixture`) laufen ganz zuletzt — die Aufnahme legt die Daten
- * erst davor an (`capture.ts`), alle anderen Bilder entstehen ohne sie.
+ * erst davor an (`capture.ts`), alle anderen Bilder entstehen ohne sie. Shots derselben
+ * Zusatzdaten stehen zusammen (Reihenfolge des ersten Auftretens), damit immer nur eine
+ * Gruppe angelegt ist.
  */
 export function orderShots(defs: readonly ShotDef[]): ShotDef[] {
   const plain = defs.filter((d) => !d.fixture);
   return [
     ...plain.filter(readsAuditLog),
     ...plain.filter((d) => !readsAuditLog(d)),
-    ...defs.filter((d) => d.fixture),
+    ...[...new Set(defs.map((d) => d.fixture).filter(Boolean))].flatMap((f) => defs.filter((d) => d.fixture === f)),
   ];
 }

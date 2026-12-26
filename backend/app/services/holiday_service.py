@@ -1,3 +1,4 @@
+import logging
 from datetime import date, datetime
 from typing import List, Optional
 from sqlalchemy.orm import Session
@@ -5,6 +6,8 @@ from app.models.public_holiday import PublicHoliday
 from app.models.system_setting import SystemSetting
 from app.config import settings
 from app.services.timezone_service import today_local
+
+logger = logging.getLogger(__name__)
 
 
 # python-holidays (Sprache "de") liefert bereits deutsche Namen; nur wenige
@@ -214,11 +217,14 @@ def delete_all_holidays(db: Session, tenant_id=None, source: Optional[str] = Non
     return count
 
 
-def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_id=None) -> dict:
+def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_id=None,
+                               *, commit: bool = True) -> dict:
     """
-    Sync holidays for current and next year.
-    Called during application startup and when Bundesland changes.
-    Performs a single commit at the end.
+    Sync holidays for current and next year — and (R1-B1-01) every earlier or
+    later year with data that has no statutory holidays yet (``data_years``),
+    except closed years (only named in ``skipped_closed_years``).
+    Called during application startup, daily by the scheduler and when the
+    Bundesland changes. Performs a single commit at the end.
     """
     if state is None:
         state = get_holiday_state(db, tenant_id=tenant_id)
@@ -241,7 +247,64 @@ def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_
     current_count = sync_holidays(db, current_year, state, tenant_id=tenant_id)
     next_count = sync_holidays(db, next_year, state, tenant_id=tenant_id)
 
-    db.commit()  # Single commit for the entire operation
+    # R1-B1-01: Jahre mit Datenbestand, aber ohne gesetzliche Feiertage (Neu-
+    # installation mit Nachtrag/XLS-Import alter Monate, Eintrittsdatum im
+    # Vorjahr, Jahreswechsel ohne Neustart) — sonst volles Soll an jedem
+    # Feiertag. Nur ganz leere Jahre: ein Jahr mit gesetzlichen Feiertagen
+    # bleibt, wie es ist (keine stille Änderung durch neuere Feiertagslisten).
+    # Abgeschlossene Jahre füllt dieser stille Lauf nicht (Fix #5: nie still
+    # ändern) — er nennt sie; der Bundesland-Wechsel füllt sie mit Hinweis.
+    from app.services.calculation_service import all_closed_years  # zirkulär sonst
+    # autoflush ist aus: die eben (oder in ``resync_state``) angelegten Zeilen
+    # müssen die Lückenprüfung sehen, sonst entstünden Feiertage doppelt.
+    db.flush()
+    gap_years = missing_statutory_years(
+        db, data_years(db, tenant_id=tenant_id), tenant_id=tenant_id
+    ) - {current_year, next_year}
+    closed = set(all_closed_years(db, tenant_id)) if gap_years else set()
+    filled_years = sorted(gap_years - closed)
+    skipped_closed_years = sorted(gap_years & closed)
+    for year in filled_years:
+        sync_holidays(db, year, state, tenant_id=tenant_id)
+    if skipped_closed_years:
+        logger.warning(
+            "Feiertage fehlen in abgeschlossenen Jahren %s (Mandant %s) — nicht automatisch "
+            "erzeugt; Bundesland unter Einstellungen erneut speichern, um sie anzulegen.",
+            ", ".join(str(y) for y in skipped_closed_years), tenant_id,
+        )
+
+    # R2-B2-01: neue Feiertage geben Privaturlaub frei (Gewicht 0) — die
+    # #314-Aufteilung der Betriebsferien dieser OFFENEN Jahre neu rechnen
+    # (Schalter und Schließungen prüft ``resplit_year_closures`` selbst; es
+    # ändert nur VACATION/OVERTIME bestehender Schließtage). Abgeschlossene
+    # Jahre nie still (Fix #5). Schließzeilen auf einem neuen Feiertag bleiben
+    # hier stehen: sie kosten weder Soll noch Urlaub; ein Neubuchen braucht eine
+    # handelnde Person und läuft über die Feiertags-Routen bzw. den
+    # Bundesland-Wechsel (``company_closures.resave_closures_for_dates``).
+    db.flush()
+    added_years = set(filled_years)
+    if current_count:
+        added_years.add(current_year)
+    if next_count:
+        added_years.add(next_year)
+    resplit_years = []
+    if added_years:
+        from app.services.calculation_service import all_closed_years as _closed
+        from app.services.closure_split_service import resplit_year_closures
+        open_years = sorted(added_years - set(_closed(db, tenant_id)))
+        for year in open_years:
+            resplit_year_closures(db, tenant_id, year)
+        db.flush()
+        resplit_years = open_years
+        if open_years:
+            logger.info(
+                "Feiertage angelegt (Mandant %s, Jahre %s) — Aufteilung der Betriebsferien "
+                "(Urlaub/Überstundenausgleich) neu geprüft.",
+                tenant_id, ", ".join(str(y) for y in open_years),
+            )
+
+    if commit:
+        db.commit()  # Single commit for the entire operation
 
     return {
         "current_year": current_year,
@@ -249,7 +312,56 @@ def sync_current_and_next_year(db: Session, state: Optional[str] = None, tenant_
         "next_year": next_year,
         "next_count": next_count,
         "state": state,
+        "filled_years": filled_years,
+        "skipped_closed_years": skipped_closed_years,
+        "resplit_years": resplit_years,
     }
+
+
+# R1-B1-01: früheste/späteste Jahre, für die Feiertage angelegt werden. Die
+# Feiertagsliste (``GET /api/holidays``) nimmt Jahre ab 2000 an; nach vorn reicht
+# der Datenbestand höchstens zehn Jahre über das laufende Jahr hinaus.
+EARLIEST_HOLIDAY_YEAR = 2000
+MAX_YEARS_AHEAD = 10
+
+
+def data_years(db: Session, tenant_id=None) -> set:
+    """R1-B1-01: alle Jahre, für die der Mandant Feiertage braucht — vom frühesten
+    Datenbestand (Zeiteintrag, Abwesenheit, Eintrittsdatum) bis zum spätesten
+    (mindestens bis zum nächsten Jahr). Ohne Datenbestand: laufendes + nächstes Jahr."""
+    from sqlalchemy import func
+    from app.models import Absence, TimeEntry, User
+
+    current_year = today_local().year
+    bounds = []
+    for column, model in (
+        (TimeEntry.date, TimeEntry),
+        (Absence.date, Absence),
+        (Absence.end_date, Absence),
+        (User.first_work_day, User),
+    ):
+        query = db.query(func.min(column), func.max(column))
+        if tenant_id is not None:
+            query = query.filter(model.tenant_id == tenant_id)  # F-026
+        lo, hi = query.one()
+        bounds.extend(d for d in (lo, hi) if d is not None)
+    first = max(min([d.year for d in bounds] + [current_year]), EARLIEST_HOLIDAY_YEAR)
+    last = min(max([d.year for d in bounds] + [current_year + 1]), current_year + MAX_YEARS_AHEAD)
+    return set(range(first, last + 1))
+
+
+def missing_statutory_years(db: Session, years, tenant_id=None) -> set:
+    """Die Jahre aus ``years`` ganz ohne gesetzliche Feiertage (``source='workalendar'``;
+    eigene Feiertage zählen nicht — sie ersetzen die gesetzlichen nicht)."""
+    years = set(years)
+    if not years:
+        return set()
+    query = db.query(PublicHoliday.year).filter(
+        PublicHoliday.source == "workalendar", PublicHoliday.year.in_(sorted(years))
+    )
+    if tenant_id is not None:
+        query = query.filter(PublicHoliday.tenant_id == tenant_id)
+    return years - {y for (y,) in query.distinct().all()}
 
 
 def _holiday_dates_by_year(db: Session, years, tenant_id=None) -> dict:
@@ -265,7 +377,7 @@ def _holiday_dates_by_year(db: Session, years, tenant_id=None) -> dict:
     return result
 
 
-def resync_state(db: Session, state: str, tenant_id=None) -> List[int]:
+def resync_state(db: Session, state: str, tenant_id=None, *, commit: bool = True) -> List[int]:
     """Bundesland-Wechsel: die gesetzlichen Feiertage ALLER Jahre neu erzeugen.
 
     Gesamtreview 1.20 (B9): der Wechsel löschte die gesetzlichen Feiertage
@@ -278,7 +390,9 @@ def resync_state(db: Session, state: str, tenant_id=None) -> List[int]:
     Feiertagen bleibt unberührt; eigene Feiertage (``source='admin'``, #143)
     überstehen den Wechsel.
 
-    Eine Transaktion, ein Commit am Ende (über ``sync_current_and_next_year``).
+    Eine Transaktion, ein Commit am Ende (über ``sync_current_and_next_year``;
+    ``commit=False``: der Aufrufer commitet, z. B. nach dem Neubuchen der
+    Betriebsferien, R2-B2-02).
     Liefert aufsteigend die Jahre, deren Feiertagsdaten (alle Quellen) sich
     geändert haben — der Aufrufer prüft damit abgeschlossene Jahre (Fix #5).
     """
@@ -286,13 +400,18 @@ def resync_state(db: Session, state: str, tenant_id=None) -> List[int]:
     statutory = db.query(PublicHoliday.year).filter(PublicHoliday.source == "workalendar")
     if tenant_id is not None:
         statutory = statutory.filter(PublicHoliday.tenant_id == tenant_id)
-    years = {y for (y,) in statutory.distinct().all()} | {current_year, current_year + 1}
+    # R1-B1-01: dazu jedes Jahr mit Datenbestand — auch eines, das (Neuinstallation,
+    # Wechsel vor 1.20) gar keine Feiertage hatte; liegt es abgeschlossen, meldet
+    # der Aufrufer es über die geänderten Jahre (``stale_year_closing_warning``).
+    years = ({y for (y,) in statutory.distinct().all()} | {current_year, current_year + 1}
+             | data_years(db, tenant_id=tenant_id))
 
     before = _holiday_dates_by_year(db, years, tenant_id=tenant_id)
     delete_all_holidays(db, tenant_id=tenant_id, source="workalendar")  # kein Commit
     for year in sorted(years - {current_year, current_year + 1}):
         sync_holidays(db, year, state, tenant_id=tenant_id)  # kein Commit
-    sync_current_and_next_year(db, state=state, tenant_id=tenant_id)  # commitet
+    sync_current_and_next_year(db, state=state, tenant_id=tenant_id, commit=commit)
+    db.flush()
     after = _holiday_dates_by_year(db, years, tenant_id=tenant_id)
 
     return sorted(y for y in years if before.get(y, set()) != after.get(y, set()))

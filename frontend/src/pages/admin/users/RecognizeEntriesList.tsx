@@ -86,7 +86,7 @@ export default function RecognizeEntriesList({
                   disabled={!enabled}
                   aria-describedby={recognizable ? undefined : hintId}
                   onChange={(e) => toggle(c.entry_id, e.target.checked)}
-                  className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+                  className="w-4 h-4 mt-0.5 shrink-0 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
                 />
                 <span>
                   {recognizeRowText(c)}

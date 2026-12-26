@@ -43,3 +43,18 @@ describe('<VacationRequestEditModal /> Halbtag und Stunden (abw-06)', () => {
     expect(screen.queryByLabelText(/Halber Tag/)).toBeNull();
   });
 });
+
+// Audit R1-C-04: Felder über ihr Label erreichbar (Bildschirmleser).
+describe('<VacationRequestEditModal /> Beschriftungen', () => {
+  it('alle Felder haben ein verknüpftes Label', () => {
+    render(<VacationRequestEditModal request={half} mode="self" onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByLabelText('Datum')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Typ').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Notiz')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Typ'), { target: { value: 'overtime' } });
+    expect(screen.getByLabelText(/^Stunden/)).toHaveAttribute('type', 'number');
+    fireEvent.click(screen.getByLabelText('Zeitraum (mehrere Tage)'));
+    expect(screen.getByLabelText('Von')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Bis')).toHaveAttribute('type', 'date');
+  });
+});

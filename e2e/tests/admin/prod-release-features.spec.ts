@@ -26,7 +26,7 @@ test.describe('Prod-Release-Features (Admin UI)', () => {
     await adminPage.locator('#f-username').fill(username);
     await adminPage.locator('#f-firstname').fill('E2E');
     await adminPage.locator('#f-lastname').fill('Feature');
-    await adminPage.locator('#f-password').fill('TestPass123!');
+    await adminPage.locator('#f-password').fill('Probelauf2026!');
     await adminPage.locator('#f-weekly-hours').fill('40');
     await adminPage.locator('#f-vacation').fill('30');
   }

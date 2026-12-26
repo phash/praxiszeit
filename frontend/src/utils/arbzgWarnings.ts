@@ -69,8 +69,14 @@ export function showResponseWarning(toast: WarnToast, data: unknown): void {
 export function showArbzgWarnings(
   toast: WarnToast,
   warnings: string[] | undefined | null,
+  // R4-C-07: gespeicherter Eintrag (falls bekannt) — mit §10-Grund fordert der Hinweis ihn nicht an.
+  entry?: { sunday_exception_reason?: string | null } | null,
 ): void {
   if (!warnings || warnings.length === 0) return;
+  const reasonGiven = !!entry?.sunday_exception_reason?.trim();
+  const exceptionHint = reasonGiven
+    ? ', Ausnahmegrund (§10 ArbZG) eingetragen.'
+    : ' – bitte Ausnahmegrund angeben (§10 ArbZG).';
 
   for (const raw of warnings) {
     const { code, detail } = splitCodeAndDetail(raw);
@@ -119,10 +125,12 @@ export function showArbzgWarnings(
         toast.warning('Wochenarbeitszeit über 48 Stunden (§3 ArbZG).');
         break;
       case 'SUNDAY_WORK':
-        toast.warning('Sonntagsarbeit eingetragen – bitte Ausnahmegrund angeben (§9 ArbZG).');
+        // Verwaltungswege senden den Text samt §10-Hinweis schon passend zum Grund mit.
+        toast.warning(detail ?? `Sonntagsarbeit eingetragen (§9 ArbZG)${exceptionHint}`);
         break;
       case 'HOLIDAY_WORK':
-        toast.warning('Feiertagsarbeit eingetragen – bitte Ausnahmegrund angeben (§9 ArbZG).');
+        // Verwaltungswege senden den Text samt §10-Hinweis schon passend zum Grund mit.
+        toast.warning(detail ?? `Feiertagsarbeit eingetragen (§9 ArbZG)${exceptionHint}`);
         break;
       case 'EARLY_START':
         toast.warning(

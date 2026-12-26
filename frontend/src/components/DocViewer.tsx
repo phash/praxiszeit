@@ -86,7 +86,7 @@ export function CheatsheetMitarbeiter() {
                 </tr>
               </tbody>
             </table>
-            <p className="text-sm text-gray-500 mt-1">Gilt für den <strong>ganzen Tag</strong> (alle Einträge zusammen); Lücken unter 15 Min. zählen nicht als Pause.</p>
+            <p className="text-sm text-gray-500 mt-1">Gilt für den <strong>ganzen Tag</strong> (alle Einträge zusammen); Lücken unter 15 Min. zählen nicht als Pause. Nie mehr als <strong>6 Stunden am Stück</strong> ohne Pause (§4 Satz 3).</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700 mb-1">Tagesgrenze (§3 ArbZG)</p>
@@ -171,7 +171,8 @@ export function CheatsheetMitarbeiter() {
       <section>
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-3">🔑 Passwort ändern</h3>
         <p className="text-sm text-gray-600">Profil → <strong>Passwort ändern</strong> → Ändern → Altes + Neues Passwort + Bestätigen → Speichern</p>
-        <p className="text-sm text-gray-500 mt-1">Mind. 10 Zeichen, Groß- + Kleinbuchstabe + Ziffer.</p>
+        <p className="text-sm text-gray-500 mt-1">Mind. 10 Zeichen, Groß- + Kleinbuchstabe + Ziffer; gängige Passwörter (z. B. „Sommer2026!") und der eigene Name oder Benutzername werden abgelehnt. Andere Sitzungen (z. B. am Smartphone) werden danach abgemeldet.</p>
+        <p className="text-sm text-gray-500 mt-1">Nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie ab, auch bei offener Seite.</p>
       </section>
 
       {/* Problem melden (#557) */}
@@ -202,7 +203,7 @@ export function CheatsheetAdmin() {
             <p className="text-sm font-medium text-gray-700 mb-1">Neuen Mitarbeiter anlegen</p>
             <ol className="text-sm text-gray-600 list-decimal list-inside space-y-0.5">
               <li>Benutzerverwaltung → „Neue:r Mitarbeiter:in"</li>
-              <li>Benutzername, Vor-/Nachname, Passwort</li>
+              <li>Benutzername, Vor-/Nachname, Passwort (mind. 10 Zeichen, Groß- + Kleinbuchstabe + Ziffer; gängige Passwörter und Namen abgelehnt), optional E-Mail (auch intern, z. B. name@praxis.local)</li>
               <li>Wochenstunden + Arbeitstage/Woche (oder Modus „Nach Tagen" / „Nach Arbeitsblöcken"), Urlaubstage</li>
               <li>Rolle: Mitarbeiter oder Admin (Admin bestätigen Sie mit Ihrem eigenen Passwort)</li>
             </ol>
@@ -212,14 +213,15 @@ export function CheatsheetAdmin() {
             <ul className="text-sm text-gray-600 list-disc list-inside space-y-0.5">
               <li><strong>Stundenzählung aus</strong> (beim Anlegen im Formular, später nur über „Arbeitszeit anpassen…“) – Mitarbeitende ohne Soll/Ist-Erfassung; Urlaub/Krank zählen trotzdem tagebasiert.</li>
               <li><strong>Nimmt an Betriebsferien teil</strong> (Standard an) – rollenunabhängig; für reine Verwaltungs-Accounts abwählbar.</li>
-              <li><strong>Erster/Letzter Arbeitstag</strong> – Soll wird nur innerhalb dieses Zeitraums berechnet.</li>
+              <li><strong>Erster/Letzter Arbeitstag</strong> – Soll wird nur innerhalb dieses Zeitraums berechnet. Nachträglich verschoben: Betriebsferien im neuen Zeitraum werden nachgebucht („Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht: …"), außerhalb entfernt.</li>
             </ul>
             <p className="text-sm text-gray-500 mt-1">Die Übersicht zeigt je MA Urlaubskonto und Überstundensaldo (JTD).</p>
+            <p className="text-sm text-gray-500 mt-1">Liegt der Jahresurlaub unter dem gesetzlichen Mindesturlaub (z. B. nach Ein- oder Austritt), zeigt die Liste einen Hinweis mit Kennzeichen „Mindesturlaub"; „Urlaub ergänzen" trägt die fehlenden Tage für genau dieses Jahr ein (nur nach Bestätigung, protokolliert); ändern oder entfernen unter „Vorjahresübernahme" → „Ergänzter Urlaub". PraxisZeit warnt nur; der Anspruch bleibt unverändert.</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700 mb-1">Arbeitszeit ändern</p>
             <p className="text-sm text-gray-600">Benutzer bearbeiten → Button „Arbeitszeit anpassen…" (oder Uhr-Symbol in der Liste) → Dialog „Arbeitszeit &amp; Wochenstunden": „Gültig ab" + „Gleichmäßig", „Nach Tagen" oder „Nach Arbeitsblöcken" (bis zu 3 Blöcke je Wochentag + Pause innerhalb der Blöcke; Tagessoll = Σ Blöcke − Pause; nur bei Stundenzählung) + optional Notiz. Im Formular nur Anzeige (Bereich „Arbeitszeit heute"), beim Anlegen normale Felder bzw. Block-Editor. Verlauf „Ab … bis …". „Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden); bestehende Verträge rechnen unverändert und tragen in der Benutzerliste „Tagessoll prüfen". Fester Rhythmus über mehrere Wochen: bei „Nach Tagen"/„Nach Arbeitsblöcken" Schalter „Im Wechsel alle N Wochen" (2–12 Wochen, „Woche 1 beginnt am", Reiter „Woche 1" … „Woche N"); die Liste zeigt dann z. B. „Ø 30,0 h (Wechsel 2 Wochen)", beim Anlegen gibt es keinen Wechsel.</p>
-            <p className="text-sm text-gray-600">Vorab die Auswirkung prüfen (Einträge je Monat alt → neu, Abwesenheiten, Δ Soll / Δ angerechnet / Überstundenkonto / Urlaubsverbrauch; Haken Pflicht, sobald etwas betroffen ist). Rückwirkend werden Einträge an geänderten Wochentagen ab Rohstempel mit dem aktuellen Puffer neu gekappt, danach Abwesenheits-Stunden aufs neue Tagessoll (Urlaubstage bleiben); offene Einträge vergangener Tage werden vorher geschlossen.</p>
+            <p className="text-sm text-gray-600">Vorab die Auswirkung prüfen (Einträge je Monat alt → neu, Abwesenheiten, Δ Soll / Δ angerechnet / Überstundenkonto / Urlaubsverbrauch; Haken Pflicht, sobald etwas betroffen ist). Rückwirkend werden Einträge an geänderten Wochentagen ab Rohstempel mit dem aktuellen Puffer neu gekappt, danach Abwesenheits-Stunden aufs neue Tagessoll (Urlaubstage bleiben); offene Einträge vergangener Tage werden vorher geschlossen. Wird ein Schließtag dadurch zum Arbeitstag, bucht PraxisZeit die Betriebsferien dort nach („Betriebsferien an Tagen mit neuem Soll nachgebucht: …").</p>
             <p className="text-sm text-gray-600">Abschnitt „Urlaub und Abrechnung": „Urlaubsanspruch pro Jahr ab diesem Datum", Stundenzählung, Minijob-Einstellungen (nur zum Monatsersten). Vorschlag über „Vorschlag übernehmen (N)".</p>
             <p className="text-sm text-amber-700">⚠️ Verkürzung (Eintrag verliert Zeit, Konto sinkt – auch durch höheres Soll – oder Misch-Tag-Gutschrift sinkt stärker als das Tagessoll): Standard „Ab heute"; rückwirkend nur mit Grund, Begründung und Haken (Grund, Begründung und Notiz zusammen höchstens 500 Zeichen); reicht sie in ein abgeschlossenes Jahr, danach den Jahresabschluss erneut ausführen. Falsche Stempel am Zeiteintrag korrigieren, nicht über die Arbeitszeit.</p>
             <p className="text-sm text-gray-600">Löschen: Papierkorb nur an der jüngsten Zeile des Verlaufs. Verkürzt das Löschen, Standard „auf den vorherigen Stand zurücksetzen" (Knopf „Zurücksetzen") oder „Rückwirkend löschen mit Neuberechnung". Wurde inzwischen eine Änderung dazwischen angelegt, lehnt PraxisZeit die Rücksetzung ab („Der vorherige Stand hat sich inzwischen geändert – bitte die Vorschau neu laden.").</p>
@@ -274,7 +276,8 @@ export function CheatsheetAdmin() {
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-3">📅 Betriebsferien</h3>
         <p className="text-sm text-gray-600">Abwesenheiten → Tab Betriebsferien → „Betriebsferien erstellen" → Bezeichnung + Von–Bis → „Betriebsferien erstellen &amp; Urlaub eintragen"</p>
         <p className="text-sm text-gray-500 mt-1">Alle MA mit „Nimmt an Betriebsferien teil" (Standard) erhalten automatisch Einträge – rollenunabhängig. Die <strong>Verrechnung</strong> wählen Sie beim Anlegen: „Als Urlaub werten" (Standard – 1 Urlaubstag je Schließ-Arbeitstag) oder „Bezahlte Freistellung" (saldoneutral, kostet keinen Urlaub). Nachträglich Berechtigte: Option setzen – Einträge werden automatisch für laufende und künftige Betriebsferien nachgetragen.</p>
-        <p className="text-sm text-gray-500 mt-1">Sind die (urlaubszählenden) Betriebsferien länger als das Resturlaub-Budget, lässt sich unter <strong>Einstellungen → „Betriebsferien &amp; Urlaub"</strong> die Option „Überzählige Betriebsferien als Überstundenabbau" aktivieren: erst Urlaub, dann Überstunden (Konto darf ins Minus) – statt Minus-Urlaub. Global, Standard aus.</p>
+        <p className="text-sm text-gray-500 mt-1">Sind die (urlaubszählenden) Betriebsferien länger als das Resturlaub-Budget, lässt sich unter <strong>Einstellungen → „Betriebsferien &amp; Urlaub"</strong> die Option „Überzählige Betriebsferien als Überstundenabbau" aktivieren: erst Urlaub, dann Überstunden (Konto darf ins Minus) – statt Minus-Urlaub. Global, Standard aus. Privaturlaub geht vor; ändert sich der Anspruch („Urlaub ergänzen", Übertrag, Jahresabschluss, Vertrag, Ein-/Austritt), teilt PraxisZeit sofort neu auf („Betriebsferien neu aufgeteilt: …").</p>
+        <p className="text-sm text-gray-500 mt-1">Feiertage geändert (eigener Feiertag, Bundesland, 24./31.12., verkürzte Tage) → betroffene Betriebsferien werden neu gebucht. Fällt ein Feiertag mitten in einer anderen Abwesenheit weg, nennt PraxisZeit Person und Datum, bucht dort aber nichts nach. Feiertage fehlen in einem abgeschlossenen Jahr → Bundesland unverändert erneut speichern.</p>
       </section>
 
       {/* ArbZG */}
@@ -289,13 +292,15 @@ export function CheatsheetAdmin() {
           </thead>
           <tbody>
             <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§3</td><td className="px-3 py-2 border border-gray-200 text-gray-600">8h-Warnung; &gt;10h: Warnung beim Live-Ausstempeln, harte Sperre bei manueller Eingabe/Antrag; 48h-Wochenwarnung</td></tr>
-            <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§4</td><td className="px-3 py-2 border border-gray-200 text-gray-600">30/45 Min. Pausenpflicht – ganzer Tag, Lücken unter 15 Min. zählen nicht; Sperre auch beim Ausstempeln (Ausnahme mit Begründung abschaltbar)</td></tr>
-            <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§5</td><td className="px-3 py-2 border border-gray-200 text-gray-600">11h Mindestruhezeit</td></tr>
+            <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§4</td><td className="px-3 py-2 border border-gray-200 text-gray-600">30/45 Min. Pausenpflicht – ganzer Tag, Lücken unter 15 Min. zählen nicht, nie mehr als 6 Std. am Stück ohne Pause; Sperre auch beim Ausstempeln (Ausnahme mit Begründung abschaltbar)</td></tr>
+            <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§5</td><td className="px-3 py-2 border border-gray-200 text-gray-600">11h Mindestruhezeit – Warnung beim Einstempeln, Eintragen, Bearbeiten und bei Anträgen (zum Vortag und zum nächsten Arbeitstag)</td></tr>
             <tr className="bg-gray-50"><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§11</td><td className="px-3 py-2 border border-gray-200 text-gray-600">15 freie Sonntage/Jahr</td></tr>
             <tr><td className="px-3 py-2 border border-gray-200 font-medium text-gray-700">§18</td><td className="px-3 py-2 border border-gray-200 text-gray-600">Ausnahme für leitende Angestellte</td></tr>
           </tbody>
         </table>
         <p className="text-sm text-gray-500 mt-2">Mit Arbeitszeit-Blöcken rechnen die §3/§4-Sperren mit der <strong>angerechneten</strong> Zeit; zusätzlich (nie blockierend) Hinweise „laut Stempel": über die Lücke durchgestempelt ohne erfasste Pause (§4), Anwesenheit über 10 h am Tag bzw. 48 h in der Woche (§3).</p>
+        <p className="text-sm text-gray-500 mt-1">Bericht „Höchstarbeitszeit und Pausenausnahmen": unter „Pause zu kurz" auch Tage mit mehr als 6 h am Stück (Spalte „Am Stück &gt; 6 h"). XLS-Import: höchstens 1000 Zeiteinträge je Datei; fehlende Pause zieht er je Tag ab (bei mehr als 6 h am Stück zuerst 15 Min.); lässt sie sich mit den Zeilen der Datei nicht abziehen, wird der Tag übersprungen.</p>
+        <p className="text-sm text-gray-500 mt-1">Änderungen in einem abgeschlossenen Jahr (auch an Zeiteinträgen) meldet PraxisZeit nur – danach den Übertrag prüfen bzw. den Jahresabschluss erneut ausführen.</p>
       </section>
 
       {/* Problem melden (#557) */}
@@ -329,10 +334,10 @@ export function SchnellstartAdmin() {
 
       <section>
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-2">2. Mitarbeiter anlegen</h3>
-        <p className="text-sm text-gray-600 mb-1"><strong>Benutzerverwaltung → „Neue:r Mitarbeiter:in"</strong>: Benutzername + Startpasswort, Name, Wochenstunden bzw. Tagesplan, Urlaubsanspruch → Speichern.</p>
+        <p className="text-sm text-gray-600 mb-1"><strong>Benutzerverwaltung → „Neue:r Mitarbeiter:in"</strong>: Benutzername + Startpasswort (mind. 10 Zeichen, Groß- + Kleinbuchstabe + Ziffer, kein gängiges Passwort), Name, Wochenstunden bzw. Tagesplan, Urlaubsanspruch → Speichern.</p>
         <ul className="text-sm text-gray-500 list-disc list-inside space-y-0.5">
           <li>Ohne Stundenzählung: Häkchen <em>„Stundenzählung aktiv (Soll-Stunden werden berechnet)"</em> entfernen – Urlaub/Krank trotzdem tagebasiert; hat nichts mit § 18 ArbZG zu tun.</li>
-          <li>Ein-/Austritt: <em>Erster/Letzter Arbeitstag</em> setzen.</li>
+          <li>Ein-/Austritt: <em>Erster/Letzter Arbeitstag</em> setzen. Liegt der Urlaub dadurch unter dem gesetzlichen Mindesturlaub, zeigt die Benutzerverwaltung den Hinweis „Mindesturlaub" mit „Urlaub ergänzen" – PraxisZeit warnt nur.</li>
           <li>Optional: Arbeitszeit-Blöcke – Modus „Nach Arbeitsblöcken" (je Wochentag bis zu drei Blöcke + Pause innerhalb der Blöcke; daraus Tagessoll und Anrechnung).</li>
           <li>Spätere Änderungen an Wochenstunden, Tagesplan, Blöcken, Modus oder Arbeitstagen: nur noch über „Arbeitszeit anpassen…" mit Wirkungsdatum – dort auch eine Arbeitszeit „Im Wechsel alle N Wochen" (beim Anlegen nicht möglich).</li>
           <li>Urlaubsanspruch, Stundenzählung und Minijob-Einstellungen ändern sich ebenfalls nur über „Arbeitszeit anpassen…" (Abschnitt „Urlaub und Abrechnung", Feld „Urlaubsanspruch pro Jahr ab diesem Datum"); Minijob-Änderungen nur zum Monatsersten.</li>
@@ -346,7 +351,7 @@ export function SchnellstartAdmin() {
 
       <section>
         <h3 className="text-base font-semibold text-gray-800 border-b border-gray-200 pb-2 mb-2">4. Pflichten (§16 ArbZG)</h3>
-        <p className="text-sm text-gray-600">Zeitaufzeichnungen <strong>2 Jahre aufbewahren</strong> → Backups sichern. Über 10 h netto ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über 8 h Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.).</p>
+        <p className="text-sm text-gray-600">Zeitaufzeichnungen <strong>2 Jahre aufbewahren</strong> → Backups unter <strong>Datensicherung</strong> („Jetzt sichern"; unter Docker die tägliche Sicherung dort einschalten). Über 10 h netto ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über 8 h Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.), nie mehr als 6 h am Stück ohne Pause.</p>
       </section>
     </div>
   );

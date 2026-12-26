@@ -195,7 +195,7 @@ export const ToastProvider = ({ children }: ToastProviderProps) => {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`flex items-start space-x-3 p-4 rounded-lg border shadow-lg animate-in slide-in-from-right ${getStyles(toast.type)}`}
+            className={`flex items-start space-x-3 p-4 rounded-lg border shadow-lg toast-enter ${getStyles(toast.type)}`}
             role="alert"
           >
             <div className="shrink-0 mt-0.5">

@@ -194,23 +194,51 @@ def create_access_token(
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
-def create_refresh_token(user_id: str, token_version: int = 0, tenant_id: str = None) -> str:
+def refresh_auth_time(payload: dict) -> Optional[int]:
+    """Anmeldezeitpunkt (Unix-Sekunden) eines Refresh-Tokens.
+
+    Neue Tokens tragen ihn im Claim ``at``. Tokens von vor dem Update (ohne
+    ``at``) liefen genau ``REFRESH_TOKEN_EXPIRE_DAYS`` ab Anmeldung — die
+    Anmeldezeit ergibt sich deshalb aus ``exp``; so bleibt auch für sie die
+    absolute Grenze bestehen."""
+    at = payload.get("at")
+    if isinstance(at, (int, float)) and not isinstance(at, bool):
+        return int(at)
+    exp = payload.get("exp")
+    if isinstance(exp, (int, float)) and not isinstance(exp, bool):
+        return int(exp) - settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600
+    return None
+
+
+def create_refresh_token(
+    user_id: str, token_version: int = 0, tenant_id: str = None, auth_time: Optional[int] = None,
+) -> str:
     """
-    Create JWT refresh token with 7 days expiry.
+    Create a JWT refresh token (Audit 2026-12, R1-E1-03).
+
+    Ablauf = ``min(jetzt + REFRESH_TOKEN_IDLE_HOURS, Anmeldung + REFRESH_TOKEN_EXPIRE_DAYS)``:
+    Leerlaufgrenze, die jedes ``/auth/refresh`` verlängert, innerhalb der
+    absoluten Grenze ab der Anmeldung (Claim ``at``).
 
     Args:
         user_id: User UUID as string
         token_version: Current token version for revocation support
         tenant_id: Optional tenant UUID as string; added as "tid" claim if provided
+        auth_time: Anmeldezeitpunkt (Unix-Sekunden); ``None`` = jetzt (Anmeldung)
 
     Returns:
         Encoded JWT token
     """
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    now = datetime.now(timezone.utc)
+    at = int(now.timestamp()) if auth_time is None else int(auth_time)
+    idle_end = now + timedelta(hours=settings.REFRESH_TOKEN_IDLE_HOURS)
+    absolute_end = datetime.fromtimestamp(at, timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    expire = min(idle_end, absolute_end)
     payload = {
         "sub": user_id,
         "type": "refresh",
         "tv": token_version,
+        "at": at,
         "exp": expire
     }
     if tenant_id is not None:

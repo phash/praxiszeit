@@ -13,6 +13,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    /* TS 6: types defaults to [] — keep @types/node like TS 5 did (scripts/ uses node:fs/process) */
+    "types": ["node"],
 
     /* Linting */
     "strict": true,

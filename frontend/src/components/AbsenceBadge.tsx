@@ -5,7 +5,7 @@ interface AbsenceBadgeProps {
   type: string;
   /** Employee colour — rendered as the ring. */
   userColor: string;
-  /** Initials shown in outline (Konturschrift), e.g. "EM". */
+  /** Initials shown in the centre, e.g. "EM". */
   initials: string;
   /** Tooltip / aria text (employee + type). */
   title?: string;
@@ -23,16 +23,16 @@ interface AbsenceBadgeProps {
  * #157: per-employee absence badge for the team calendar.
  * - ring  = employee colour (~20 % of the radius)
  * - centre = absence-type colour (admin-configurable; neutral grey for masked "absent")
- * - initials in white with a thin dark contour so they stay legible on any centre colour.
+ * - initials in white or dark (pickTextColor), whichever reaches AA on the centre colour.
  */
 export default function AbsenceBadge({ type, userColor, initials, title, size = 26, decorative = false }: AbsenceBadgeProps) {
   const colors = useTypeColorsStore((s) => s.colors);
   const centre = (colors as Record<string, string>)[type] ?? '#6B7280';
   const ring = Math.max(2, Math.round(size * 0.1)); // 10 % of diameter = 20 % of radius
-  // Contrast-safe text + matching contour so initials stay legible on any
-  // admin-chosen centre colour (Review HIGH: no white-on-yellow).
+  // Contrast-safe text (≥ 4,5:1 against the centre colour, Review HIGH: no
+  // white-on-yellow). R1-C-02: no contour — a dark stroke around white glyphs is
+  // what contrast checkers measure as the text colour (1,2:1 on dark centres).
   const textColor = pickTextColor(centre);
-  const contour = textColor === '#FFFFFF' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.85)';
 
   return (
     <span
@@ -54,9 +54,6 @@ export default function AbsenceBadge({ type, userColor, initials, title, size = 
         lineHeight: 1,
         letterSpacing: '-0.02em',
         color: textColor,
-        WebkitTextStroke: `0.6px ${contour}`,
-        // Fallback contour for engines without -webkit-text-stroke.
-        textShadow: `0 0 1px ${contour}`,
         userSelect: 'none',
         flexShrink: 0,
       }}

@@ -45,4 +45,20 @@ describe('DialogFocusTrap', () => {
       .map(([path]) => path);
     expect(direct).toEqual([]);
   });
+
+  // R3-C-01 (WCAG 2.4.3): `initialFocus: false` ließ den Fokus nach dem Öffnen auf dem
+  // Auslöser hinter dem aria-modal-Hintergrund — der Dialog wurde nicht angesagt. Ohne
+  // die Option fokussiert focus-trap das erste tabbare Element im Dialog.
+  it('kein Dialog schaltet den Anfangsfokus ab (initialFocus: false)', () => {
+    const sources = import.meta.glob(['../**/*.tsx', '../**/*.ts', '!../**/*.test.tsx', '!../**/*.test.ts', '!../test/**'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(50);
+    const off = Object.entries(sources)
+      .filter(([, src]) => /initialFocus\s*:\s*false/.test(src))
+      .map(([path]) => path);
+    expect(off).toEqual([]);
+  });
 });

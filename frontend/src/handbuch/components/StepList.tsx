@@ -25,7 +25,7 @@ export default function StepList({ steps, opts, onActive, active = null }: StepL
             onMouseLeave={off}
             onFocus={on}
             onBlur={off}
-            className={`flex gap-3 rounded-lg p-2.5 text-[15px] leading-snug hover:bg-amber-50 focus:bg-amber-50 focus:outline-none ${
+            className={`flex gap-3 rounded-lg p-2.5 text-[15px] leading-snug hover:bg-amber-50 focus:bg-amber-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-amber-700 ${
               n !== undefined && active === n ? 'bg-amber-50' : ''
             }`}
           >

@@ -187,9 +187,12 @@ def test_53_wochen_byte_identisch_zur_einzelrechnung(db, seeded_user, frozen_tod
 # enthält Einträge bis 14:10 (6 h 10) und 07:45–12:05; bis 1.26 rundete jeder
 # auf 0,01 h und das Konto (``cumulative``) lief um bis zu 0,15 h davon
 # (Vergleich gegen 1.26: 51 Abweichungen, alle im Feld ``cumulative``).
+# Audit 2026-12 (R1-B1-07/R1-B2-04) „festes_monats_soll" neu erzeugt: Konto aus
+# ungerundeten Monatswerten, Wochenscheiben aus gerundeten aufgelaufenen Werten
+# (Vergleich gegen 1.28.2: 50 Abweichungen, alle ≤ 0,03 h).
 _SNAPSHOT_SHA256 = {
     "tages_soll": "b8751b68b781ba3a4eafdb508ea169b2f04ebef2a77d479692ffc09f63f4eeac",
-    "festes_monats_soll": "22dfb003113fb9df5df6c4873be1f5b9488fa3a3dea1ca86308f4010756291aa",
+    "festes_monats_soll": "6b41cda7294b4a7b8291db48f51663cd2da69e28db63c40f8f2eae382b56ba86",
 }
 
 

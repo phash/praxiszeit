@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, List, Literal, Optional
+from app.schemas.vacation_supplement import StatutoryVacationWarning
 
 
 class ScheduleChangeNotice(BaseModel):
@@ -123,6 +124,9 @@ class AdminUserOverview(BaseModel):
     milog_warnings: List[str] = [] # #377 §2 Abs.2 MiLoG (leer wenn Flag aus / nichts überschritten)
     # „Gleichmäßig“ mit < 5 Arbeitstagen: heute gültiges Soll liegt über dem Vertrag (None = kein Fall)
     even_schedule_warning: Optional[str] = None
+    # R2-D-01: Jahresanspruch unter dem gesetzlichen Mindesturlaub (laufendes und
+    # nächstes Jahr, ohne abgeschlossene Jahre) — ``statutory_vacation_warnings``.
+    vacation_minimum_warnings: List[StatutoryVacationWarning] = []
 
 
 class WeeklyHoursChangeInPeriod(BaseModel):

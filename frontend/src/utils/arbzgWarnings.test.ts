@@ -76,6 +76,33 @@ describe('showArbzgWarnings', () => {
     expect(toast.warning).toHaveBeenCalledTimes(3);
   });
 
+  // R4-C-07: Die Ausnahme regelt § 10 ArbZG (§ 9 ist das Verbot). Mit eingetragenem Grund
+  // fordert der Hinweis ihn nicht noch einmal an.
+  it('Sonn-/Feiertag ohne Grund: Aufforderung nennt § 10', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['SUNDAY_WORK', 'HOLIDAY_WORK']);
+    for (const [msg] of toast.warning.mock.calls) {
+      expect(msg).toContain('§10 ArbZG');
+      expect(msg).toContain('bitte Ausnahmegrund');
+    }
+  });
+
+  it('Sonn-/Feiertag mit eingetragenem Grund: keine Aufforderung', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['SUNDAY_WORK', 'HOLIDAY_WORK'], { sunday_exception_reason: 'Notdienst laut Plan' });
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+    for (const [msg] of toast.warning.mock.calls) {
+      expect(msg).not.toContain('bitte');
+      expect(msg).toContain('Ausnahmegrund (§10 ArbZG) eingetragen');
+    }
+  });
+
+  it('Sonn-/Feiertag aus Verwaltungswegen: Servertext (mit oder ohne Aufforderung) gilt', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['HOLIDAY_WORK: Feiertagsarbeit eingetragen (§9 ArbZG).']);
+    expect(toast.warning.mock.calls[0][0]).toBe('Feiertagsarbeit eingetragen (§9 ArbZG).');
+  });
+
   it('falls back to the raw entry for unknown codes', () => {
     const toast = mockToast();
     showArbzgWarnings(toast, ['§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten']);
@@ -85,7 +112,7 @@ describe('showArbzgWarnings', () => {
   it('#377 shows MILOG_ACCOUNT_50 detail without the code prefix', () => {
     const toast = mockToast();
     showArbzgWarnings(toast, [
-      'MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats (20.0h) über 50 % der vereinbarten Monatszeit (Grenze 16.5h, § 2 Abs. 2 MiLoG; sofern zur Mindestlohnhöhe vergütet).',
+      'MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats (20:00 h) über 50 % der vereinbarten Monatszeit (Grenze 16:30 h, § 2 Abs. 2 MiLoG; sofern zur Mindestlohnhöhe vergütet).',
     ]);
     const msg = toast.warning.mock.calls[0][0];
     expect(msg).toContain('§ 2 Abs. 2 MiLoG');
@@ -94,17 +121,17 @@ describe('showArbzgWarnings', () => {
 
   it('#377 maps MILOG_SETTLEMENT_DUE', () => {
     const toast = mockToast();
-    showArbzgWarnings(toast, ['MILOG_SETTLEMENT_DUE: Konto-Stunden aus 01/2025 (9.0h) überfällig — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG).']);
+    showArbzgWarnings(toast, ['MILOG_SETTLEMENT_DUE: Konto-Stunden aus 01/2025 (9:00 h) überfällig — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG).']);
     expect(toast.warning.mock.calls[0][0]).toContain('überfällig');
   });
 
   it('#377 Baustein 2b shows MILOG_MONTHLY_EXCEEDED detail without the code prefix', () => {
     const toast = mockToast();
     showArbzgWarnings(toast, [
-      'MILOG_MONTHLY_EXCEEDED: Monatsarbeitszeit (60.0h) übersteigt die vereinbarte Monatszeit (Grenze 55.0h, § 2 Abs. 2 MiLoG).',
+      'MILOG_MONTHLY_EXCEEDED: Erfasste Stunden 60:00 h im 03/2026 übersteigen die vereinbarte Monatsarbeitszeit (55:00 h). Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).',
     ]);
     const msg = toast.warning.mock.calls[0][0];
-    expect(msg).toContain('§ 2 Abs. 2 MiLoG');
+    expect(msg).toContain('60:00 h');
     expect(msg).not.toContain('MILOG_MONTHLY_EXCEEDED');
   });
 

@@ -12,6 +12,7 @@ vi.mock('../api/client', () => ({
   getAccessToken: vi.fn(),
   setImpersonating: vi.fn(),
   tryRefreshSession: vi.fn(),
+  BACKGROUND_REQUEST: { background: true },
 }));
 
 let clocked = false;
@@ -62,5 +63,31 @@ describe('Layout Review 2026-11-11', () => {
     expect(screen.queryByRole('dialog', { name: 'Hauptmenü' })).toBeNull();
     fireEvent.click(screen.getByLabelText('Menü öffnen'));
     expect(screen.getByRole('dialog', { name: 'Hauptmenü' })).toHaveAttribute('aria-modal', 'true');
+  });
+});
+
+// Audit R1-C-01: der Arbeitsbereich darf waagerecht nie abschneiden — was breiter als
+// der Bildschirm ist, muss per Wischen erreichbar bleiben (Kopfzeilen brechen vorher um).
+describe('Layout Arbeitsbereich', () => {
+  it('main scrollt waagerecht statt abzuschneiden', async () => {
+    mount(true);
+    await screen.findByLabelText('Stempeluhr öffnen');
+    const main = document.getElementById('main-content')!;
+    expect(main.className).toContain('overflow-x-auto');
+    expect(main.className).not.toContain('overflow-x-hidden');
+  });
+
+  // Audit R2-C-05 (WCAG 2.4.11): unter lg liegen Kopfleiste (h-16) und untere
+  // Navigation (h-16 + Stempel-Knopf + Safe-Area) fest über dem Scrollbereich.
+  // Der Fokus darf dort nicht landen: Scroll-Polster halten Tab-Ziele frei.
+  // Wirkung im Browser belegt ~/work/pzaudit/r2ui/focus.mjs (390×844, 960×540).
+  it('Scroll-Polster halten Fokusziele unter festen Leisten frei (nur unter lg)', async () => {
+    mount(true);
+    await screen.findByLabelText('Stempeluhr öffnen');
+    const cls = document.getElementById('main-content')!.className.split(/\s+/);
+    expect(cls).toContain('scroll-pt-20');
+    expect(cls).toContain('scroll-pb-[calc(5rem_+_env(safe-area-inset-bottom))]');
+    expect(cls).toContain('lg:scroll-pt-0');
+    expect(cls).toContain('lg:scroll-pb-0');
   });
 });

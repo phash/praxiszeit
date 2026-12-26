@@ -249,7 +249,7 @@ export default function Backups() {
         </label>
         <p className="text-xs text-gray-500" data-testid="backup-schedule-hint">
           Gilt für die <strong>Docker</strong>-Installation. Eine <strong>native</strong> Installation sichert
-          über den Zeitplan des Betriebssystems (Linux täglich 02:00, Windows und macOS täglich 03:00,
+          über den Zeitplan des Betriebssystems (Linux täglich 02:00, Windows täglich 03:00,
           Aufbewahrung 31 Tage laut <span className="font-mono">praxiszeit.conf</span>) im Standardordner
           <span className="font-mono"> data/backups</span>; die Uhrzeit unten wirkt dort nicht.
           Aufbewahrung und Speicherort gelten nativ für „Jetzt sichern“ und die Liste: Jedes
@@ -299,7 +299,7 @@ export default function Backups() {
         <button
           onClick={handleSaveConfig}
           disabled={savingConfig}
-          className="inline-flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50"
+          className="inline-flex items-center gap-2 bg-green-700 text-white px-4 py-2 rounded hover:bg-green-800 disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
           {savingConfig ? 'Speichere…' : 'Einstellungen speichern'}

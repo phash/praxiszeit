@@ -7,9 +7,11 @@ import FeedbackDialog from './FeedbackDialog';
 interface HelpPanelProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Fokusziel beim Schließen statt des Auslösers (R4-C-01: Auslöser im geschlossenen Handy-Menü ist unsichtbar). */
+  returnFocus?: () => HTMLElement | null;
 }
 
-export default function HelpPanel({ isOpen, onClose }: HelpPanelProps) {
+export default function HelpPanel({ isOpen, onClose, returnFocus }: HelpPanelProps) {
   const location = useLocation();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -24,8 +26,10 @@ export default function HelpPanel({ isOpen, onClose }: HelpPanelProps) {
     const timer = setTimeout(() => closeButtonRef.current?.focus(), 50);
     return () => {
       clearTimeout(timer);
-      trigger?.focus?.();
+      (returnFocus?.() ?? trigger)?.focus?.();
     };
+    // returnFocus wird beim Schließen gelesen (Ref im Aufrufer), kein Neustart des Effekts nötig.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   // Escape key closes panel — auth-10: nicht, solange der Feedback-Dialog offen ist

@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from typing import List, Dict, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.core.hours_format import format_rest_hm
 from app.services.timezone_service import hours_between
 from app.services.date_filters import date_in_year, date_in_month
 from app.services import work_window_service
@@ -176,3 +177,98 @@ def check_all_users_violations(
             })
 
     return all_violations
+
+
+REST_TIME_WARNING_CODE = "REST_TIME_WARNING"
+
+
+# Ruhezeit als H:MM, abgerundet — 10:59 h bleibt 10:59, nie „11.0h“ (eine
+# Quelle mit dem XLS-Import, ``app.core.hours_format``).
+_fmt_rest = format_rest_hm
+
+
+def _presence_start(entry):
+    return entry.raw_start_time or entry.start_time
+
+
+def rest_time_warnings(db: Session, user: User, entry, *, exclude_entry_id=None) -> List[str]:
+    """R1-D-01: weiche § 5-Warnung (11 h Ruhezeit) für einen neuen oder
+    geänderten Eintrag — DIE eine Prüfung für ``clock_in``, Anlegen/Bearbeiten
+    (MA und Verwaltung) und Änderungsantrag (Stellen und Genehmigung).
+
+    ``entry`` ist ein Eintrag oder ein gleich gebautes Objekt (``date``,
+    ``start_time``, ``end_time``, ``raw_start_time``, ``raw_end_time``,
+    ``auto_closed``) mit den Zeiten, die gespeichert werden (sollen).
+    Gemessen wird wie in ``check_rest_time_violations``: Rohstempel
+    (``raw_start_time or start_time``, Ende über
+    ``work_window_service.presence_end`` — das synthetische 23:59 eines
+    automatisch geschlossenen Eintrags ist kein Ende), über UTC
+    (``hours_between``), Tage mit Einträgen; ein geteilter Dienst am selben Tag
+    ist Pause, keine Ruhezeit.
+
+    Zwei Richtungen:
+    - zurück: letztes Arbeitsende des letzten Arbeitstags davor → erster Beginn
+      des Tages, wenn DIESER Eintrag den Tag beginnt;
+    - vor: Arbeitsende des Tages → erster Beginn des nächsten Arbeitstags, wenn
+      dieser Eintrag geschlossen ist und den Tag beendet.
+    Keine Sperre (§ 5 Abs. 2/§ 7 erlauben Kürzungen; die Aufzeichnung muss wahr
+    bleiben). §18-Personen (``exempt_from_arbzg``) → keine Warnung."""
+    if user is None or user.exempt_from_arbzg or entry.start_time is None:
+        return []
+    min_rest = get_min_rest_hours()
+    d = entry.date
+    start = _presence_start(entry)
+    end = work_window_service.presence_end(entry) if entry.end_time is not None else None
+
+    def _others(q):
+        q = q.filter(TimeEntry.tenant_id == user.tenant_id, TimeEntry.user_id == user.id)  # F-026
+        if exclude_entry_id is not None:
+            q = q.filter(TimeEntry.id != exclude_entry_id)
+        return q
+
+    same_day = _others(db.query(TimeEntry)).filter(TimeEntry.date == d).all()
+    warnings: List[str] = []
+
+    if all(_presence_start(e) >= start for e in same_day):
+        prev_day = _others(db.query(func.max(TimeEntry.date))).filter(
+            TimeEntry.date < d, TimeEntry.end_time.isnot(None),
+        ).scalar()
+        if prev_day is not None:
+            prev_end = max(
+                work_window_service.presence_end(e)
+                for e in _others(db.query(TimeEntry)).filter(
+                    TimeEntry.date == prev_day, TimeEntry.end_time.isnot(None),
+                ).all()
+            )
+            rest = hours_between(prev_day, prev_end, d, start)
+            if rest < min_rest:
+                warnings.append(
+                    f"{REST_TIME_WARNING_CODE}: Nur {_fmt_rest(rest)} h Ruhezeit seit dem "
+                    f"Arbeitsende am {prev_day.strftime('%d.%m.%Y')} um {prev_end.strftime('%H:%M')} "
+                    f"(Minimum: {min_rest:g} h, §5 ArbZG)"
+                )
+
+    closed_same_day = [e for e in same_day if e.end_time is not None]
+    if end is not None and all(work_window_service.presence_end(e) <= end for e in closed_same_day):
+        next_day = _others(db.query(func.min(TimeEntry.date))).filter(TimeEntry.date > d).scalar()
+        if next_day is not None:
+            next_start = min(
+                _presence_start(e)
+                for e in _others(db.query(TimeEntry)).filter(TimeEntry.date == next_day).all()
+            )
+            rest = hours_between(d, end, next_day, next_start)
+            if rest < min_rest:
+                warnings.append(
+                    f"{REST_TIME_WARNING_CODE}: Nur {_fmt_rest(rest)} h Ruhezeit bis zum "
+                    f"Arbeitsbeginn am {next_day.strftime('%d.%m.%Y')} um {next_start.strftime('%H:%M')} "
+                    f"(Minimum: {min_rest:g} h, §5 ArbZG)"
+                )
+    return warnings
+
+
+def presence_key(entry) -> tuple:
+    """(Datum, Beginn, Ende) der Anwesenheit — ändert sich nichts daran, ist eine
+    Bearbeitung für § 5 unerheblich (keine erneute Warnung für eine reine
+    Notiz- oder Pausenänderung)."""
+    end = work_window_service.presence_end(entry) if entry.end_time is not None else None
+    return (entry.date, _presence_start(entry), end)

@@ -104,6 +104,8 @@ Regel (eine Quelle: `shift_planning_service.is_plan_active_on`, SQL-Zwilling `pl
 
 KW 51/2026 gilt A, KW 52 B, KW 53 A, KW 1/2027 B usw. — jede Woche genau einer. Urlaub oder Feiertage verschieben den Wechsel nicht (er ist reine Planung; der Generator lässt Abwesende wie immer aus).
 
+Pläne im Wechsel ändern das Soll nicht. Einen festen Rhythmus der Vertragsarbeitszeit hinterlegen Sie bei der Person über „Arbeitszeit anpassen…“ → „Im Wechsel alle N Wochen“ (#613).
+
 **Warum Stichtag statt gerade/ungerade KW?** 2026 hat 53 ISO-Wochen. KW 53 und KW 1 wären beide ungerade — dieselbe MFA wäre zweimal hintereinander dran. Der Stichtag zählt lückenlos über jeden Jahreswechsel.
 
 Wirkung:

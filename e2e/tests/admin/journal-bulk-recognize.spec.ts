@@ -47,7 +47,7 @@ test.describe('Sammel-Anerkennen im Monatsjournal (Plan 2026-11-21)', () => {
     const unique = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
     const user = await createUser({
       username: `e2e_sammel_${unique}`,
-      password: 'TestPass123!',
+      password: 'Probelauf2026!',
       first_name: 'Sammel',
       last_name: `Anerkennen${unique}`,
       role: 'employee',

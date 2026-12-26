@@ -121,8 +121,9 @@ export default function AbsenceReasonsManager() {
 
       <form onSubmit={add} className="flex flex-wrap items-end gap-2 mb-4">
         <div className="flex-1 min-w-[160px]">
-          <label className="block text-xs font-medium text-gray-600 mb-1">Bezeichnung</label>
+          <label htmlFor="reason-new-name" className="block text-xs font-medium text-gray-600 mb-1">Bezeichnung</label>
           <input
+            id="reason-new-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -131,8 +132,9 @@ export default function AbsenceReasonsManager() {
           />
         </div>
         <div className="min-w-[180px]">
-          <label className="block text-xs font-medium text-gray-600 mb-1">Verhalten</label>
+          <label htmlFor="reason-new-behavior" className="block text-xs font-medium text-gray-600 mb-1">Verhalten</label>
           <select
+            id="reason-new-behavior"
             value={behavior}
             onChange={(e) => setBehavior(e.target.value as AbsenceReasonBehavior)}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-primary"
@@ -143,8 +145,8 @@ export default function AbsenceReasonsManager() {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Farbe</label>
-          <input type="color" value={color} onChange={(e) => setColor(e.target.value)}
+          <label htmlFor="reason-new-color" className="block text-xs font-medium text-gray-600 mb-1">Farbe</label>
+          <input id="reason-new-color" type="color" value={color} onChange={(e) => setColor(e.target.value)}
                  className="h-9 w-12 rounded border border-gray-300" />
         </div>
         <button type="submit" disabled={busy || !name.trim()}
@@ -176,9 +178,11 @@ export default function AbsenceReasonsManager() {
                 disabled={busy}
                 onClick={() => activatePreset(p)}
                 title={api.BEHAVIOR_HINTS[p.base_behavior]}
-                className="text-xs px-2 py-1 rounded border disabled:opacity-50"
-                style={{ borderColor: p.color, color: p.color }}
+                className="inline-flex items-center gap-1 text-xs text-gray-800 px-2 py-1 rounded border disabled:opacity-50"
+                // R1-C-02: Vorlagenfarbe nur als Rahmen + Punkt — als Schriftfarbe lag sie unter 4,5:1.
+                style={{ borderColor: p.color }}
               >
+                <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
                 + {p.name}
               </button>
             ))}
@@ -193,18 +197,20 @@ export default function AbsenceReasonsManager() {
       ) : (
         <ul className="divide-y divide-gray-100">
           {reasons.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 py-2">
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <input
                 type="color"
                 value={r.color || '#888888'}
                 onChange={(e) => saveRow(r, { color: e.target.value })}
                 className="h-7 w-9 rounded border border-gray-300 shrink-0"
                 title="Farbe ändern"
+                aria-label={`Farbe des Grundes „${r.name}“`}
               />
               <input
                 defaultValue={r.name}
+                aria-label={`Name des Grundes „${r.name}“`}
                 onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== r.name) saveRow(r, { name: v }); }}
-                className={`flex-1 rounded border-gray-200 text-sm ${r.is_active ? '' : 'text-gray-400 line-through'}`}
+                className={`flex-1 min-w-[8rem] rounded border-gray-200 text-sm ${r.is_active ? '' : 'text-gray-400 line-through'}`}
               />
               <span className="text-xs text-gray-500 shrink-0 w-36">{api.BEHAVIOR_LABELS[r.base_behavior]}</span>
               <label className="flex items-center gap-1 text-xs text-gray-600 shrink-0" title="Aktiv">
@@ -213,7 +219,7 @@ export default function AbsenceReasonsManager() {
                 aktiv
               </label>
               <button onClick={() => remove(r)} className="text-gray-400 hover:text-red-600 shrink-0"
-                      aria-label="Löschen">
+                      aria-label={`„${r.name}“ löschen`}>
                 <Trash2 size={16} />
               </button>
             </li>

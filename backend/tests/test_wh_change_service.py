@@ -24,7 +24,7 @@ TOMORROW = TODAY + timedelta(days=1)
 
 
 def _run(db, user, admin, eff=EFF, **row):
-    return svc.run_change(db, user, admin_id=admin.id, effective_from=eff,
+    return svc.run_change(db, user, admin_id=admin.id, preview=False, effective_from=eff,
                           apply=lambda: db.add(change_row(user, eff, **row)))
 
 

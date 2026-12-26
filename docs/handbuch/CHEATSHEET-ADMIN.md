@@ -9,6 +9,8 @@
 
 **Administration:** Admin-Dashboard · Benutzerverwaltung · Arbeitszeiten im Team · Änderungsanträge · Berichte · Abwesenheiten · Änderungsprotokoll · Fehler-Monitoring · Anträge · Import · Einstellungen · Schichtplanung (wenn eingeschaltet) · Datensicherung
 
+**Sitzung:** nach **12 Stunden ohne Nutzung** automatisch abgemeldet (auch bei offener Seite), spätestens nach 7 Tagen. 2FA einschalten oder Passwort ändern meldet alle anderen eigenen Sitzungen ab.
+
 > **Neu hier?** Der **Schnellstart** (Button unten links in der Seitenleiste) führt in wenigen Minuten durch die Ersteinrichtung der Praxis.
 
 ---
@@ -17,8 +19,8 @@
 
 ### Neuen Mitarbeiter anlegen
 **Benutzerverwaltung** → **„Neue:r Mitarbeiter:in"**
-- Benutzername (Login-Name), Passwort (mind. 10 Zeichen)
-- Vorname / Nachname, E-Mail (optional)
+- Benutzername (Login-Name), Passwort (mind. 10 Zeichen, Groß- + Kleinbuchstabe + Ziffer; gängige Passwörter, Name, Benutzername, Praxisname abgelehnt)
+- Vorname / Nachname, E-Mail (optional; Form name@domain, interne Adressen wie name@praxis.local und Umlaute erlaubt)
 - Wochenstunden, Arbeitstage/Woche, Urlaubstage
 - **Arbeitszeit** (nur bei Stundenzählung): **„Gleichmäßig"** (Wochenstunden + Arbeitstage), **„Nach Tagen"** (Stunden je Wochentag) oder **„Nach Arbeitsblöcken"** (Blöcke je Wochentag, Wochenstunden + Arbeitstage werden abgeleitet – s. u.). „Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche (Ausnahmen: ohne Stundenzählung, 0 Wochenstunden)
 - Rolle: Mitarbeiter:in oder Admin (Admin anlegen oder zum Admin machen: mit **Ihrem** Passwort bestätigen)
@@ -29,6 +31,10 @@
 > **Vertragsverlauf:** **Urlaubsanspruch pro Jahr ab diesem Datum**, Stundenzählung und Minijob-Einstellungen ändern Sie nur im Dialog **„Arbeitszeit anpassen…"** (Abschnitt **„Urlaub und Abrechnung"**, Vorschlag über **„Vorschlag übernehmen (N)"**). Wechselt der Anspruch im Jahr, wird anteilig nach Monaten gerechnet (24 × 10/12 + 30 × 2/12 = 25,0). Minijob-Änderungen nur zum Monatsersten. Das Bearbeiten-Formular zeigt die Werte nur an.
 
 > **Benutzerübersicht (#194)** zeigt je MA Urlaubskonto **und** aktuellen Überstundensaldo in der Spalte **„Überstunden (JTD)"**; „—" bei Mitarbeitern ohne Stundenzählung.
+
+> **Mindesturlaub:** Liegt der Jahresurlaub (laufendes/nächstes Jahr, ohne abgeschlossene Jahre) unter dem gesetzlichen Mindesturlaub (BUrlG, z. B. nach Ein- oder Austritt), zeigt die Benutzerverwaltung den gelben Kasten **„Urlaubsanspruch unter dem gesetzlichen Mindesturlaub"** und das Kennzeichen **„Mindesturlaub"** (kurze Einblendung auch nach Anlegen, Ein-/Austrittsänderung, Arbeitszeit-Änderung). PraxisZeit **warnt nur**, der Anspruch bleibt unverändert. **„Urlaub ergänzen"** schlägt die fehlenden Tage vor (Schritte 0,1), speichert erst nach Bestätigung, protokolliert („Urlaub ergänzt"); gilt nur für dieses Jahr, ungekürzt. Ändern/entfernen: **„Vorjahresübernahme"** → Abschnitt **„Ergänzter Urlaub"** („Ändern", „Entfernen" → „Ja, entfernen"; „Urlaub ‹Jahr› ergänzen…" für laufendes/nächstes Jahr). Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarif) kennt PraxisZeit nicht; keine Rechtsberatung.
+
+> **Ein-/Austritt nachträglich verschoben:** Schließtage im neu abgedeckten Zeitraum werden nachgebucht („Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht: N Schließtage"), außerhalb des verkürzten Zeitraums entfernt; abgeschlossene Jahre nur Hinweis. Erster Arbeitstag vor die erste Arbeitszeit-Änderung vorverlegt → Verlaufszeile „Automatisch erfasster Ausgangswert …" mit dem Vertrag des bisherigen ersten Arbeitstags.
 
 > **Monatsjournal (#311):** Buch-Symbol in der Aktionsspalte öffnet das Journal; Überschrift jetzt **„Monatsjournal: Vorname Nachname"**.
 
@@ -69,6 +75,7 @@ Je MA und Wochentag (Mo–Fr) bis zu **3 Blöcke** „von–bis" + **„Pause in
 → **Verkürzung** (Eintrag verliert Zeit **oder** Überstundenkonto sinkt – auch durch höheres Soll – **oder** Misch-Tag-Gutschrift sinkt stärker als das Tagessoll – der Kasten nennt den Tag; wird der Eintrag dieses Misch-Tags in „Einträge, die Zeit verlieren“ anerkannt, entfällt das): Standard **„Ab heute (…) wirksam – vergangene Einträge bleiben unverändert"** (verliert kein Eintrag: „… – vergangene Tage bleiben unverändert"; verliert schon der heutige Tag: „Ab TT.MM.JJJJ wirksam – …" = ab morgen); **rückwirkend** nur mit Grund („Arbeitszeit war falsch hinterlegt (Fehlerkorrektur)" / „Mit der beschäftigten Person vereinbart" / „Sonstiges"), Begründung (10–400 Zeichen) + Haken; Protokoll-Kürzel „[Erfassungsfehler korrigiert]" / „[Einvernehmlich vereinbart]" / „[Sonstiges]". Grund, Begründung und Notiz teilen sich das Notizfeld („Notiz und Begründung zusammen höchstens 500 Zeichen."). Falsche **Stempel** am Zeiteintrag korrigieren, nicht über die Arbeitszeit. Reicht sie in ein **abgeschlossenes Jahr**: nur Hinweis, speichern mit Grund, danach Jahresabschluss erneut ausführen (seit 1.21.1)
 → ⚠️ Seit 1.20.0 braucht auch eine rückwirkende **Erhöhung** der Wochenstunden oder des Tagesplans Grund + Haken, wenn das Konto sinkt
 → **Löschen:** Papierkorb nur an der **jüngsten** Zeile des Verlaufs, rechnet zurück. Verkürzt es, Standard **„Ab … auf den vorherigen Stand zurücksetzen"** (Knopf „Zurücksetzen", neue Verlaufszeile) oder „Rückwirkend löschen mit Neuberechnung" (Grund + Begründung + Haken). Wurde inzwischen eine Änderung dazwischen angelegt, lehnt PraxisZeit die Rücksetzung ab: „Der vorherige Stand hat sich inzwischen geändert – bitte die Vorschau neu laden."
+→ **Betriebsferien:** wird ein Schließtag durch die Änderung (oder ihr Löschen) zum Arbeitstag, bucht PraxisZeit ihn nach („Betriebsferien an Tagen mit neuem Soll nachgebucht: N Schließtage"; die Vorschau rechnet es mit; Tage mit Arbeitszeit und abgeschlossene Jahre ausgenommen)
 → MA sehen 30 Tage den Dashboard-Kasten **„Hinweis zu Ihrer Arbeitszeit"** + Profil „Meine Arbeitszeit"; Protokoll: „Neukappung (Arbeitszeit-Änderung)" je Eintrag + Sammelzeile je Änderung/Löschung
 → Berichte: Wert zu Zeitraumsbeginn + „ab TT.MM.JJJJ: …" (bei Blöcken „Mo 08:00–12:00 + 15:00–18:00 (Pause 30 Min) / …")
 → ⚠️ Arbeitstage-only-Änderung (gleiche Wochenstunden, andere Arbeitstage): Berichtstext nennt bei „Gleichmäßig" zwar die neue Arbeitstage-Zahl, die Wochenstundenzahl selbst bleibt aber gleich – das Tagessoll verschiebt sich trotzdem still; bei „Nach Tagen"/„Nach Arbeitsblöcken" ändert sich stattdessen der Urlaubsverbrauch – immer die Auswirkung prüfen, nicht nur die Wochenstundenzahl
@@ -106,6 +113,8 @@ Benutzerliste → Aktionsspalte → **„Deaktivieren"** (Person mit X); das **l
 | **Überstd. kum.** | Stand des Überstundenkontos (alle Monate, einschließlich Übertrag) |
 | **Urlaub (Tage)** | Genommene Urlaubstage; der Resturlaub mit Ampel steht in der Jahresübersicht darunter |
 | **Krank (Tage)** | Kranktage im Monat – nur mit Haken „Krankheitstage anzeigen" (Art. 9 DSGVO, wird protokolliert) |
+
+„—" bei Soll/Ist/Saldo = im Zeitraum ohne Stundenzählung (Zeiteinträge bleiben sichtbar).
 
 Klick auf Pfeil → Detailansicht des Mitarbeiters
 
@@ -162,7 +171,10 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 - → Alle MA **mit „Nimmt an Betriebsferien teil"** (Standard) erhalten automatisch Einträge an ihren **Arbeitstagen** – rollenunabhängig (auch Admins, die MA sind)
 - **Nicht gebucht:** Wochenende, Feiertage, freie Wochentage (Teilzeit), Zeiträume mit 0 Wochenstunden (z. B. Elternzeit; ältere Einträge dort entfernt erneutes Speichern der Betriebsferien), „Frei"-Sondertage (24./31.12.), außerhalb des Beschäftigungszeitraums (Eintritt/Austritt), Tage mit vorhandener Abwesenheit – fällt sie später weg, wird der Schließtag nachgebucht (außer bei Arbeitszeit am Tag)
 - **Verrechnung:** *Als Urlaub werten* (**Standard**, zieht 1 Urlaubstag je Tag, an einem Halbtags-Sondertag 24./31.12. nur 0,5, #394) **oder** *Bezahlte Freistellung* (kein Urlaubsabzug, saldoneutral)
-- Nachträglich Berechtigte: Option setzen → Einträge werden **automatisch** für laufende und künftige Betriebsferien nachgetragen (Neu-Speichern nicht nötig)
+- Nachträglich Berechtigte: Option setzen → beim Speichern werden **alle** Betriebsferien offener Jahre im Beschäftigungszeitraum nachgetragen, **auch vergangene** (ohne Ersten Arbeitstag nur laufende und künftige; kostet rückwirkend Urlaub; Tage mit Arbeitszeit/anderer Abwesenheit bleiben, abgeschlossene Jahre nur Hinweis)
+- Option entfernt: Betriebsferien **ab morgen** fallen weg, heutige und vergangene bleiben (ebenso Jahre mit Jahresabschluss) (Formular sagt es vorher, Meldung nennt die Zahl, Sammelzeile im Änderungsprotokoll)
+- Arbeitszeit-Änderung nimmt einem Schließtag das Soll → Schließtag entfällt („Betriebsferien an Tagen ohne Soll entfernt: N Schließtage“)
+- Neue Person mit Eintritt in der Vergangenheit: auch vergangene Betriebsferien seit dem Eintritt werden beim Anlegen gebucht (abgeschlossene Jahre nur Hinweis)
 - Löschen: Einträge werden bei allen MA automatisch entfernt
 - **Abgeschlossenes Jahr:** ändert Anlegen/Speichern/Löschen dort Buchungen (z. B. Neu-Speichern entfernt 0-h-Altbestand) → Hinweis „Carryover … veraltet" → Übertrag unter *Jahresabschluss* prüfen/korrigieren (wird nicht automatisch neu berechnet)
 
@@ -171,6 +183,10 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 - **AN:** erst Urlaub, dann **Überstundenabbau** (Konto sinkt, darf ins Minus) → **nie** Minus-Urlaub
 - Zuteilung **chronologisch nach Datum** (frühere Schließung zuerst, Überstunden-Tage auf die **letzte** Schließung) – unabhängig von der Eingabereihenfolge; privater Urlaub wird **zuerst** verbraucht
 - Wirkt beim **Anlegen/erneuten Speichern** → bestehende Betriebsferien einmal öffnen + neu speichern
+- **Privaturlaub geht vor (bei AN):** auch nach eingetragenen Betriebsferien bis zum Urlaubsbudget (Anspruch + Übertrag) buchbar; die letzten Schließtage werden dann Überstundenausgleich
+- **Anspruch geändert** („Urlaub ergänzen", Übertrag, Jahresabschluss, Urlaubs-/Arbeitstage, Ein-/Austritt) → sofort neu aufgeteilt, Meldung „Betriebsferien neu aufgeteilt: …" (abgeschlossene Jahre nie)
+
+**Feiertagsänderung** (eigener Feiertag, Bundesland – auch unverändert erneut gespeichert –, 24./31.12. „frei", verkürzte Tage) → Betriebsferien an diesen Tagen werden neu gebucht (entfernte Buchungen als Sammelzeile bei der handelnden Person: „… gelöscht — Feiertag geändert, wird neu gebucht" bzw. „… Sondertag oder verkürzter Tag geändert, wird neu gebucht"; neu gebuchte Tage erscheinen dort nicht); abgeschlossene Jahre nur Hinweis. Beim Start oder nachts nachgetragene Feiertage teilen nur die Betriebsferien neu auf.
 
 ---
 
@@ -180,7 +196,7 @@ Jeder Bereich hat einen eigenen **Speichern**-Button.
 
 | Bereich | Was |
 |---------|-----|
-| **Feiertage** | Bundesland wählen (ein Wechsel berechnet die gesetzlichen Feiertage **aller** Jahre neu, auch zurückliegender; abgeschlossenes Jahr betroffen → Hinweis auf veralteten Übertrag) + eigene Feiertage (reduzieren Soll, grau im Kalender; Anlegen/Verschieben/Löschen in einem abgeschlossenen Jahr → derselbe Hinweis) |
+| **Feiertage** | Bundesland wählen (ein Wechsel berechnet die gesetzlichen Feiertage **aller** Jahre neu, auch zurückliegender; abgeschlossenes Jahr betroffen → Hinweis auf veralteten Übertrag) + eigene Feiertage (reduzieren Soll, grau im Kalender; Anlegen/Verschieben/Löschen in einem abgeschlossenen Jahr → derselbe Hinweis). Feiertage legt PraxisZeit für **jedes Jahr mit Daten** an (beim Start und nachts); fehlen sie in einem abgeschlossenen Jahr → Bundesland **unverändert erneut speichern** („Speichern" ist immer aktiv). Fällt ein Feiertag mitten in einer Abwesenheit weg, nennt PraxisZeit Person + Datum (Tag ohne Buchung, volles Soll; nichts wird nachgebucht). Urlaub auf einem nachträglichen Feiertag kostet keinen Urlaubstag. |
 | **Sondertage (24./31.12.)** | s. u. (#188) |
 | **Urlaubsgenehmigung** | Genehmigungspflicht an/aus |
 | **Pflicht-Pause-Ausnahme** | Ausnahme erlauben an/aus (Standard **an**, #499) + Genehmigungspflicht für §4-Ausnahmen (s. o.) |
@@ -220,7 +236,7 @@ Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:in
 
 **Kind krank (#376):** Ein „unbezahlt frei"-Grund mit gesetztem **Kind-krank-Limit** zählt gegen den §45-SGB-V-Jahresanspruch (Default 15 Tage, pro MA überschreibbar). Überschreitung → **weiche Warnung** beim Buchen (nie blockierend). Verbrauch je MA in der **Benutzerübersicht**.
 **Minijob/MiLoG (#377):** Opt-in „Arbeitszeitkonto (§2 Abs.2 MiLoG)" je MA → weiche Warnungen bei >50 % Monats-Plus + 12-Monats-Ausgleichsfrist. Mindestlohn 13,90 €/h (2026), 14,60 €/h (2027).
-**Feste Monatsarbeitszeit (#377 Baustein 2b):** zusätzliches Opt-in je MA (nur bei aktivem Arbeitszeitkonto **+** Stundenzählung, „Vereinbarte Monatsarbeitszeit" wird Pflicht) → Monats-Soll fix = vereinbarte Monatszeit (kalendertag-anteilig bei Ein-/Austritt) statt Tagessoll-Summe. Geplante Tagesstunden = reine Gutschrift-Basis: Feiertag/Urlaub/bez. Freistellung auf geplantem Tag → Ist-Gutschrift (Krank/Fortbildung laufen separat, keine Doppelgutschrift); unbezahlt (Sonstiges) → Soll-Minderung. Weiche Warnung bei Ist > vereinbart. **Grenze:** ganze Fehlmonate bei deutlich unter der Monatszeit liegenden Tagesstunden gleicht die Automatik nur teilweise aus (Rest = manuelle Korrektur); einzelne Fehltage sind korrekt.
+**Feste Monatsarbeitszeit (#377 Baustein 2b):** zusätzliches Opt-in je MA (nur bei aktivem Arbeitszeitkonto **+** Stundenzählung, „Vereinbarte Monatsarbeitszeit" wird Pflicht) → Monats-Soll fix = vereinbarte Monatszeit (kalendertag-anteilig bei Ein-/Austritt) statt Tagessoll-Summe. Geplante Tagesstunden = reine Gutschrift-Basis: Feiertag/Urlaub/bez. Freistellung auf geplantem Tag → Ist-Gutschrift (Krank/Fortbildung laufen separat, keine Doppelgutschrift); unbezahlt (Sonstiges) → Soll-Minderung. Weiche Warnung bei Ist > vereinbart. Wochenansicht: Summe der Wochen = Monats-Soll. **Grenze:** ganze Fehlmonate bei deutlich unter der Monatszeit liegenden Tagesstunden gleicht die Automatik nur teilweise aus (Rest = manuelle Korrektur); einzelne Fehltage sind korrekt.
 
 ---
 
@@ -230,11 +246,11 @@ Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:in
 |---------|--------|-----------|---|
 | Tagesarbeitszeit Warnung | > 8h Netto | Warnung | §3 |
 | Tagesarbeitszeit 10h | > 10h Netto | **Live-Ausstempeln: nur Warnung (keine Sperre)**; manuelle Eingabe/Antrag: **harte Sperre** | §3 |
-| Pausenpflicht | > 6h → 30 Min. / > 9h → 45 Min. über **alle Einträge des Tages**; Lücken < 15 Min. sind keine Pause | **Sperre** an allen Schreibwegen – auch beim Ausstempeln (#499); dokumentierte Ausnahme mit Begründung möglich, sofern erlaubt (s. u.) | §4 |
+| Pausenpflicht | > 6h → 30 Min. / > 9h → 45 Min. über **alle Einträge des Tages**; Lücken < 15 Min. sind keine Pause; **nie > 6 h am Stück** ohne Pause (§4 Satz 3) | **Sperre** an allen Schreibwegen – auch beim Ausstempeln (#499); dokumentierte Ausnahme mit Begründung möglich, sofern erlaubt (s. u.) | §4 |
 | Nachtarbeitnehmer | > 8h täglich | Warnung | §6 |
-| Sonntagsarbeit | Eintrag an So/Feiertag | Warnung + Ausnahmegrund-Pflicht | §9/§10 |
+| Sonn-/Feiertagsarbeit | Eintrag an So/Feiertag | Warnung; ohne Ausnahmegrund (§10) bittet PraxisZeit darum, mit Grund nur Feststellung, gespeichert wird immer | §9/§10 |
 | Wochenstunden | > 48h | Warnung | §3 |
-| Ruhezeitwarnung | < 11h seit letztem Arbeitsende (beim Einstempeln) | Warnung | §5 |
+| Ruhezeitwarnung | < 11h zum Vortag bzw. zum nächsten Arbeitstag – beim Einstempeln, Eintragen, Bearbeiten (auch Verwaltung), Antrag stellen und genehmigen | Warnung (gespeichert wird trotzdem) | §5 |
 
 > **§3-10h (R2):** Live-Ausstempeln über 10h wird **nicht gesperrt** (Zeit ist geleistet → §16-Doku-Pflicht), nur deutlich gewarnt. Manuelle Eingaben und Anträge bleiben über 10h **gesperrt**.
 
@@ -244,7 +260,7 @@ Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:in
 
 ## Pflicht-Pause-Ausnahme (§4)
 
-Pause nicht eingehalten? Statt Blockade → Eintrag mit **Pflicht-Begründung** möglich (im Änderungsprotokoll dokumentiert, Quelle „break_waiver").
+Pause nicht eingehalten? Statt Blockade → Eintrag mit **Pflicht-Begründung** möglich (im Änderungsprotokoll dokumentiert, Quelle „Pausen-Verzicht"). Verwaltung: Bearbeiten oder neuer Eintrag (**„Neuer Eintrag"** im Admin-Dashboard, **+** im Monatsjournal) fragt nach der Begründung (Ausnahme abgeschaltet → nur Hinweis).
 **Einstellungen → „Pflicht-Pause-Ausnahme" → „Ausnahme ‚Pflicht-Pause war nicht möglich' erlauben"** (#499):
 - **An** (Standard): Begründung wird angeboten (Ausstempeln, Zeiterfassung, Anträge, Admin-Korrektur)
 - **Aus**: kein Begründungsfeld mehr; der Server lehnt Ausnahmen ab (auch von Admins) – ein Tag über 6/9 h lässt sich nur mit eingetragener Pause speichern. Offene Ausnahme-Anträge gelten dann als Anträge ohne Ausnahme: Genehmigen klappt nur, wenn die Pause des Tages jetzt reicht (sonst ablehnen → mit Pause neu stellen). Bestehende Ausnahmen bleiben.
@@ -257,6 +273,8 @@ Begründung: **mindestens 10 Zeichen** (überall).
 - **Ausstempeln:** Eintrag wird sofort mit der echten Ausstempelzeit geschlossen (§16), die Ausnahme ist nur **beantragt** (Änderungsantrag mit unveränderten Zeiten) – genehmigen → Ausnahme am Eintrag, ablehnen → Eintrag bleibt ohne Ausnahme. Keine Ausnahme beim Ausstempeln gewünscht → Ausnahme ganz abschalten.
 - **Nur Notiz geändert** (Datum, Zeiten, Pause gleich): keine neue Ausnahme – sofort gespeichert, dokumentierte Begründung bleibt (auch bei Genehmigungspflicht/abgeschalteter Ausnahme)
 > **4-Augen:** Eigene Pflicht-Pause-Ausnahme **nie selbst genehmigen** – muss ein anderer Admin prüfen.
+
+**XLS-Import** (Import → Person → .xls → „Datei analysieren" → Vorschau → „Import bestätigen"): höchstens **1000 Zeiteinträge** je Datei (sonst kleinere Zeiträume exportieren), 5 MB. Leere/ungültige Zelle oder Datum außerhalb 01.01.1900–31.12.2100 → Meldung „Zeile N: …", die Datei wird nicht übernommen. Automatikpause je Tag: die kleinste Pause, mit der der Tag die Pausenprüfung besteht (z. B. 08:00–17:15 → 30 Min.); ein Block > 6 h am Stück bekommt zuerst 15 Min., den Rest der Tagespause ergänzt der Import; lässt sich die Pause mit den Zeilen der Datei nicht abziehen → Tag übersprungen („Bitte den Tag von Hand erfassen").
 
 **Überschneidungen** (gleiche Person, gleicher Tag, gestempelte Zeiten) sind an allen Erfassungswegen gesperrt (Hinweis nennt den Eintrag; XLS-Import überspringt die Zeile, Ausstempeln meldet nur). **Ende in der Zukunft** (heute) und Pause ≥ Eintragslänge: gesperrt. **XLS-Import:** Tag über 10 h wird übersprungen (§3). **Keine Dienste über Mitternacht** (Erfassung und Prüfung je Kalendertag).
 
@@ -290,7 +308,7 @@ Begründung: **mindestens 10 Zeichen** (überall).
 | **§11 Sonntagsarbeit** | Sonntage pro MA (Ziel: max. 37/Jahr) | Dienstplanung anpassen |
 | **§11 Ersatzruhetag** | Verstöße mit Datum, laufende Fristen; nur ein sonst gearbeiteter, freier Tag zählt (kein ohnehin freier Samstag), je Einsatz ein Ruhetag | Ausgleich: Sonntag 2 Wo / Feiertag 8 Wo, als „Sonstiges" eintragen |
 | **§3 24-Wochen-Durchschnitt** | Ø je Werktag (Mo–Sa ohne Feiertage/Urlaub/Krankheit/Fortbildung/Freistellung) | Ø > 8 h |
-| **§3/§4 Höchstarbeitszeit und Pausenausnahmen** | Tage > 10 h, Wochen > 48 h (laut Stempel), Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause ohne anerkannte Ausnahme | Ursachen klären, dokumentieren |
+| **§3/§4 Höchstarbeitszeit und Pausenausnahmen** | Tage > 10 h, Wochen > 48 h (laut Stempel), Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause oder mehr als 6 h am Stück ohne Pause (Spalte „Am Stück > 6 h") ohne anerkannte Ausnahme | Ursachen klären, dokumentieren |
 
 Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mit „Ausgeblendete Mitarbeitende einbeziehen".
 
@@ -329,9 +347,11 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 |--------|--------|--------------|
 | **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr |
 | **Löschen** | 🔴 Abschluss löschen | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
+| **Übertrag einer Person löschen** | Benutzerverwaltung → Vorjahresübernahme → „Übertrag ‹Jahr› löschen“ | Nur von Hand eingetragene Überträge (von vor 1.12.3: erst einmal speichern), mit Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist ein **Startpunkt** des Überstundenkontos zum 01.01. |
 
 **Wo:** Admin-Dashboard → Jahresübersicht → Jahr auswählen → Button klicken
 **Achtung:** Löschen betrifft **alle** Mitarbeiter und kann nicht rückgängig gemacht werden. Bestätigungsdialog lesen!
+**Änderungen in einem abgeschlossenen Jahr** (Zeiteinträge anlegen/ändern/löschen – auch per Antrag, Import, Anerkennen –, Feiertage, Sondertage, Betriebsferien, Urlaubsstorno): nur Hinweis „Jahresabschluss … bereits erfolgt — Carryover … ist nun veraltet, bitte Jahresabschluss erneut ausführen.", nie automatische Neuberechnung → Übertrag prüfen bzw. Abschluss erneut ausführen.
 
 ---
 

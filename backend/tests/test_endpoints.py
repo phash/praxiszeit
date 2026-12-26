@@ -657,7 +657,7 @@ class TestReceivesCompanyClosuresWiring:
             "weekly_hours": 40.0,
             "vacation_days": 30,
             "work_days_per_week": 5,
-            "password": "VerwaltungPass2025!",
+            "password": "Kiesel-Laterne-42Abend",
             "role": "admin",
             "current_password": "AdminPass2025!",  # EXT-01: Rueckfrage der Verwaltung
             "receives_company_closures": False,
@@ -676,7 +676,7 @@ class TestReceivesCompanyClosuresWiring:
             "weekly_hours": 40.0,
             "vacation_days": 30,
             "work_days_per_week": 5,
-            "password": "NormaloPass2025!",
+            "password": "Kiesel-Laterne-41Abend",
         })
         assert resp.status_code == 201, resp.text
         assert resp.json()["user"]["receives_company_closures"] is True

@@ -27,7 +27,7 @@
 #   1. Backend pytest             (unit + integration, SQLite-backed)
 #   2. Backend RLS integration    (test_tenant_rls.py against real Postgres)
 #   3. Native PG lifecycle        (praxiszeit-server.py, needs the repo mounted)
-#   4. Frontend tsc --noEmit      (via node:20-alpine container, avoids
+#   4. Frontend tsc --noEmit      (via node:22-alpine container, avoids
 #                                  node_modules permission issues)
 #   4b. E2E tsc --noEmit          (specs, fixtures, helpers; runs even with
 #                                  --skip-e2e, needs no compose stack)
@@ -86,7 +86,8 @@ if docker compose exec -T -e TZ=Europe/Berlin backend pytest tests/ -q --tb=shor
        --ignore=tests/test_076_audit_chain_pg.py \
        --ignore=tests/test_077_legacy_half_day_pg.py \
        --ignore=tests/test_078_exact_soll_pg.py \
-       --ignore=tests/test_shift_rotation_pg.py --ignore=tests/test_080_rotation_pg.py \
+       --ignore=tests/test_shift_rotation_pg.py --ignore=tests/test_080_rotation_pg.py --ignore=tests/test_081_vacation_supplements_pg.py --ignore=tests/test_082_last_seen_notice_pg.py \
+       --ignore=tests/test_holiday_sync_data_years_pg.py \
        --ignore=tests/test_net_hours_parity_pg.py \
        --ignore=tests/test_reclamp_concurrency.py \
        --ignore=tests/test_handbuch_seed_pg.py \
@@ -126,7 +127,7 @@ fi
 # reduced_days + 1 purge, Teil B — + 2 migration-075, Teil A: round trip with
 # backfill, backfill as non-superuser owner under FORCE RLS — + 7 migration-076, #537:
 # audit log append-only for the app role, trigger, definer functions, round
-# trip — + 1 migration-078 round trip, #592 — + 9 shift rotation, #607: migration-079 round trip, 7 CHECK rules, SQL parity — + 2 migration-080, #613: round trip, downgrade refuses rotation rows — + 3 PG log privacy, audit 2026-11-07 S2-1 — + 3 bulk credit override,
+# trip — + 1 migration-078 round trip, #592 — + 9 shift rotation, #607: migration-079 round trip, 7 CHECK rules, SQL parity — + 2 migration-080, #613: round trip, downgrade refuses rotation rows — + 3 migration-081, R2-D-01: round trip, RLS/cascade/downgrade guard, restore checks — + 3 migration-082: round trip, ORM write + length 40, restore checks — + 1 holiday sync for data years, R1-B1-01 — + 3 PG log privacy, audit 2026-11-07 S2-1 — + 3 bulk credit override,
 # plan 2026-11-21 Task 9: parallel calls without deadlock, rollback, start collision); the 18
 # cross-tenant tests run inside step 1. Same files as the Actions step
 # "Cross-tenant RLS + Art.17 purge + Race-Tests (real Postgres)".
@@ -140,7 +141,7 @@ if docker compose exec -T -e TZ=Europe/Berlin backend pytest \
        tests/test_075_contract_history_pg.py tests/test_076_audit_chain_pg.py \
        tests/test_077_legacy_half_day_pg.py tests/test_078_exact_soll_pg.py tests/test_pg_log_privacy_pg.py \
        tests/test_generator_overtime_savepoint_pg.py tests/test_credit_override_bulk_pg.py \
-       tests/test_shift_rotation_pg.py tests/test_080_rotation_pg.py \
+       tests/test_shift_rotation_pg.py tests/test_080_rotation_pg.py tests/test_081_vacation_supplements_pg.py tests/test_082_last_seen_notice_pg.py tests/test_holiday_sync_data_years_pg.py \
        -q --tb=short </dev/null 2>&1 | tail -5; then
     ok "Postgres integration verified"
 else
@@ -167,7 +168,9 @@ fi
 # Same mount, same reason: test_491_deploy_pull.py drives the real ../deploy.sh
 # against git/docker stubs (#491 DEP-4), test_482_macho_deps.py the macOS
 # load-command check in ../tools (#482), test_frontend_dockerignore.py the
-# build-context rules in ../frontend (Gesamtreview B8), test_docker_restore.py
+# build-context rules in ../frontend (Gesamtreview B8), test_docker_image_pins.py
+# the version+digest pins of ../frontend/Dockerfile and the compose monitoring
+# images (Audit 2026-12 R1-A-01..03), test_docker_restore.py
 # the real ../tools/docker/restore.sh + update-pg-major.sh (Gesamtreview 1.20),
 # test_native_restore.py the `restore` subcommand of ../praxiszeit-server.py
 # (Gesamtreview 1.20), test_audit_1107_repo_config.py the PostgreSQL log
@@ -177,8 +180,9 @@ fi
 # the frontend/src/handbuch/content/rechenbeispiele.json numbers, test_report_repo_config.py
 # the mrd-report-1 settings in compose, the example configs and _CONF_TO_ENV
 # (#557), test_macos_installer_root_safety.py the root-safety rules of
-# ../installer/macos/install.sh (SR-02, static: no macOS on CI); all skip
-# without the repo.
+# ../installer/macos/install.sh (SR-02, static: no macOS on CI),
+# test_requirements_lock.py the --python-version of ../tools/lock-requirements.sh
+# against the Docker base image (Audit 2026-12); all skip without the repo.
 step "Native PG lifecycle (praxiszeit-server.py)"
 if docker run --rm --user "$(id -u):$(id -g)" \
        -v "$(pwd)":/work -w /work/backend \
@@ -191,7 +195,8 @@ if docker run --rm --user "$(id -u):$(id -g)" \
        praxiszeit-backend \
        python -m pytest tests/test_native_pg_lifecycle.py \
          tests/test_491_deploy_pull.py tests/test_482_macho_deps.py \
-         tests/test_frontend_dockerignore.py tests/test_docker_restore.py \
+         tests/test_frontend_dockerignore.py tests/test_docker_image_pins.py \
+         tests/test_docker_restore.py \
          tests/test_native_restore.py tests/test_native_pg_port.py \
          tests/test_native_security_hardening.py \
          tests/test_audit_1107_repo_config.py tests/test_report_repo_config.py \
@@ -199,7 +204,7 @@ if docker run --rm --user "$(id -u):$(id -g)" \
          tests/test_native_log_audit.py tests/test_native_backup.py \
          tests/test_windows_scripts.py tests/test_collection_routes_frontend.py \
          tests/test_linux_installer_root_ops.py \
-         tests/test_macos_installer_root_safety.py \
+         tests/test_macos_installer_root_safety.py tests/test_requirements_lock.py \
          -q --tb=short </dev/null 2>&1 | tail -5; then
     ok "Native PG lifecycle verified"
 else
@@ -210,7 +215,7 @@ fi
 # 4. Frontend TypeScript
 # -----------------------------------------------------------------------
 step "Frontend TypeScript (tsc --noEmit)"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+if docker run --rm -v "$(pwd)/frontend":/app -w /app node:22-alpine \
        sh -c "npx tsc --noEmit" 2>&1 | tail -5; then
     ok "TypeScript clean"
 else
@@ -226,7 +231,7 @@ fi
 # -----------------------------------------------------------------------
 step "E2E TypeScript (tsc --noEmit)"
 if docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-       -v "$(pwd)":/repo -w /repo/e2e node:20-alpine \
+       -v "$(pwd)":/repo -w /repo/e2e node:22-alpine \
        sh -c "npm install --no-audit --no-fund --silent && npx tsc --noEmit" 2>&1 | tail -5; then
     ok "E2E TypeScript clean"
 else
@@ -239,7 +244,7 @@ fi
 step "Frontend unit tests (vitest)"
 # Repo-Wurzel einbinden (CLAUDE.md): Tests lesen auch backend/ und docs/
 # (z. B. UserForm.adminStepUp liest den Router-Text, Handbuch-Tests BERECHNUNGEN.md).
-if docker run --rm -e TZ=Europe/Berlin -v "$(pwd)":/repo -w /repo/frontend node:20-alpine \
+if docker run --rm -e TZ=Europe/Berlin -v "$(pwd)":/repo -w /repo/frontend node:22-alpine \
        sh -c "npm install --no-audit --no-fund --silent && npm test -- --run" 2>&1 | tail -20; then
     ok "Vitest passed"
 else
@@ -250,7 +255,7 @@ fi
 # 6. Frontend ESLint
 # -----------------------------------------------------------------------
 step "Frontend ESLint"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+if docker run --rm -v "$(pwd)/frontend":/app -w /app node:22-alpine \
        sh -c "npm run lint" 2>&1 | tail -5; then
     ok "ESLint: 0 errors"
 else
@@ -261,7 +266,7 @@ fi
 # 7. Frontend production build
 # -----------------------------------------------------------------------
 step "Frontend production build (vite)"
-if docker run --rm -v "$(pwd)/frontend":/app -w /app node:20-alpine \
+if docker run --rm -v "$(pwd)/frontend":/app -w /app node:22-alpine \
        sh -c "npm run build" 2>&1 | tail -10 && bash scripts/check-sw-precache.sh frontend/dist; then
     ok "Frontend build successful"
 else

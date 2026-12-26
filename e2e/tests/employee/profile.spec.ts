@@ -155,7 +155,8 @@ test.describe('Employee Profile', () => {
 
     // Fill password fields
     await getPasswordField(employeePage, 'Aktuelles Passwort').fill(testEmployee.password);
-    const newPassword = 'NewTestPass789!';
+    // Passwortregel (R2-E2-06): kein Teil von Vorname „Test“ / Benutzername „e2e_test_…“ / Nachname „User…“.
+    const newPassword = 'Ahornblatt-Kiesel-789!';
     await getPasswordField(employeePage, 'Neues Passwort').fill(newPassword);
     await getPasswordField(employeePage, 'Passwort bestätigen').fill(newPassword);
 

@@ -8,7 +8,8 @@ import { useSystemStore } from '../stores/systemStore';
 import TrialBanner from './TrialBanner';
 import BetaBadge from './BetaBadge';
 import ImpersonationBanner from './ImpersonationBanner';
-import apiClient from '../api/client';
+import apiClient, { BACKGROUND_REQUEST } from '../api/client';
+import type { AxiosRequestConfig } from 'axios';
 import { isAuthPollFailure, AUTH_REFRESHED_EVENT } from '../utils/polling';
 import BackupStatusBanner from './BackupStatusBanner';
 import {
@@ -43,6 +44,8 @@ import HelpPanel from './HelpPanel';
 import StampWidget from './StampWidget';
 import { DocDrawer } from './DocDrawer';
 import OnboardingModal from './OnboardingModal';
+import YearGreetingModal from './YearGreetingModal';
+import { DONATION_URL } from '../constants/notices';
 
 export default function Layout() {
   const { user, logout } = useAuthStore();
@@ -71,6 +74,10 @@ export default function Layout() {
   const [pendingVRCount, setPendingVRCount] = useState(0);
   const fabRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  // R4-C-01: Wurde Hilfe/Cheat-Sheet/Schnellstart aus dem Handy-Menü geöffnet, ist der
+  // Auslöser nach dem Schließen des Menüs unsichtbar — der Fokus geht dann auf „Menü öffnen“.
+  const panelReturnRef = useRef<HTMLElement | null>(null);
   // Log-Audit 2026-11-15 (Punkt 17, NET-3): nach einem 401/403, den der Client
   // nicht per Refresh retten konnte, pausiert das Polling (vorher ~1400 Abfragen
   // mit 401 nach Ablauf der Sitzung). Weiter geht es beim nächsten Seitenwechsel
@@ -96,10 +103,13 @@ export default function Layout() {
   // Hintergrund-Tab pausieren und beim Zurückkehren nachladen.
   useEffect(() => {
     if (user?.role !== 'admin') return;
-    const fetchCounts = async () => {
+    // R2-E1-01: nur der Aufruf beim Einblenden/Seitenwechsel geht auf eine
+    // Nutzeraktion zurück; Intervall und Rückkehr in den Tab sind Hintergrund
+    // (BACKGROUND_REQUEST: kein Refresh, 401 pausiert bis zur nächsten Aktion).
+    const fetchCounts = async (config?: AxiosRequestConfig) => {
       if (pollPausedRef.current) return;
       try {
-        const res = await apiClient.get('/admin/change-requests/pending-count');
+        const res = await apiClient.get('/admin/change-requests/pending-count', config);
         setPendingCRCount(res.data.count);
       } catch (err) {
         if (isAuthPollFailure(err)) {
@@ -108,7 +118,7 @@ export default function Layout() {
         }
       }
       try {
-        const res = await apiClient.get('/admin/vacation-requests/pending-count');
+        const res = await apiClient.get('/admin/vacation-requests/pending-count', config);
         setPendingVRCount(res.data.count);
       } catch (err) {
         if (isAuthPollFailure(err)) pollPausedRef.current = true;
@@ -116,10 +126,10 @@ export default function Layout() {
     };
     fetchCounts();
     const interval = setInterval(() => {
-      if (!document.hidden) fetchCounts();
+      if (!document.hidden) fetchCounts(BACKGROUND_REQUEST);
     }, 60000);
     const onVisible = () => {
-      if (!document.hidden) fetchCounts();
+      if (!document.hidden) fetchCounts(BACKGROUND_REQUEST);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -131,10 +141,10 @@ export default function Layout() {
   // Clock status for FAB appearance
   useEffect(() => {
     if (!userTracksHours) return;
-    const checkStatus = async () => {
+    const checkStatus = async (config?: AxiosRequestConfig) => {
       if (pollPausedRef.current) return;
       try {
-        const res = await apiClient.get('/time-entries/clock-status');
+        const res = await apiClient.get('/time-entries/clock-status', config);
         setIsClockedIn(res.data.is_clocked_in);
       } catch (err) {
         if (isAuthPollFailure(err)) pollPausedRef.current = true;
@@ -142,10 +152,10 @@ export default function Layout() {
     };
     checkStatus();
     const interval = setInterval(() => {
-      if (!document.hidden) checkStatus();
+      if (!document.hidden) checkStatus(BACKGROUND_REQUEST);
     }, 60000);
     const onVisible = () => {
-      if (!document.hidden) checkStatus();
+      if (!document.hidden) checkStatus(BACKGROUND_REQUEST);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -200,6 +210,15 @@ export default function Layout() {
       setTimeout(() => sheetRef.current?.focus(), 50);
     }
   }, [isStampSheetOpen]);
+
+  // R4-C-01 (WCAG 2.4.3/2.4.11): Panels aus dem Menü öffnen nie über dem offenen Handy-Menü —
+  // dessen Fokusfalle hielte den Fokus sonst unsichtbar unter dem Panel fest.
+  const openFromMenu = (open: () => void) => {
+    panelReturnRef.current = sidebarOpen ? menuButtonRef.current : null;
+    setSidebarOpen(false);
+    open();
+  };
+  const panelReturnFocus = () => panelReturnRef.current;
 
   const handleLogout = async () => {
     // authStore.logout() now handles the backend /auth/logout call, clears
@@ -281,6 +300,7 @@ export default function Layout() {
           {isBeta && <BetaBadge />}
         </div>
         <button
+          ref={menuButtonRef}
           onClick={() => setSidebarOpen(true)}
           className="p-2 rounded-xl hover:bg-muted transition"
           aria-label="Menü öffnen"
@@ -382,7 +402,7 @@ export default function Layout() {
                     </div>
                     {item.badge > 0 && (
                       <span className={`inline-flex shrink-0 items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-bold rounded-full ${
-                        active ? 'bg-white text-primary' : 'bg-red-500 text-white'
+                        active ? 'bg-white text-primary' : 'bg-red-600 text-white'
                       }`}>
                         {item.badge}
                       </span>
@@ -416,7 +436,7 @@ export default function Layout() {
           <div className="mb-2 flex flex-col gap-1">
             {user?.role === 'admin' && (
               <button
-                onClick={() => { setDrawerTab('schnellstart'); setDrawerOpen(true); }}
+                onClick={() => openFromMenu(() => { setDrawerTab('schnellstart'); setDrawerOpen(true); })}
                 className="flex items-center space-x-2 px-4 py-1.5 text-xs text-gray-500 hover:text-primary hover:bg-gray-50 rounded-lg transition-colors w-full text-left"
               >
                 <Rocket size={13} />
@@ -424,7 +444,7 @@ export default function Layout() {
               </button>
             )}
             <button
-              onClick={() => { setDrawerTab('cheatsheet'); setDrawerOpen(true); }}
+              onClick={() => openFromMenu(() => { setDrawerTab('cheatsheet'); setDrawerOpen(true); })}
               className="flex items-center space-x-2 px-4 py-1.5 text-xs text-gray-500 hover:text-primary hover:bg-gray-50 rounded-lg transition-colors w-full text-left"
             >
               <BookOpen size={13} />
@@ -449,7 +469,7 @@ export default function Layout() {
           </Link>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setHelpOpen(true)}
+              onClick={() => openFromMenu(() => setHelpOpen(true))}
               className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 rounded-lg transition-colors"
               aria-label="Hilfe öffnen"
             >
@@ -464,7 +484,7 @@ export default function Layout() {
               <span>Abmelden</span>
             </button>
           </div>
-          <p className="text-center text-xs text-gray-300 mt-1">
+          <p className="text-center text-xs text-gray-400 mt-1">
             v{__APP_VERSION__}
             {deploymentMode === 'onprem' && (
               <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 text-gray-500">
@@ -473,7 +493,7 @@ export default function Layout() {
             )}
           </p>
           <a
-            href="https://paypal.me/mroedig"
+            href={DONATION_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-1 flex items-center justify-center gap-1.5 text-xs text-center text-gray-400 hover:text-primary transition-colors"
@@ -485,8 +505,10 @@ export default function Layout() {
       </aside>
       </DialogFocusTrap>
 
-      {/* Main Content */}
-      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-hidden lg:pt-0 pt-16 pb-20 lg:pb-0 bg-background" tabIndex={-1}>
+      {/* Main Content. Audit R2-C-05 (WCAG 2.4.11): unter lg liegen Kopfleiste
+          und untere Navigation fest über dem Scrollbereich — die Scroll-Polster
+          sorgen dafür, dass ein per Tab erreichtes Element nicht darunter landet. */}
+      <main id="main-content" className="flex-1 overflow-y-auto overflow-x-auto lg:pt-0 pt-16 pb-20 lg:pb-0 scroll-pt-20 scroll-pb-[calc(5rem_+_env(safe-area-inset-bottom))] lg:scroll-pt-0 lg:scroll-pb-0 bg-background" tabIndex={-1}>
         <ImpersonationBanner />
         <TrialBanner />
         {/* Log-Audit 2026-11-15 (Punkt 7): Sicherung fehlgeschlagen/veraltet, nur Admins */}
@@ -580,6 +602,20 @@ export default function Layout() {
             style={{ opacity: sheetClosing ? 0 : 1 }}
             onClick={handleSheetDismiss}
           />
+          {/* R4-C-03 (WCAG 2.4.3): aria-modal braucht eine Fokusfalle; Esc und Fokus-Rückgabe an den
+              Stempel-Knopf regelt handleSheetDismiss/handleStampSuccess. */}
+          <DialogFocusTrap
+            // Beim Schließen sofort aus: sonst holt die Falle den Fokus vom Stempel-Knopf zurück ins
+            // noch eingeblendete Overlay, das danach verschwindet (Fokus fiele auf <body>).
+            active={!sheetClosing}
+            focusTrapOptions={{
+              initialFocus: () => sheetRef.current ?? false,
+              fallbackFocus: () => sheetRef.current ?? document.body,
+              allowOutsideClick: true,
+              escapeDeactivates: false,
+              returnFocusOnDeactivate: false,
+            }}
+          >
           <div
             ref={sheetRef}
             role="dialog"
@@ -610,19 +646,22 @@ export default function Layout() {
               <StampWidget variant="sheet" onSuccess={handleStampSuccess} />
             </div>
           </div>
+          </DialogFocusTrap>
         </>
       )}
 
-      <HelpPanel isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpPanel isOpen={helpOpen} onClose={() => setHelpOpen(false)} returnFocus={panelReturnFocus} />
 
       <DocDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         isAdmin={user?.role === 'admin'}
         initialTab={drawerTab}
+        returnFocus={panelReturnFocus}
       />
 
       <OnboardingModal />
+      <YearGreetingModal />
     </div>
   );
 }

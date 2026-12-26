@@ -7,6 +7,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.validators import PlausibleDate
+
 from app.database import get_db
 from app.middleware.auth import get_current_user, require_admin
 from app.models import User, Absence, AbsenceType, PublicHoliday, CompanyClosure, TimeEntry, WorkingHoursChange, TimeEntryAuditLog
@@ -29,13 +31,18 @@ from app.routers.admin_helpers import _create_audit_log, lock_user_rows
 CLOSURE_AUDIT_SOURCE = "company_closure"  # 15 Zeichen
 
 
-def _audit_closure_absence_deletion(db, current_user, closure, count: int, reason: str) -> None:
-    """Summen-Audit für gelöschte Betriebsferien-Abwesenheiten (No-op bei 0)."""
+def _audit_closure_absence_deletion(db, current_user, closure, count: int, reason: str,
+                                    subject_user_id=None) -> None:
+    """Summen-Audit für gelöschte Betriebsferien-Abwesenheiten (No-op bei 0).
+
+    ``subject_user_id``: betrifft die Löschung genau eine Person (Fenster
+    verschoben, R5-E1-02), steht die Zeile in deren Protokoll (``user_id`` =
+    Person, ``changed_by`` = Verwaltung); sonst bei der handelnden Verwaltung."""
     if not count:
         return
     db.add(TimeEntryAuditLog(
         time_entry_id=None,
-        user_id=current_user.id,
+        user_id=subject_user_id or current_user.id,
         changed_by=current_user.id,
         action="delete",
         source=CLOSURE_AUDIT_SOURCE,
@@ -48,14 +55,35 @@ def _audit_closure_absence_deletion(db, current_user, closure, count: int, reaso
     ))
 
 
+def _audit_closure_absence_booking(db, current_user, closure, count: int, reason: str,
+                                   subject_user_id) -> None:
+    """R5-E1-02: Summen-Audit für nachgebuchte Betriebsferien-Abwesenheiten einer
+    Person (No-op bei 0) — Gegenstück zu ``_audit_closure_absence_deletion``."""
+    if not count:
+        return
+    db.add(TimeEntryAuditLog(
+        time_entry_id=None,
+        user_id=subject_user_id,
+        changed_by=current_user.id,
+        action="create",
+        source=CLOSURE_AUDIT_SOURCE,
+        new_note=(
+            f"Betriebsferien '{closure.name}' "
+            f"({closure.start_date.isoformat()}–{closure.end_date.isoformat()}): "
+            f"{count} Abwesenheit(en) nachgebucht — {reason}"
+        ),
+        tenant_id=current_user.tenant_id,
+    ))
+
+
 router = APIRouter(prefix="/api/company-closures", tags=["company-closures"])
 
 
 class CompanyClosureCreate(BaseModel):
     # Spalte company_closures.name ist String(255) (Release-Review 1.20.1).
     name: str = Field(..., min_length=1, max_length=255)
-    start_date: date
-    end_date: date
+    start_date: PlausibleDate  # Audit 2026-12 (R1-E2-03)
+    end_date: PlausibleDate
     # #145: True (default) -> generated absences are VACATION (deduct the
     # vacation budget, legacy behaviour). False -> PAID_LEAVE (paid leave,
     # like a holiday: reduces target, no vacation deduction, balance-neutral).
@@ -64,8 +92,8 @@ class CompanyClosureCreate(BaseModel):
 
 class CompanyClosureUpdate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
-    start_date: date
-    end_date: date
+    start_date: PlausibleDate  # Audit 2026-12 (R1-E2-03)
+    end_date: PlausibleDate
     counts_as_vacation: bool = True
 
 
@@ -192,6 +220,7 @@ def _create_closure_absences(
     employees: List[User],
     current_user: User,
     delete_time_entries: bool = True,
+    lock: bool = True,
 ) -> int:
     """Create the closure absences linked to ``closure`` for the given workdays.
 
@@ -265,7 +294,9 @@ def _create_closure_absences(
         # Rückfallebene für künftige Aufrufer stehen — er darf aber NIE die
         # einzige Sperre sein, wenn vorher schon geschrieben wurde (siehe die
         # Zusicherung im Docstring von ``_lock_participant_rows``).
-        _lock_participant_rows(db, current_user.tenant_id, emp_ids)
+        # ``lock=False`` nur aus einer Vorschau, die zurückrollt (R-RF-01).
+        if lock:
+            _lock_participant_rows(db, current_user.tenant_id, emp_ids)
         existing_keys = {
             (a.user_id, a.date)
             for a in db.query(Absence.user_id, Absence.date).filter(
@@ -441,6 +472,8 @@ def _create_closure_absences(
 
 # Teil B: Summen-Audit beim automatischen Neubuchen (Sondertag / verkürzter Tag).
 CLOSURE_REBOOK_REASON = "Sondertag oder verkürzter Tag geändert, wird neu gebucht"
+# R2-B2-01/-02: dasselbe Neubuchen nach einer Feiertagsänderung.
+HOLIDAY_REBOOK_REASON = "Feiertag geändert, wird neu gebucht"
 
 
 def closure_years(db: Session, tenant_id) -> Set[int]:
@@ -455,9 +488,13 @@ def closure_years(db: Session, tenant_id) -> Set[int]:
 
 def resave_closures_for_dates(
     db: Session, current_user: User, dates: Set[date], closed_years=None,
+    reason: str = CLOSURE_REBOOK_REASON,
 ) -> None:
     """Teil B: Betriebsferien-Buchungen an ``dates`` neu buchen, nachdem sich
-    deren Sondertag-/Verkürzt-Zustand geändert hat (Soll, Verbrauch, ``free``).
+    deren Sondertag-/Verkürzt-/Feiertags-Zustand geändert hat (Soll,
+    Verbrauch, ``free``; Feiertage seit R2-B2-01/-02), danach der #314-Re-Split
+    jedes betroffenen offenen Jahres — auch wenn keine Schließung ``dates``
+    überdeckt.
 
     Folgt ``closure_split_service.rebook_freed_closure_days``, nicht
     ``update_closure``: nur die betroffenen Tage, in der Transaktion des
@@ -503,9 +540,26 @@ def resave_closures_for_dates(
         ).order_by(CompanyClosure.start_date).all()
         if any(c.start_date <= d <= c.end_date for d in remaining)
     ]
-    if not closures:
-        return
+    if closures:
+        _rebook_closure_dates(db, current_user, closures, remaining, reason)
 
+    # #314-Re-Split je betroffenem OFFENEM Jahr — auch ohne Schließung an
+    # ``dates`` (R2-B2-01): ein frei gewordener Privaturlaubstag (Feiertag,
+    # ``free``-Sondertag, verkürzter Tag) gibt Budget für eine Schließung an
+    # ganz anderer Stelle des Jahres frei. ``resplit_year_closures`` prüft
+    # Schalter und Schließungen mit ``counts_as_vacation`` selbst.
+    db.flush()
+    for yr in sorted({d.year for d in remaining}):
+        _resplit_year_closures(db, tid, yr, current_user)
+    db.flush()
+
+
+def _rebook_closure_dates(
+    db: Session, current_user: User, closures, remaining: Set[date], reason: str,
+) -> None:
+    """Löschen + Neubuchen der Schließtage ``remaining`` (offene Jahre) für die
+    überdeckenden ``closures`` — Teil von ``resave_closures_for_dates``."""
+    tid = current_user.tenant_id
     closure_ids = [c.id for c in closures]
 
     def _participants():
@@ -555,11 +609,10 @@ def resave_closures_for_dates(
             if a.user_id in participant_ids and (a.user_id, a.date) not in worked_keys:
                 db.delete(a)
                 deleted += 1
-        _audit_closure_absence_deletion(db, current_user, closure, deleted, CLOSURE_REBOOK_REASON)
+        _audit_closure_absence_deletion(db, current_user, closure, deleted, reason)
     # Löschungen sichtbar machen, bevor der Create-Helper existing_keys liest.
     db.flush()
 
-    split_needed = False
     for closure in closures:
         holidays = _get_holidays_for_range(db, closure.start_date, closure.end_date, tid)
         holidays |= special_days_service.free_special_days_in_range(
@@ -575,17 +628,6 @@ def resave_closures_for_dates(
             )
             # Überlappende Schließungen müssen diese Buchung sehen.
             db.flush()
-        if closure.counts_as_vacation:
-            split_needed = True
-
-    if split_needed and settings_service.get_bool_setting(
-        db, "closure_overtime_after_vacation", tid, False
-    ):
-        db.flush()
-        for yr in sorted({d.year for d in remaining}):
-            _resplit_year_closures(db, tid, yr, current_user)
-
-    db.flush()
 
 
 @router.get("/", response_model=List[CompanyClosureResponse])

@@ -4,7 +4,7 @@ import pytest
 from datetime import date, time, datetime
 
 import xlrd
-import xlwt  # xlwt für .xls-Erstellung in Tests (xlrd 1.2 liest, xlwt schreibt)
+import xlwt  # xlwt für .xls-Erstellung in Tests (xlrd liest, xlwt schreibt)
 
 from app.models import TimeEntry
 from app.services.xls_import_service import (
@@ -59,9 +59,15 @@ def test_break_exactly_6h_is_0():
     assert _calc_break_minutes(time(8, 0), time(14, 0), []) == 0
 
 
-def test_break_over_6h_is_30():
-    """Prüft dass ueber 6h Arbeitszeit 30min Pflichtpause berechnet wird — §4 Abs. 1 ArbZG."""
-    assert _calc_break_minutes(time(8, 0), time(14, 1), []) == 30
+def test_break_just_over_6h_is_15():
+    """6:01 h Spanne: 15 Min (Satz 3, Mindeststück) lassen 5:46 h Arbeit — dann
+    besteht keine 30-Minuten-Pflicht mehr (R4-D-02, kleinste ausreichende Pause)."""
+    assert _calc_break_minutes(time(8, 0), time(14, 1), []) == 15
+
+
+def test_break_over_6h30_is_30():
+    """Prüft dass ab 6:30 h Spanne 30min Pflichtpause berechnet wird — §4 Satz 1 ArbZG."""
+    assert _calc_break_minutes(time(8, 0), time(14, 30), []) == 30
 
 
 def test_break_exactly_9h_is_30():
@@ -69,9 +75,14 @@ def test_break_exactly_9h_is_30():
     assert _calc_break_minutes(time(7, 0), time(16, 0), []) == 30
 
 
-def test_break_over_9h_is_45():
-    """Prüft dass ueber 9h Arbeitszeit 45min Pflichtpause berechnet wird — §4 Abs. 2 ArbZG."""
-    assert _calc_break_minutes(time(7, 0), time(16, 1), []) == 45
+def test_break_just_over_9h_is_30():
+    """9:01 h Spanne: nach 30 Min Pause bleiben 8:31 h Arbeit — 30 genügen (R4-D-02)."""
+    assert _calc_break_minutes(time(7, 0), time(16, 1), []) == 30
+
+
+def test_break_from_9h45_is_45():
+    """Prüft dass ab 9:45 h Spanne 45min Pflichtpause berechnet wird — §4 Satz 1 ArbZG."""
+    assert _calc_break_minutes(time(7, 0), time(16, 45), []) == 45
 
 
 # ── _check_arbzg ─────────────────────────────────────────────────────────────

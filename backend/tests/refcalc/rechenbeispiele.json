@@ -1,0 +1,2583 @@
+{
+ "comment": "Gemeinsame Quelle der Beispielzahlen von „So rechnet PraxisZeit“. Backend: backend/tests/test_handbuch_rechenbeispiele.py rechnet jeden Fall mit dem echten Berechnungscode nach; vitest: rechenbeispiele.test.ts prüft Tabellen (so-rechnet.ts) und Diagramm-Konstanten (diagrams/values.ts). Abschnitte: docs/BERECHNUNGEN.md. Mär./Apr. sind erfundene Beispielwerte.",
+ "diagram_months": [
+  {
+   "name": "Jan.",
+   "saldo": 1.5,
+   "konto": 1.5
+  },
+  {
+   "name": "Feb.",
+   "saldo": -8,
+   "konto": -6.5
+  },
+  {
+   "name": "Mär.",
+   "saldo": 6,
+   "konto": -0.5
+  },
+  {
+   "name": "Apr.",
+   "saldo": 2.5,
+   "konto": 2
+  }
+ ],
+ "cases": [
+  {
+   "id": "tagessoll-vollzeit",
+   "topic": "tagessoll",
+   "section": "3.1",
+   "row": [
+    "Vollzeit, gleichmäßig",
+    "40 h ÷ 5 Tage",
+    "8,00 h"
+   ],
+   "values": {
+    "daily_target": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "tagessoll-teilzeit",
+   "topic": "tagessoll",
+   "section": "3.1",
+   "row": [
+    "Teilzeit, gleichmäßig",
+    "25 h ÷ 5 Tage",
+    "5,00 h"
+   ],
+   "values": {
+    "daily_target": {
+     "v": 5,
+     "text": "5,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "tagessoll-3-tage",
+   "topic": "tagessoll",
+   "section": "3.1",
+   "row": [
+    "Älterer Vertrag: gleichmäßig an 3 Tagen",
+    "24 h ÷ 3 Tage",
+    "8,00 h"
+   ],
+   "values": {
+    "daily_target": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "tagessoll-tagesplan",
+   "topic": "tagessoll",
+   "section": "3.2",
+   "row": [
+    "Nach Tagen (Tagesplan)",
+    "Mo, Di, Mi je 8 h; Do, Fr 0 h",
+    "Mo bis Mi 8,00 h · Do und Fr 0,00 h"
+   ],
+   "values": {
+    "mo": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    },
+    "mi": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    },
+    "do": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    },
+    "fr": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "tagessoll-bloecke",
+   "topic": "tagessoll",
+   "section": "3.3",
+   "row": [
+    "Arbeitszeit-Blöcke",
+    "08:00–12:00 und 15:00–18:00, Pause 30 min (7:00 h − 30 min)",
+    "6,50 h"
+   ],
+   "values": {
+    "daily_target": {
+     "v": 6.5,
+     "text": "6,50 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "tagessoll-bloecke-4-08",
+   "topic": "tagessoll",
+   "section": "3.3",
+   "row": [
+    "Arbeitszeit-Block",
+    "08:00–12:05, keine Pause (4:05 h)",
+    "4,08 h"
+   ],
+   "values": {
+    "daily_target": {
+     "v": 4.083333,
+     "text": "4,08 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "tagessoll-wechsel",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Im Wechsel alle 2 Wochen",
+    "Woche 1 Mo–Fr je 5 h, Woche 2 Mo–Fr je 9,75 h",
+    "Woche 1 5,00 h · Woche 2 9,75 h"
+   ],
+   "values": {
+    "woche1": {
+     "v": 5,
+     "text": "5,00 h",
+     "col": 2
+    },
+    "woche2": {
+     "v": 9.75,
+     "text": "9,75 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ist-pause-30",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–16:30",
+    "30 min",
+    "8,00 h"
+   ],
+   "values": {
+    "net_hours": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ist-ohne-pause",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–12:05",
+    "keine",
+    "4,08 h"
+   ],
+   "values": {
+    "net_hours": {
+     "v": 4.083333,
+     "text": "4,08 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ist-boden-null",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–08:20",
+    "30 min",
+    "0,00 h"
+   ],
+   "values": {
+    "net_hours": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "kappung-durchgestempelt",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Durchgestempelt",
+    "08:00–18:00",
+    "08:00–18:00",
+    "150 min",
+    "7,50 h",
+    "150 min"
+   ],
+   "values": {
+    "stored": {
+     "v": "08:00–18:00",
+     "text": "08:00–18:00",
+     "col": 1
+    },
+    "uncredited": {
+     "v": 150,
+     "text": "150 min",
+     "col": 3
+    },
+    "net_hours": {
+     "v": 7.5,
+     "text": "7,50 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 150,
+     "text": "150 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-ausstempeln-12-05",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Ausstempeln um 12:05",
+    "08:00–12:05",
+    "08:00–12:05",
+    "0 min",
+    "4,08 h",
+    "0 min"
+   ],
+   "values": {
+    "stored": {
+     "v": "08:00–12:05",
+     "text": "08:00–12:05",
+     "col": 1
+    },
+    "uncredited": {
+     "v": 0,
+     "text": "0 min",
+     "col": 3
+    },
+    "net_hours": {
+     "v": 4.083333,
+     "text": "4,08 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 0,
+     "text": "0 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-in-luecke",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Ganz in der Lücke",
+    "12:30–14:30",
+    "12:30–14:30",
+    "120 min",
+    "0,00 h",
+    "120 min"
+   ],
+   "values": {
+    "stored": {
+     "v": "12:30–14:30",
+     "text": "12:30–14:30",
+     "col": 1
+    },
+    "uncredited": {
+     "v": 120,
+     "text": "120 min",
+     "col": 3
+    },
+    "net_hours": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 120,
+     "text": "120 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-huelle-und-luecke",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Vor und nach der Hülle, dazu die Lücke",
+    "07:00–19:00",
+    "07:45–18:15",
+    "150 min",
+    "8,00 h",
+    "240 min"
+   ],
+   "values": {
+    "stored": {
+     "v": "07:45–18:15",
+     "text": "07:45–18:15",
+     "col": 2
+    },
+    "uncredited": {
+     "v": 150,
+     "text": "150 min",
+     "col": 3
+    },
+    "net_hours": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 240,
+     "text": "240 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-vor-huelle",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Ganz vor der Hülle",
+    "05:00–07:00",
+    "05:00–05:00 (Beginn = Ende)",
+    "0 min",
+    "0,00 h",
+    "120 min"
+   ],
+   "values": {
+    "stored": {
+     "v": "05:00–05:00",
+     "text": "05:00–05:00",
+     "col": 2
+    },
+    "uncredited": {
+     "v": 0,
+     "text": "0 min",
+     "col": 3
+    },
+    "net_hours": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 120,
+     "text": "120 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-pause-30",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Durchgestempelt, 30 min Pause",
+    "08:00–18:00",
+    "08:00–18:00",
+    "150 min",
+    "7,00 h",
+    "150 min"
+   ],
+   "values": {
+    "stored": {
+     "v": "08:00–18:00",
+     "text": "08:00–18:00",
+     "col": 1
+    },
+    "uncredited": {
+     "v": 150,
+     "text": "150 min",
+     "col": 3
+    },
+    "net_hours": {
+     "v": 7,
+     "text": "7,00 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 150,
+     "text": "150 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-werktag-ohne-block",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "row": [
+    "Werktag ohne Arbeitszeit-Block (Dienstag)",
+    "09:00–12:00",
+    "09:00–09:00 (Beginn = Ende)",
+    "0 min",
+    "0,00 h",
+    "180 min"
+   ],
+   "values": {
+    "net_hours": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 4
+    },
+    "not_credited": {
+     "v": 180,
+     "text": "180 min",
+     "col": 5
+    }
+   }
+  },
+  {
+   "id": "kappung-puffer-07-30",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "values": {
+    "eff_start": {
+     "v": "07:45",
+     "text": "07:45"
+    },
+    "raw_start": {
+     "v": "07:30",
+     "text": "07:30"
+    }
+   }
+  },
+  {
+   "id": "diagram-eintrag-a",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "diagram": "tag-zeitstrahl",
+   "values": {
+    "eff_start": {
+     "v": "07:45",
+     "text": "07:45"
+    },
+    "eff_end": {
+     "v": "12:10",
+     "text": "12:10"
+    },
+    "uncredited": {
+     "v": 0,
+     "text": "0 min"
+    },
+    "net_hours": {
+     "v": 4.4167,
+     "text": "4:25 h"
+    },
+    "not_credited": {
+     "v": 15,
+     "text": "15 min"
+    }
+   }
+  },
+  {
+   "id": "diagram-eintrag-b",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "diagram": "tag-zeitstrahl",
+   "values": {
+    "eff_start": {
+     "v": "13:00",
+     "text": "13:00"
+    },
+    "eff_end": {
+     "v": "16:15",
+     "text": "16:15"
+    },
+    "uncredited": {
+     "v": 105,
+     "text": "105 min"
+    },
+    "net_hours": {
+     "v": 1.5,
+     "text": "1:30 h"
+    },
+    "not_credited": {
+     "v": 120,
+     "text": "120 min"
+    }
+   }
+  },
+  {
+   "id": "diagram-huelle-luecke",
+   "topic": "bloecke-kappung",
+   "section": "4.1",
+   "diagram": "tag-zeitstrahl",
+   "values": {
+    "hull_start": {
+     "v": "07:45",
+     "text": "07:45"
+    },
+    "hull_end": {
+     "v": "16:15",
+     "text": "16:15"
+    },
+    "gap_min": {
+     "v": 150,
+     "text": "150 min"
+    }
+   }
+  },
+  {
+   "id": "monat-soll",
+   "topic": "monatssaldo",
+   "section": "13.1",
+   "row": [
+    "Soll",
+    "22 Werktage − 1 Feiertag − 4 Urlaubstage = 17 Tage × 8,00 h",
+    "136,00 h"
+   ],
+   "diagram": "soll-ist",
+   "values": {
+    "soll_days": {
+     "v": 17,
+     "text": "17 Tage",
+     "col": 1
+    },
+    "soll": {
+     "v": 136,
+     "text": "136,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "monat-ist",
+   "topic": "monatssaldo",
+   "section": "13.1",
+   "row": [
+    "Ist",
+    "14 Tage × 8,00 h + 3 Tage × 8,50 h",
+    "137,50 h"
+   ],
+   "diagram": "soll-ist",
+   "values": {
+    "ist": {
+     "v": 137.5,
+     "text": "137,50 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "monat-saldo",
+   "topic": "monatssaldo",
+   "section": "13.1",
+   "row": [
+    "Saldo",
+    "137,50 h − 136,00 h",
+    "+1,50 h"
+   ],
+   "diagram": "soll-ist",
+   "values": {
+    "saldo": {
+     "v": 1.5,
+     "text": "+1,50 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "monat-ueberstundenausgleich",
+   "topic": "monatssaldo",
+   "section": "13.3",
+   "row": [
+    "Monat mit einem Tag Überstundenausgleich (Beispiel Februar)",
+    "19 Tage × 8,00 h gearbeitet, 1 Tag Ausgleich, Soll 20 × 8,00 h",
+    "−8,00 h"
+   ],
+   "values": {
+    "saldo": {
+     "v": -8,
+     "text": "−8,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "monat-konto",
+   "topic": "monatssaldo",
+   "section": "7.2",
+   "row": [
+    "Überstundenkonto",
+    "Januar +1,50 h, Februar −8,00 h",
+    "Ende Januar +1,50 h · Ende Februar −6,50 h"
+   ],
+   "values": {
+    "jan": {
+     "v": 1.5,
+     "text": "+1,50 h",
+     "col": 1
+    },
+    "feb": {
+     "v": -6.5,
+     "text": "−6,50 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "monat-stichtag-ausgestempelt",
+   "topic": "monatssaldo",
+   "section": "7.4",
+   "row": [
+    "Beispiel: Heute (11.03.) ist bereits ausgestempelt",
+    "11.03."
+   ],
+   "values": {
+    "cutoff": {
+     "v": "11.03.",
+     "text": "11.03.",
+     "col": 1
+    }
+   }
+  },
+  {
+   "id": "monat-stichtag-nicht",
+   "topic": "monatssaldo",
+   "section": "7.4",
+   "row": [
+    "Beispiel: Heute (11.03.) ist noch nicht ausgestempelt",
+    "10.03."
+   ],
+   "values": {
+    "cutoff": {
+     "v": "10.03.",
+     "text": "10.03.",
+     "col": 1
+    }
+   }
+  },
+  {
+   "id": "abw-urlaub",
+   "topic": "abwesenheiten",
+   "section": "6",
+   "row": [
+    "Urlaub",
+    "0,00 h",
+    "0,00 h",
+    "±0,00 h",
+    "1 Tag",
+    "Soll sinkt, ein Urlaubstag wird verbraucht"
+   ],
+   "values": {
+    "soll": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    },
+    "vacation_days": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 4
+    }
+   }
+  },
+  {
+   "id": "abw-krank",
+   "topic": "abwesenheiten",
+   "section": "6",
+   "row": [
+    "Krank",
+    "8,00 h",
+    "8,00 h",
+    "±0,00 h",
+    "0 Tage",
+    "Soll bleibt, die Stunden zählen als Ist"
+   ],
+   "values": {
+    "soll": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    },
+    "vacation_days": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 4
+    }
+   }
+  },
+  {
+   "id": "abw-fortbildung",
+   "topic": "abwesenheiten",
+   "section": "6",
+   "row": [
+    "Fortbildung",
+    "8,00 h",
+    "8,00 h",
+    "±0,00 h",
+    "0 Tage",
+    "Soll bleibt, die Stunden zählen als Ist"
+   ],
+   "values": {
+    "soll": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    },
+    "vacation_days": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 4
+    }
+   }
+  },
+  {
+   "id": "abw-freistellung",
+   "topic": "abwesenheiten",
+   "section": "6",
+   "row": [
+    "Bezahlte Freistellung",
+    "0,00 h",
+    "0,00 h",
+    "±0,00 h",
+    "0 Tage",
+    "Soll sinkt, kein Urlaubstag"
+   ],
+   "values": {
+    "soll": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    },
+    "vacation_days": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 4
+    }
+   }
+  },
+  {
+   "id": "abw-sonstige",
+   "topic": "abwesenheiten",
+   "section": "6",
+   "row": [
+    "Sonstiges (auch unbezahlt entschuldigt)",
+    "0,00 h",
+    "0,00 h",
+    "±0,00 h",
+    "0 Tage",
+    "Soll sinkt, kein Urlaubstag; ob die Zeit bezahlt wird, regelt der Vertrag"
+   ],
+   "values": {
+    "soll": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    },
+    "vacation_days": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 4
+    }
+   }
+  },
+  {
+   "id": "abw-ueberstundenausgleich",
+   "topic": "abwesenheiten",
+   "section": "6",
+   "row": [
+    "Überstundenausgleich",
+    "8,00 h",
+    "0,00 h",
+    "−8,00 h",
+    "0 Tage",
+    "Soll bleibt, Ist ist 0: das Überstundenkonto sinkt"
+   ],
+   "values": {
+    "soll": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": -8,
+     "text": "−8,00 h",
+     "col": 3
+    },
+    "vacation_days": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 4
+    }
+   }
+  },
+  {
+   "id": "urlaub-ohne-uebertrag",
+   "topic": "urlaubskonto",
+   "section": "13.4",
+   "row": [
+    "Beispiel Vollzeit, ohne Übertrag",
+    "30 Tage Anspruch − 4 Tage genommen",
+    "Rest 26 Tage"
+   ],
+   "values": {
+    "budget": {
+     "v": 30,
+     "text": "30 Tage",
+     "col": 1
+    },
+    "used": {
+     "v": 4,
+     "text": "4 Tage",
+     "col": 1
+    },
+    "rest": {
+     "v": 26,
+     "text": "26 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-mit-uebertrag",
+   "topic": "urlaubskonto",
+   "section": "8.1",
+   "row": [
+    "Beispiel mit Übertrag (wie im Diagramm)",
+    "30 Tage Anspruch + 2 Tage Übertrag = 32 Tage Budget − 4 Tage genommen",
+    "Rest 28 Tage"
+   ],
+   "diagram": "urlaubskonto",
+   "values": {
+    "entitlement": {
+     "v": 30,
+     "text": "30 Tage",
+     "col": 1
+    },
+    "carryover": {
+     "v": 2,
+     "text": "2 Tage",
+     "col": 1
+    },
+    "budget": {
+     "v": 32,
+     "text": "32 Tage",
+     "col": 1
+    },
+    "used": {
+     "v": 4,
+     "text": "4 Tage",
+     "col": 1
+    },
+    "rest": {
+     "v": 28,
+     "text": "28 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-anspruch-3-tage",
+   "topic": "urlaubskonto",
+   "section": "8.1",
+   "row": [
+    "Vorschlag beim Anlegen einer Person mit 3 Arbeitstagen pro Woche (überschreibbar)",
+    "30 × 3 ÷ 5",
+    "18 Tage"
+   ],
+   "values": {
+    "entitlement": {
+     "v": 18,
+     "text": "18 Tage",
+     "col": 2
+    },
+    "budget": {
+     "v": 18,
+     "text": "18 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-halber-feiertag",
+   "topic": "urlaubskonto",
+   "section": "8.2",
+   "row": [
+    "Urlaub am 24.12. als „halber Feiertag“",
+    "Tagesprinzip: halber Tag",
+    "0,5 Tage"
+   ],
+   "values": {
+    "used": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 2
+    },
+    "report": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-eintritt-15-04",
+   "topic": "urlaubskonto",
+   "section": "8.1",
+   "row": [
+    "Beispiel: Eintritt am 15.04., Anspruch 30 Tage",
+    "30 × (8 + 16/30) ÷ 12, also 8 volle Monate plus 16 von 30 Tagen im April",
+    "21,3 Tage"
+   ],
+   "values": {
+    "budget": {
+     "v": 21.3,
+     "text": "21,3 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-anspruch-wechsel",
+   "topic": "urlaubskonto",
+   "section": "8.1",
+   "row": [
+    "Beispiel: Anspruch ab 01.11. von 24 auf 30 Tage erhöht",
+    "24 × 10 ÷ 12 + 30 × 2 ÷ 12, je Abschnitt anteilig nach Monaten",
+    "25 Tage"
+   ],
+   "values": {
+    "entitlement": {
+     "v": 25,
+     "text": "25 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-frist",
+   "topic": "urlaubskonto",
+   "section": "8.1",
+   "row": [
+    "Frist für den Resturlaub aus 2026 (Standard)",
+    "31. März des Folgejahres",
+    "31.03.2027"
+   ],
+   "values": {
+    "deadline": {
+     "v": "31.03.2027",
+     "text": "31.03.2027",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "urlaub-teilzeit-woche",
+   "topic": "urlaubskonto",
+   "section": "8.4",
+   "row": [
+    "Teilzeit Mo–Mi mit Stunden nach Tagen, eine ganze Urlaubswoche (Mo–Fr)",
+    "nur Tage mit Soll zählen",
+    "3 Tage"
+   ],
+   "values": {
+    "days": {
+     "v": 3,
+     "text": "3 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-mo",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Mo",
+    "3 Tage",
+    "Urlaub",
+    "2 Tage"
+   ],
+   "diagram": "betriebsferien-split",
+   "values": {
+    "rest_before": {
+     "v": 3,
+     "text": "3 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Urlaub",
+     "text": "Urlaub",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 2,
+     "text": "2 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-di",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Di",
+    "2 Tage",
+    "Urlaub",
+    "1 Tag"
+   ],
+   "diagram": "betriebsferien-split",
+   "values": {
+    "rest_before": {
+     "v": 2,
+     "text": "2 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Urlaub",
+     "text": "Urlaub",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-mi",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Mi",
+    "1 Tag",
+    "Urlaub",
+    "0 Tage"
+   ],
+   "diagram": "betriebsferien-split",
+   "values": {
+    "rest_before": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Urlaub",
+     "text": "Urlaub",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-do",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Do",
+    "0 Tage",
+    "Überstundenausgleich",
+    "0 Tage"
+   ],
+   "diagram": "betriebsferien-split",
+   "values": {
+    "rest_before": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Überstundenausgleich",
+     "text": "Überstundenausgleich",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-fr",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Fr",
+    "0 Tage",
+    "Überstundenausgleich",
+    "0 Tage"
+   ],
+   "diagram": "betriebsferien-split",
+   "values": {
+    "rest_before": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Überstundenausgleich",
+     "text": "Überstundenausgleich",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-konto",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Überstundenkonto nach der Schließung",
+    "2 Tage Überstundenausgleich × 8,00 h",
+    "−16,00 h"
+   ],
+   "diagram": "betriebsferien-split",
+   "values": {
+    "konto": {
+     "v": -16,
+     "text": "−16,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-aus",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Einstellung aus",
+    "alle 5 Tage als Urlaub",
+    "Resturlaub −2 Tage"
+   ],
+   "values": {
+    "vacation_days": {
+     "v": 5,
+     "text": "5 Tage",
+     "col": 1
+    },
+    "rest": {
+     "v": -2,
+     "text": "−2 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-arbeitstag",
+   "topic": "sondertage",
+   "section": "12.2",
+   "row": [
+    "Arbeitstag",
+    "8,00 h",
+    "1 Tag"
+   ],
+   "values": {
+    "soll": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 1
+    },
+    "vacation_cost": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-halb",
+   "topic": "sondertage",
+   "section": "12.2",
+   "row": [
+    "Halbtag (halber Feiertag)",
+    "4,00 h",
+    "0,5 Tage"
+   ],
+   "values": {
+    "soll": {
+     "v": 4,
+     "text": "4,00 h",
+     "col": 1
+    },
+    "vacation_cost": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-frei",
+   "topic": "sondertage",
+   "section": "12.2",
+   "row": [
+    "Frei, Anrechnung Urlaub",
+    "0,00 h",
+    "Kein Urlaub zu buchen; 1 Tag wird automatisch vom Urlaubskonto abgezogen"
+   ],
+   "values": {
+    "soll": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 1
+    },
+    "vacation_cost": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-frei-ohne-urlaub",
+   "topic": "sondertage",
+   "section": "12.2",
+   "row": [
+    "Frei, Anrechnung Bezahlte Freistellung",
+    "0,00 h",
+    "Kein Urlaub zu buchen; 0 Tage werden abgezogen"
+   ],
+   "values": {
+    "vacation_cost": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 2
+    },
+    "soll": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 1
+    }
+   }
+  },
+  {
+   "id": "sondertag-verkuerzt",
+   "topic": "sondertage",
+   "section": "12.2",
+   "row": [
+    "Verkürzt auf 4 Stunden",
+    "4,00 h",
+    "0,5 Tage"
+   ],
+   "values": {
+    "soll": {
+     "v": 4,
+     "text": "4,00 h",
+     "col": 1
+    },
+    "vacation_cost": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-krank-verkuerzt",
+   "topic": "sondertage",
+   "section": "12.2",
+   "row": [
+    "Krank am 24.12., verkürzt auf 4 Stunden",
+    "4,00 h",
+    "4,00 h",
+    "±0,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 4,
+     "text": "4,00 h",
+     "col": 1
+    },
+    "ist": {
+     "v": 4,
+     "text": "4,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "sondertag-verkuerzt-3h",
+   "topic": "sondertage",
+   "section": "12.2",
+   "values": {
+    "soll": {
+     "v": 3,
+     "text": "3,00 h"
+    },
+    "vacation_cost": {
+     "v": 0.5,
+     "text": "0,5 Tage"
+    }
+   }
+  },
+  {
+   "id": "minijob-50",
+   "topic": "minijob",
+   "section": "10.2",
+   "row": [
+    "Beispiel: 10 h pro Woche vereinbart, 66 h erfasst",
+    "Monatszeit 10 × 13 ÷ 3 = 43,33 h; Grenze 21,67 h; Plusstunden 66 − 43,33 = 22,67 h",
+    "Warnung"
+   ],
+   "values": {
+    "agreed": {
+     "v": 43.33,
+     "text": "43,33 h",
+     "col": 1
+    },
+    "cap": {
+     "v": 21.67,
+     "text": "21,67 h",
+     "col": 1
+    },
+    "account": {
+     "v": 22.67,
+     "text": "22,67 h",
+     "col": 1
+    },
+    "warning": {
+     "v": "ja",
+     "text": "Warnung",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "minijob-fix-eintritt",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Beispiel: festes Monats-Soll 40 h, Eintritt am 16.04.",
+    "40 h × 15 ÷ 30 Kalendertage im April",
+    "Soll April 20,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 20,
+     "text": "20,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "minijob-mindestlohn-2026",
+   "topic": "minijob",
+   "section": "10.1",
+   "row": [
+    "Gesetzlicher Mindestlohn ab 01.01.2026",
+    "13,90 € pro Stunde"
+   ],
+   "values": {
+    "wage": {
+     "v": 13.9,
+     "text": "13,90 €",
+     "col": 1
+    }
+   }
+  },
+  {
+   "id": "minijob-mindestlohn-2027",
+   "topic": "minijob",
+   "section": "10.1",
+   "row": [
+    "Gesetzlicher Mindestlohn ab 01.01.2027",
+    "14,60 € pro Stunde"
+   ],
+   "values": {
+    "wage": {
+     "v": 14.6,
+     "text": "14,60 €",
+     "col": 1
+    }
+   }
+  },
+  {
+   "id": "abschluss-erster-lauf",
+   "topic": "jahresabschluss",
+   "section": "11",
+   "row": [
+    "Erster Abschluss 2025",
+    "+1,00 h",
+    "26 Tage"
+   ],
+   "values": {
+    "overtime": {
+     "v": 1,
+     "text": "+1,00 h",
+     "col": 1
+    },
+    "vacation": {
+     "v": 26,
+     "text": "26 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "abschluss-zweiter-lauf",
+   "topic": "jahresabschluss",
+   "section": "11",
+   "row": [
+    "Nach nachträglicher Änderung (+1,00 h) erneut abgeschlossen",
+    "+2,00 h",
+    "26 Tage"
+   ],
+   "values": {
+    "overtime": {
+     "v": 2,
+     "text": "+2,00 h",
+     "col": 1
+    },
+    "vacation": {
+     "v": 26,
+     "text": "26 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-mittel",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Wochenstunden (Mittel über beide Wochen)",
+    "(30 h + 36 h) ÷ 2",
+    "33,00 h"
+   ],
+   "values": {
+    "mittel": {
+     "v": 33,
+     "text": "33,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-krank",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Krank am Mittwoch der Woche 2",
+    "Gutschrift = Tagessoll dieser Woche",
+    "9,00 h"
+   ],
+   "values": {
+    "gutschrift": {
+     "v": 9,
+     "text": "9,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-urlaub-woche1",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Urlaub Montag bis Freitag in Woche 1",
+    "jeder Tag hat Soll",
+    "5 Tage"
+   ],
+   "values": {
+    "days": {
+     "v": 5,
+     "text": "5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-urlaub-woche2",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Urlaub Montag bis Freitag in Woche 2",
+    "der Freitag hat kein Soll und kostet nichts",
+    "4 Tage"
+   ],
+   "values": {
+    "days": {
+     "v": 4,
+     "text": "4 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-saldo",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Beide Wochen nach Plan gearbeitet",
+    "66 h Ist − 66 h Soll",
+    "±0,00 h"
+   ],
+   "values": {
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-drei-wochen-spaeter",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Montag drei Wochen nach dem Stichtag",
+    "Woche 1, 2, 1, dann wieder 2",
+    "Woche 2"
+   ],
+   "values": {
+    "woche": {
+     "v": "Woche 2",
+     "text": "Woche 2",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "wechsel-eine-woche-vorher",
+   "topic": "tagessoll",
+   "section": "3.3a",
+   "row": [
+    "Montag eine Woche vor dem Stichtag",
+    "rückwärts weitergezählt",
+    "Woche 2"
+   ],
+   "values": {
+    "woche": {
+     "v": "Woche 2",
+     "text": "Woche 2",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "pause-sieben-stunden-am-stueck",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "07:00–14:00 und 14:30–15:00",
+    "30 min Abstand reichen für den Tag, aber vorher 7:00 h am Stück",
+    "Pause fehlt (6 h am Stück)"
+   ],
+   "values": {
+    "ergebnis": {
+     "v": "Pause fehlt (6 h am Stück)",
+     "text": "Pause fehlt (6 h am Stück)",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "pause-sechs-stunden-am-stueck",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "07:00–13:00 und 13:30–15:00",
+    "höchstens 6:00 h am Stück, 30 min Abstand",
+    "in Ordnung"
+   ],
+   "values": {
+    "ergebnis": {
+     "v": "in Ordnung",
+     "text": "in Ordnung",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "pause-im-eintrag",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "07:00–14:00 mit 30 min Pause",
+    "eine eingetragene Pause unterbricht ihren Eintrag",
+    "in Ordnung"
+   ],
+   "values": {
+    "ergebnis": {
+     "v": "in Ordnung",
+     "text": "in Ordnung",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "pause-abstand-unter-15",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–12:00 und 12:10–15:00",
+    "10 min Abstand sind keine Pause: 6:50 h ohne Pause",
+    "Pause fehlt (Tagespause)"
+   ],
+   "values": {
+    "ergebnis": {
+     "v": "Pause fehlt (Tagespause)",
+     "text": "Pause fehlt (Tagespause)",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-6-00",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–14:00 (6:00 h)",
+    "keine",
+    "6:00 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "keine",
+     "text": "keine",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 6,
+     "text": "6:00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-6-10",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–14:10 (6:10 h)",
+    "15 min",
+    "5:55 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "15 min",
+     "text": "15 min",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 5.916667,
+     "text": "5:55 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-6-20",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–14:20 (6:20 h)",
+    "20 min",
+    "6:00 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "20 min",
+     "text": "20 min",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 6,
+     "text": "6:00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-9-15",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–17:15 (9:15 h)",
+    "30 min",
+    "8:45 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "30 min",
+     "text": "30 min",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 8.75,
+     "text": "8:45 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-9-40",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–17:40 (9:40 h)",
+    "40 min",
+    "9:00 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "40 min",
+     "text": "40 min",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 9,
+     "text": "9:00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-10-00",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "08:00–18:00 (10:00 h)",
+    "45 min",
+    "9:15 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "45 min",
+     "text": "45 min",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 9.25,
+     "text": "9:15 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "xls-pause-zwei-zeilen",
+   "topic": "ist-pausen",
+   "section": "4",
+   "row": [
+    "06:30–12:45 und 13:15–16:00",
+    "15 min in der ersten Zeile",
+    "8:45 h"
+   ],
+   "values": {
+    "pause": {
+     "v": "15 min in der ersten Zeile",
+     "text": "15 min in der ersten Zeile",
+     "col": 1
+    },
+    "angerechnet": {
+     "v": 8.75,
+     "text": "8:45 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "konto-september",
+   "topic": "monatssaldo",
+   "section": "7.2",
+   "row": [
+    "Monatssaldo September (noch keine Zeiteinträge)",
+    "0,00 h Ist − 22 Werktage × 8,00 h Soll",
+    "−176,00 h"
+   ],
+   "values": {
+    "saldo": {
+     "v": -176,
+     "text": "−176,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "konto-ohne-uebertrag",
+   "topic": "monatssaldo",
+   "section": "7.2",
+   "row": [
+    "Überstundenkonto Ende Oktober, ohne Übertrag",
+    "beginnt im Oktober, dem Monat des ersten Zeiteintrags; Oktober ±0,00 h",
+    "±0,00 h"
+   ],
+   "values": {
+    "konto": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "konto-jtd",
+   "topic": "monatssaldo",
+   "section": "7.2",
+   "row": [
+    "Spalte „Überstunden (JTD)“ der Benutzerverwaltung Ende Oktober",
+    "ab dem Eintritt: September −176,00 h, Oktober ±0,00 h",
+    "−176,00 h"
+   ],
+   "values": {
+    "jtd": {
+     "v": -176,
+     "text": "−176,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "konto-mit-uebertrag",
+   "topic": "monatssaldo",
+   "section": "7.2",
+   "row": [
+    "Überstundenkonto Ende Oktober, Übertrag +10,00 h für 2026 eingetragen",
+    "+10,00 h, September −176,00 h, Oktober ±0,00 h",
+    "−166,00 h"
+   ],
+   "values": {
+    "konto": {
+     "v": -166,
+     "text": "−166,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "misch-krank-nach-arbeit",
+   "topic": "misch-tag",
+   "section": "4.2",
+   "row": [
+    "Zeiteintrag 08:00–14:00, danach krank",
+    "8,00 h − 6,00 h gearbeitet",
+    "2,00 h",
+    "±0,00 h"
+   ],
+   "values": {
+    "gutschrift": {
+     "v": 2,
+     "text": "2,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "misch-ende-korrigiert",
+   "topic": "misch-tag",
+   "section": "4.2",
+   "row": [
+    "Ende danach auf 09:00 korrigiert",
+    "8,00 h − 1,00 h gearbeitet",
+    "7,00 h",
+    "±0,00 h"
+   ],
+   "values": {
+    "gutschrift": {
+     "v": 7,
+     "text": "7,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "misch-eintrag-geloescht",
+   "topic": "misch-tag",
+   "section": "4.2",
+   "row": [
+    "Zeiteintrag danach gelöscht",
+    "nichts gearbeitet: volles Tagessoll",
+    "8,00 h",
+    "±0,00 h"
+   ],
+   "values": {
+    "gutschrift": {
+     "v": 8,
+     "text": "8,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "misch-mehr-als-soll",
+   "topic": "misch-tag",
+   "section": "4.2",
+   "row": [
+    "Zeiteintrag 08:00–17:00 mit 30 min Pause, danach krank",
+    "8,50 h gearbeitet, mehr als das Tagessoll",
+    "0,00 h",
+    "+0,50 h"
+   ],
+   "values": {
+    "gutschrift": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    },
+    "saldo": {
+     "v": 0.5,
+     "text": "+0,50 h",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "mindest-eintritt-06",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Eintritt 01.06., Anspruch 30 Tage",
+    "30 × 7 ÷ 12",
+    "17,5 Tage"
+   ],
+   "values": {
+    "anspruch": {
+     "v": 17.5,
+     "text": "17,5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "mindest-gesetz-06",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Gesetzlicher Mindesturlaub dazu (nur Hinweis an die Praxisleitung)",
+    "Wartezeit von 6 Monaten im Jahr erfüllt: 4 Wochen × 5 Arbeitstage; es fehlen 2,5 Tage",
+    "20 Tage"
+   ],
+   "values": {
+    "gesetz": {
+     "v": 20,
+     "text": "20 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "mindest-ergaenzt-06",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Anspruch nach „Urlaub ergänzen“ mit 2,5 Tagen",
+    "17,5 + 2,5, gilt nur für dieses Jahr",
+    "20 Tage"
+   ],
+   "values": {
+    "anspruch": {
+     "v": 20,
+     "text": "20 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "mindest-eintritt-09",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Eintritt 01.09., Anspruch 30 Tage",
+    "30 × 4 ÷ 12",
+    "10 Tage"
+   ],
+   "values": {
+    "anspruch": {
+     "v": 10,
+     "text": "10 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "mindest-gesetz-09",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Gesetzlicher Mindesturlaub dazu (Teilurlaub)",
+    "20 × 4 ÷ 12 = 6,67, ab 0,5 aufgerundet; kein Hinweis",
+    "7 Tage"
+   ],
+   "values": {
+    "gesetz": {
+     "v": 7,
+     "text": "7 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "mindest-austritt-08",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Austritt 31.08., Anspruch 24 Tage, seit Jahren beschäftigt",
+    "24 × 8 ÷ 12",
+    "16 Tage"
+   ],
+   "values": {
+    "anspruch": {
+     "v": 16,
+     "text": "16 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "mindest-gesetz-austritt",
+   "topic": "urlaubskonto",
+   "section": "8.1.1",
+   "row": [
+    "Gesetzlicher Mindesturlaub dazu",
+    "Austritt nach dem 30.06.: voller Mindesturlaub 4 × 5; es fehlen 4 Tage",
+    "20 Tage"
+   ],
+   "values": {
+    "gesetz": {
+     "v": 20,
+     "text": "20 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "feiertage-ohne",
+   "topic": "feiertage",
+   "section": "11",
+   "row": [
+    "Dezember 2025, Vollzeit in Hessen, noch ohne Feiertage",
+    "23 Werktage × 8,00 h",
+    "Soll 184,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 184,
+     "text": "184,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "feiertage-nachgetragen",
+   "topic": "feiertage",
+   "section": "11",
+   "row": [
+    "Derselbe Monat nach dem Nachtrag (25. und 26.12. Feiertag)",
+    "21 Werktage × 8,00 h",
+    "Soll 168,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 168,
+     "text": "168,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "feiertag-im-urlaub",
+   "topic": "feiertage",
+   "section": "8.2",
+   "row": [
+    "Urlaub Montag bis Freitag gebucht, danach eigener Feiertag am Mittwoch",
+    "der Feiertag kostet keinen Urlaubstag",
+    "4 Tage"
+   ],
+   "values": {
+    "days": {
+     "v": 4,
+     "text": "4 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "feiertag-krank",
+   "topic": "feiertage",
+   "section": "4.2",
+   "row": [
+    "Krank an einem Feiertag",
+    "kein Soll, keine Gutschrift",
+    "Saldo ±0,00 h"
+   ],
+   "values": {
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-umgestellt-ganz",
+   "topic": "sondertage",
+   "section": "8.2",
+   "row": [
+    "Ganzer Urlaubstag gebucht, danach „Frei“ mit Anrechnung „Urlaub“",
+    "die Buchung zählt 0, der freie Tag kostet genau einen Urlaubstag",
+    "1 Tag"
+   ],
+   "values": {
+    "kosten": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-umgestellt-halb",
+   "topic": "sondertage",
+   "section": "8.2",
+   "row": [
+    "Halber Urlaubstag gebucht, danach „Frei“ mit Anrechnung „Urlaub“",
+    "die Buchung zählt 0, der freie Tag kostet genau einen Urlaubstag",
+    "1 Tag"
+   ],
+   "values": {
+    "kosten": {
+     "v": 1,
+     "text": "1 Tag",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "sondertag-umgestellt-freistellung",
+   "topic": "sondertage",
+   "section": "8.2",
+   "row": [
+    "Ganzer Urlaubstag gebucht, danach „Frei“ mit Anrechnung „Bezahlte Freistellung“",
+    "die Buchung zählt 0",
+    "0 Tage"
+   ],
+   "values": {
+    "kosten": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-halb-mo",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Mo 21.12.",
+    "1,5 Tage",
+    "Urlaub",
+    "0,5 Tage"
+   ],
+   "values": {
+    "rest_before": {
+     "v": 1.5,
+     "text": "1,5 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Urlaub",
+     "text": "Urlaub",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-halb-di",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Di 22.12.",
+    "0,5 Tage",
+    "Überstundenausgleich",
+    "0,5 Tage"
+   ],
+   "values": {
+    "rest_before": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Überstundenausgleich",
+     "text": "Überstundenausgleich",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-halb-mi",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Mi 23.12.",
+    "0,5 Tage",
+    "Überstundenausgleich",
+    "0,5 Tage"
+   ],
+   "values": {
+    "rest_before": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Überstundenausgleich",
+     "text": "Überstundenausgleich",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-halb-do",
+   "topic": "betriebsferien",
+   "section": "9.4",
+   "row": [
+    "Do 24.12. (halber Feiertag, kostet 0,5 Tage)",
+    "0,5 Tage",
+    "Urlaub",
+    "0 Tage"
+   ],
+   "values": {
+    "rest_before": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 1
+    },
+    "buchung": {
+     "v": "Urlaub",
+     "text": "Urlaub",
+     "col": 2
+    },
+    "rest_after": {
+     "v": 0,
+     "text": "0 Tage",
+     "col": 3
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-vor-aenderung",
+   "topic": "betriebsferien",
+   "section": "9.1",
+   "row": [
+    "Betriebsferien eingetragen",
+    "der Freitag hat kein Soll und wird nicht gebucht",
+    "4 Tage"
+   ],
+   "values": {
+    "tage": {
+     "v": 4,
+     "text": "4 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "betriebsferien-nach-aenderung",
+   "topic": "betriebsferien",
+   "section": "9.1",
+   "row": [
+    "Danach Arbeitszeit-Änderung ab 01.04.2027: auch freitags 8 h",
+    "der Freitag hat jetzt Soll und wird nachgebucht",
+    "5 Tage"
+   ],
+   "values": {
+    "tage": {
+     "v": 5,
+     "text": "5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "fix-woche-1",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Woche 1 (01.–07.02.), unbezahlt frei",
+    "40 h × 7 ÷ 28 Tage = 10,00 h, minus 9,00 h geplante Stunden",
+    "1,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 1,
+     "text": "1,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "fix-woche-2",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Woche 2 (08.–14.02.)",
+    "40 h × 7 ÷ 28 Tage",
+    "10,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 10,
+     "text": "10,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "fix-woche-3",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Woche 3 (15.–21.02.)",
+    "40 h × 7 ÷ 28 Tage",
+    "10,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 10,
+     "text": "10,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "fix-woche-4",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Woche 4 (22.–28.02.)",
+    "40 h × 7 ÷ 28 Tage",
+    "10,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 10,
+     "text": "10,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "fix-monat",
+   "topic": "minijob",
+   "section": "10.5",
+   "row": [
+    "Monat Februar, gleich der Summe der Wochen",
+    "40,00 h − 9,00 h",
+    "31,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 31,
+     "text": "31,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ohne-soll",
+   "topic": "ohne-stundenzaehlung",
+   "section": "12.1",
+   "row": [
+    "Soll im Juni 2026",
+    "Tagessoll immer 0",
+    "0,00 h"
+   ],
+   "values": {
+    "soll": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ohne-ist",
+   "topic": "ohne-stundenzaehlung",
+   "section": "12.1",
+   "row": [
+    "Ist im Juni 2026, an 22 Tagen je 8 h gestempelt",
+    "gestempelte Zeit zählt nicht als Ist",
+    "0,00 h"
+   ],
+   "values": {
+    "ist": {
+     "v": 0,
+     "text": "0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ohne-saldo",
+   "topic": "ohne-stundenzaehlung",
+   "section": "12.1",
+   "row": [
+    "Monatssaldo und Überstundenkonto",
+    "kein Ist, kein Soll",
+    "±0,00 h"
+   ],
+   "values": {
+    "saldo": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 2
+    },
+    "konto": {
+     "v": 0,
+     "text": "±0,00 h",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ohne-urlaub-woche",
+   "topic": "ohne-stundenzaehlung",
+   "section": "12.1",
+   "row": [
+    "Urlaub Montag bis Freitag",
+    "jeder gebuchte Werktag ist ein Urlaubstag",
+    "5 Tage"
+   ],
+   "values": {
+    "tage": {
+     "v": 5,
+     "text": "5 Tage",
+     "col": 2
+    }
+   }
+  },
+  {
+   "id": "ohne-urlaub-24-12",
+   "topic": "ohne-stundenzaehlung",
+   "section": "12.1",
+   "row": [
+    "Urlaub am 24.12. als „halber Feiertag“",
+    "halber Tag",
+    "0,5 Tage"
+   ],
+   "values": {
+    "tage": {
+     "v": 0.5,
+     "text": "0,5 Tage",
+     "col": 2
+    }
+   }
+  }
+ ]
+}

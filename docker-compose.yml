@@ -52,6 +52,7 @@ services:
       ADMIN_LAST_NAME: ${ADMIN_LAST_NAME:-Praxis}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      REFRESH_TOKEN_IDLE_HOURS: ${REFRESH_TOKEN_IDLE_HOURS:-12}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173}
       # Release-Review 1.19.1: ALLOWED_HOSTS stand in .env.example und in der
       # Sicherheitsdoku, wurde aber nie durchgereicht — im Docker-Betrieb blieb
@@ -119,7 +120,14 @@ services:
     # Geprueft: promtool check config gruen; 3.12.0 legt TSDB an, 3.13.4 startet
     # auf demselben Volume. Bei Bumps auf der 3.13-Linie bleiben; die naechste
     # LTS ist fuer 2027-06 angekuendigt.
-    image: prom/prometheus:v3.13.5
+    # 2026-12-24 (Audit R1-A-03): v3.13.5 -> v3.13.7. 3.13.6 ist das
+    # Sicherheits-Release (Go 1.26.11, x/net, grpc, Open Redirect in /graph),
+    # wurde aber nie als Docker-Image veroeffentlicht (Multi-Arch-Buildfehler);
+    # 3.13.7 = 3.13.6 + Buildfix. Seitdem Version UND Manifest-Digest
+    # (tests/test_docker_image_pins.py). Bump:
+    #   docker buildx imagetools inspect prom/prometheus:<tag> | sed -n 's/^Digest: *//p'
+    # danach promtool check config + Start auf vorhandenem Volume.
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
@@ -144,7 +152,19 @@ services:
     # 2026-10-06 (Release-Review 1.19.3): 13.0.4 -> 13.0.10, Patch innerhalb der
     # 13.0-Linie. Schliesst elf CVEs aus 13.0.7-13.0.10 (u. a. CVE-2026-15815
     # Symlink beim Plugin-Entpacken, CVE-2026-76154 Stored XSS im Geomap-Panel).
-    image: grafana/grafana:13.0.11
+    # 2026-12-24 (Audit R1-A-01): 13.0.11 -> 13.4.1. Die 13.0-Linie endet am
+    # 2027-01-09 (endoflife.date); 13.4 wird bis 2028-03-08 gepflegt. 13.4.1
+    # schliesst alle CVEs aus 13.0.12-13.0.16 (u. a. CVE-2026-142621, RCE in
+    # SQL Expressions). Bewertung des Minor-Sprungs 13.0 -> 13.4: die
+    # "Breaking changes" von 13.1-13.4 (Azure/SigV4-Auth und Zipkin aus dem
+    # Kern, Abschnitt [marketplace] umbenannt, alertId-Parameter entfernt)
+    # betreffen uns nicht — eine Prometheus-Datenquelle ohne Auth, ein
+    # Datei-Dashboard, kein Alerting. Geprueft: frischer Start und Update eines
+    # 13.0.11-Volumes, Dashboard provisioniert, Abfragen liefern Daten.
+    # Version UND Manifest-Digest (tests/test_docker_image_pins.py). Bump:
+    #   docker buildx imagetools inspect grafana/grafana:<tag> | sed -n 's/^Digest: *//p'
+    # danach /grafana/api/health, Login und Dashboard pruefen.
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
       GF_AUTH_ANONYMOUS_ENABLED: "false"

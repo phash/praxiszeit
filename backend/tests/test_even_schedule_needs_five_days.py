@@ -21,7 +21,7 @@ def _legacy(db, user, hours=20, days=4):
 
 
 def _new_user(**extra) -> dict:
-    return {"username": "neu.person", "password": "Startpasswort1", "first_name": "Petra", "last_name": "Schulz",
+    return {"username": "neu.person", "password": "Erstzugang2026!", "first_name": "Petra", "last_name": "Schulz",
             "role": "employee", "weekly_hours": 20, "vacation_days": 24, **extra}
 
 

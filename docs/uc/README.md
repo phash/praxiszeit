@@ -18,14 +18,24 @@ undokumentierte", „nur Impl.-Abweichungen". Karten zum Aufklappen anklicken.
 
 ## Pflege
 
-Die Seite wird aus dem Ergebnis des UC-Review-Workflows generiert (ein JSON mit
-`result.ucs[]` + `result.findings*`):
+Quelle ist [`uc-inventory.json`](uc-inventory.json) (Form wie das Ergebnis des
+UC-Review-Workflows: `result.ucs[]`, `result.findingsActionable[]`, `result.findingsLow[]`,
+`result.counts`). Die Seite wird daraus erzeugt:
 
 ```
-python3 docs/uc/_generate.py <uc-review.json>   # schreibt index.html neben das Skript
+python3 docs/uc/_generate.py                    # liest uc-inventory.json, schreibt index.html
+python3 docs/uc/_generate.py <uc-review.json>   # nach einem neuen UC-Review
 ```
 
-Bei größeren Funktionsänderungen den UC-Review erneut laufen lassen und neu
-generieren, damit das Inventar aktuell bleibt. Quelle der Wahrheit für das
-Verhalten bleibt der Code + `CLAUDE.md`/[`../GLOSSAR.md`](../GLOSSAR.md); dieses
-Verzeichnis ist die navigierbare Übersicht.
+`index.html` nie von Hand ändern, sondern die JSON-Quelle und neu erzeugen; `counts`
+(dokumentiert / nicht dokumentiert / Abweichungen) beim Ändern mitzählen.
+
+Stand: Das Inventar stammt aus dem UC-Review vom 28.06.2026 (177 UCs). Zu 1.29.0 wurde die
+Quelle aus der damaligen Seite zurückgewonnen und von Hand nachgeführt (neu: ABV-23 Wechsel
+alle N Wochen, ABV-24 Hinweis „Mindesturlaub“, ABV-25 Urlaub ergänzen, AC-20 verkürzte Tage,
+CS-18 Feiertage nachziehen; aktualisiert u. a. CS-01, CS-02, CS-16, ABV-12, ABV-13, ABV-17,
+ABV-18, AUTH-03, AUTH-05, IMP-01, ADM-03, AC-15). Funktionen zwischen Juni und Dezember 2026
+(z. B. Anerkennen, Teamübersicht, Login als, Problem melden, Schichtpläne im Wechsel) fehlen
+noch als eigene Einträge — bei größeren Funktionsänderungen den UC-Review erneut laufen
+lassen. Quelle der Wahrheit für das Verhalten bleibt der Code + `CLAUDE.md`/
+[`../GLOSSAR.md`](../GLOSSAR.md); dieses Verzeichnis ist die navigierbare Übersicht.

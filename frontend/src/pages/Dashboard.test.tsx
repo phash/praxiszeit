@@ -18,6 +18,7 @@ vi.mock('../api/client', () => ({
     put: vi.fn(),
     delete: vi.fn(),
   },
+  BACKGROUND_REQUEST: { background: true },
   // authStore.ts pulls these named exports in transitively — never invoked
   // in this test, but the mock module must expose them so the import
   // itself doesn't blow up (pattern from Users.test.tsx).

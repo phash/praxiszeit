@@ -61,7 +61,7 @@ def _run(db, user, admin, baseline, *, ids=(), lock=False, week=MON_TUE):
         db.flush()
         db.add(change_row(user, FIRST, week=week))
 
-    return svc.run_change(db, user, admin_id=admin.id, effective_from=FIRST, apply=apply,
+    return svc.run_change(db, user, admin_id=admin.id, preview=False, effective_from=FIRST, apply=apply,
                           recognize_entry_ids=frozenset(ids), lock_recognized=lock)
 
 

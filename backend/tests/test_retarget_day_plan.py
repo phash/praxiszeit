@@ -43,9 +43,11 @@ def test_only_changed_weekday_is_retargeted(db, test_user):
     assert rows[wed] == Decimal("6.00")   # nachgezogen
 
 
-def test_free_weekday_is_skipped_not_zeroed(db, test_user):
-    """Ein Tag ohne Soll im Plan wird fuer Urlaub uebersprungen, nicht auf 0
-    gesetzt — dessen ``hours`` tragen kein Saldo."""
+def test_free_weekday_keeps_vacation_row_with_zero_hours(db, test_user):
+    """R-RF-03 (2026-12-26): ein Tag ohne Soll im Plan behält die Urlaubszeile als
+    Beleg, ihre Stunden gehen auf 0 (``raw_hours`` bleibt) — vorher blieb der
+    alte Wert stehen und hing von der Reihenfolge der Änderungen ab. Saldo und
+    Urlaubsverbrauch ändert das nicht."""
     test_user.use_daily_schedule = True
     db.add(WorkingHoursChange(
         user_id=test_user.id, tenant_id=test_user.tenant_id,
@@ -60,8 +62,10 @@ def test_free_weekday_is_skipped_not_zeroed(db, test_user):
     changed = cs.retarget_absence_hours(db, test_user, date(2026, 3, 1), date(2026, 3, 31), old_full_target_by_date={})
     row = db.query(Absence).filter(Absence.date == fri).first()
 
-    assert len(changed) == 0
-    assert Decimal(str(row.hours)) == Decimal("3.0")
+    assert [(c.date, c.old_hours, c.new_hours) for c in changed] == [
+        (fri, Decimal("3.00"), Decimal("0.00"))]
+    assert Decimal(str(row.hours)) == Decimal("0")
+    assert Decimal(str(row.raw_hours)) == Decimal("3.0")
 
 
 def test_free_weekday_zeroes_the_ist_credit(db, test_user):

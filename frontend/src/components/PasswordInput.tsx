@@ -54,7 +54,7 @@ export default function PasswordInput({
         </button>
       </div>
       {showCapsLockWarning && capsLockOn && (
-        <p role="status" className="mt-1.5 flex items-center gap-1 text-xs text-amber-600">
+        <p role="status" className="mt-1.5 flex items-center gap-1 text-xs text-amber-700">
           <AlertTriangle size={13} aria-hidden="true" />
           Feststelltaste (Caps&nbsp;Lock) ist aktiviert
         </p>

@@ -2,7 +2,10 @@
 
 ## Router-Struktur
 
-Der Admin-Router wurde aus einer 1244-Zeilen God-File in 7 Sub-Router aufgeteilt:
+> Stand 1.29.0: 32 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 211 Endpunkte in den
+> Routern (rund 215 mit den öffentlichen Endpunkten in `main.py`).
+
+Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 
 | Router | Datei | Zweck |
 |--------|-------|-------|
@@ -11,8 +14,10 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in 7 Sub-Router aufgeteilt
 | Admin Time Entries | `admin_time_entries.py` | Zeit-Einträge verwalten, Audit-Log |
 | Admin Change Requests | `admin_change_requests.py` | Korrekturanträge prüfen/genehmigen |
 | Admin Vacations | `admin_vacations.py` | Urlaubsanträge genehmigen |
-| Admin Carryovers | `admin_carryovers.py` | Jahresabschluss + Vorjahresübernahmen |
+| Admin Carryovers | `admin_carryovers.py` | Jahresabschluss + Vorjahresübernahmen; ergänzter Urlaub (`GET/PUT /api/admin/users/{id}/vacation-supplements[/{year}]`, Migration 081) |
 | Admin Settings | `admin_settings.py` | System-Einstellungen (Key-Value) |
+| Admin Backups | `admin_backups.py` | (nur on-prem, direkt in `main.py` eingebunden) Sicherungen (Liste, Erstellen, Herunterladen mit Passwort-Rückfrage, Löschen, Zeitplan) |
+| Admin Updates | `admin_updates.py` | Update-Prüfung und -Status (nur nativ) |
 | Admin Helpers | `admin_helpers.py` | Geteilte Hilfsfunktionen, Audit-Logging |
 
 ### User-facing Router
@@ -29,8 +34,16 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in 7 Sub-Router aufgeteilt
 | Reports | `reports.py` | Berichte (Monats-/Jahresreport, ArbZG, PDF/ODS) |
 | Holidays | `holidays.py` | Feiertage nach Bundesland |
 | Company Closures | `company_closures.py` | Betriebsferien |
-| Import XLS | `import_xls.py` | Bulk-Import aus Excel |
+| Import XLS | `import_xls.py` | Bulk-Import aus Excel (TimeRec, höchstens 1000 Einträge je Datei) |
 | Error Logs | `error_logs.py` | Fehler-Monitoring (Admin) |
+| Me | `me.py` | Selbstauskunft (`/api/me/data-export`, Art. 15/20) |
+| Absence Reasons | `absence_reasons.py` | Eigene Abwesenheitsgründe (Admin-CRUD + Lese-Router, #312) |
+| Reduced Days | `reduced_days.py` | Verkürzte Tage (Admin + `GET /api/reduced-days?year=`) |
+| Team Schedule | `team_schedule.py` | Teamübersicht der Arbeitszeiten, rein lesend (`GET /api/admin/team-schedule`) |
+| Impersonation | `impersonation.py` | „Login als …“ (nur lesend, #370) |
+| Shift Planning | `shift_planning.py` | Schichtplanung hinter Feature-Flag (#305, #607) |
+| Feedback | `feedback.py` | „Problem melden“ (Vorschau + Versand, #557) |
+| Superadmin / Billing / Tenant Billing / Public Signup | `superadmin.py`, `billing.py`, `tenant_billing.py`, `public_signup.py` | nur SaaS bzw. Notfall-Export |
 
 ## Services
 
@@ -42,7 +55,19 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in 7 Sub-Router aufgeteilt
 | `holiday_service.py` | Feiertage | Feiertags-Berechnung nach Bundesland |
 | `timezone_service.py` | Zeitzonen | `today_local()` für korrekte Datumsgrenzen |
 | `xls_import_service.py` | Excel-Import | Parsing + ArbZG-Validierung |
-| `break_validation_service.py` | Pausenvalidierung | ArbZG §4 Pausenregeln |
+| `break_validation_service.py` | Pausenvalidierung | ArbZG §4 Tagesprüfung inkl. Satz 3 (`continuous_work_violations`, nie > 6 h am Stück), `break_waiver_rejection` |
+| `rest_time_service.py` | Ruhezeit | §5 ArbZG: Bericht und weiche Warnung `rest_time_warnings` an allen Schreibwegen |
+| `entry_guard_service.py` | Schreibwege | Überschneidungen (409), Ende in der Zukunft, Pause ≥ Spanne |
+| `mixed_day_service.py` | Misch-Tag | `reclamp_days`: Gutschrift einer Abwesenheit nach jeder Änderung des Zeiteintrags neu klemmen; `closed_year_warning` |
+| `special_days_service.py` | Sondertage | 24./31.12.-Modi, verkürzte Tage, `special_day_target` (eine Quelle) |
+| `closure_split_service.py` | Betriebsferien | #314-Neuaufteilung (`resplit_year_closures`, `resplit_after_budget_change`), Nachbuchen bei verschobenem Fenster (`rebook_closures_for_window_change`) und nach Arbeitszeit-Änderung (`rebook_closure_days_with_new_target`) |
+| `holiday_gap_service.py` | Feiertage | Hinweis „weggefallener Feiertag mitten in einer Abwesenheit“ |
+| `rotation_service.py` | Wechsel | Zykluswoche für Arbeitszeit im Wechsel (#613) und Schichtpläne (#607) |
+| `milog_service.py` | Minijob | 50-%-Prüfung, Ausgleichsfrist (`settlement_aging`), Monatsgrenze |
+| `audit_chain_service.py` / `admin_change_audit.py` | Protokoll | Kette des Änderungsprotokolls (#537) bzw. Protokollzeilen der Verwaltungsvorgänge (u. a. „Urlaub ergänzt“) |
+| `export_service.py` / `ods_export_service.py` | Exporte | XLSX/PDF bzw. ODS (§16-Belege) |
+| `lifecycle_service.py` | DSGVO | Anonymisierung, Datenauszüge (eine Quelle für ergänzten Urlaub und Überträge) |
+| `scheduler_service.py` | Zeitplan | 03:00 Aufräumen, 03:05 Feiertage nachziehen (on-prem), 03:15 Prüfung des Änderungsprotokolls, :30 geplantes Backup; SaaS-Jobs |
 
 ## Berechnungsmodell (calculation_service.py)
 
@@ -59,7 +84,7 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in 7 Sub-Router aufgeteilt
 
 > **PAID_LEAVE vs. OTHER:** rechen-mechanisch identisch (Soll↓, Ist=0, bilanzneutral, kein Urlaubsabzug). Unterschied ist nur die Reporting-Kategorie — PAID_LEAVE ist *bezahlt*, OTHER ist *unbezahlt*. Beide fallen durch den `notin_([TRAINING, SICK, OVERTIME])`-Filter im `calculation_service`; `get_vacation_account` summiert ausschließlich VACATION, daher bleibt das Urlaubskonto bei PAID_LEAVE unberührt.
 
-**Fester Monats-Soll-Modus (Minijob, #377 Baustein 2b):** Opt-in `User.use_fixed_monthly_target` (Migration `065`, Vorbedingung `agreed_monthly_hours > 0` + `track_hours` + `milog_working_time_account`) überschreibt für den betroffenen MA die obige Tages-Summe: das Monats-Soll ist `agreed_monthly_hours` (flach, kalendertag-pro-rata bei Ein-/Austritt) statt der Per-Tag-Summe. Die Absence-Typ-Matrix wird dafür NICHT verändert, sondern per-Modus umgangen: VACATION/PAID_LEAVE und Feiertage schreiben auf einem geplanten Tag (`hours_<wd>`) die geplanten Stunden dem **Ist** gut statt das Soll zu senken (`fixed_month_credit`); OTHER mindert stattdessen das feste **Soll** (`fixed_month_unpaid_reduction`); SICK/TRAINING bleiben unverändert über `credited_absences` (Doppelgutschrift-Guard). Für Nicht-Modus-MA bleibt die Tabelle oben unverändert (byte-identisch). Details: `calculation_service.fixed_monthly_target/fixed_month_credit/fixed_month_unpaid_reduction` + CLAUDE.md `#377`-Regel.
+**Fester Monats-Soll-Modus (Minijob, #377 Baustein 2b):** Opt-in `use_fixed_monthly_target` (Migration `065`, seit `075` im Vertrags-Snapshot je Monat, Vorbedingung `agreed_monthly_hours > 0` + `track_hours` + `milog_working_time_account`) überschreibt für den betroffenen MA die obige Tages-Summe: das Monats-Soll ist `agreed_monthly_hours` (flach, kalendertag-pro-rata bei Ein-/Austritt) statt der Per-Tag-Summe. Die Absence-Typ-Matrix wird dafür NICHT verändert, sondern per-Modus umgangen: VACATION/PAID_LEAVE und Feiertage schreiben auf einem geplanten Tag (`hours_<wd>`) die geplanten Stunden dem **Ist** gut statt das Soll zu senken (`fixed_month_credit`); OTHER mindert stattdessen das feste **Soll** (`fixed_month_unpaid_reduction`); SICK/TRAINING bleiben unverändert über `credited_absences` (Doppelgutschrift-Guard). Ein Zeiteintrag am Fehltag füllt zuerst den nicht gedeckten Teil, nur der Überhang mindert die Gutschrift (`fixed_day_covered_hours`). Wochen und andere Teilzeiträume sind Differenzen der aufgelaufenen Monatswerte (`_fixed_month_cumulative_series`, Σ Wochen = Monat, nie negativ); Konto, Verlauf und Jahressaldo summieren ungerundet. Für Nicht-Modus-MA bleibt die Tabelle oben unverändert (byte-identisch). Details: `calculation_service.fixed_monthly_target/fixed_month_credit/fixed_month_unpaid_reduction` + CLAUDE.md `#377`-Regel.
 
 **Eigene Abwesenheitsgründe (`reason_id`, #312):** `Absence.reason_id` (nullable FK → `absence_reasons`) ist ein reines **Label-/Farb-Overlay**. Die Berechnung läuft **ausschließlich** auf `Absence.type`; dieser wird beim Buchen aus dem `base_behavior` des Grundes gesetzt (`BEHAVIOR_TO_ABSENCE_TYPE` in `models/absence.py`: `worked→TRAINING`, `paid_free→PAID_LEAVE`, `overtime_comp→OVERTIME`). Das Calc-Modell bleibt damit eingefroren — **kein** neuer Filter in `get_monthly_target`/`get_overtime_account`/`get_vacation_account`/Exporten/Journal. Reports, die nach `type` aggregieren, zählen einen eigenen Grund in seinen Basis-Typ (v1-Limitierung). **DSGVO Art. 9:** jede Absence mit `reason_id` wird in **beiden** Kollegen-Feeds (`/absences/calendar`, `/absences/team/upcoming`) für Nicht-Admins als `"absent"` maskiert (ein eigener Grund kann sensibel sein, z. B. „Reha") — zusätzlich zu `_MASKED_ABSENCE_TYPES = {SICK, OTHER, PAID_LEAVE}`; Admins/Eigentümer sehen das echte Label.
 
@@ -69,16 +94,17 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in 7 Sub-Router aufgeteilt
 
 ### Sondertage 24./31.12. (#146, `special_days_service.py`)
 
-24.12. und 31.12. sind pro Praxis (tenant-scoped, in `system_settings`) unabhängig konfigurierbar als `working_day` (Default, abwärtskompatibel) | `half_day` | `free`. Vier Keys: `special_day_dec24_mode`, `special_day_dec24_counts_as_vacation`, `special_day_dec31_mode`, `special_day_dec31_counts_as_vacation` (Bool nur bei `free` relevant). **Keine neue Tabelle/Migration** — der bestehende `system_setting`-Store wird wiederverwendet (Muster wie `holiday_state`).
+24.12. und 31.12. sind pro Praxis (tenant-scoped, in `system_settings`) unabhängig konfigurierbar als `working_day` (Default, abwärtskompatibel) | `half_day` | `free` | `max_hours` („Verkürzt auf X Stunden“, Schlüssel `special_day_dec24|31_max_hours`, Rückfall 4 h). Keys: `special_day_dec24_mode`, `special_day_dec24_counts_as_vacation`, `special_day_dec31_mode`, `special_day_dec31_counts_as_vacation` (Bool nur bei `free` relevant). Frei gewählte verkürzte Tage stehen in der Tabelle `reduced_days` (Migration 074, RLS) und folgen derselben Regel wie `max_hours`. Die 24./31.12.-Einstellungen brauchen keine eigene Tabelle — der bestehende `system_setting`-Store wird wiederverwendet (Muster wie `holiday_state`).
 
-Die Soll-Berechnung wendet die Regel in allen drei Tages-Schleifen an (`get_monthly_target`, `get_overtime_account`, `get_ytd_summary`), und zwar **nach** Wochenend-/Feiertags-/Absence-Skip (kein Doppelhandling, falls 24./31.12. auf ein Wochenende oder einen Feiertag fällt):
+Die Soll-Berechnung wendet die Regel in allen Tages-Schleifen über `_day_soll_contribution` an — **eine** Quelle `special_days_service.special_day_target(d, tagessoll, cfg)` —, und zwar **nach** Wochenend-/Feiertags-/Absence-Skip (kein Doppelhandling, falls 24./31.12. auf ein Wochenende oder einen Feiertag fällt):
 - `working_day` → keine Änderung.
-- `half_day` → Tagessoll × 0,5 (über `get_daily_target_for_date()` mit dem per-Tag-Stundenlookup).
+- `half_day` → Tagessoll × 0,5.
 - `free` → Tagessoll = 0 (wie ein Feiertag).
+- `max_hours` / verkürzter Tag → `min(Tagessoll, X)`.
 
 **Urlaubsanrechnung bei `free`:**
 - `free` + `counts_as_vacation=false` (bezahlte Freistellung): Soll 0, **kein** Urlaubsabzug — allein durch die Soll-Reduktion erledigt.
-- `free` + `counts_as_vacation=true` (Urlaub): Soll 0 **und** ein Urlaubstag wird verbraucht. Der Abzug erfolgt nicht-invasiv in `get_vacation_account` (kein generierter Absence-Datensatz): das Tagessoll jedes solchen Datums wird zum verbrauchten Urlaub addiert — außer der MA hat bereits eine echte VACATION-Absence an dem Tag (kein Doppelzählen) oder der Tag liegt außerhalb des Beschäftigungszeitraums; Wochenenden/Feiertage werden in `vacation_deduction_dates_for_year` ausgeschlossen.
+- `free` + `counts_as_vacation=true` (Urlaub): Soll 0 **und** ein Urlaubstag wird verbraucht. Der Abzug erfolgt nicht-invasiv in `get_vacation_account` (kein generierter Absence-Datensatz): jedes solche Datum zählt 1 Tag und sein Tagessoll in den Stundenfeldern — außer der Tag liegt außerhalb des Beschäftigungszeitraums oder hat laut Snapshot kein Soll; Wochenenden/Feiertage werden in `vacation_deduction_dates_for_year` ausgeschlossen. Eine echte Urlaubszeile an diesem Tag zählt selbst 0 (`vacation_day_weight`, seit 1.29.0), so kostet der Tag genau einmal.
 
 ### Beschäftigungszeitraum (Eintritt/Austritt, #193)
 
@@ -91,33 +117,35 @@ Die **Ist-Seite** (`TimeEntry` + gutgeschriebene SICK/TRAINING) wird **ebenfalls
 Wenn an einem Tag sowohl TimeEntries als auch Absences existieren:
 - `day_type = "mixed"`
 - `actual_hours = time_hours + credited_sum` (TRAINING/SICK werden gutgeschrieben)
-- `target_hours = daily_target - target_reducing_sum` (VACATION/OTHER/PAID_LEAVE reduzieren Soll; OVERTIME lässt Soll bestehen)
+- `target_hours = daily_target - target_reducing_sum` (VACATION/OTHER/PAID_LEAVE reduzieren Soll; OVERTIME lässt Soll bestehen); bei ganztägiger soll-reduzierender Abwesenheit bleibt `min(Tagessoll, gearbeitet)` als Soll stehen (F1)
+- Krank/Fortbildung werden auf den nicht gearbeiteten Rest des Tagessolls geklemmt (`calculation_service.f1_clamp_hours`). Seit 1.29.0 klemmt jeder Schreibweg eines Zeiteintrags (MA/Admin anlegen, bearbeiten, löschen, `clock_out`, Auto-Close, CR-Genehmigung, XLS-Import) die Abwesenheit des Tages danach neu (`mixed_day_service.reclamp_days`, Protokollzeile je Abwesenheit); Ausnahme `wh_change_service.run_change` (klemmt selbst).
 
 ### Jahresabschluss (create_year_closing)
 
 1. Berechnet Überstundenkonto zum 31.12. via `get_overtime_account(year, 12)`
 2. Berechnet Resturlaub via `get_vacation_account(year)['remaining_days']`
-3. Erstellt/überschreibt `YearCarryover(year=year+1)` als Startbilanz fürs Folgejahr
+3. Erstellt/überschreibt `YearCarryover(year=year+1, source='year_closing')` als Startbilanz fürs Folgejahr (`delete_year_closing` löscht nur diese Quelle, manuelle Überträge bleiben)
 4. Idempotent — mehrmaliges Ausführen liefert gleiche Ergebnisse
+5. Anlegen und Löschen teilen die Betriebsferien des Folgejahres neu auf, wenn #314 an ist (`resplit_after_budget_change`)
 
 ### Überstundenkonto (get_overtime_account)
 
-1. Sucht neuesten `YearCarryover` ≤ Berechnungsjahr als Startbilanz
+1. Sucht neuesten `YearCarryover` ≤ Berechnungsjahr als Startbilanz; ohne Übertrag Start im Monat des ersten Zeiteintrags (ohne Zeiteintrag 0); wer nie Stunden zählt, hat 0
 2. Iteriert alle Monate vom Start bis zum Zielmonat
 3. Pro Monat: `cumulative += monthly_actual - monthly_target`
 4. Carryover wird nur als Startpunkt verwendet, nicht doppelt addiert
 
 ### Urlaubskonto (get_vacation_account)
 
-- Budget = `user.vacation_days` + Übertrag (YearCarryover)
-- Pro-Rata bei Eintritt/Austritt im laufenden Jahr
-- Verbrauch = Summe aller VACATION-Absences im Jahr (PAID_LEAVE wird NICHT mitgezählt, #145) **+** Sondertage 24./31.12. mit `free`+`counts_as_vacation` (#146, nicht-invasiv ohne Absence-Datensatz)
-- Konvertierung Tage ↔ Stunden via aktuellem `daily_target`
+- Budget = `vacation_entitlement_days` (Vertragsabschnitte laut Snapshot, anteilig bei Eintritt/Austritt, auf 0,1) + ergänzter Urlaub des Jahres (`vacation_supplements`, Migration 081) + Übertrag (YearCarryover); nie `user.vacation_days` direkt
+- Verbrauch = Σ VACATION-Tage im Jahr, tagebasiert (1 bzw. 0,5) × `vacation_day_weight` (Feiertag/`free`-Sondertag 0, auch nachträglich; Halbtags-Sondertag/verkürzter Tag 0,5), nur Tage mit Tagessoll laut Snapshot (PAID_LEAVE wird NICHT mitgezählt, #145) **+** Sondertage 24./31.12. mit `free`+`counts_as_vacation` (#146, nicht-invasiv ohne Absence-Datensatz)
+- Stundenfelder nur informativ; Budget in Stunden über das Tagessoll laut Snapshot am Stichtag
+- **Gesetzlicher Mindesturlaub:** `statutory_vacation_shortfall` prüft nur und liefert der Verwaltung `vacation_minimum_warnings` (laufendes + nächstes Jahr, ohne abgeschlossene Jahre); keine Zahl ändert sich
 - **`track_hours=False` (Mitarbeitende ohne Stundenzählung, #191):** `daily_target == 0`, daher **reine Tageszählung** — jede ganztägige VACATION-Absence = 1 Tag, `half_day=True` = 0,5 (#205), ein Halbtags-Sondertag zusätzlich × `half_special_day_weight` (#394), jeder `free`+`counts_as_vacation`-Sondertag = 1 Tag; alle Stunden-Felder bleiben 0, `budget_days` behält Pro-Rata + Carryover. Ersetzt die alte F-046-„nicht anwendbar"-Rückgabe (0 verbraucht / voller Rest), die den tagebasierten Budget-Check aushebelte. Edit-Pfad-Budget-Check tagebasiert (#196 behoben). Offen: Jahresabschluss-Carryover für untracked (#191).
 
 ### Arbeitszeit-Blöcke und Kappung (work_window_service.py, ab 1.20.0)
 
-**Datenmodell (Migration 073, ersetzt #201):** Blöcke sind Teil des datierten Vertrags-Snapshots: `working_hours_changes.blocks` (JSON/JSONB, nullable) und `users.work_blocks` (Rückfall nur vor der ersten Verlaufszeile, sonst Spiegel der jüngsten Zeile ≤ heute). Form: Liste aus genau 5 Tagen (Mo–Fr), je `{"blocks": [{"start": "HH:MM", "end": "HH:MM"}, …], "pause_minutes": int|null}`, höchstens 3 Blöcke, Raster 5 Min. NULL in einer Verlaufszeile = keine Blöcke (nie Rückfall); fünf leere Tage ≡ NULL; `pause_minutes` NULL = Altfenster aus 073 (nur Kappung, „Arbeitszeit-Fenster (Altbestand, nur Kappung)"; ein Ende 23:59 ist dort der Platzhalter eines halboffenen Fensters und kappt nicht). `time_entries` trägt `uncredited_minutes` (INT, Default 0), `credit_override` (BOOL), `auto_closed` (BOOL) und `clamp_grace_minutes` (INT NULL); `change_requests` trägt `request_credit_override` und `original_uncredited_minutes`. Die Spalten `users.scheduled_*` sind entfallen (Guard-Test `test_no_scheduled_columns.py`). Tenant-Setting `work_window_grace_minutes` (Default 15) in `system_settings` bleibt der Puffer.
+**Datenmodell (Migration 073, ersetzt #201):** Blöcke sind Teil des datierten Vertrags-Snapshots: `working_hours_changes.blocks` (JSON/JSONB, nullable) und `users.work_blocks` (Rückfall nur vor der ersten Verlaufszeile, sonst Spiegel der jüngsten Zeile ≤ heute). Form: Liste aus genau 5 Tagen (Mo–Fr), je `{"blocks": [{"start": "HH:MM", "end": "HH:MM"}, …], "pause_minutes": int|null}`, höchstens 3 Blöcke, Raster 5 Min. NULL in einer Verlaufszeile = keine Blöcke (nie Rückfall); fünf leere Tage ≡ NULL; `pause_minutes` NULL = Altfenster aus 073 (nur Kappung, „Arbeitszeit-Fenster (Altbestand, nur Kappung)"; ein Ende 23:59 ist dort der Platzhalter eines halboffenen Fensters und kappt nicht). `time_entries` trägt `uncredited_minutes` (INT, Default 0), `credit_override` (BOOL), `auto_closed` (BOOL) und `clamp_grace_minutes` (INT NULL); `change_requests` trägt `request_credit_override` und `original_uncredited_minutes`. Die Spalten `users.scheduled_*` sind entfallen (Guard-Test `test_no_scheduled_columns.py`). Tenant-Setting `work_window_grace_minutes` (Default 15) in `system_settings` bleibt der Puffer. **Wechsel alle N Wochen (#613, Migration 080):** `working_hours_changes.rotation` (`{anchor, weeks: [{hours[5], blocks|null}]}`, 2–12 Wochen); die übrigen Spalten der Zeile tragen das Mittel, `blocks = NULL`; die Zykluswoche eines Tages löst allein `get_schedule_for_date` auf (`Schedule.rotation`, `rotation_service.rotation_week_of`). Die User-Zeile trägt nie einen Wechsel.
 
 **Soll:** Neue Blöcke materialisieren beim Speichern `hours_*`, `weekly_hours`, `work_days_per_week`, `use_daily_schedule=True` (`work_blocks_service.derive_targets`); `calculation_service` liest für das Soll nie Blöcke. Blöcke liest ausschließlich `calculation_service.get_schedule_for_date` (`Schedule.blocks`, `Schedule.block_pauses`) → `work_window_service.credit_blocks(db, user, d)` bzw. `get_scheduled_blocks(db, user, d)` (Guard-Test `test_no_live_work_blocks_read.py`). `credit_blocks` unterscheidet die zwei Bedeutungen von „keine Blöcke“: `None` = der Tag wird nicht gekappt (Wochenende, Feiertag, `free`-Sondertag, keine Blöcke im Snapshot, Altzeile aus Migration 073), `[]` = Werktag ohne Blöcke in einer Woche des Blockmodells (laut Vertrag frei, 0 h bis zur Anerkennung; bis 1.20.3 zählte Arbeit dort voll). `get_scheduled_blocks` liefert für beide Fälle `[]` und dient nur der Anzeige und den Lückentexten – Kappungsentscheidungen lesen `credit_blocks`.
 
@@ -151,7 +179,7 @@ Wenn an einem Tag sowohl TimeEntries als auch Absences existieren:
 
 **ArbZG:** §3/§4 hart auf angerechneter Zeit (`validate_daily_break(…, uncredited_segments=…, tenant_id=…)`, Lückensegmente ≥ 15 Min zählen als Pausenabschnitt); weiche `PRESENCE_DAILY_HOURS`/`PRESENCE_BREAK`/`PRESENCE_WEEKLY_HOURS` auf `presence_minutes`, dazu `BREAK_IN_GAP` (`presence_service.py`); §5 auf den Rohstempeln.
 
-**Rückwirkung:** `POST /api/admin/users/{id}/working-hours-changes` (dazu `…/preview`, `…/{change_id}/delete-preview`, `DELETE …/{change_id}`) läuft in einer Transaktion unter `lock_user_row` (`wh_change_service.run_change`, ein Rechenpfad für Anlegen, Löschen und beide Vorschauen): offene Alteinträge schließen, `reclamp_time_entries` (nur geänderte Wochentage, ab Rohstempel), `retarget_absence_hours` (mit F1-Klemmung), Klassifikation Verlängerung/Verkürzung (Eintrag, Saldo, Gutschrift), Schutzpaket (`retroactive_reason_type`, `retroactive_reason_text`, `wage_risk_confirmed`, bei „sonstiges" zusätzlich `other_reason_risk_confirmed`; auch in abgeschlossene Jahre, dann mit `stale_year_closing_warning` — bis 1.21.0 dort 400), Protokoll `wh_reclamp` je Eintrag plus Sammelzeile (`reclamp_audit.summary_note`/`parse_summary_note`). Die Vorschau rollt zurück und protokolliert nie. Notiz und Begründung landen zusammen in `working_hours_changes.note` (höchstens 500 Zeichen, `reclamp_audit.NOTE_MAX_LENGTH`; bei der Anonymisierung geleert).
+**Rückwirkung:** `POST /api/admin/users/{id}/working-hours-changes` (dazu `…/preview`, `…/{change_id}/delete-preview`, `DELETE …/{change_id}`) läuft in einer Transaktion unter `lock_user_row` (`wh_change_service.run_change`, ein Rechenpfad für Anlegen, Löschen und beide Vorschauen): offene Alteinträge schließen, `reclamp_time_entries` (nur geänderte Wochentage, ab Rohstempel), `retarget_absence_hours` (mit F1-Klemmung), Nachbuchen von Schließtagen, die neu ein Soll bekommen (`closure_split_service.rebook_closure_days_with_new_target`, R-RF-01, Hinweis „Betriebsferien an Tagen mit neuem Soll nachgebucht: N Schließtage“), Klassifikation Verlängerung/Verkürzung (Eintrag, Saldo, Gutschrift), Schutzpaket (`retroactive_reason_type`, `retroactive_reason_text`, `wage_risk_confirmed`, bei „sonstiges" zusätzlich `other_reason_risk_confirmed`; auch in abgeschlossene Jahre, dann mit `stale_year_closing_warning` — bis 1.21.0 dort 400), Protokoll `wh_reclamp` je Eintrag plus Sammelzeile (`reclamp_audit.summary_note`/`parse_summary_note`). Nach `run_change` teilt der Router beim Anlegen und Löschen (nicht in den Vorschauen) die Betriebsferien ab dem Wirkungsjahr neu auf (`_resplit_from` → `resplit_after_budget_change`). Die Vorschau rollt zurück und protokolliert nie. Notiz und Begründung landen zusammen in `working_hours_changes.note` (höchstens 500 Zeichen, `reclamp_audit.NOTE_MAX_LENGTH`; bei der Anonymisierung geleert).
 
 **Löschen und Zurücksetzen:** Die Oberfläche bietet das Löschen nur an der jüngsten Verlaufszeile an; serverseitig ist die früheste Zeile gesperrt, solange spätere existieren (`_earliest_row_lock_detail`). Verkürzt das Löschen, nennt die `delete-preview` einen `reset_body` („ab ‹Datum› auf den vorherigen Stand zurücksetzen", angelegt als neue Zeile mit `reset_of_change_id`) oder verlangt das Schutzpaket im Body des DELETE (rückwirkendes Löschen). Liegt inzwischen eine Zeile zwischen der zurückgesetzten Zeile und dem Rücksetzungsdatum oder passt der Body nicht mehr zum Vorgänger-Snapshot, antwortet das Anlegen mit 409 `RESET_CONFLICT_DETAIL` („Der vorherige Stand hat sich inzwischen geändert – bitte die Vorschau neu laden.").
 

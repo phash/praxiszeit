@@ -42,6 +42,12 @@ interface LoginResponse {
   };
 }
 
+/**
+ * Migration 082: einmalige Verwaltungs-Hinweise (Jahresgruß). Gleicher Schlüssel wie
+ * `frontend/src/constants/notices.ts` / `backend/app/core/notices.py`.
+ */
+export const YEAR_GREETING_NOTICE_KEY = 'jahresgruss-2026';
+
 export class ApiHelper {
   token: string = '';
   userData: LoginResponse['user'] | null = null;
@@ -88,6 +94,16 @@ export class ApiHelper {
       return data;
     }
     throw new Error('Login failed: max retries exceeded');
+  }
+
+  /**
+   * Jahresgruß (Migration 082) serverseitig als gesehen markieren — wie
+   * `/auth/onboarding/complete`: sonst legt sich das Fenster bei jedem frischen
+   * Admin über die Seite. Nur Admins (Mitarbeitende → 403), best effort.
+   */
+  async dismissOneTimeNotices(): Promise<void> {
+    if (this.userData?.role !== 'admin') return;
+    await this.post('/auth/notice/seen', { key: YEAR_GREETING_NOTICE_KEY }).catch(() => {});
   }
 
   setToken(token: string) {

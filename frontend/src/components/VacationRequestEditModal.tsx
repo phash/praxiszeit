@@ -4,6 +4,7 @@ import apiClient from '../api/client';
 import { useToast } from '../contexts/ToastContext';
 import { getErrorMessage } from '../utils/errorMessage';
 import { parseHours } from '../utils/formatters';
+import { maxSpanEnd } from '../utils/absenceRules';
 import { ABSENCE_TYPE_LABELS, type AbsenceType } from '../constants/absenceTypes';
 
 const EDITABLE_ABSENCE_TYPES: ReadonlyArray<Exclude<AbsenceType, 'sick'>> = [
@@ -103,7 +104,7 @@ export default function VacationRequestEditModal({
   };
 
   return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center">
+    <div className="fixed inset-0 z-10000 flex items-center justify-center">
       <div
         className="absolute inset-0 bg-black/50"
         onClick={onClose}
@@ -120,7 +121,7 @@ export default function VacationRequestEditModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-vr-title"
-          className="relative bg-white rounded-xl shadow-2xl max-w-lg w-full mx-4 p-6"
+          className="relative bg-white rounded-xl shadow-2xl max-w-lg w-full mx-4 p-6 max-h-[90vh] overflow-y-auto"
         >
           <h3 id="edit-vr-title" className="text-lg font-semibold text-gray-900 mb-4">
             Antrag bearbeiten
@@ -144,10 +145,11 @@ export default function VacationRequestEditModal({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="edit-vr-date" className="block text-sm font-medium text-gray-700 mb-1">
                   {isDateRange ? 'Von' : 'Datum'}
                 </label>
                 <input
+                  id="edit-vr-date"
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
@@ -158,12 +160,14 @@ export default function VacationRequestEditModal({
               </div>
               {isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                  <label htmlFor="edit-vr-end-date" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                   <input
+                    id="edit-vr-end-date"
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     min={date}
+                    max={maxSpanEnd(date)}
                     required={isDateRange}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                   />
@@ -173,8 +177,9 @@ export default function VacationRequestEditModal({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
+                <label htmlFor="edit-vr-type" className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
                 <select
+                  id="edit-vr-type"
                   value={type}
                   onChange={(e) => setType(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
@@ -186,10 +191,11 @@ export default function VacationRequestEditModal({
               </div>
               {hoursApply ? (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label htmlFor="edit-vr-hours" className="block text-sm font-medium text-gray-700 mb-1">
                     Stunden {isDateRange && '(pro Tag)'}
                   </label>
                   <input
+                    id="edit-vr-hours"
                     type="number"
                     inputMode="numeric"
                     step="0.5"
@@ -223,8 +229,9 @@ export default function VacationRequestEditModal({
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
+              <label htmlFor="edit-vr-note" className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
               <input
+                id="edit-vr-note"
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}

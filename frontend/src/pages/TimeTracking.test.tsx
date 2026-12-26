@@ -910,8 +910,37 @@ describe('<TimeTracking /> Überschneidung, Begründung, Pausen-Vorschlag (Audit
     expect(postMock).not.toHaveBeenCalled();
   });
 
+  // R1-D-02: 07:00–14:00 ohne Pause ist auch dann ein §4-Fehler, wenn der Abstand
+  // zum Morgen-Eintrag die Tagespause deckt (nie länger als 6 h am Stück, Satz 3).
+  it('meldet 7 h am Stück trotz gedeckter Tagespause (§4 Satz 3) und sendet nicht', async () => {
+    mockEntries([morning]);  // 06:00–06:30 + Abstand 30 Min. deckt §4 Satz 1 für den Tag
+    postMock.mockResolvedValue({ status: 201, data: { ...closedEntry, warnings: [] } });
+    await openNew();
+    setTimes('07:00', '14:00');
+    expect(await screen.findByText(/§4 Satz 3/)).toBeInTheDocument();
+    expect(postMock).not.toHaveBeenCalled();
+    setTimes('07:00', '14:00', '30');
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(postMock.mock.calls[0][1]).toMatchObject({ start_time: '07:00', end_time: '14:00', break_minutes: 30 });
+  });
+
+  // A1-12: kein stilles Setzen von 30 Min. Erreichbar, wenn eine Lücke zwischen den
+  // Arbeitszeit-Blöcken (50 Min., davon 20 nicht angerechnet) den Eintrag teilt (Satz 3) und der Abstand zum
+  // Morgen-Eintrag die Tagespause ergänzt — der Eintrag selbst hat aber keine 30 Min.
+  function mockBlocksToday(entries: unknown[]) {
+    getMock.mockImplementation((url: string) => {
+      if (url === '/time-entries/clock-status') {
+        return Promise.resolve({ data: { is_clocked_in: false, grace_minutes: 15,
+          blocks_today: [{ start: '07:00', end: '10:00' }, { start: '10:50', end: '14:00' }] } });
+      }
+      if (url.includes('/settings')) return Promise.resolve({ data: {} });
+      if (url.includes('/time-entries')) return Promise.resolve({ data: entries });
+      return Promise.resolve({ data: [] });
+    });
+  }
+
   it('setzt keine stille Pause, sondern schlägt 30 Min. vor (A1-12)', async () => {
-    mockEntries([morning]);  // 06:00–06:30 + Abstand 30 Min. deckt §4 für den Tag
+    mockBlocksToday([morning]);
     postMock.mockResolvedValue({ status: 201, data: { ...closedEntry, warnings: [] } });
     await openNew();
     setTimes('07:00', '14:00');
@@ -925,7 +954,7 @@ describe('<TimeTracking /> Überschneidung, Begründung, Pausen-Vorschlag (Audit
   });
 
   it('speichert nach ausdrücklicher Bestätigung ohne Pause (A1-12)', async () => {
-    mockEntries([morning]);
+    mockBlocksToday([morning]);
     postMock.mockResolvedValue({ status: 201, data: { ...closedEntry, warnings: [] } });
     await openNew();
     setTimes('07:00', '14:00');
