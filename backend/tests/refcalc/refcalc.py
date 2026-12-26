@@ -1242,7 +1242,8 @@ class Tenant:
         """BER §9.1 „Teilnahme nachträglich umgeschaltet“ (R-RF-02).
         aus: gebuchte Schließtage mit Datum NACH heute entfallen (heutige/vergangene bleiben, Privaturlaub nie);
         an: alle Schließtage offener Jahre im Beschäftigungsfenster, auch vergangene, nach den Regeln von §9.1 (ein
-        Zeiteintrag gewinnt, vorhandene Abwesenheit bleibt). Abgeschlossene Jahre unverändert. Danach #314."""
+        Zeiteintrag gewinnt, vorhandene Abwesenheit bleibt; ohne ersten Arbeitstag nur laufende/künftige
+        Schließungen). Abgeschlossene Jahre unverändert. Danach #314."""
         self.thaw()
         was = p.receives_closures
         p.receives_closures = on
@@ -1253,6 +1254,9 @@ class Tenant:
             self.last_participation = (0, 0, False)
             return
         for cl in self.closures:
+            # §9.1: ohne ersten Arbeitstag wie beim Anlegen nur laufende und künftige Schließungen
+            if on and p.first is None and cl.end < self.today:
+                continue
             for d in daterange(cl.start, cl.end):
                 if self.year_closed(d.year):
                     if on and d.weekday() < 5 and self.in_window(p, d):

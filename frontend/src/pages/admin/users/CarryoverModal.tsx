@@ -121,7 +121,7 @@ export default function CarryoverModal({
       setCarryovers(Array.isArray(list.data) ? list.data : []);
       setFormData({ year: formData.year, overtime_hours: 0, vacation_days: 0 });
       onSaved();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Fehler beim Löschen'));
     } finally {
       setSubmitting(false);
@@ -223,8 +223,9 @@ export default function CarryoverModal({
           )}
           {savedForYear && savedForYear.source === 'year_closing' && (
             <p className="text-xs text-gray-600 mb-3">
-              Dieser Übertrag stammt aus dem Jahresabschluss {formData.year - 1}. Entfernen lässt er sich
-              nur über „Jahresabschluss löschen“ im Admin-Dashboard.
+              Dieser Übertrag gilt als Übertrag aus dem Jahresabschluss {formData.year - 1}; entfernen lässt er sich
+              nur über „Abschluss löschen“ im Admin-Dashboard. Haben Sie ihn vor Version 1.12.3 von Hand eingetragen,
+              speichern Sie ihn einmal unverändert – danach erscheint hier „Übertrag {formData.year} löschen“.
             </p>
           )}
 

@@ -242,6 +242,26 @@ describe('YearGreetingModal', () => {
     expect(previewReport).toHaveBeenCalledTimes(1); // gleiche Vorschau, kein Neuaufbau
   });
 
+  it('Fehlerfall, Text danach geändert: kein Speichern der alten Vorschau (Prüferfund)', async () => {
+    previewReport.mockResolvedValue(preview());
+    sendReport.mockRejectedValueOnce({ response: { status: 502, data: { detail: 'Meldeserver nicht erreichbar.' } } });
+    setUser({ last_seen_notice: null });
+    render(<YearGreetingModal />);
+    fireEvent.change(feedbackField(), { target: { value: 'Version eins' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Feedback senden' }));
+    await screen.findByText(/Meldeserver nicht erreichbar/);
+    expect(screen.getByRole('button', { name: 'Als Datei speichern' })).toBeInTheDocument();
+    fireEvent.change(feedbackField(), { target: { value: 'Version zwei' } });
+    expect(screen.queryByRole('button', { name: 'Als Datei speichern' })).toBeNull();
+    expect(dialog()).not.toHaveTextContent('als Datei speichern');
+  });
+
+  it('Hinweis nennt ehrlich, wer die Meldung lesen kann', () => {
+    setUser({ last_seen_notice: null });
+    render(<YearGreetingModal />);
+    expect(dialog()).toHaveTextContent('Kundenkonto Ihrer Praxis');
+  });
+
   it('„Was wird gesendet?“ zeigt die Vorschau des eingetippten Texts', async () => {
     previewReport.mockResolvedValue(preview());
     setUser({ last_seen_notice: null });

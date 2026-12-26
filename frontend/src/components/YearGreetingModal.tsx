@@ -68,6 +68,13 @@ function CalendarOne() {
  * Senden über den vorhandenen Meldeweg (#557): gesendet wird genau die Vorschau
  * von `/feedback/preview`, ohne Protokollauszug, nur nach Klick auf „Feedback senden“.
  */
+function buildRequestFor(text: string, email: string): FeedbackPreviewRequest {
+  const req: FeedbackPreviewRequest = { kind: 'feedback', title: FEEDBACK_TITLE, text: text.trim() };
+  const mail = email.trim();
+  if (mail) req.contact_email = mail;
+  return req;
+}
+
 export default function YearGreetingModal() {
   const { user, setUser, impersonation } = useAuthStore();
   const onboardingEnabled = useSystemStore((s) => s.info?.onboarding_enabled !== false);
@@ -161,12 +168,7 @@ export default function YearGreetingModal() {
 
   const isNewYear = isYearGreetingNewYear(new Date());
 
-  const buildRequest = (): FeedbackPreviewRequest => {
-    const req: FeedbackPreviewRequest = { kind: 'feedback', title: FEEDBACK_TITLE, text: text.trim() };
-    const mail = email.trim();
-    if (mail) req.contact_email = mail;
-    return req;
-  };
+  const buildRequest = (): FeedbackPreviewRequest => buildRequestFor(text, email);
 
   /** Vorschau des aktuellen Texts — wiederverwendet, solange sich nichts geändert hat. */
   const ensurePreview = async (req: FeedbackPreviewRequest): Promise<FeedbackPreview> => {
@@ -218,7 +220,8 @@ export default function YearGreetingModal() {
     }
   };
 
-  const previewIsCurrent = sameRequest(previewRequest, buildRequest());
+  // Prüferfund: „Als Datei speichern" nur mit einer Vorschau des AKTUELLEN Texts.
+  const previewIsCurrent = !!preview && sameRequest(previewRequest, buildRequest());
   const fieldEntries = preview
     ? Object.entries(preview.fields)
         .filter(([k]) => k !== 'title' && k !== 'description' && !/credential|license/i.test(k))
@@ -338,7 +341,9 @@ export default function YearGreetingModal() {
                   <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">
                     <p className="font-semibold">Das Feedback wurde nicht gesendet.</p>
                     {sendError && <p className="mt-1">{sendError}</p>}
-                    <p className="mt-1">Ihr Text bleibt stehen. Sie können es erneut versuchen oder ihn als Datei speichern.</p>
+                    <p className="mt-1">
+                      Ihr Text bleibt stehen. Sie können es erneut versuchen{previewIsCurrent ? ' oder ihn als Datei speichern' : ''}.
+                    </p>
                   </div>
                 )}
 
@@ -351,7 +356,7 @@ export default function YearGreetingModal() {
                   >
                     {busy ? 'Wird gesendet …' : step === 'failed' ? 'Erneut senden' : 'Feedback senden'}
                   </button>
-                  {step === 'failed' && preview && (
+                  {step === 'failed' && previewIsCurrent && preview && (
                     <button type="button" onClick={() => saveReportFile(preview)} className={secondaryButton}>
                       Als Datei speichern
                     </button>
@@ -362,7 +367,8 @@ export default function YearGreetingModal() {
                   Mit Ihrem Text gehen nur technische Angaben mit: PraxisZeit-Version, Betriebssystem und
                   Installationsart des Servers, der Zeitpunkt, eine zufällige Kennung dieser Installation und –
                   falls hinterlegt – die Lizenzkennung der Praxis. Kein Protokoll, keine Daten aus der
-                  Zeiterfassung. Die Nachricht ist nicht öffentlich, nur der Entwickler liest sie. Bitte tragen
+                  Zeiterfassung. Die Nachricht ist nicht öffentlich: Lesen können sie der Entwickler und das
+                  Kundenkonto Ihrer Praxis im PraxisZeit-Portal. Bitte tragen
                   Sie keine Namen von Mitarbeitenden und keine Gesundheitsangaben ein.
                 </p>
               </div>

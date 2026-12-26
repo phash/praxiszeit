@@ -2243,8 +2243,8 @@ export const praxisleitung: Handbook = {
             '**Wer bekommt die Tage?** Alle aktiven Mitarbeitenden mit dem Haken **Nimmt an Betriebsferien teil** (Standard) – unabhängig von der Rolle. ' +
             'Kein Eintrag entsteht an Wochenenden, Feiertagen, „frei“ eingestellten Sondertagen, Tagen ohne geplante Arbeitszeit, außerhalb des Beschäftigungszeitraums ' +
             'und an Tagen mit einer anderen Abwesenheit. Fällt diese später weg, bucht PraxisZeit den Schließtag nach – außer es steht inzwischen ein Zeiteintrag am Tag. ' +
-            'Setzen Sie den Haken nachträglich, trägt PraxisZeit beim Speichern **alle** Betriebsferien offener Jahre im Beschäftigungszeitraum nach – auch vergangene. Das kostet rückwirkend Urlaub; Tage mit erfasster Arbeitszeit und andere Abwesenheiten bleiben. ' +
-            'Nehmen Sie den Haken weg, entfernt PraxisZeit die eingetragenen Betriebsferien ab morgen; heutige und vergangene bleiben stehen. Das Formular sagt das vor dem Speichern, die Meldung danach nennt die Zahl der Tage.',
+            'Setzen Sie den Haken nachträglich, trägt PraxisZeit beim Speichern **alle** Betriebsferien offener Jahre im Beschäftigungszeitraum nach – auch vergangene (ohne eingetragenen Ersten Arbeitstag nur laufende und künftige). Das kostet rückwirkend Urlaub; Tage mit erfasster Arbeitszeit und andere Abwesenheiten bleiben. ' +
+            'Nehmen Sie den Haken weg, entfernt PraxisZeit die eingetragenen Betriebsferien ab morgen; heutige und vergangene bleiben stehen, ebenso Jahre mit Jahresabschluss. Das Formular sagt das vor dem Speichern, die Meldung danach nennt die Zahl der Tage.',
         },
         {
           kind: 'task',
@@ -2851,7 +2851,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Jahresgruß zum ersten Jahr:** Nach dem Update auf 1.29 sieht jede Person mit Verwaltungsrolle beim ersten Öffnen einmal ein kurzes Fenster mit einem Dank, einem Feld für Feedback zum direkten Abschicken (nur Ihr Text und technische Angaben wie Version und Betriebssystem, keine Daten aus der Zeiterfassung, nicht öffentlich) und dem Link zur Homepage. ' +
+            '**Jahresgruß zum ersten Jahr:** Nach dem Update auf 1.29 sieht jede Person mit Verwaltungsrolle beim ersten Öffnen einmal ein kurzes Fenster mit einem Dank, einem Feld für Feedback zum direkten Abschicken (Ihr Text, auf Wunsch eine E-Mail-Adresse und technische Angaben wie Version, Betriebssystem, Installationskennung und ggf. Lizenzkennung; keine Daten aus der Zeiterfassung; nicht öffentlich, lesen können der Entwickler und das Kundenkonto Ihrer Praxis – was genau mitgeht, zeigt das Fenster unter „Was wird gesendet?“) und dem Link zur Homepage. ' +
             'Es erscheint je Konto nur einmal (auch auf anderen Geräten), nie für Mitarbeitende, nicht unter „Login als“ und ab dem 01.03.2027 nicht mehr. Feedback geben Sie später jederzeit über **Hilfe → Fehler melden / Feedback**.',
         },
         {
@@ -3010,7 +3010,7 @@ export const praxisleitung: Handbook = {
             { n: 2, text: '**Überstunden aus Vorjahr (Stunden):** positiv ist ein Guthaben, negativ sind Minusstunden.' },
             { n: 3, text: '**Resturlaub aus Vorjahr (Tage):** wird zum Jahresurlaub des gewählten Jahres addiert.' },
             { n: 4, text: 'Klicken Sie auf [[Speichern]]. Unter „Gespeicherte Übernahmen“ stehen alle Jahre der Person; ein Klick auf eine Zeile lädt ihre Werte ins Formular.' },
-            { text: '**Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag <Jahr> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Jahresabschluss löschen**.' },
+            { text: '**Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag <Jahr> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Abschluss löschen** im Admin-Dashboard. Ein Übertrag, den Sie vor Version 1.12.3 von Hand eingetragen haben, gilt als Jahresabschluss-Übertrag: speichern Sie ihn einmal unverändert, dann erscheint der Knopf.' },
             { text: 'Darunter steht der Abschnitt **Ergänzter Urlaub** – siehe [Ergänzten Urlaub ändern oder entfernen](#urlaub-ergaenzt-aendern).' },
           ],
         },

@@ -193,3 +193,18 @@ def test_participation_on_inactive_person_books_nothing(db, c):
     r = c.put(f"/api/admin/users/{uid}", json={"receives_company_closures": True})
     assert r.status_code == 200, r.text
     assert _rows(db, uid) == []
+
+
+def test_participation_on_without_first_work_day_books_like_creating(db, c):
+    """Prüferfund M1: ohne ersten Arbeitstag bucht das Anlegen nur laufende und künftige
+    Schließungen (#290) — das nachträgliche Einschalten muss dasselbe tun, sonst hängt das
+    Ergebnis von der Reihenfolge ab (vergangene Jahre ohne bekannten Eintritt)."""
+    _closure(c, "2025-08-04", "2025-08-08", name="Sommer 2025")
+    _closure(c, "2026-08-03", "2026-08-07", name="Sommer 2026")
+    _closure(c, "2027-01-04", "2027-01-08", name="Winter")
+    late = _user(c, "tnofirst", receives_company_closures=False, first_work_day=None)
+    r = c.put(f"/api/admin/users/{late}", json={"receives_company_closures": True})
+    assert r.status_code == 200, r.text
+    ref = _user(c, "tnofirstref", first_work_day=None)
+    assert _rows(db, late) == _rows(db, ref)
+    assert [d.year for d, *_ in _rows(db, late)] == [2027] * 5

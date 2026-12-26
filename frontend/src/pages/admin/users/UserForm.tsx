@@ -949,7 +949,7 @@ export default function UserForm({
             >
               {(formData.receives_company_closures ?? true)
                 ? 'Beim Speichern trägt PraxisZeit alle Betriebsferien offener Jahre im Beschäftigungszeitraum für diese Person ein – auch vergangene. Das kostet rückwirkend Urlaub (ist der Überstundenabbau für Betriebsferien eingeschaltet, über den Resturlaub hinaus Überstunden). Tage mit erfasster Arbeitszeit und vorhandene Abwesenheiten bleiben, Jahre mit Jahresabschluss werden nicht geändert.'
-                : 'Beim Speichern werden die eingetragenen Betriebsferien dieser Person ab morgen entfernt. Heutige und vergangene Betriebsferien bleiben stehen, privater Urlaub wird nicht angefasst.'}
+                : 'Beim Speichern werden die eingetragenen Betriebsferien dieser Person ab morgen entfernt. Heutige und vergangene Betriebsferien bleiben stehen, ebenso Jahre mit Jahresabschluss; privater Urlaub wird nicht angefasst.'}
             </div>
           )}
 

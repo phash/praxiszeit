@@ -46,7 +46,8 @@ describe('CarryoverModal: Übertrag löschen (R-RF-04)', () => {
   it('bietet bei einem Übertrag aus dem Jahresabschluss keinen Löschknopf, sondern den Weg', async () => {
     get.mockResolvedValue({ data: [row('year_closing')] });
     render(<CarryoverModal userId="u1" userName="Maria Muster" onClose={() => {}} onSaved={() => {}} />);
-    expect(await screen.findByText(/Jahresabschluss löschen/)).toBeInTheDocument();
+    expect(await screen.findByText(/Abschluss löschen/)).toBeInTheDocument();
+    expect(screen.getByText(/vor Version 1.12.3/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: `Übertrag ${YEAR} löschen` })).toBeNull();
   });
 

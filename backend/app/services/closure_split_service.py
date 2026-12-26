@@ -521,7 +521,8 @@ def rebook_closures_for_participation_change(db: Session, tenant_id, user: User,
       der Person.
     - **An:** alle Schließtage offener Jahre im Beschäftigungsfenster werden
       gebucht, auch vergangene — wie beim Anlegen einer Person mit vergangenem
-      Eintritt (R5-B2-02). Gebucht wird über :func:`rebook_freed_closure_days`
+      Eintritt (R5-B2-02). Ohne ersten Arbeitstag wie beim Anlegen nur laufende und
+      künftige Schließungen (#290). Gebucht wird über :func:`rebook_freed_closure_days`
       mit allen Schutzregeln des Anlegens (gearbeitete Tage, Tage ohne Soll,
       ``free``-Sondertage, vorhandene Abwesenheiten, aktiv). Abgeschlossene Jahre
       werden nie angefasst, nur gemeldet (Fix #5).
@@ -571,6 +572,11 @@ def rebook_closures_for_participation_change(db: Session, tenant_id, user: User,
     days: Set[date] = set()
     stale_years: Set[int] = set()
     for cl in closures:
+        # Ohne ersten Arbeitstag ist der Eintritt unbekannt: wie beim Anlegen (#290)
+        # nur laufende und künftige Schließungen — sonst hinge das Ergebnis davon ab,
+        # ob die Teilnahme beim Anlegen oder später eingeschaltet wurde.
+        if user.first_work_day is None and cl.end_date < today:
+            continue
         d = cl.start_date
         while d <= cl.end_date:
             if _in_window(d, window) and d.weekday() < 5:

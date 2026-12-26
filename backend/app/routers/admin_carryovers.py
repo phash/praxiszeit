@@ -134,8 +134,9 @@ def upsert_carryover(
 
 
 CARRYOVER_FROM_YEAR_CLOSING_DETAIL = (
-    "Dieser Übertrag stammt aus dem Jahresabschluss {prev}. Er lässt sich nur über "
-    "„Jahresabschluss löschen“ entfernen."
+    "Dieser Übertrag gilt als Übertrag aus dem Jahresabschluss {prev} und lässt sich nur über "
+    "„Abschluss löschen“ im Admin-Dashboard entfernen. Haben Sie ihn vor Version 1.12.3 von Hand "
+    "eingetragen, speichern Sie ihn einmal unverändert – danach lässt er sich hier löschen."
 )
 
 
@@ -161,6 +162,10 @@ def delete_carryover(
         raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
     if year < 2000 or year > 2100:
         raise HTTPException(status_code=400, detail=f"Ungültiges Jahr: {year} (erlaubt 2000–2100)")
+    # Prüferfund: erst die Jahresabschluss-Sperre des Vorjahres (ein paralleler Abschluss
+    # überschreibt die Zeile mit source='year_closing'), dann die Ankersperre; ``source``
+    # erst NACH den Sperren lesen.
+    lock_year_closing(db, current_user.tenant_id, year - 1)
     lock_user_row(db, current_user.tenant_id, user.id)
     carryover = db.query(YearCarryover).filter(
         YearCarryover.user_id == user.id,

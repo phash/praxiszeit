@@ -1116,7 +1116,10 @@ per Flag abwählen).
   gebuchten Schließtage mit Datum **nach** heute (heutige und vergangene bleiben, Privaturlaub
   nie); **an** bucht alle Schließtage offener Jahre im Beschäftigungsfenster, auch vergangene,
   mit den Regeln dieses Abschnitts (ein Zeiteintrag gewinnt, eine vorhandene Abwesenheit wird
-  nie überschrieben) — wie beim Anlegen einer Person mit vergangenem Eintritt. Abgeschlossene
+  nie überschrieben) — wie beim Anlegen einer Person mit vergangenem Eintritt; ohne ersten
+  Arbeitstag wie beim Anlegen nur laufende und künftige Schließungen. Ein von der Verwaltung
+  gelöschter Schließtag kommt dabei zurück, wenn die Teilnahme aus- und wieder eingeschaltet
+  wird; bei einer inaktiven Person bucht das Einschalten nichts. Abgeschlossene
   Jahre bleiben unverändert (Hinweis „Betriebsferien in abgeschlossenen Jahren (…) nicht
   gebucht“). Summenzeile je Schließung im Änderungsprotokoll der Person, Hinweis in der Antwort
   („Künftige Betriebsferien entfernt (Teilnahme beendet): n Schließtage“ bzw. „Betriebsferien
@@ -1534,7 +1537,9 @@ gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 ohne Übertrag beginnt das Konto am 1. des Monats des ersten Zeiteintrags. Deshalb stellt „0/0 eintragen“ den
 Zustand ohne Übertrag nicht wieder her. `DELETE /api/admin/users/{id}/carryovers/{jahr}`
 (Knopf „Übertrag löschen“ mit Rückfrage) löscht einen Übertrag mit `source = 'manual'`; einen aus
-dem Jahresabschluss (`year_closing`) nur „Jahresabschluss löschen“ (sonst 409). Danach gilt das
+dem Jahresabschluss (`year_closing`) nur „Abschluss löschen“ (`DELETE /api/admin/year-closing/{jahr}`, sonst 409). Von Hand
+eingetragene Überträge von vor 1.12.3 tragen durch Migration 058 `year_closing` (Server-Default); ein
+unverändertes Speichern macht sie `manual` und damit löschbar. Danach gilt das
 Jahr wie ohne Übertrag: Urlaubsanspruch ohne die übertragenen Tage, Überstundenkonto ohne diesen
 Startpunkt. Protokollzeile `carryover_delete`, #314-Neuaufteilung des Jahres (§9.4), Warnung,
 wenn das Jahr selbst schon abgeschlossen ist.
