@@ -14,6 +14,7 @@ vi.mock('../api/client', () => ({
   getAccessToken: vi.fn(),
   setImpersonating: vi.fn(),
   tryRefreshSession: vi.fn(),
+  BACKGROUND_REQUEST: { background: true },
 }));
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
@@ -40,7 +41,7 @@ describe('<BackupStatusBanner />', () => {
     expect(banner).toHaveTextContent('Die letzte Datensicherung ist fehlgeschlagen');
     expect(banner).toHaveTextContent('Platte voll');
     expect(screen.getByRole('link', { name: 'Zur Datensicherung' })).toHaveAttribute('href', '/admin/backups');
-    expect(getMock).toHaveBeenCalledWith('/admin/backups');
+    expect(getMock).toHaveBeenCalledWith('/admin/backups', undefined);
   });
 
   it('zeigt "älter als 36 Stunden"', async () => {
@@ -81,6 +82,25 @@ describe('<BackupStatusBanner />', () => {
       Date.now = () => realNow() + 11 * 60 * 1000;
       act(() => { window.dispatchEvent(new Event('focus')); });
       expect(getMock).toHaveBeenCalledTimes(2);
+      // R2-E1-01: Fokus ist eine Hintergrundabfrage (kein Refresh).
+      expect(getMock).toHaveBeenLastCalledWith('/admin/backups', { background: true });
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  it('abgelaufene Sitzung beim Fokus behält das Banner und fragt beim nächsten Fokus erneut', async () => {
+    getMock.mockResolvedValue({ data: { backups: [{ created_at: hoursAgo(50) }], last_result: null } });
+    mount('admin');
+    expect(await screen.findByTestId('backup-status-banner')).toHaveTextContent('älter als 36 Stunden');
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 11 * 60 * 1000;
+      getMock.mockRejectedValueOnce({ response: { status: 401 } });
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(screen.getByTestId('backup-status-banner')).toBeInTheDocument();
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      expect(getMock).toHaveBeenCalledTimes(3);
     } finally {
       Date.now = realNow;
     }

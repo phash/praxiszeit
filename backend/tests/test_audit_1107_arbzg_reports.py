@@ -324,17 +324,34 @@ def test_arbzg_limits_lists_break_shortfalls_without_exception(db, test_user, te
     row = _row(rep, test_user)
     assert row["break_shortfalls"] == [
         {"date": "2026-10-05", "worked_hours": 10.0, "break_minutes": 0, "required_minutes": 45,
-         "shortfall_minutes": 45, "auto_closed": False, "credit_override": False,
+         "shortfall_minutes": 45, "continuous_blocks": ["07:00–17:00"],
+         "auto_closed": False, "credit_override": False,
          "waiver_request": "pending"},
         {"date": "2026-10-06", "worked_hours": 7.0, "break_minutes": 0, "required_minutes": 30,
-         "shortfall_minutes": 30, "auto_closed": True, "credit_override": False,
+         "shortfall_minutes": 30, "continuous_blocks": ["08:00–15:00"],
+         "auto_closed": True, "credit_override": False,
          "waiver_request": None},
         {"date": "2026-10-07", "worked_hours": 7.0, "break_minutes": 0, "required_minutes": 30,
-         "shortfall_minutes": 30, "auto_closed": False, "credit_override": True,
+         "shortfall_minutes": 30, "continuous_blocks": ["08:00–15:00"],
+         "auto_closed": False, "credit_override": True,
          "waiver_request": None},
     ]
     assert rep["total_break_shortfalls"] == 3
     assert [b["date"] for b in row["break_exceptions"]] == ["2026-10-09"]
+
+
+def test_arbzg_limits_lists_continuous_work_over_six_hours(db, test_user, test_admin):
+    """R1-D-02: § 4 Satz 3 — Tagespause gedeckt (Abstand 30 Min), aber 7 h am
+    Stück davor; dieselbe Tagesrechnung wie ``validate_daily_break``."""
+    _te(db, test_user, date(2026, 10, 13), time(7, 30), time(14, 30))
+    _te(db, test_user, date(2026, 10, 13), time(15), time(15, 5))
+    db.commit()
+    row = _row(reports.get_arbzg_limits(year=2026, month=10, db=db, current_user=test_admin), test_user)
+    assert row["break_shortfalls"] == [
+        {"date": "2026-10-13", "worked_hours": 7.08, "break_minutes": 30, "required_minutes": 30,
+         "shortfall_minutes": 0, "continuous_blocks": ["07:30–14:30"],
+         "auto_closed": False, "credit_override": False, "waiver_request": None},
+    ]
 
 
 def test_arbzg_limits_week_crossing_month_counts_whole_week(db, test_user, test_admin):

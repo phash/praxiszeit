@@ -1,6 +1,6 @@
 # PraxisZeit - Zeiterfassungssystem
 
-Webbasierte Arbeitszeiterfassung für Arzt-, Zahnarzt- und Therapiepraxen – nach Arbeitszeitgesetz, DSGVO-freundlich auf dem eigenen Praxis-Rechner (Windows, Linux, macOS, Docker).
+Webbasierte Arbeitszeiterfassung für Arzt-, Zahnarzt- und Therapiepraxen – nach Arbeitszeitgesetz, DSGVO-freundlich auf dem eigenen Praxis-Rechner (Windows, Linux, Docker).
 Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 
 **Website, Download und Anleitungen:** [praxiszeit.mr-development.de](https://praxiszeit.mr-development.de) · [Download](https://praxiszeit.mr-development.de/download) · [Handbuch für die Praxisverwaltung](https://praxiszeit.mr-development.de/anleitung/handbuch-admin) · [So rechnet PraxisZeit](https://praxiszeit.mr-development.de/anleitung/berechnungen) · [Ratgeber Arbeitszeiterfassung](https://praxiszeit.mr-development.de/ratgeber)
@@ -23,6 +23,8 @@ Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 - ✅ **Benutzerverwaltung** mit Rollenverwaltung
 - ✅ **Arbeitszeiten-Historie** (Stundenänderungen nachverfolgen)
 - ✅ **Individuelle Tagesplanung** (Stunden je Wochentag konfigurierbar)
+- ✅ **Arbeitszeit im Wechsel alle N Wochen** (2–12 Wochen, eigene Stunden bzw. Blöcke je Woche; #613)
+- ✅ **Hinweis Mindesturlaub** (Ein-/Austrittsjahr, §§ 3–5 BUrlG) mit „Urlaub ergänzen“ — PraxisZeit warnt nur, der Anspruch ändert sich erst durch eingetragene Tage
 - ✅ **Minijob / MiLoG-Arbeitszeitkonto** (§2 Abs.2): vereinbarte Monatsarbeitszeit, weiche 50-%-Plausibilität + 12-Monats-Ausgleichsfrist; optionaler Modus **„feste Monatsarbeitszeit"** — festes Monats-Soll statt schwankender Wochenstunden-Summe, mit Feiertags-/Fehltags-Gutschrift (#377)
 - ✅ **Urlaubsübersicht** (Budget, Verbrauch, Resturlaub pro MA)
 - ✅ **Eigene Abwesenheitsgründe** (Name, Farbe, Grundverhalten als Label-Overlay; #312)
@@ -48,12 +50,12 @@ Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 
 ### ArbZG-Compliance (§3–§18)
 - ⚖️ **§3**: 8h-Warnung überall; 10h-Hard-Stop bei manuellen Eingaben (Admin-Direkteintrag, Änderungsanträge) — Live-Ausstempeln erzeugt nur eine Warnung (die Zeit ist bereits geleistet und §16-aufzeichnungspflichtig)
-- ⚖️ **§4**: Pflichtpause-Prüfung (>6h→30min, >9h→45min) + Mindestdauer-Warnung (<15min, §4 Satz 2)
-- ⚖️ **§5**: 11h-Mindestruhezeit — Echtzeit-Warnung beim Einstempeln + Admin-Report
+- ⚖️ **§4**: Pflichtpause je Tag (>6h→30min, >9h→45min), nie mehr als 6 h am Stück ohne Pause (Satz 3), Mindestdauer-Warnung (<15min, §4 Satz 2)
+- ⚖️ **§5**: 11h-Mindestruhezeit — Warnung an allen Erfassungswegen (Stempeln, Eintragen, Bearbeiten, Antrag, Import) + Admin-Report
 - ⚖️ **§6**: Nachtarbeit-Erkennung (23–6 Uhr), Badge im Frontend, Admin-Report mit Nachtarbeitnehmer-Schwellwert (≥48 Tage/Jahr)
 - ⚖️ **§9/10**: Sonn-/Feiertagserkennung, Warnungen, optionales Ausnahmegrund-Feld (`sunday_exception_reason`)
 - ⚖️ **§11**: 15-freie-Sonntage-Report + Ersatzruhetag-Tracking (2/8 Wochen)
-- ⚖️ **§14**: 48h-Wochenarbeitszeit-Warnung
+- ⚖️ **§3**: 48h-Wochenarbeitszeit-Warnung (Durchschnitt aus 6 Werktagen × 8 h)
 - ⚖️ **§16**: Excel-Export, 2-Jahres-Retention-Dokumentation, Link zum Gesetzestext
 - ⚖️ **§18**: `exempt_from_arbzg`-Flag für leitende Angestellte (Chefärzte, Praxisinhaber)
 
@@ -79,7 +81,7 @@ Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 PraxisZeit lässt sich auf zwei Wegen betreiben:
 
 - **Docker Compose** (empfohlen, dieser Abschnitt) — ausführlich: [docs/INSTALL-DOCKER.md](docs/INSTALL-DOCKER.md)
-- **Nativ ohne Docker** (Kundenserver, gebündeltes Python + PostgreSQL, systemd/launchd/Windows-Dienst) — [docs/INSTALL-NATIVE.md](docs/INSTALL-NATIVE.md)
+- **Nativ ohne Docker** (Kundenserver, gebündeltes Python + PostgreSQL, systemd/Windows-Dienst) — [docs/INSTALL-NATIVE.md](docs/INSTALL-NATIVE.md)
 
 ### Voraussetzungen
 
@@ -254,6 +256,14 @@ docker compose exec backend alembic revision --autogenerate -m "description"
 - `071` - security_events (Konto-Vorgänge, #425)
 - `072` - change_requests.proposed_sunday_exception_reason (§10-Grund im Antrag, #485)
 - `073` - Arbeitszeit-Blöcke: users.work_blocks + working_hours_changes.blocks, time_entries.uncredited_minutes/credit_override/auto_closed/clamp_grace_minutes, change_requests.request_credit_override/original_uncredited_minutes; users.scheduled_start/end_<wochentag> entfallen
+- `074` - reduced_days (verkürzte Tage, Tagessoll höchstens X Stunden)
+- `075` - Vertragsverlauf: Urlaubstage, Stundenzählung und MiLoG-Felder im Snapshot `working_hours_changes`
+- `076` - Änderungsprotokoll nur anfügbar (Prüfsummen-Kette, Trigger, #537)
+- `077` - Altzeilen ohne `absences.half_day` nachgetragen
+- `078` - Soll aus Arbeitszeit-Blöcken minutengenau (6 Nachkommastellen, #592)
+- `079` - Schichtpläne im Wechsel alle N Wochen (#607)
+- `080` - working_hours_changes.rotation: Arbeitszeit im Wechsel alle N Wochen (#613; Downgrade bricht ab, solange ein Wechsel eingetragen ist)
+- `081` - vacation_supplements („Urlaub ergänzen“; Downgrade bricht ab, solange ergänzter Urlaub eingetragen ist)
 
 ## Entwicklung
 
@@ -357,7 +367,7 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d --build
 ```bash
 git pull
 docker compose pull db                 # PostgreSQL-18-Patchstand (`up` zieht ihn nie neu)
-docker compose build --pull            # Frontend-Basis-Image neu (Backend-Basis per Digest fest)
+docker compose build --pull            # Backend + Frontend neu (Basis-Images per Digest fest)
 docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d
 ```
 
@@ -384,7 +394,7 @@ Das Script hält das Backend an, legt die Datenbank frisch an, spielt das Backup
 ein und startet das Backend wieder. Erst dieser Start hebt ein Backup einer
 älteren Version per Migration auf den Stand der installierten Version —
 `docker compose up -d backend` startet ein schon laufendes Backend nicht neu.
-Nativ (Linux/macOS): Dienst anhalten, `praxiszeit-server.py restore <datei>`,
+Nativ (Linux): Dienst anhalten, `praxiszeit-server.py restore <datei>`,
 Dienst starten; Windows: `restore-backup.bat <datei>`.
 
 Vollständige Anleitung (Native + Docker, geplante Sicherung, §16-Aufbewahrung):

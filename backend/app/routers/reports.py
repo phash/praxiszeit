@@ -3,12 +3,14 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.requests import Request
-from typing import Annotated, List
+from typing import Annotated, List, Optional
 from decimal import Decimal
 from io import BytesIO
 from datetime import date, timedelta
 from calendar import monthrange
 from urllib.parse import quote
+from app.core.input_guard import DATE_RANGE_DETAIL, date_in_range as date_in_plausible_range
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.database import get_db
 from app.models import User, Absence, AbsenceType, TimeEntry, TimeEntryAuditLog
 from app.models.public_holiday import PublicHoliday
@@ -279,6 +281,8 @@ def get_weekly_report(
         anchor = date.fromisoformat(week_start)
     except ValueError:
         raise HTTPException(status_code=400, detail="Ungültiges Datumsformat (YYYY-MM-DD erwartet)")
+    if not date_in_plausible_range(anchor):  # Audit 2026-12 (R1-E2-03)
+        raise HTTPException(status_code=422, detail=DATE_RANGE_DETAIL)
 
     wk_start = anchor - timedelta(days=anchor.weekday())  # Monday
     wk_end = wk_start + timedelta(days=6)                  # Sunday
@@ -1249,7 +1253,7 @@ def get_compensatory_rest(
 
 @router.get("/24-week-average")
 def get_24_week_averaging_period(
-    end_date: date = Query(None, description="End of the 24-week window (default: today)"),
+    end_date: Optional[PlausibleDate] = Query(None, description="End of the 24-week window (default: today)"),
     include_hidden: IncludeHidden = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
@@ -1380,7 +1384,8 @@ def _break_shortfall_days(db: Session, tenant_id, user, entries, start: date, en
     Ausnahme, beim automatischen Schließen und beim Anerkennen. Bisher stand er
     dann nur im Antragsverlauf oder im Toast von damals. Gerechnet wird wie
     ``validate_daily_break`` über alle geschlossenen Einträge des Tages
-    (``break_block_for_entry`` + ``daily_break_figures``); Tage, an denen ein
+    (``break_block_for_entry`` + ``daily_break_figures``, dazu § 4 Satz 3 über
+    ``continuous_work_violations``, R1-D-02); Tage, an denen ein
     Eintrag eine Ausnahme trägt, stehen schon unter ``break_exceptions``."""
     from app.models import ChangeRequest
 
@@ -1396,7 +1401,10 @@ def _break_shortfall_days(db: Session, tenant_id, user, entries, start: date, en
         blocks = [break_validation_service.break_block_for_entry(db, user, e) for e in day_entries]
         worked, covered = break_validation_service.daily_break_figures(blocks)
         required = 45 if worked > 540 else 30 if worked > 360 else 0
-        if covered >= required:
+        # R1-D-02: § 4 Satz 3 gehört zur selben Tagesrechnung wie
+        # ``validate_daily_break`` (``day_break_error``).
+        runs = break_validation_service.continuous_work_violations(blocks)
+        if covered >= required and not runs:
             continue
         requests = (
             db.query(ChangeRequest.status)
@@ -1417,7 +1425,12 @@ def _break_shortfall_days(db: Session, tenant_id, user, entries, start: date, en
             "worked_hours": round(worked / 60.0, 2),
             "break_minutes": int(covered),
             "required_minutes": required,
-            "shortfall_minutes": int(required - covered),
+            "shortfall_minutes": int(max(0, required - covered)),
+            # Arbeitsblöcke über 6 h ohne Pause (§ 4 Satz 3), „HH:MM–HH:MM“.
+            "continuous_blocks": [
+                f"{break_validation_service._hhmm(r.start)}–{break_validation_service._hhmm(r.end)}"
+                for r in runs
+            ],
             "auto_closed": any(getattr(e, "auto_closed", False) for e in day_entries),
             "credit_override": any(getattr(e, "credit_override", False) for e in day_entries),
             "waiver_request": waiver_request,

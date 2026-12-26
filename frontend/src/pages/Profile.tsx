@@ -11,6 +11,7 @@ import MyWorkScheduleCard from '../components/MyWorkScheduleCard';
 import { getErrorMessage } from '../utils/errorMessage';
 import { useToast } from '../contexts/ToastContext';
 import { PASTEL_COLORS, DEFAULT_CALENDAR_COLOR } from '../utils/calendarColors';
+import { PASSWORD_RULE_HINT, passwordRuleError } from '../utils/passwordRule';
 
 type FlashMessage = { type: 'success' | 'error'; text: string };
 const flashClass = (m: FlashMessage) =>
@@ -111,20 +112,9 @@ export default function Profile() {
       return;
     }
 
-    if (passwordData.new_password.length < 10) {
-      setError('Passwort muss mindestens 10 Zeichen lang sein');
-      return;
-    }
-    if (!/[A-Z]/.test(passwordData.new_password)) {
-      setError('Passwort muss mindestens einen Großbuchstaben enthalten');
-      return;
-    }
-    if (!/[a-z]/.test(passwordData.new_password)) {
-      setError('Passwort muss mindestens einen Kleinbuchstaben enthalten');
-      return;
-    }
-    if (!/[0-9]/.test(passwordData.new_password)) {
-      setError('Passwort muss mindestens eine Ziffer enthalten');
+    const ruleError = passwordRuleError(passwordData.new_password);
+    if (ruleError) {
+      setError(ruleError);
       return;
     }
 
@@ -250,7 +240,14 @@ export default function Profile() {
     setTotpBusy(true);
     try {
       const response = await apiClient.post('/auth/totp/verify', { code: totpVerifyCode });
-      setUser(response.data);
+      // Audit 2026-12 (R1-E1-04): das Einschalten beendet alle anderen Sitzungen
+      // (token_version + 1) und liefert für diese ein frisches Access-Token mit.
+      const { access_token: newToken, ...updatedUser } = response.data;
+      if (newToken) {
+        setTokens(newToken, updatedUser);
+      } else {
+        setUser(updatedUser);
+      }
       setTotpEnabled(true);
       setShowTotpSetup(false);
       setTotpSetupData(null);
@@ -320,8 +317,9 @@ export default function Profile() {
 
       {/* User Info */}
       <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6 mb-6">
-        <div className="flex items-start justify-between mb-6">
-          <div className="flex items-center space-x-4">
+        {/* R1-C-01: „Bearbeiten“ bricht auf schmalen Handys unter den Namen um */}
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+          <div className="flex items-center space-x-4 min-w-0">
             <div className={`relative group ${readOnly ? '' : 'cursor-pointer'}`} onClick={() => { if (!readOnly) fileInputRef.current?.click(); }}>
               {user?.profile_picture ? (
                 <img src={user.profile_picture} className="w-20 h-20 rounded-full object-cover" alt="Profilbild" />
@@ -348,7 +346,7 @@ export default function Profile() {
               {user?.profile_picture && !readOnly && (
                 <button
                   onClick={handleDeleteProfilePicture}
-                  className="flex items-center space-x-1 text-xs text-red-500 hover:text-red-700 mt-1"
+                  className="flex items-center space-x-1 text-xs text-red-600 hover:text-red-700 mt-1"
                 >
                   <Trash2 size={12} />
                   <span>Profilbild entfernen</span>
@@ -409,7 +407,11 @@ export default function Profile() {
                 <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-1">E-Mail (optional)</label>
                 <input
                   id="profile-email"
-                  type="email"
+                  // R4-F-01: kein type="email" (Umlaut-Adressen sperrten das Formular), Prüfung macht der Server.
+                  type="text"
+                  inputMode="email"
+                  autoComplete="email"
+                  spellCheck={false}
                   value={profileData.email}
                   onChange={e => setProfileData(p => ({ ...p, email: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
@@ -446,7 +448,7 @@ export default function Profile() {
               <label className="text-sm font-medium text-gray-500">Status</label>
               <p className="text-gray-900 mt-1">
                 {user?.is_active ? (
-                  <span className="text-green-600">Aktiv</span>
+                  <span className="text-green-700">Aktiv</span>
                 ) : (
                   <span className="text-red-600">Inaktiv</span>
                 )}
@@ -476,7 +478,7 @@ export default function Profile() {
         {showPasswordForm && (
           <form onSubmit={handlePasswordChange} className="space-y-4">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              <div id="pw-error" role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
                 {error}
               </div>
             )}
@@ -500,13 +502,14 @@ export default function Profile() {
               <label htmlFor="pw-new" className="block text-sm font-medium text-gray-700 mb-1">Neues Passwort</label>
               <PasswordInput
                 id="pw-new"
+                aria-describedby={error ? 'pw-new-hint pw-error' : 'pw-new-hint'}
                 value={passwordData.new_password}
                 onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
               />
-              <p className="text-xs text-gray-500 mt-1">
-                Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+              <p id="pw-new-hint" className="text-xs text-gray-500 mt-1">
+                {PASSWORD_RULE_HINT}
               </p>
             </div>
 
@@ -551,7 +554,7 @@ export default function Profile() {
 
         {!showPasswordForm && (
           <p className="text-sm text-gray-500">
-            Mind. 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer
+            {PASSWORD_RULE_HINT}
           </p>
         )}
       </div>
@@ -590,13 +593,13 @@ export default function Profile() {
               </p>
 
               {totpMessage && (
-                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm mb-4 flex items-center gap-2">
-                  <CheckCircle size={16} />
+                <div role="status" className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm mb-4 flex items-center gap-2">
+                  <CheckCircle size={16} aria-hidden="true" />
                   {totpMessage}
                 </div>
               )}
               {totpError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
+                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
                   {totpError}
                 </div>
               )}
@@ -606,7 +609,7 @@ export default function Profile() {
                 <div className="flex items-center gap-2">
                   {totpEnabled ? (
                     <>
-                      <ShieldCheck size={18} className="text-green-600" />
+                      <ShieldCheck size={18} className="text-green-700" />
                       <span className="text-sm font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
                         Aktiviert
                       </span>
@@ -684,7 +687,7 @@ export default function Profile() {
                   </p>
                   <div className="flex justify-center">
                     <div className="bg-white p-3 rounded-lg shadow-xs inline-block">
-                      <QRCodeSVG value={totpSetupData.otpauth_uri} size={180} />
+                      <QRCodeSVG value={totpSetupData.otpauth_uri} size={180} title="QR-Code für die Authenticator-App" />
                     </div>
                   </div>
                   <div>
@@ -701,7 +704,7 @@ export default function Profile() {
                         className="shrink-0 p-2 bg-white border border-blue-200 rounded-lg hover:bg-blue-50 transition"
                         title="Kopieren"
                       >
-                        {secretCopied ? <CheckCircle size={16} className="text-green-600" /> : <Copy size={16} className="text-blue-600" />}
+                        {secretCopied ? <CheckCircle size={16} className="text-green-700" /> : <Copy size={16} className="text-blue-600" />}
                       </button>
                     </div>
                   </div>
@@ -711,6 +714,7 @@ export default function Profile() {
                       Schritt 2: Geben Sie den 6-stelligen Code aus der App ein
                     </p>
                     <input
+                      aria-label="Bestätigungscode aus der App"
                       type="text"
                       inputMode="numeric"
                       pattern="\d{6}"

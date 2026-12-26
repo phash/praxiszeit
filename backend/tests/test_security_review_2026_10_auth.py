@@ -246,6 +246,27 @@ class TestTotp:
         assert len(rows) == 1
         assert rows[0].actor == f"user:{test_user.id}"
 
+    def test_enable_ends_other_sessions_and_keeps_own(self, db, test_user):
+        """Audit 2026-12 (R1-E1-04, ASVS 7.4.3): wie Abschalten und
+        Passwortwechsel beendet das Einschalten alle anderen Sitzungen; die
+        eigene geht mit frischem Access-Token, Refresh- und CSRF-Cookie weiter."""
+        before = test_user.token_version or 0
+        old_refresh = _refresh_cookie_for(test_user)
+        c = _client_as(db, test_user)
+        setup = c.post("/api/auth/totp/setup", json={"password": TEST_USER_PASSWORD}).json()
+        r = c.post("/api/auth/totp/verify", json={"code": pyotp.TOTP(setup["secret"]).now()})
+        assert r.status_code == 200, r.text
+        db.refresh(test_user)
+        assert test_user.token_version == before + 1
+        body = r.json()
+        assert body["totp_enabled"] is True
+        claims = auth_service.decode_token(body["access_token"])
+        assert claims["tv"] == test_user.token_version
+        set_cookie = " ".join(r.headers.get_list("set-cookie"))
+        assert "refresh_token=" in set_cookie and "csrf_token=" in set_cookie
+        # Ein vorher ausgestelltes Refresh-Cookie taugt nicht mehr.
+        assert auth_service.decode_token(old_refresh)["tv"] != test_user.token_version
+
 
 # ─────────────────────────────────────────────────────────────────────
 # 3 — set-password auf sich selbst

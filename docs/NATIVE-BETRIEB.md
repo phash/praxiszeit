@@ -4,6 +4,8 @@ Laufzeit-/Installations-/Betriebs-Regeln des **nativen** Einzelinstanz-Servers (
 
 Übergreifende Pitfalls: [docs/NATIVE-WINDOWS-PITFALLS.md](NATIVE-WINDOWS-PITFALLS.md) · [docs/INSTALL-NATIVE.md](INSTALL-NATIVE.md).
 
+> **macOS wird seit 1.29.0 nicht mehr angeboten** (Entscheidung 2026-12-25). Laufzeitcode und `installer/macos/` bleiben im Repo; die macOS-Hinweise unten beschreiben den Stand bis 1.28.x und gelten nur für einen bewusst gebauten macOS-Tarball (`build-release.sh --macos-only`).
+
 ## Modus & SSL
 - **Native-Modus:** `SERVE_FRONTEND=True` → FastAPI liefert Frontend (nginx entfällt), `False` (Default) = Docker.
 - **Self-signed SSL-Cert = End-Entity-Server-Cert in ALLEN 4 Generatoren (1.8.7):** Browser brauchen **RSA** (NICHT ed25519 — für TLS-Server-Certs nicht unterstützt → harte Ablehnung OHNE „Erweitert") + `basicConstraints=CA:FALSE` + `keyUsage` + `extendedKeyUsage=serverAuth` + Hostname im SAN. ⚠️ **Vier Stellen synchron halten:** `installer/linux/install.sh`, `ssl/generate-cert.sh`, `tools/generate-self-signed-cert.py` UND `_ensure_self_signed_cert()` in `praxiszeit-server.py` (Laufzeit-Auto-Generator = Default-Pfad für native Windows/macOS, wird leicht übersehen). macOS-Installer erzeugt gar kein Cert (HTTP).

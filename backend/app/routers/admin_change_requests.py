@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime, timezone, date, timedelta
 import logging
+from app.core.hours_format import format_hours_hm
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.timezone_service import LOCAL_TZ
 from app.database import get_db
 from app.models import User, TimeEntry, ChangeRequest, ChangeRequestStatus, ChangeRequestType, Absence, AbsenceType, AbsenceReason, PublicHoliday
@@ -35,6 +37,7 @@ from app.services.calculation_service import (
     get_schedule_for_date, get_daily_target_for_date, get_vacation_account,
     counts_vacation_by_day_only, child_sick_cap, child_sick_days_used, half_special_day_weight,
     f1_clamp_for_day, user_wh_changes, vacation_day_contribution, _within_employment_window,
+    private_vacation_available_days,
 )
 from app.services import (
     credit_override_service, presence_service, settings_service, special_days_service,
@@ -42,7 +45,7 @@ from app.services import (
 )
 from app.services.closure_split_service import rebook_freed_closure_days, resplit_year_closures
 from app.models.time_entry_audit_log import TimeEntryAuditLog
-from app.services import entry_guard_service
+from app.services import entry_guard_service, mixed_day_service, rest_time_service
 from app.routers import time_entries as _te
 
 OWN_WAIVER_SELF_APPROVAL_DETAIL = "Eigene Pflicht-Pause-Ausnahmen dürfen nicht selbst genehmigt werden."
@@ -151,8 +154,8 @@ def get_pending_change_request_count(
 def list_all_change_requests(
     request_status: Optional[str] = Query(None, alias="status", description="Filter by status"),
     user_id: Optional[str] = Query(None, description="Filter by user"),
-    date_from: Optional[date] = Query(None, description="Filter: created_at >= date_from"),
-    date_to: Optional[date] = Query(None, description="Filter: created_at <= date_to"),
+    date_from: Optional[PlausibleDate] = Query(None, description="Filter: created_at >= date_from"),
+    date_to: Optional[PlausibleDate] = Query(None, description="Filter: created_at <= date_to"),
     skip: int = Query(0, ge=0, le=1_000_000),  # Audit 2026-11-07 (S2-2): OFFSET-Überlauf → 422
     limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -627,7 +630,7 @@ def review_change_request(
                 if daily_hours_revalidate > MAX_DAILY_HOURS_HARD and _time_relevant_change:
                     raise HTTPException(
                         status_code=422,
-                        detail=f"Tagesarbeitszeit würde {daily_hours_revalidate:.1f}h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG).",
+                        detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours_revalidate)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
                     )
 
                 # §4 break validation — skipped only when a documented waiver
@@ -716,6 +719,8 @@ def review_change_request(
     cr_tenant_id = cr.tenant_id
 
     # TimeEntry CR actions
+    # R1-B2-E2: Tage, deren Arbeits-Seite die Genehmigung ändert (Misch-Tag-Klemmung).
+    _mixed_days: list = []
     if cr.entry_kind != "absence":
         if cr.request_type == ChangeRequestType.CREATE:
             # #201: clamp proposed times to the CR employee's soll window.
@@ -756,6 +761,7 @@ def review_change_request(
             )
             db.add(entry)
             db.flush()
+            _mixed_days.append(entry.date)
             cr.time_entry_id = entry.id
             # #144 §4 ArbZG: if this CR materialises a break-waiver, mark the
             # audit source as 'break_waiver' so the waiver origin is traceable
@@ -820,6 +826,7 @@ def review_change_request(
                 and _proposed_end is not None
                 and work_window_service.end_is_correction(_proposed_end, entry.end_time)
             )
+            _mixed_days.extend([entry.date, cr.proposed_date])
             entry.date = cr.proposed_date
             entry.start_time = eff_start
             entry.end_time = eff_end
@@ -863,7 +870,18 @@ def review_change_request(
                 source="change_request", change_request_id=cr.id,
                 tenant_id=cr_tenant_id,
             )
+            _mixed_days.append(entry.date)
             db.delete(entry)
+
+        # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit an den Tagen neu
+        # klemmen (beim Anerkennen hat ``apply_credit_override`` das schon getan,
+        # der zweite Lauf ändert dann nichts). Die Ankersperre hält dieser Pfad.
+        mixed_day_service.reclamp_days(
+            db,
+            db.query(User).filter(User.id == cr.user_id, User.tenant_id == cr.tenant_id).first(),
+            _mixed_days, changed_by=current_user.id, source="change_request",
+            change_request_id=cr.id,
+        )
 
     # Absence CR actions
     # Fix #5: collect the years whose Betriebsferien must be re-split after this
@@ -971,13 +989,14 @@ def review_change_request(
                 # den das Konto nie abzog.
                 days_needed = _vacation_day_contribution(db, cr_user, cr.proposed_date, False)
                 if days_needed > 1e-9:
-                    vacation_account = get_vacation_account(db, cr_user, cr.proposed_date.year)
-                    if days_needed > vacation_account["remaining_days"] + 1e-9:
+                    # R1-B2-E1: bei #314 an zählen umwandelbare Schließtage mit.
+                    available = private_vacation_available_days(db, cr_user, cr.proposed_date.year)
+                    if days_needed > available + 1e-9:
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
                             detail=(
                                 f"Nicht genügend Urlaubstage für {cr.proposed_date.year} "
-                                f"({vacation_account['remaining_days']:.1f} Tage verfügbar)"
+                                f"({available:.1f} Tage verfügbar)"
                             ),
                         )
 
@@ -1120,13 +1139,14 @@ def review_change_request(
                 )
                 _net_new = _post_days - _current_days
                 if _net_new > 1e-9:
-                    _vac_acc = get_vacation_account(db, _bud_user, _target_year)
-                    if _net_new > _vac_acc["remaining_days"] + 1e-9:
+                    # R1-B2-E1: bei #314 an zählen umwandelbare Schließtage mit.
+                    _available = private_vacation_available_days(db, _bud_user, _target_year)
+                    if _net_new > _available + 1e-9:
                         raise HTTPException(
                             status_code=status.HTTP_400_BAD_REQUEST,
                             detail=(
                                 f"Nicht genügend Urlaubstage für {_target_year} "
-                                f"({_vac_acc['remaining_days']:.1f} Tage verfügbar)"
+                                f"({_available:.1f} Tage verfügbar)"
                             ),
                         )
 
@@ -1305,6 +1325,13 @@ def review_change_request(
     # (Ablehnung, Abwesenheits-CR), bleibt es der Vorgabewert None.
     if _clamp_warn:
         cr_response.warnings.append(_clamp_warn)
+    # R2-F-04: genehmigte Zeiteintrags-Änderung an einem Tag eines
+    # abgeschlossenen Jahres (Ist und Misch-Tag-Gutschrift) → nur melden.
+    if review.action == "approve" and cr.entry_kind == "time_entry":
+        _closed_warn = mixed_day_service.closed_year_warning(
+            db, cr.tenant_id, [cr.proposed_date, cr.original_date])
+        if _closed_warn:
+            cr_response.warnings.append(_closed_warn)
 
     # #376: weiche Kind-krank-Limit-Warnung (spiegelt create_absence). TOP-LEVEL —
     # NICHT im ArbZG-Block unten, der bei Ganztags-Absencen (kein proposed_start/
@@ -1378,7 +1405,7 @@ def review_change_request(
                 and daily_hours_cr > MAX_NIGHT_WORKER_DAILY_WARN
             ):
                 cr_response.warnings.append(
-                    f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({daily_hours_cr:.1f}h). "
+                    f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours_cr)} h). "
                     "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
                 )
 
@@ -1386,8 +1413,19 @@ def review_change_request(
             weekly = _calculate_weekly_net_hours(**_w_kwargs)
             if weekly > MAX_WEEKLY_HOURS_WARN:
                 cr_response.warnings.append(
-                    f"§3 ArbZG: Wochenarbeitszeit {weekly:.1f}h überschreitet 48h-Grenze."
+                    f"§3 ArbZG: Wochenarbeitszeit {format_hours_hm(weekly)} h überschreitet 48h-Grenze."
                 )
+
+            # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) am geschriebenen
+            # Eintrag; beim UPDATE nur, wenn sich Datum oder Zeiten geändert haben.
+            if (
+                cr.request_type == ChangeRequestType.CREATE
+                or (_w_entry.date, _w_entry.start_time, _w_entry.end_time)
+                != (cr.original_date, cr.original_start_time, cr.original_end_time)
+            ):
+                cr_response.warnings.extend(rest_time_service.rest_time_warnings(
+                    db, cr_user, _w_entry, exclude_entry_id=_w_entry.id,
+                ))
 
             # Spec 8.3/8.4: weiche Anwesenheits-Warnungen und Pausen-Doppelabzug —
             # nach „Anerkennen" stattdessen die weichen Warnungen aus 13.3 Schritt 6

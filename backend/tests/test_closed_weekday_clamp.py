@@ -154,7 +154,7 @@ MON_THU = block_week(mon=[("08:00", "12:00")], tue=[("08:00", "12:00")],
 
 
 def _run_change(db, user, admin, week, eff=date(2026, 9, 1)):
-    return wh_change_service.run_change(db, user, admin_id=admin.id, effective_from=eff,
+    return wh_change_service.run_change(db, user, admin_id=admin.id, preview=False, effective_from=eff,
                                         apply=lambda: db.add(change_row(user, eff, week=week)))
 
 
@@ -178,6 +178,6 @@ def test_weekly_hours_only_change_touches_no_weekday(db, test_user, test_admin, 
     add_row(db, test_user, date(2026, 1, 1), weekly_hours=20)
     eff = date(2026, 9, 1)
     impact = wh_change_service.run_change(
-        db, test_user, admin_id=test_admin.id, effective_from=eff,
+        db, test_user, admin_id=test_admin.id, preview=False, effective_from=eff,
         apply=lambda: db.add(change_row(test_user, eff, weekly_hours=30)))
     assert impact.changed_weekdays == []

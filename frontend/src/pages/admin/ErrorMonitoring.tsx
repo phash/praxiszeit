@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { AlertTriangle, CheckCircle, EyeOff, Trash2, Github, RefreshCw, ChevronDown, ChevronUp, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle, EyeOff, Trash2, ExternalLink, RefreshCw, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -225,7 +225,7 @@ export default function ErrorMonitoring() {
           >
             {tab.label}
             {tab.value === 'open' && totalOpen > 0 && (
-              <span className="ml-2 bg-red-500 text-white text-xs rounded-full px-1.5 py-0.5">
+              <span className="ml-2 bg-red-600 text-white text-xs rounded-full px-1.5 py-0.5">
                 {totalOpen}
               </span>
             )}
@@ -276,7 +276,7 @@ export default function ErrorMonitoring() {
                         rel="noopener noreferrer"
                         className="text-xs text-blue-600 hover:underline flex items-center gap-1"
                       >
-                        <Github size={12} /> Issue
+                        <ExternalLink size={12} /> Issue
                       </a>
                     )}
                   </div>
@@ -301,7 +301,7 @@ export default function ErrorMonitoring() {
                       onClick={() => updateStatus(err.id, 'resolved')}
                       title="Als behoben markieren"
                       aria-label="Als behoben markieren"
-                      className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition"
+                      className="p-2 text-green-700 hover:bg-green-50 rounded-lg transition"
                     >
                       <CheckCircle size={18} />
                     </button>
@@ -330,7 +330,7 @@ export default function ErrorMonitoring() {
                     onClick={() => deleteError(err.id, err.message)}
                     title="Löschen"
                       aria-label="Löschen"
-                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
+                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
                   >
                     <Trash2 size={18} />
                   </button>
@@ -375,7 +375,7 @@ export default function ErrorMonitoring() {
                           rel="noopener noreferrer"
                           className="text-sm text-blue-600 hover:underline flex items-center gap-1"
                         >
-                          <Github size={14} /> {sanitizeGithubUrl(err.github_issue_url)}
+                          <ExternalLink size={14} /> {sanitizeGithubUrl(err.github_issue_url)}
                         </a>
                         <button
                           onClick={() => {
@@ -397,10 +397,11 @@ export default function ErrorMonitoring() {
                           rel="noopener noreferrer"
                           className="flex items-center gap-1 text-sm bg-gray-800 text-white px-3 py-1.5 rounded-lg hover:bg-gray-700 transition"
                         >
-                          <Github size={14} /> Issue auf GitHub erstellen
+                          <ExternalLink size={14} /> Issue auf GitHub erstellen
                         </a>
                         <div className="flex gap-1 flex-1">
                           <input
+                            aria-label="Link zum GitHub-Issue"
                             type="url"
                             placeholder="https://github.com/<Konto>/<Projekt>/issues/<Nr.>"
                             value={githubUrlInput[err.id] || ''}

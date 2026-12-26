@@ -11,6 +11,7 @@ from app.models.public_holiday import PublicHoliday
 from app.models.system_setting import SystemSetting
 from app.middleware.auth import require_admin
 from app.routers.admin_helpers import SettingUpdate
+from app.services.holiday_gap_service import absence_gap_hint
 from app.services import calculation_service, special_days_service, type_colors_service, work_window_service
 from typing import Dict
 from app.services.settings_service import (
@@ -278,8 +279,20 @@ def update_setting(
         holidays_before = _tenant_holiday_dates(db, current_user.tenant_id)
         try:
             changed_years = holiday_service.resync_state(
-                db, str(value), tenant_id=current_user.tenant_id
-            )  # commitet am Ende
+                db, str(value), tenant_id=current_user.tenant_id, commit=False
+            )
+            # R2-B2-01/-02: Betriebsferien an weggefallenen und neuen
+            # Feiertagen neu buchen, #314-Re-Split der offenen Jahre — in
+            # derselben Transaktion wie der Wechsel.
+            from app.routers import company_closures
+            holiday_delta = holidays_before ^ _tenant_holiday_dates(db, current_user.tenant_id)
+            holiday_service.invalidate_holiday_cache(tenant_id=current_user.tenant_id)
+            company_closures.resave_closures_for_dates(
+                db, current_user, holiday_delta,
+                reason=company_closures.HOLIDAY_REBOOK_REASON,
+            )
+            db.commit()
+            holiday_service.invalidate_holiday_cache(tenant_id=current_user.tenant_id)
         except Exception:
             # auth-05: resync_state rollt zurück — die Einstellung ist NICHT gespeichert;
             # Ausnahmetext (SQL/Interna) bleibt im Log, nie in der Antwort.
@@ -297,10 +310,10 @@ def update_setting(
             ),
             # Gesamtreview 1.20: weggefallene bzw. neue Feiertage ändern, ob
             # gekappt wird (E35) — bestehende Einträge dort nur nennen.
-            work_window_service.stale_clamp_hint(
-                db, current_user.tenant_id,
-                holidays_before ^ _tenant_holiday_dates(db, current_user.tenant_id),
-            ),
+            work_window_service.stale_clamp_hint(db, current_user.tenant_id, holiday_delta),
+            # R3-B2-02: weggefallene Feiertage mitten in einer Abwesenheit nennen.
+            absence_gap_hint(db, current_user.tenant_id,
+                             holidays_before - _tenant_holiday_dates(db, current_user.tenant_id)),
         )
     else:
         if special_before is not None:

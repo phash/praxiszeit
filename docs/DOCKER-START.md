@@ -124,4 +124,8 @@ Datenbank-Backup (§16 ArbZG: 2 Jahre aufbewahren), Update-Vorgehen,
 ---
 
 *Hinweis: Die App-Images werden lokal aus dem mitgelieferten Build-Kontext gebaut
-(`build:` im Compose) — es wird keine externe Image-Registry benötigt.*
+(`build:` im Compose) — es gibt kein eigenes PraxisZeit-Image in einer Registry.
+Die Basis-Images (`python`, `node`, `nginx`) sowie PostgreSQL, Prometheus und
+Grafana lädt Docker beim ersten Bau bzw. Start von Docker Hub; bis auf
+`postgres:18-alpine` sind sie auf Version und Prüfsumme (Digest) festgelegt.
+Updates: [UPDATE.md](UPDATE.md).*

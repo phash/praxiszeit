@@ -20,6 +20,7 @@ from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 
+from app.core.hours_format import format_hours_hm, format_hours_hm_over
 from app.models import YearCarryover
 from app.services import calculation_service
 
@@ -108,8 +109,8 @@ def milog_50_check(db, user, year: int, month: int, up_to_date: date = None,
 def milog_50_warning_text(chk: dict) -> str:
     """Stabiler Warncode + Detailtext für das `warnings`-Muster (wie ArbZG)."""
     return (
-        f"MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats ({chk['account_hours']:.1f}h) "
-        f"über 50 % der vereinbarten Monatszeit (Grenze {chk['cap']:.1f}h, § 2 Abs. 2 MiLoG; "
+        f"MILOG_ACCOUNT_50: Konto-Plusstunden dieses Monats ({format_hours_hm_over(chk['account_hours'], chk['cap'])} h) "
+        f"über 50 % der vereinbarten Monatszeit (Grenze {format_hours_hm(chk['cap'])} h, § 2 Abs. 2 MiLoG; "
         f"{chk['caveat']})."
     )
 
@@ -151,9 +152,9 @@ def monthly_exceeded_check(db, user, year: int, month: int, up_to_date: date = N
 
 def monthly_exceeded_warning_text(chk: dict) -> str:
     """Stabiler Warncode + Detailtext (wie milog_50_warning_text)."""
-    return (f"MILOG_MONTHLY_EXCEEDED: Erfasste Stunden {chk['month_actual']:.1f}h im "
+    return (f"MILOG_MONTHLY_EXCEEDED: Erfasste Stunden {format_hours_hm_over(chk['month_actual'], chk['agreed'])} h im "
             f"{chk['month']:02d}/{chk['year']} übersteigen die vereinbarte Monatsarbeitszeit "
-            f"({chk['agreed']:.1f}h). Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).")
+            f"({format_hours_hm(chk['agreed'])} h). Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).")
 
 
 def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
@@ -271,11 +272,11 @@ def settlement_warning_text(aging: dict) -> str:
     if aging.get("incomplete"):
         return (
             f"MILOG_SETTLEMENT_DUE: Konto-Stunden aus einem abgeschlossenen Jahr "
-            f"({aging['hours']:.1f}h) — Konto kann nicht vollständig auf die 12-Monats-"
+            f"({format_hours_hm(aging['hours'])} h) — Konto kann nicht vollständig auf die 12-Monats-"
             f"Ausgleichsfrist geprüft werden (§ 2 Abs. 2 MiLoG), bitte manuell prüfen."
         )
     when = "überfällig" if aging["overdue"] else "bald fällig"
     return (
         f"MILOG_SETTLEMENT_DUE: Konto-Stunden aus {aging['oldest_month']:02d}/{aging['oldest_year']} "
-        f"({aging['hours']:.1f}h) {when} — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG)."
+        f"({format_hours_hm(aging['hours'])} h) {when} — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG)."
     )

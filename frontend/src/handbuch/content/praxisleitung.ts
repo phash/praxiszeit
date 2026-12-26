@@ -115,7 +115,7 @@ const shots: ShotDef[] = [
       // der Pfeil in der letzten Zelle der Zeile (die ganze Zeile ist der Knopf)
       { n: 5, id: 'details', locator: { css: "main tr[aria-label='Details für Hoffmann, Maria anzeigen'] td >> nth=-1" }, badge: 'left' },
     ],
-    alt: 'Admin-Dashboard, Monatsübersicht Oktober: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank',
+    alt: 'Admin-Dashboard, Monatsübersicht des laufenden Monats: je Person Wochenstunden, Soll, Ist, Saldo, kumulierte Überstunden, Urlaub und Krank',
   },
   {
     id: 'pl-mitarbeiter-details',
@@ -203,7 +203,7 @@ const shots: ShotDef[] = [
       { click: { label: 'Nach Tagen', within: 'main' } },
       { fill: { label: 'Benutzername *', within: 'main' }, value: 'lena' },
       { fill: { label: 'E-Mail (optional)', within: 'main' }, value: 'lena.wagner@praxis-lindenplatz.example' },
-      { fill: { label: 'Passwort *', within: 'main' }, value: 'Willkommen2026!' },
+      { fill: { label: 'Passwort *', within: 'main' }, value: 'Erstzugang2026!' },
       { fill: { label: 'Vorname', within: 'main' }, value: 'Lena' },
       { fill: { label: 'Nachname', within: 'main' }, value: 'Wagner' },
       { fill: { css: '#f-weekly-hours' }, value: '30' },
@@ -1107,6 +1107,103 @@ const shots: ShotDef[] = [
     ],
     alt: 'Dialog „Automatisch füllen“ mit der Zielwoche, der Wahl zwischen „Alle Zuweisungen neu verteilen“ und „Nur Lücken auffüllen“ und dem Knopf „Generieren“',
   },
+  // ── Mindesturlaub: Dialog „Urlaub ergänzen“ (nur geöffnet, nie gespeichert) ──
+  {
+    id: 'pl-urlaub-ergaenzen',
+    fixture: 'mindesturlaub',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { click: { css: "[data-testid='vacation-minimum-banner'] button:has-text('Urlaub ergänzen')" } },
+      { waitFor: { css: "[role='dialog'] #vs-days" } },
+    ],
+    crop: 'dialog',
+    markers: [
+      { n: 1, id: 'hinweis', locator: { css: "[role='dialog'] p.bg-amber-50" }, badge: 'left' },
+      { n: 2, id: 'tage', locator: { css: "[role='dialog'] #vs-days" }, badge: 'left' },
+      { n: 3, id: 'ergaenzen', locator: { role: 'button', name: 'Urlaub ergänzen', exact: true, within: 'dialog' }, badge: 'right' },
+    ],
+    alt: 'Dialog „Urlaub ergänzen“ für Clara Vogt: Hinweis mit eingetragenem und gesetzlichem Urlaub und den fehlenden Tagen, das Feld mit den vorgeschlagenen zusätzlichen Urlaubstagen, die Notiz für das Protokoll und der Knopf „Urlaub ergänzen“',
+  },
+  // ── Mindesturlaub: Kasten und Kennzeichen in der Benutzerverwaltung ──
+  {
+    id: 'pl-mindesturlaub',
+    fixture: 'mindesturlaub',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { waitFor: { css: "main [data-testid='vacation-minimum-banner']" } },
+      // Liste auf die Person filtern: ihre Zeile steht sonst unterhalb des Fensters
+      { fill: { css: "main input[placeholder='Suche nach Name oder Benutzername...']" }, value: 'Vogt' },
+      { waitFor: { css: "main tbody tr:has-text('Vogt, Clara')" } },
+    ],
+    crop: { around: ['kasten', 'kennzeichen'], pad: 24 },
+    markers: [
+      { n: 1, id: 'kasten', locator: { css: "main [data-testid='vacation-minimum-banner']" }, badge: 'corner' },
+      { n: 2, id: 'ergaenzen', locator: { css: "main [data-testid='vacation-minimum-banner'] button:has-text('Urlaub ergänzen') >> nth=0" }, badge: 'right' },
+      { n: 3, id: 'kennzeichen', locator: { css: "main tbody tr:has-text('Vogt, Clara') >> text='Mindesturlaub' >> nth=0" }, badge: 'right' },
+    ],
+    alt: 'Benutzerverwaltung mit dem gelben Kasten „Urlaubsanspruch unter dem gesetzlichen Mindesturlaub“ für Clara Vogt, dem Knopf „Urlaub ergänzen“ und dem Kennzeichen „Mindesturlaub“ in ihrer Zeile',
+  },
+  // ── Ergänzter Urlaub im Dialog „Vorjahresübernahme“ (Folgejahr schon ergänzt) ──
+  {
+    id: 'pl-ergaenzter-urlaub',
+    fixture: 'mindesturlaub',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/users',
+    prepare: [
+      { click: { css: "main tr:has-text('Vogt, Clara') button[title='Vorjahresübernahme'] >> nth=0" } },
+      { waitFor: { css: "[data-testid='vacation-supplement-list'] li" } },
+      { scrollTo: { css: "[data-testid='vacation-supplement-list']" } },
+    ],
+    crop: 'dialog',
+    markers: [
+      { n: 1, id: 'liste', locator: { css: "[data-testid='vacation-supplement-list'] li >> nth=0" }, badge: 'corner' },
+      { n: 2, id: 'aendern', locator: { css: "[data-testid='vacation-supplement-list'] button:text-is('Ändern') >> nth=0" }, badge: 'left' },
+      { n: 3, id: 'entfernen', locator: { css: "[data-testid='vacation-supplement-list'] button:text-is('Entfernen') >> nth=0" }, badge: 'right' },
+      { n: 4, id: 'neu', locator: { css: "[data-testid='vacation-supplement-list'] button:has-text('ergänzen…') >> nth=0" }, badge: 'right' },
+    ],
+    alt: 'Dialog „Vorjahresübernahme“ für Clara Vogt mit dem Abschnitt „Ergänzter Urlaub“: ein Jahr mit ergänzten Tagen, Notiz und letzter Änderung, den Knöpfen „Ändern“ und „Entfernen“ und darunter dem Knopf zum Ergänzen für das laufende Jahr',
+  },
+  // ── Arbeitszeit im Wechsel in der Teamübersicht ──
+  {
+    id: 'pl-team-wechsel',
+    fixture: 'wechsel',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/team-schedule',
+    prepare: [{ waitFor: { text: 'Becker, Lars', within: 'main' } }],
+    crop: { mainTo: ['person'], pad: 60 },
+    markers: [
+      { n: 1, id: 'person', locator: { css: "main >> text=/^Woche \\d von \\d/ >> nth=0" }, badge: 'right' },
+    ],
+    alt: 'Arbeitszeiten im Team: bei Lars Becker, der im Wechsel arbeitet, „Ø 27,0 h/Woche“ und der Vermerk „Woche 1 von 2“ mit den Blöcken der laufenden Woche',
+  },
+  // ── ArbZG: mehr als 6 Stunden am Stück (§ 4 Satz 3) ──
+  {
+    id: 'pl-arbzg-am-stueck',
+    fixture: 'wechsel',
+    persona: 'admin',
+    viewport: 'desktop',
+    route: '/admin/reports',
+    prepare: [
+      { click: { role: 'button', name: 'Höchstarbeitszeit und Pausenausnahmen prüfen', exact: true } },
+      { waitFor: { css: "main button:has-text('Lars Becker')" } },
+      { click: { css: "main button:has-text('Lars Becker')" } },
+      { waitFor: { role: 'table', name: 'Zu kurze Pausen Lars Becker', exact: true } },
+      { scrollTo: { role: 'table', name: 'Zu kurze Pausen Lars Becker', exact: true } },
+    ],
+    crop: { around: ['person', 'tabelle'], pad: 70 },
+    markers: [
+      { n: 1, id: 'person', locator: { css: "main button:has-text('Lars Becker')" }, badge: 'right' },
+      { n: 2, id: 'tabelle', locator: { role: 'table', name: 'Zu kurze Pausen Lars Becker', exact: true }, badge: 'left' },
+      { n: 3, id: 'spalte', locator: { css: "main table[aria-label='Zu kurze Pausen Lars Becker'] th:has-text('Am Stück')" }, badge: 'top' },
+    ],
+    alt: 'Auswertung „Höchstarbeitszeit und Pausenausnahmen“: aufgeklappt bei Lars Becker die Tabelle „Pause zu kurz“ mit einem Tag, an dem länger als 6 Stunden am Stück gearbeitet wurde, Spalte „Am Stück > 6 h“',
+  },
   // ── #578: Funktionen aus 1.25.0 ────────────────────────────────────────
   {
     id: 'pl-vertrag-ab-eintritt',
@@ -1241,6 +1338,14 @@ export const praxisleitung: Handbook = {
           ],
         },
         {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Anmeldung und Sitzung:** Nach 12 Stunden ohne Nutzung meldet PraxisZeit ab, auch bei offener Seite, spätestens 7 Tage nach der Anmeldung. Wer die Zwei-Faktor-Anmeldung einschaltet oder das Passwort ändert, meldet damit alle anderen eigenen Sitzungen ab. ' +
+            'Neue Passwörter brauchen mindestens 10 Zeichen mit Groß- und Kleinbuchstabe und Ziffer; gängige Passwörter und der eigene Name, Benutzername oder Praxisname werden abgelehnt. Bestehende Passwörter bleiben gültig. ' +
+            'Wie Profil, Passwort und Zwei-Faktor funktionieren: [Handbuch für Mitarbeitende](handbuch:mitarbeitende#passwort-aendern).',
+        },
+        {
           kind: 'task',
           id: 'bundesland-einstellen',
           title: 'Wie stelle ich das Bundesland für die Feiertage ein?',
@@ -1257,7 +1362,15 @@ export const praxisleitung: Handbook = {
           tone: 'warn',
           text:
             '**Später das Bundesland wechseln?** Dann berechnet PraxisZeit die gesetzlichen Feiertage aller Jahre neu – auch zurückliegender; Soll und Salden dieser Jahre ändern sich entsprechend. ' +
-            'Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin.',
+            'Eigene Feiertage bleiben erhalten. Betrifft die Änderung ein bereits abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin. ' +
+            'Fällt ein Feiertag weg, der mitten in einer gebuchten Abwesenheit lag, nennt PraxisZeit die betroffenen Personen und Tage – nachgebucht wird nicht automatisch.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Zeiten früherer Jahre nachgetragen?** PraxisZeit legt die gesetzlichen Feiertage für jedes Jahr an, in dem es Zeiteinträge, Abwesenheiten oder ein Eintrittsdatum gibt – beim Start und jede Nacht. ' +
+            'Fehlen sie in einem bereits abgeschlossenen Jahr, ergänzt PraxisZeit sie nicht von selbst: Speichern Sie das Bundesland dann einmal erneut (auch unverändert) und führen Sie den Jahresabschluss danach noch einmal aus.',
         },
         {
           kind: 'tip',
@@ -1329,8 +1442,9 @@ export const praxisleitung: Handbook = {
           head: ['Außerdem auf dem Admin-Dashboard', 'Bedeutung'],
           rows: [
             ['**Ø Saldo**', 'Durchschnitt der Salden des gewählten Monats oder der Woche. Personen ohne Stundenzählung zählen nie mit, nach § 18 ArbZG ausgenommene nur mit dem Haken [[Leitende MA einrechnen]] (er erscheint nur, wenn es solche Personen gibt).'],
+            ['**„—“ bei Soll, Ist und Saldo**', 'Die Person hatte im gewählten Zeitraum keine Stundenzählung. Ihre Zeiteinträge bleiben gespeichert und stehen im Detailfenster, im Monatsjournal und in den Exporten; Ist und Saldo gibt es für sie nicht.'],
             ['[[Krankheitstage anzeigen]]', 'Ohne den Haken steht bei „Krank“ ein Strich. Mit dem Haken zeigen Monats- und Jahresübersicht die Krankheitstage; jeder Abruf wird protokolliert (Art. 9 DSGVO).'],
-            ['Hinweis „Neue Version … verfügbar“', 'erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link [[Zur Downloadseite]]. Unter macOS und Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach.'],
+            ['Hinweis „Neue Version … verfügbar“', 'erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link [[Zur Downloadseite]]. Unter Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach.'],
           ],
         },
         {
@@ -1355,7 +1469,16 @@ export const praxisleitung: Handbook = {
             { n: 1, text: '**Stand am:** Gezeigt werden die Blöcke, die an diesem Tag gelten. Ein späterer Tag zeigt schon eingetragene künftige Arbeitszeiten.' },
             { n: 2, text: '[[Alle]] oder eine Abteilung filtert die Liste. Die Auswahl entsteht aus dem Feld „Abteilung/Bereich“ der Mitarbeitenden.' },
             { n: 3, text: '**Besetzung** zeigt je halbe Stunde, wie viele der gefilterten Personen eingeplant sind – der Tooltip nennt Uhrzeit und Anzahl. Personen ohne Stundenzählung und übernommene Arbeitszeit-Fenster (Altbestand) zählen nicht mit.' },
-            { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste. Bei Personen im Wechsel stehen „Ø … h/Woche“ und der Vermerk „Woche 1 von 2“; gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt.' },
+            { n: 4, text: 'Je Person: Name, Wochenstunden und die Blöcke. Personen ohne Blöcke stehen mit „keine Arbeitszeit-Blöcke“ in der Liste.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'team-wechsel',
+          title: 'Wie erscheinen Personen, die im Wechsel arbeiten?',
+          shot: 'pl-team-wechsel',
+          steps: [
+            { n: 1, text: 'Statt der Wochenstunden steht das Mittel über alle Wochen („Ø … h/Woche“), darunter der Vermerk „Woche 1 von 2“. Gezeigt sind die Blöcke der Woche, in die der Tag unter „Stand am“ fällt – ein Tag in der nächsten Woche zeigt die andere Woche.' },
           ],
         },
         {
@@ -1426,6 +1549,55 @@ export const praxisleitung: Handbook = {
           ],
         },
         {
+          kind: 'task',
+          id: 'mindesturlaub',
+          title: 'Was bedeutet der Hinweis „Mindesturlaub“?',
+          shot: 'pl-mindesturlaub',
+          intro:
+            'PraxisZeit vergleicht den Jahresurlaub jeder Person mit dem gesetzlichen Mindesturlaub nach dem Bundesurlaubsgesetz – für das laufende und das nächste Jahr, nicht für Jahre mit Jahresabschluss. ' +
+            'Liegt der eingetragene Anspruch darunter, steht über der Liste der gelbe Kasten **Urlaubsanspruch unter dem gesetzlichen Mindesturlaub**, und die Person trägt das Kennzeichen **Mindesturlaub**. Direkt nach dem Anlegen einer Person, nach dem Ändern von erstem oder letztem Arbeitstag und nach einer Arbeitszeit-Änderung erscheint zusätzlich eine kurze Einblendung mit Jahr und fehlenden Tagen. Mitarbeitende sehen den Hinweis nicht.',
+          steps: [
+            { n: 1, text: 'Der Kasten nennt je Person und Jahr den eingetragenen und den gesetzlichen Wert, die fehlenden Tage und den Grund, z. B. „Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)“.' },
+            { n: 2, text: '[[Urlaub ergänzen]] öffnet den Dialog für diese Person und dieses Jahr (siehe nächster Abschnitt).' },
+            { n: 3, text: 'Das Kennzeichen **Mindesturlaub** steht in der Zeile der Person; der Tooltip wiederholt den Hinweis.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'urlaub-ergaenzen',
+          title: 'Wie ergänze ich die fehlenden Tage?',
+          shot: 'pl-urlaub-ergaenzen',
+          intro: 'Klicken Sie im gelben Kasten auf [[Urlaub ergänzen]].',
+          steps: [
+            { n: 1, text: 'Oben im Dialog steht noch einmal der Hinweis mit eingetragenem und gesetzlichem Urlaub.' },
+            { n: 2, text: 'Das Feld schlägt die fehlenden Tage vor; Sie können die Zahl ändern und eine Notiz für das Protokoll eintragen.' },
+            { n: 3, text: 'Erst mit [[Urlaub ergänzen]] im Dialog wird gespeichert. Die Tage gelten nur für dieses Jahr, werden nicht anteilig gekürzt und zählen wie Jahresurlaub (Resturlaub, Planung, Berichte, Exporte, Jahresabschluss). Sind die fehlenden Tage ergänzt, verschwindet der Hinweis sofort.' },
+            { text: 'Eingeben lassen sich Schritte von 0,1 Tagen (zum Beispiel 2,5). Die Notiz steht im Änderungsprotokoll – tragen Sie dort keine Gesundheitsangaben ein.' },
+            { text: 'Kleine Rundungsreste zeigt PraxisZeit nicht als Lücke: Ergibt die Rechnung zum Beispiel 3,33 gesetzliche Tage und sind 3,3 eingetragen, erscheint kein Hinweis.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'urlaub-ergaenzt-aendern',
+          title: 'Wie ändere oder entferne ich ergänzten Urlaub?',
+          intro: 'Klicken Sie in der [[Benutzerverwaltung]] in der Zeile der Person auf [[Vorjahresübernahme]]. Unten im Dialog steht der Abschnitt **Ergänzter Urlaub**.',
+          shot: 'pl-ergaenzter-urlaub',
+          steps: [
+            { n: 1, text: 'Jedes Jahr, für das Tage ergänzt sind – mit Notiz und wer sie wann zuletzt geändert hat.' },
+            { n: 2, text: '**Ändern:** Klicken Sie beim Jahr auf [[Ändern]]. Im Dialog tragen Sie den neuen **Gesamtwert** für das Jahr ein (nicht den Zuschlag) und klicken auf [[Speichern]].' },
+            { n: 3, text: '**Entfernen:** Klicken Sie auf [[Entfernen]] und bestätigen Sie mit [[Ja, entfernen]]. Der Jahresanspruch sinkt um die ergänzten Tage; bereits genommener Urlaub bleibt gebucht.' },
+            { n: 4, text: '**Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.' },
+            { text: 'Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Nur ein Hinweis:** PraxisZeit ändert von sich aus keine Zahl und sperrt nichts. Die Prüfung rechnet mit 4 Wochen je Jahr (5-Tage-Woche 20 Tage), im Ein- und Austrittsjahr anteilig nur in den Fällen des § 5 BUrlG – wer am 1. Juli oder später eintritt, bekommt im Eintrittsjahr nur Teilurlaub. ' +
+            'Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub bei einem früheren Arbeitgeber im selben Jahr kennt PraxisZeit nicht. Der Hinweis ist keine Rechtsberatung.',
+        },
+        {
           kind: 'tip',
           tone: 'info',
           text:
@@ -1474,8 +1646,8 @@ export const praxisleitung: Handbook = {
           intro: 'Klicken Sie in der Benutzerverwaltung auf [[Neue:r Mitarbeiter:in]]. Über der Liste erscheint das Formular.',
           shot: 'pl-neu-anlegen',
           steps: [
-            { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail.' },
-            { n: 2, text: '**Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Die Person ändert es danach selbst.' },
+            { n: 1, text: '**Benutzername:** eindeutiger Login-Name, z. B. „lena“. Dazu Vor- und Nachname (Pflicht) und optional die E-Mail. Erlaubt ist jede Adresse der Form name@domain, auch interne wie name@praxis.local und Adressen mit Umlaut; ob die Domain existiert, prüft PraxisZeit nicht.' },
+            { n: 2, text: '**Passwort:** Startpasswort mit mindestens 10 Zeichen, einem Groß- und einem Kleinbuchstaben und einer Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“), der Name der Person und der Praxisname werden abgelehnt. Die Person ändert es danach selbst.' },
             { n: 3, text: '**Wochenstunden:** vertraglich vereinbart, in Viertelstunden-Schritten (z. B. 20,25).' },
             { n: 4, text: '**Arbeitstage pro Woche** (1–7). Bei weniger als 5 Tagen wählen Sie weiter unten [[Nach Tagen]] oder [[Nach Arbeitsblöcken]], siehe [Weitere Felder](#mitarbeiter-optionen).' },
             { n: 5, text: '**Urlaubstage:** Jahresanspruch in Tagen. Der Vorschlag rechnet 30 × Arbeitstage ÷ 5 – bei 4 Tagen also 24; [[Übernehmen]] trägt ihn ein, Sie können ihn überschreiben.' },
@@ -1490,7 +1662,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { text: '**Stundenzählung aktiv** (weiter oben): Haken weg für Mitarbeitende ohne Stundenzählung – kein Soll und Ist, keine Überstunden; Urlaub und Krankheit werden trotzdem tagebasiert geführt.' },
             { text: '**ArbZG-Prüfungen aussetzen (§18 ArbZG – leitende Angestellte):** nur für Personen, die tatsächlich unter § 18 ArbZG fallen. Darunter: **Nachtarbeitnehmer** (§ 6 ArbZG).' },
-            { text: '**Nimmt an Betriebsferien teil:** Die Person bekommt bei Betriebsferien automatisch die Abwesenheiten – unabhängig von der Rolle. Für reine Verwaltungskonten abwählbar.' },
+            { text: '**Nimmt an Betriebsferien teil:** Die Person bekommt bei Betriebsferien automatisch die Abwesenheiten – unabhängig von der Rolle. Für reine Verwaltungskonten abwählbar. Nachträglich umgestellt, trägt PraxisZeit die Betriebsferien nach bzw. entfernt die künftigen – siehe [Betriebsferien eintragen](#betriebsferien-anlegen).' },
             { n: 1, text: '**Erster / Letzter Arbeitstag:** Soll wird nur innerhalb dieses Zeitraums berechnet, der Urlaubsanspruch im Ein- und Austrittsjahr anteilig.' },
             { n: 2, text: '**Arbeitszeit:** [[Gleichmäßig]] (nicht bei weniger als 5 Arbeitstagen pro Woche), [[Nach Tagen]] (Stunden je Wochentag) oder [[Nach Arbeitsblöcken]] (Zeiten je Wochentag).' },
             { n: 3, text: 'Klicken Sie auf [[Speichern]].' },
@@ -1508,7 +1680,16 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt.',
+            '**Eintritt im laufenden Jahr:** Tragen Sie den **Ersten Arbeitstag** ein. Ohne ihn zählt PraxisZeit das Soll auch für die Tage vor dem Eintritt – es entstehen Minusstunden, die es nicht gibt. ' +
+            'Das Überstundenkonto beginnt ohne Übertrag erst mit dem Monat des ersten Zeiteintrags, auch mit eingetragenem Ersten Arbeitstag; Monatssaldo und Benutzerübersicht rechnen ab dem Eintritt. Liegen dazwischen Monate ohne Zeiteinträge, weichen die Zahlen deshalb voneinander ab. Soll das Konto diese Zeit enthalten, tragen Sie einen Überstunden-Übertrag ein.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Ersten oder letzten Arbeitstag nachträglich verschoben?** Eingetragene Betriebsferien folgen sofort: Schließtage im neu hinzugekommenen Zeitraum bucht PraxisZeit nach (auch vergangene, außer an Tagen mit erfasster Arbeitszeit und in abgeschlossenen Jahren) und meldet „Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht …“; Schließtage außerhalb des verkürzten Zeitraums entfallen („… entfernt …“). Beides steht im Änderungsprotokoll der Person. ' +
+            'Genauso beim Anlegen einer Person mit erstem Arbeitstag in der Vergangenheit: bereits vergangene Betriebsferien seit dem Eintritt werden gleich mitgebucht. ' +
+            'Liegt der neue erste Arbeitstag vor der ersten Arbeitszeit-Änderung, gilt für die neuen Tage der Vertrag, der am bisherigen ersten Arbeitstag galt (Zeile „Automatisch erfasster Ausgangswert …“ im Arbeitszeitverlauf), nicht der heutige.',
         },
         {
           kind: 'tip',
@@ -1545,6 +1726,12 @@ export const praxisleitung: Handbook = {
             { n: 2, text: 'Prüfen Sie die Auswirkung über dem Knopf und klicken Sie auf [[Speichern]]. Solange die Eingabe dem Stand entspricht, der an diesem Datum ohnehin gilt, bleibt der Knopf gesperrt.' },
             { n: 3, text: '**Verlauf:** jede Regelung als „Ab … bis …“; die jüngste läuft „bis heute“.' },
           ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Betriebsferien schon eingetragen?** Wird durch die Änderung (oder ihr Löschen) ein Schließtag zum Arbeitstag – etwa ein zusätzlicher Freitag –, bucht PraxisZeit die Betriebsferien dort nach (auch vergangene, außer an Tagen mit erfasster Arbeitszeit und in abgeschlossenen Jahren) und meldet „Betriebsferien an Tagen mit neuem Soll nachgebucht …“; das Änderungsprotokoll der Person nennt es ebenfalls. Die Auswirkung über dem Knopf rechnet das schon mit ein.',
         },
         {
           kind: 'tip',
@@ -2005,7 +2192,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Wählen Sie unter **Mitarbeiter** die Person – oder klicken Sie in der Liste bei ihr auf [[+ Eintragen]]. Oben rechts steht dann [[Abwesenheit eintragen]].' },
             { n: 2, text: 'Mehrere Tage? Setzen Sie den Haken bei [[Zeitraum (mehrere Tage)]]. Für einen einzelnen Tag gibt es [[Halber Tag (zählt als 0,5 Tag)]] – nicht bei Krank und Überstundenausgleich.' },
-            { n: 3, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**. Anders als die Mitarbeitenden tragen Sie auch vergangene Tage direkt ein.' },
+            { n: 3, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis** (höchstens ein Jahr je Eintrag, wie bei Urlaubsanträgen und Betriebsferien). Anders als die Mitarbeitenden tragen Sie auch vergangene Tage direkt ein.' },
             { n: 4, text: '**Typ:** Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Bezahlte Freistellung (kein Urlaubsabzug), Sonstiges – oder unter „Eigene Gründe“ ein Grund Ihrer Praxis.' },
             { text: '**Stunden:** Das Feld bleibt ausgegraut, solange es nichts einzutragen gibt – gebucht wird immer das Tagessoll des Tages laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich (auch als eigener Grund „Überstundenabbau“) ist das Feld frei: Der eingetragene Wert wird an der Abwesenheit gespeichert, bei Personen mit Tagesplan stattdessen das Tagessoll des Tages. Das Überstundenkonto sinkt in jedem Fall um das Tagessoll, nicht um den eingetragenen Wert.' },
             { n: 5, text: 'Klicken Sie auf [[Speichern]].' },
@@ -2019,6 +2206,13 @@ export const praxisleitung: Handbook = {
             'bei Mitarbeitenden ohne Stundenzählung zählt jeder Werktag. Zeiteinträge der eingetragenen Tage werden ersetzt, Einträge an ausgenommenen Tagen bleiben stehen. ' +
             'Liegt im Zeitraum kein einziger Tag mit geplanter Arbeitszeit, lehnt PraxisZeit die Buchung ab. ' +
             '**Halbtage:** Auch ohne Stundenzählung zählt ein halber freier Tag (Option „Halber Tag“) **0,5 Urlaubstage**.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Abwesenheit und Arbeit am selben Tag:** Steht neben Krank oder Fortbildung ein Zeiteintrag, schreibt PraxisZeit nur den nicht gearbeiteten Rest des Tagessolls gut. Ändern, löschen oder ergänzen Sie den Zeiteintrag, passt PraxisZeit die Gutschrift sofort an und vermerkt das im Änderungsprotokoll („… an die geänderte Arbeitszeit des Tages angeglichen“). ' +
+            'Mehr dazu: [So rechnet PraxisZeit: Abwesenheit und Arbeit am selben Tag](handbuch:so-rechnet#misch-tag).',
         },
         {
           kind: 'tip',
@@ -2049,7 +2243,8 @@ export const praxisleitung: Handbook = {
             '**Wer bekommt die Tage?** Alle aktiven Mitarbeitenden mit dem Haken **Nimmt an Betriebsferien teil** (Standard) – unabhängig von der Rolle. ' +
             'Kein Eintrag entsteht an Wochenenden, Feiertagen, „frei“ eingestellten Sondertagen, Tagen ohne geplante Arbeitszeit, außerhalb des Beschäftigungszeitraums ' +
             'und an Tagen mit einer anderen Abwesenheit. Fällt diese später weg, bucht PraxisZeit den Schließtag nach – außer es steht inzwischen ein Zeiteintrag am Tag. ' +
-            'Setzen Sie den Haken nachträglich, trägt PraxisZeit die laufenden und künftigen Betriebsferien automatisch nach.',
+            'Setzen Sie den Haken nachträglich, trägt PraxisZeit beim Speichern **alle** Betriebsferien offener Jahre im Beschäftigungszeitraum nach – auch vergangene (ohne eingetragenen Ersten Arbeitstag nur laufende und künftige). Das kostet rückwirkend Urlaub; Tage mit erfasster Arbeitszeit und andere Abwesenheiten bleiben. ' +
+            'Nehmen Sie den Haken weg, entfernt PraxisZeit die eingetragenen Betriebsferien ab morgen; heutige und vergangene bleiben stehen, ebenso Jahre mit Jahresabschluss. Das Formular sagt das vor dem Speichern, die Meldung danach nennt die Zahl der Tage.',
         },
         {
           kind: 'task',
@@ -2085,6 +2280,8 @@ export const praxisleitung: Handbook = {
             },
             { n: 2, text: 'Klicken Sie auf [[Speichern]].' },
             { text: 'Der Schalter wirkt beim Anlegen und erneuten Speichern. Bereits eingetragene Betriebsferien öffnen Sie einmal und speichern sie erneut – dann rechnet PraxisZeit sie nach derselben Regel neu.' },
+            { text: 'Privaturlaub geht vor: Ist der Schalter an, lässt sich Urlaub auch dann noch bis zum Urlaubsbudget (Jahresanspruch plus Übertrag) buchen, wenn die Betriebsferien schon eingetragen sind. PraxisZeit bucht danach die letzten Schließtage als Überstundenausgleich um – dasselbe Ergebnis, als wäre der Urlaub zuerst eingetragen worden.' },
+            { text: 'Ändert sich der Urlaubsanspruch – „Urlaub ergänzen“, ein Übertrag, der Jahresabschluss (für das Folgejahr), Urlaubstage oder Arbeitstage im Vertrag, erster oder letzter Arbeitstag –, teilt PraxisZeit die Betriebsferien sofort neu auf und meldet „Betriebsferien neu aufgeteilt …“. Mehr Anspruch macht Schließtage wieder zu Urlaub, weniger Anspruch macht die letzten Schließtage zu Überstundenausgleich; der Überstundensaldo ändert sich dann. Abgeschlossene Jahre bleiben unverändert.' },
           ],
         },
         {
@@ -2128,7 +2325,7 @@ export const praxisleitung: Handbook = {
           rows: [
             ['Arbeitstag', 'volles Tagessoll', '1 Tag'],
             ['Halbtag', 'halbes Tagessoll', '0,5 Tage'],
-            ['Frei', '0, wie ein Feiertag', 'mit Anrechnung „Urlaub“ zieht der Tag selbst 1 Urlaubstag ab; mit „Bezahlte Freistellung“ nichts'],
+            ['Frei', '0, wie ein Feiertag', 'mit Anrechnung „Urlaub“ zieht der Tag selbst 1 Urlaubstag ab (auch wenn dort schon Urlaub gebucht war – nur einmal); mit „Bezahlte Freistellung“ nichts, auch nicht ein vorher gebuchter Urlaub'],
             ['Verkürzt auf X Stunden', 'die kleinere Zahl aus Tagessoll und X', '0,5 Tage'],
           ],
         },
@@ -2320,7 +2517,19 @@ export const praxisleitung: Handbook = {
             { n: 1, text: 'Wählen Sie das **Jahr**, optional einen **Monat**, und klicken Sie auf [[Prüfen]].' },
             { n: 2, text: 'Die Zähler: Tage > 10 h, Wochen > 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.' },
             { n: 3, text: 'Ein Klick auf die Person klappt die Einzelheiten auf.' },
-            { n: 4, text: '**Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.' },
+            { n: 4, text: '**Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht oder länger als 6 Stunden am Stück ohne Pause gearbeitet wurde (Spalte „Am Stück > 6 h“) und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.' },
+          ],
+        },
+        {
+          kind: 'task',
+          id: 'arbzg-am-stueck',
+          title: 'Was bedeutet „Am Stück > 6 h“?',
+          intro: 'Nach § 4 ArbZG darf niemand länger als 6 Stunden ohne Pause arbeiten – auch dann nicht, wenn die Pausen des Tages zusammen reichen.',
+          shot: 'pl-arbzg-am-stueck',
+          steps: [
+            { n: 1, text: 'Klappen Sie die Person auf.' },
+            { n: 2, text: 'Unter **Pause zu kurz** steht jeder Tag mit Arbeitszeit, Pause und dem, was fehlt.' },
+            { n: 3, text: 'Die Spalte **Am Stück > 6 h** nennt den Abschnitt, der länger als 6 Stunden ohne Pause dauerte. Eine Lücke zwischen zwei Zeiteinträgen zählt erst ab 15 Minuten als Pause.' },
           ],
         },
         {
@@ -2350,7 +2559,14 @@ export const praxisleitung: Handbook = {
           tone: 'warn',
           text:
             '**§ 4 ArbZG:** mindestens 30 Minuten Pause bei mehr als 6 Stunden, 45 Minuten bei mehr als 9 Stunden. Maßstab ist der ganze Tag; eine Unterbrechung zählt erst ab 15 Minuten als Pause. ' +
+            'Außerdem darf niemand länger als 6 Stunden am Stück ohne Pause arbeiten (§ 4 Satz 3): Einträge mit weniger als 15 Minuten Abstand gelten als ein Block; eine eingetragene Pause zählt für ihren eigenen Eintrag, ihre genaue Lage kennt PraxisZeit nicht. ' +
             'Fehlt die Pause, sperrt PraxisZeit an jedem Erfassungsweg – auch beim Ausstempeln –, bis eine Pause eingetragen oder, falls erlaubt, eine Ausnahme mit mindestens 10 Zeichen begründet ist.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Eigene Einträge der Verwaltung:** Speichern Sie im Admin-Dashboard oder im Monatsjournal einen Eintrag ohne ausreichende Pause – beim Bearbeiten wie bei einem neuen Eintrag ([[Neuer Eintrag]] im Admin-Dashboard, „+“ im Monatsjournal) –, fragt PraxisZeit nach einer Begründung (mindestens 10 Zeichen) und speichert ihn damit als dokumentierte Ausnahme. Ist die Ausnahme abgeschaltet, erscheint nur der Hinweis; tragen Sie dann die Pause ein.',
         },
         {
           kind: 'tip',
@@ -2365,10 +2581,10 @@ export const praxisleitung: Handbook = {
           rows: [
             ['§ 3: mehr als 10 Stunden am Tag', 'beim Ausstempeln Warnung (die Zeit ist geleistet), bei manueller Eingabe und im Antrag Sperre'],
             ['§ 3: mehr als 8 Stunden am Tag, mehr als 48 Stunden in der Woche', 'Warnung'],
-            ['§ 4: Pause fehlt', 'Sperre, auch beim Ausstempeln; Ausnahme mit Begründung, sofern erlaubt'],
-            ['§ 5: weniger als 11 Stunden Ruhezeit', 'Warnung beim Einstempeln'],
+            ['§ 4: Pause fehlt oder mehr als 6 Stunden am Stück ohne Pause', 'Sperre, auch beim Ausstempeln; Ausnahme mit Begründung, sofern erlaubt'],
+            ['§ 5: weniger als 11 Stunden Ruhezeit (zum Vortag oder zum nächsten Arbeitstag)', 'Warnung beim Einstempeln, beim Eintragen und Bearbeiten (auch durch die Verwaltung) und beim Antrag (Stellen und Genehmigen)'],
             ['§ 6: Nachtarbeitnehmer über 8 Stunden', 'Warnung'],
-            ['Arbeit an Sonn- und Feiertagen', 'Warnung; ohne Ausnahmegrund nach § 10 ArbZG fordert PraxisZeit ihn an (Feld auch beim Ausstempeln)'],
+            ['Arbeit an Sonn- und Feiertagen', 'Warnung; ohne Ausnahmegrund nach § 10 ArbZG bittet PraxisZeit darum (Feld auch beim Ausstempeln), gespeichert wird trotzdem'],
             ['Dienst über Mitternacht', 'nicht unterstützt: Ein Eintrag endet spätestens um 23:59 am selben Tag, geprüft wird je Kalendertag'],
           ],
         },
@@ -2516,6 +2732,7 @@ export const praxisleitung: Handbook = {
             'Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. ' +
             'Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. ' +
             'Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. ' +
+            'In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). ' +
             'Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](handbuch:so-rechnet#minijob).',
         },
         {
@@ -2578,7 +2795,15 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Eigene Feiertage senken das Soll wie gesetzliche Feiertage und bleiben erhalten, wenn Sie das Bundesland wechseln.',
+            'Eigene Feiertage senken das Soll wie gesetzliche Feiertage und bleiben erhalten, wenn Sie das Bundesland wechseln. ' +
+            'Ist an dem Tag schon Urlaub gebucht, kostet er ab dann keinen Urlaubstag mehr; die Abwesenheit bleibt im Kalender stehen.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Feiertag gelöscht, verschoben oder durch ein anderes Bundesland weggefallen?** Wurde über diesen Tag Urlaub, Krankheit oder eine andere Abwesenheit gebucht, hat PraxisZeit den Feiertag damals übersprungen – der Tag steht jetzt ohne Buchung und mit vollem Tagessoll da. ' +
+            'PraxisZeit bucht dort nichts nach, sondern nennt nach dem Speichern jede betroffene Person mit Datum. Prüfen Sie den Tag und tragen Sie die Abwesenheit bei Bedarf nach. Betriebsferien bucht PraxisZeit selbst nach.',
         },
         {
           kind: 'tip',
@@ -2621,6 +2846,13 @@ export const praxisleitung: Handbook = {
           text:
             'Die Schichtplanung ist ein reines Planungswerkzeug und verändert **keine** Zeiterfassungs-, Urlaubs- oder Überstundendaten. Ist sie eingeschaltet, wählen Sie darunter die **geplanten Wochentage** (Standard Montag bis Freitag, mindestens ein Tag bleibt aktiv) und klicken auf [[Wochentage speichern]]. ' +
             'Eine Anleitung für die Ersteinrichtung finden Sie jederzeit über den Knopf [[Schnellstart]] unten links in der Seitenleiste.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Jahresgruß zum ersten Jahr:** Nach dem Update auf 1.29 sieht jede Person mit Verwaltungsrolle beim ersten Öffnen einmal ein kurzes Fenster mit einem Dank, einem Feld für Feedback zum direkten Abschicken (Ihr Text, auf Wunsch eine E-Mail-Adresse und technische Angaben wie Version, Betriebssystem, Installationskennung und ggf. Lizenzkennung; keine Daten aus der Zeiterfassung; nicht öffentlich, lesen können der Entwickler und das Kundenkonto Ihrer Praxis – was genau mitgeht, zeigt das Fenster unter „Was wird gesendet?“) und dem Link zur Homepage. ' +
+            'Es erscheint je Konto nur einmal (auch auf anderen Geräten), nie für Mitarbeitende, nicht unter „Login als“ und ab dem 01.03.2027 nicht mehr. Feedback geben Sie später jederzeit über **Hilfe → Fehler melden / Feedback**.',
         },
         {
           kind: 'task',
@@ -2778,13 +3010,15 @@ export const praxisleitung: Handbook = {
             { n: 2, text: '**Überstunden aus Vorjahr (Stunden):** positiv ist ein Guthaben, negativ sind Minusstunden.' },
             { n: 3, text: '**Resturlaub aus Vorjahr (Tage):** wird zum Jahresurlaub des gewählten Jahres addiert.' },
             { n: 4, text: 'Klicken Sie auf [[Speichern]]. Unter „Gespeicherte Übernahmen“ stehen alle Jahre der Person; ein Klick auf eine Zeile lädt ihre Werte ins Formular.' },
+            { text: '**Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag <Jahr> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Abschluss löschen** im Admin-Dashboard. Ein Übertrag, den Sie vor Version 1.12.3 von Hand eingetragen haben, gilt als Jahresabschluss-Übertrag: speichern Sie ihn einmal unverändert, dann erscheint der Knopf.' },
+            { text: 'Darunter steht der Abschnitt **Ergänzter Urlaub** – siehe [Ergänzten Urlaub ändern oder entfernen](#urlaub-ergaenzt-aendern).' },
           ],
         },
         {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage –, ' +
+            '**Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage, ein angelegter, geänderter oder gelöschter Zeiteintrag (auch per Änderungsantrag, Import oder Anerkennen) –, ' +
             'meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. ' +
             'Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.',
         },
@@ -2808,9 +3042,10 @@ export const praxisleitung: Handbook = {
           head: ['Anforderung', 'Wert'],
           rows: [
             ['Format', 'echtes .xls (TimeRec-Export, BIFF) – keine .xlsx- und keine CSV-Dateien'],
-            ['Größe', 'höchstens 5 MB'],
+            ['Größe', 'höchstens 5 MB und höchstens 1000 Zeiteinträge je Datei (ein ganzes Jahr passt meist); größere Dateien in kleineren Zeiträumen exportieren und einzeln importieren'],
             ['Tabellenblatt', '„Zeiterfassung“ mit den Spalten Datum, Tag, Total, Ein, Aus, Tagesnotiz'],
             ['Vorlage', 'Es gibt keine Vorlagendatei zum Herunterladen.'],
+            ['Zellen', 'Beginn und Ende als Uhrzeit, Datum zwischen 01.01.1900 und 31.12.2100. Ist eine Zelle leer oder ungültig (z. B. ein in TimeRec noch offener Eintrag), erscheint nach [[Datei analysieren]] statt der Vorschau eine Meldung mit der Zeile, etwa „Zeile 12: Ende ist keine gültige Zeitangabe …“; übernommen wird nichts. Korrigieren oder entfernen Sie die Zeile in der Datei und laden Sie sie erneut hoch.'],
           ],
         },
         {
@@ -2854,7 +3089,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Die Pause rechnet der Import je Tag:** Mehrere Zeilen desselben Tages (z. B. ein geteilter Dienst) und dort schon vorhandene Einträge zählen zusammen; ein Abstand von mindestens 15 Minuten zwischen zwei Einträgen deckt die Pausenpflicht ab. ' +
-            'Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages. Reicht das nicht, übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.',
+            'Abgezogen wird nur, was dann noch fehlt – an der längsten Zeile des Tages, und zwar die kleinste Pause, mit der die Prüfung wie bei der Erfassung von Hand besteht: 08:00–17:15 ohne Pause bekommt 30 Minuten (danach 8:45 h Arbeit), erst ab 9:45 h Spanne 45 Minuten; zwischen 9:30 und 9:45 h so viel, dass 9 h Arbeit bleiben. Läuft ein Block länger als 6 Stunden ohne Pause (§ 4 Satz 3), bekommt er zuerst einen Abschnitt von 15 Minuten; die übrige Tagespause ergänzt der Import danach. Lässt sich die fehlende Pause mit den Zeilen der Datei nicht abziehen (etwa weil sie in einen schon vorhandenen Eintrag gehört), übernimmt der Import den Tag **nicht**, auch wenn die Ausnahme „Pflicht-Pause war nicht möglich“ erlaubt ist, denn der Import kennt keine Begründung. Erfassen Sie solche Tage von Hand.',
         },
         {
           kind: 'tip',
@@ -2916,11 +3151,12 @@ export const praxisleitung: Handbook = {
           head: ['Was PraxisZeit protokolliert', 'Beispiele'],
           rows: [
             ['Zeiteinträge', 'Erstellen, Ändern, Löschen, Ausstempeln – auch Einträge, die Mitarbeitende selbst am selben Tag anlegen'],
-            ['Abwesenheiten', 'neue Abwesenheiten, Stornierungen'],
+            ['Abwesenheiten', 'neue Abwesenheiten, Stornierungen; an einem Tag mit Arbeit und Abwesenheit auch die angeglichene Gutschrift („… an die geänderte Arbeitszeit des Tages angeglichen“); nach einer Feiertags- oder Sondertagsänderung entfernte Betriebsferien-Buchungen als Sammelzeile bei der handelnden Person („… generierte Abwesenheit(en) gelöscht — Feiertag geändert, wird neu gebucht“; neu hinzugekommene Schließtage stehen dort nicht)'],
             ['Anträge', 'die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst'],
             ['Arbeitszeit-Änderungen und Anerkennungen', 'je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“'],
             ['Pflicht-Pause-Ausnahmen', 'die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“)'],
             ['Überträge und Jahresabschluss', 'manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses'],
+            ['Ergänzter Urlaub', '„Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“)'],
             ['Einstellungen, Feiertage, verkürzte Tage', 'jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“)'],
             ['Benutzerangaben mit Wirkung auf Auswertungen', '„Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“)'],
             ['Lesen und Exportieren', 'zum Beispiel „Gesundheitsdaten gelesen“, „Gesundheitsdaten exportiert“, „Änderungsprotokoll gelesen“ oder „Eigene Daten exportiert“'],
@@ -3089,7 +3325,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: '[[Jetzt sichern]] erstellt sofort eine vollständige Sicherung. Sie erscheint danach in der Liste.' },
             { n: 2, text: 'Haken bei [[Tägliche automatische Sicherung aktivieren]], wenn PraxisZeit täglich selbst sichern soll. Ein Hinweis unter dem Haken sagt, dass die folgenden Einstellungen für die Docker-Installation gelten und native Installationen über das Betriebssystem sichern.' },
-            { n: 3, text: '**Uhrzeit (Stunde, 0–23), nur Docker:** lokale Zeit (Europe/Berlin); die Sicherung läuft um HH:30. Das gilt für die Docker-Installation; nativ sichert der Timer des Betriebssystems (Linux 02:00, Windows und macOS 03:00).' },
+            { n: 3, text: '**Uhrzeit (Stunde, 0–23), nur Docker:** lokale Zeit (Europe/Berlin); die Sicherung läuft um HH:30. Das gilt für die Docker-Installation; nativ sichert der Timer des Betriebssystems (Linux 02:00, Windows 03:00).' },
             { n: 4, text: '**Aufbewahrung (Tage):** ältere Sicherungen löscht PraxisZeit automatisch, in Docker nach jeder Sicherung, nativ bei jedem [[Jetzt sichern]]. Nativ trifft das auch die Sicherungen des Betriebssystem-Zeitplans im selben Ordner; stellen Sie den Wert dort also nicht kürzer ein als retention_days im Abschnitt [backup] der Datei config/praxiszeit.conf (Standard 31 Tage), das der nächtliche Timer selbst anwendet. Für § 16 ArbZG sind mindestens 2 Jahre (730 Tage) nötig; die Seite schlägt zunächst 30 Tage vor. Sonst zusätzlich Jahresarchive außerhalb des Servers ablegen.' },
             { n: 5, text: '**Speicherort (optional):** leer bedeutet Standardverzeichnis. Tragen Sie einen **absoluten Pfad** ein (relative Pfade lehnt PraxisZeit ab); er muss für den Dienst beschreibbar sein. Zum Zurücksetzen auf das Standardverzeichnis leeren Sie das Feld und speichern. Nativ ändert der Speicherort, wohin [[Jetzt sichern]] schreibt und welchen Ordner die Liste zeigt (auch Herunterladen und Löschen). Die nächtlichen Sicherungen des Betriebssystems bleiben in data/backups und stehen dann nicht mehr in der Liste; der Hinweis „älter als 36 Stunden“ kann dann erscheinen, obwohl der Timer sichert.' },
             { n: 6, text: 'Klicken Sie auf [[Einstellungen speichern]]. Erst dann gelten Uhrzeit, Aufbewahrung und Speicherort. Die Uhrzeit wirkt nur in der Docker-Installation; nativ steuert der Timer des Betriebssystems die geplante Sicherung.' },
@@ -3107,9 +3343,9 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Wo die Sicherungen liegen:** Docker im Volume praxiszeit_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die *geplante* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe, macOS: täglich 03:00 über launchd). ' +
+            '**Wo die Sicherungen liegen:** Docker im Volume praxiszeit_backups, nativ im Verzeichnis data/backups/. **Native Installation:** Die *geplante* Sicherung läuft dort weiterhin über den Timer des Betriebssystems (Linux: täglich 02:00 über systemd, Windows: täglich 03:00 als geplante Aufgabe). ' +
             'Den Zeitplan auf dieser Seite nutzt nur die Docker-Variante; „Jetzt sichern“ und die Liste funktionieren überall. Nativ gelten Aufbewahrung und Speicherort dieser Seite für „Jetzt sichern“ und die Liste: Jedes „Jetzt sichern“ löscht ältere Sicherungen im Sicherungsordner, auch die des Timers, und ein gesetzter Speicherort blendet die Timer-Sicherungen in data/backups aus der Liste aus. Die Aufbewahrungsdauer der nativen Timer selbst steht in config/praxiszeit.conf (retention_days, Standard 31 Tage). ' +
-            'Unter Windows legt der Update-Assistent vor jedem Update eine Sicherung an (Name mit „preupdate“); die drei jüngsten davon löscht die Aufbewahrung nie. Unter Linux und macOS sichern Sie vor einem Update selbst. Eine zweite Kopie jeder geplanten nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror_dir im Abschnitt [backup] der Datei config/praxiszeit.conf ein; [[Jetzt sichern]] kopiert nicht dorthin.',
+            'Unter Windows legt der Update-Assistent vor jedem Update eine Sicherung an (Name mit „preupdate“); die drei jüngsten davon löscht die Aufbewahrung nie. Unter Linux sichern Sie vor einem Update selbst. Eine zweite Kopie jeder geplanten nativen Sicherung, etwa auf eine zweite Platte, richtet Ihre IT-Betreuung über mirror_dir im Abschnitt [backup] der Datei config/praxiszeit.conf ein; [[Jetzt sichern]] kopiert nicht dorthin.',
         },
         {
           kind: 'tip',
@@ -3135,7 +3371,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Den Schlüssel SECRET_KEY mitsichern:** Für einen neuen Rechner reicht die Datenbanksicherung nicht. Der Schlüssel (Linux und macOS: Eintrag secret_key in config/praxiszeit.conf; Windows: Datei config/.secret-key; Docker: SECRET_KEY in der .env) verschlüsselt die Zwei-Faktor-Geheimnisse und bildet die Prüfsummen des Änderungsprotokolls. Bewahren Sie ihn einmalig, verschlüsselt und **getrennt** von den Sicherungen auf, zum Beispiel im Passwort-Safe der Praxis. Ohne ihn müssen alle die Zwei-Faktor-Anmeldung neu einrichten.',
+            '**Den Schlüssel SECRET_KEY mitsichern:** Für einen neuen Rechner reicht die Datenbanksicherung nicht. Der Schlüssel (Linux: Eintrag secret_key in config/praxiszeit.conf; Windows: Datei config/.secret-key; Docker: SECRET_KEY in der .env) verschlüsselt die Zwei-Faktor-Geheimnisse und bildet die Prüfsummen des Änderungsprotokolls. Bewahren Sie ihn einmalig, verschlüsselt und **getrennt** von den Sicherungen auf, zum Beispiel im Passwort-Safe der Praxis. Ohne ihn müssen alle die Zwei-Faktor-Anmeldung neu einrichten.',
         },
         {
           kind: 'prose',
@@ -3151,9 +3387,6 @@ export const praxisleitung: Handbook = {
             ['Linux nativ, 1. Dienst anhalten', 'sudo systemctl stop praxiszeit'],
             ['Linux nativ, 2. Sicherung einspielen', 'sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py restore /opt/praxiszeit/data/backups/<datei>.sql.gz'],
             ['Linux nativ, 3. Dienst starten', 'sudo systemctl start praxiszeit'],
-            ['macOS nativ, 1. Dienst anhalten', 'sudo launchctl unload /Library/LaunchDaemons/de.praxiszeit.server.plist'],
-            ['macOS nativ, 2. Sicherung einspielen (Dienstkonto _praxiszeit)', 'sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py restore /usr/local/praxiszeit/data/backups/<datei>.sql.gz'],
-            ['macOS nativ, 3. Dienst starten', 'sudo launchctl load /Library/LaunchDaemons/de.praxiszeit.server.plist'],
             ['Windows nativ (Eingabeaufforderung als Administrator im Installationsordner)', 'restore-backup.bat data\\backups\\<datei>.sql.gz'],
           ],
         },
@@ -3161,7 +3394,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux und macOS muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. ' +
+            '**Nach dem Einspielen** startet das Backend neu; erst dieser Start hebt eine Sicherung einer älteren Version per Migration auf den Stand der installierten Version. Nativ unter Linux muss der Dienst vor dem Einspielen **angehalten** sein, sonst bricht das Kommando ab, ohne etwas anzufassen. Führen Sie es als Dienstkonto aus, nicht als root. ' +
             '**Docker:** Sicherungen aus der Oberfläche liegen im Volume, nicht im Ordner backups/. Laden Sie die Datei vorher herunter und legen Sie sie dort ab. ' +
             'Alle Kommandozeilen-Varianten, auch das Sichern ohne Oberfläche, stehen in docs/BACKUP.md.',
         },
@@ -3396,7 +3629,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Öffnen Sie auf dem Server ein Terminal (Windows: Eingabeaufforderung **als Administrator** im Installationsordner).' },
             { n: 2, text: 'Führen Sie den Befehl aus der Tabelle aus.' },
-            { n: 3, text: 'Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer.' },
+            { n: 3, text: 'Geben Sie das neue Passwort zweimal ein. Es wird nicht mit eingetippt, damit es nicht in der Befehls-Historie landet. PraxisZeit prüft dieselben Regeln wie die Anwendung: mindestens 10 Zeichen, Groß- und Kleinbuchstabe, Ziffer, kein gängiges Passwort und nicht der eigene Name oder Benutzername (auch nicht als Teil).' },
             { n: 4, text: 'Melden Sie sich mit dem Benutzernamen und dem neuen Passwort an. Alle laufenden Sitzungen dieses Kontos sind danach ungültig; wer damit angemeldet war, muss sich neu anmelden.' },
           ],
         },
@@ -3405,7 +3638,6 @@ export const praxisleitung: Handbook = {
           head: ['Installation', 'Befehl'],
           rows: [
             ['Linux (Standardordner /opt/praxiszeit)', 'sudo -u praxiszeit /opt/praxiszeit/bin/python/bin/python3 /opt/praxiszeit/praxiszeit-server.py reset-admin-password'],
-            ['macOS (Standardordner /usr/local/praxiszeit, Dienstkonto _praxiszeit mit Unterstrich)', 'sudo -u _praxiszeit /usr/local/praxiszeit/bin/python/bin/python3 /usr/local/praxiszeit/praxiszeit-server.py reset-admin-password'],
             ['Windows (Installationsordner zum Beispiel C:\\PraxisZeit)', 'bin\\python\\python.exe praxiszeit-server.py reset-admin-password'],
             ['Docker (neben der docker-compose.yml)', 'docker compose exec backend python -m app.cli.reset_admin_password'],
           ],

@@ -3,7 +3,7 @@ from typing import List, Optional
 from datetime import date, time, datetime
 from uuid import UUID
 
-from app.schemas.validators import MinuteTime
+from app.schemas.validators import MinuteTime, PlausibleDate
 
 
 class ChangeRequestCreate(BaseModel):
@@ -11,7 +11,7 @@ class ChangeRequestCreate(BaseModel):
     time_entry_id: Optional[str] = None  # required for update/delete
     entry_kind: str = "time_entry"  # 'time_entry' | 'absence'
     absence_id: Optional[str] = None
-    proposed_date: Optional[date] = None
+    proposed_date: Optional[PlausibleDate] = None  # Audit 2026-12 (R1-E2-03/04)
     # Gesamtreview 1.20 (B1): minutengenau wie jeder Schreibweg (``MinuteTime``).
     proposed_start_time: Optional[MinuteTime] = None
     proposed_end_time: Optional[MinuteTime] = None

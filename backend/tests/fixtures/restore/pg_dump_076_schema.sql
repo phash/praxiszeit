@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict B1WiWmb7QwTUeEFX9N3iOmgsu96Q0bboOzdgVbQm15MVgOcV1H1vWPF7YCNNPbY
+\restrict wYG4zKPGxBgOM0ioTgpaTLQneN5nmqdyzANQPfs3C1l9ZPVjKuQcqbJFfBwEv3E
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -23,6 +23,7 @@ DROP POLICY IF EXISTS tenant_isolation ON public.year_carryovers;
 DROP POLICY IF EXISTS tenant_isolation ON public.workstations;
 DROP POLICY IF EXISTS tenant_isolation ON public.workstation_qualifications;
 DROP POLICY IF EXISTS tenant_isolation ON public.working_hours_changes;
+DROP POLICY IF EXISTS tenant_isolation ON public.vacation_supplements;
 DROP POLICY IF EXISTS tenant_isolation ON public.vacation_requests;
 DROP POLICY IF EXISTS tenant_isolation ON public.users;
 DROP POLICY IF EXISTS tenant_isolation ON public.time_entry_audit_logs;
@@ -55,6 +56,9 @@ ALTER TABLE IF EXISTS ONLY public.workstation_qualifications DROP CONSTRAINT IF 
 ALTER TABLE IF EXISTS ONLY public.workstation_qualifications DROP CONSTRAINT IF EXISTS workstation_qualifications_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.workstation_qualifications DROP CONSTRAINT IF EXISTS workstation_qualifications_tenant_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.working_hours_changes DROP CONSTRAINT IF EXISTS working_hours_changes_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.vacation_supplements DROP CONSTRAINT IF EXISTS vacation_supplements_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.vacation_supplements DROP CONSTRAINT IF EXISTS vacation_supplements_updated_by_fkey;
+ALTER TABLE IF EXISTS ONLY public.vacation_supplements DROP CONSTRAINT IF EXISTS vacation_supplements_tenant_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.vacation_requests DROP CONSTRAINT IF EXISTS vacation_requests_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.vacation_requests DROP CONSTRAINT IF EXISTS vacation_requests_reviewed_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.vacation_requests DROP CONSTRAINT IF EXISTS vacation_requests_last_modified_by_fkey;
@@ -124,6 +128,7 @@ DROP INDEX IF EXISTS public.ix_working_hours_changes_user_id;
 DROP INDEX IF EXISTS public.ix_working_hours_changes_tenant_id;
 DROP INDEX IF EXISTS public.ix_working_hours_changes_effective_from;
 DROP INDEX IF EXISTS public.ix_wh_changes_user_effective_from;
+DROP INDEX IF EXISTS public.ix_vacation_supplements_user_id;
 DROP INDEX IF EXISTS public.ix_vacation_requests_user_id;
 DROP INDEX IF EXISTS public.ix_vacation_requests_tenant_id;
 DROP INDEX IF EXISTS public.ix_vacation_requests_status;
@@ -196,8 +201,10 @@ ALTER TABLE IF EXISTS ONLY public.year_carryovers DROP CONSTRAINT IF EXISTS year
 ALTER TABLE IF EXISTS ONLY public.workstations DROP CONSTRAINT IF EXISTS workstations_pkey;
 ALTER TABLE IF EXISTS ONLY public.workstation_qualifications DROP CONSTRAINT IF EXISTS workstation_qualifications_pkey;
 ALTER TABLE IF EXISTS ONLY public.working_hours_changes DROP CONSTRAINT IF EXISTS working_hours_changes_pkey;
+ALTER TABLE IF EXISTS ONLY public.vacation_supplements DROP CONSTRAINT IF EXISTS vacation_supplements_pkey;
 ALTER TABLE IF EXISTS ONLY public.vacation_requests DROP CONSTRAINT IF EXISTS vacation_requests_pkey;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_pkey;
+ALTER TABLE IF EXISTS ONLY public.vacation_supplements DROP CONSTRAINT IF EXISTS uq_vacation_supplements_tenant_user_year;
 ALTER TABLE IF EXISTS ONLY public.tenants DROP CONSTRAINT IF EXISTS uq_tenants_stripe_subscription_id;
 ALTER TABLE IF EXISTS ONLY public.tenants DROP CONSTRAINT IF EXISTS uq_tenants_stripe_customer_id;
 ALTER TABLE IF EXISTS ONLY public.year_carryovers DROP CONSTRAINT IF EXISTS uq_tenant_year_carryover_user_year;
@@ -244,6 +251,7 @@ DROP TABLE IF EXISTS public.year_carryovers;
 DROP TABLE IF EXISTS public.workstations;
 DROP TABLE IF EXISTS public.workstation_qualifications;
 DROP TABLE IF EXISTS public.working_hours_changes;
+DROP TABLE IF EXISTS public.vacation_supplements;
 DROP TABLE IF EXISTS public.vacation_requests;
 DROP TABLE IF EXISTS public.users;
 DROP TABLE IF EXISTS public.time_entry_audit_logs;
@@ -802,7 +810,7 @@ CREATE TABLE public.absences (
     user_id uuid NOT NULL,
     date date NOT NULL,
     type public.absencetype NOT NULL,
-    hours numeric(4,2) NOT NULL,
+    hours numeric(8,6) NOT NULL,
     note text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     end_date date,
@@ -812,7 +820,7 @@ CREATE TABLE public.absences (
     closure_id uuid,
     half_day boolean,
     reason_id uuid,
-    raw_hours numeric(4,2)
+    raw_hours numeric(8,6)
 );
 
 ALTER TABLE ONLY public.absences FORCE ROW LEVEL SECURITY;
@@ -1084,7 +1092,14 @@ CREATE TABLE public.shift_plans (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     active_from_date date,
     active_until_date date,
-    visible_to_employees boolean DEFAULT false NOT NULL
+    visible_to_employees boolean DEFAULT false NOT NULL,
+    rotation_weeks smallint,
+    rotation_position smallint,
+    rotation_anchor_date date,
+    CONSTRAINT ck_shift_plans_rotation_complete CHECK ((((rotation_weeks IS NULL) AND (rotation_position IS NULL) AND (rotation_anchor_date IS NULL)) OR ((rotation_weeks IS NOT NULL) AND (rotation_position IS NOT NULL) AND (rotation_anchor_date IS NOT NULL)))),
+    CONSTRAINT ck_shift_plans_rotation_monday CHECK (((rotation_anchor_date IS NULL) OR (EXTRACT(isodow FROM rotation_anchor_date) = (1)::numeric))),
+    CONSTRAINT ck_shift_plans_rotation_position CHECK (((rotation_position IS NULL) OR ((rotation_position >= 0) AND (rotation_position < rotation_weeks)))),
+    CONSTRAINT ck_shift_plans_rotation_weeks CHECK (((rotation_weeks IS NULL) OR ((rotation_weeks >= 2) AND (rotation_weeks <= 12))))
 );
 
 ALTER TABLE ONLY public.shift_plans FORCE ROW LEVEL SECURITY;
@@ -1335,7 +1350,7 @@ CREATE TABLE public.users (
     first_name character varying(100) NOT NULL,
     last_name character varying(100) NOT NULL,
     role public.userrole NOT NULL,
-    weekly_hours numeric(4,2) NOT NULL,
+    weekly_hours numeric(8,6) NOT NULL,
     vacation_days numeric(4,1) NOT NULL,
     is_active boolean NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -1346,11 +1361,11 @@ CREATE TABLE public.users (
     username character varying(100) NOT NULL,
     vacation_carryover_deadline date,
     use_daily_schedule boolean DEFAULT false NOT NULL,
-    hours_monday numeric(4,2),
-    hours_tuesday numeric(4,2),
-    hours_wednesday numeric(4,2),
-    hours_thursday numeric(4,2),
-    hours_friday numeric(4,2),
+    hours_monday numeric(8,6),
+    hours_tuesday numeric(8,6),
+    hours_wednesday numeric(8,6),
+    hours_thursday numeric(8,6),
+    hours_friday numeric(8,6),
     is_hidden boolean DEFAULT false NOT NULL,
     token_version integer DEFAULT 0 NOT NULL,
     exempt_from_arbzg boolean DEFAULT false NOT NULL,
@@ -1370,7 +1385,8 @@ CREATE TABLE public.users (
     milog_working_time_account boolean DEFAULT false NOT NULL,
     agreed_monthly_hours numeric(5,1),
     use_fixed_monthly_target boolean DEFAULT false NOT NULL,
-    work_blocks jsonb
+    work_blocks jsonb,
+    last_seen_notice character varying(40)
 );
 
 ALTER TABLE ONLY public.users FORCE ROW LEVEL SECURITY;
@@ -1415,6 +1431,27 @@ ALTER TABLE ONLY public.vacation_requests FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.vacation_requests OWNER TO praxiszeit;
 
 --
+-- Name: vacation_supplements; Type: TABLE; Schema: public; Owner: praxiszeit
+--
+
+CREATE TABLE public.vacation_supplements (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    year integer NOT NULL,
+    days numeric(5,2) NOT NULL,
+    note character varying(500),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid
+);
+
+ALTER TABLE ONLY public.vacation_supplements FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE public.vacation_supplements OWNER TO praxiszeit;
+
+--
 -- Name: working_hours_changes; Type: TABLE; Schema: public; Owner: praxiszeit
 --
 
@@ -1422,23 +1459,24 @@ CREATE TABLE public.working_hours_changes (
     id uuid NOT NULL,
     user_id uuid NOT NULL,
     effective_from date NOT NULL,
-    weekly_hours numeric(4,2) NOT NULL,
+    weekly_hours numeric(8,6) NOT NULL,
     note character varying(500),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     tenant_id uuid NOT NULL,
     use_daily_schedule boolean DEFAULT false NOT NULL,
-    hours_monday numeric(4,2),
-    hours_tuesday numeric(4,2),
-    hours_wednesday numeric(4,2),
-    hours_thursday numeric(4,2),
-    hours_friday numeric(4,2),
+    hours_monday numeric(8,6),
+    hours_tuesday numeric(8,6),
+    hours_wednesday numeric(8,6),
+    hours_thursday numeric(8,6),
+    hours_friday numeric(8,6),
     work_days_per_week integer,
     blocks jsonb,
     vacation_days numeric(4,1) NOT NULL,
     track_hours boolean NOT NULL,
     milog_working_time_account boolean NOT NULL,
     agreed_monthly_hours numeric(5,1),
-    use_fixed_monthly_target boolean NOT NULL
+    use_fixed_monthly_target boolean NOT NULL,
+    rotation jsonb
 );
 
 ALTER TABLE ONLY public.working_hours_changes FORCE ROW LEVEL SECURITY;
@@ -1525,7 +1563,7 @@ COPY public.absences (id, user_id, date, type, hours, note, created_at, end_date
 --
 
 COPY public.alembic_version (version_num) FROM stdin;
-076_audit_chain
+082_user_last_seen_notice
 \.
 
 
@@ -1621,7 +1659,7 @@ COPY public.shift_assignments (id, tenant_id, shift_slot_id, user_id, created_at
 -- Data for Name: shift_plans; Type: TABLE DATA; Schema: public; Owner: praxiszeit
 --
 
-COPY public.shift_plans (id, tenant_id, name, description, is_active, created_by, created_at, updated_at, active_from_date, active_until_date, visible_to_employees) FROM stdin;
+COPY public.shift_plans (id, tenant_id, name, description, is_active, created_by, created_at, updated_at, active_from_date, active_until_date, visible_to_employees, rotation_weeks, rotation_position, rotation_anchor_date) FROM stdin;
 \.
 
 
@@ -1701,7 +1739,7 @@ COPY public.time_entry_audit_logs (id, time_entry_id, user_id, changed_by, actio
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: praxiszeit
 --
 
-COPY public.users (id, email, password_hash, first_name, last_name, role, weekly_hours, vacation_days, is_active, created_at, updated_at, track_hours, calendar_color, work_days_per_week, username, vacation_carryover_deadline, use_daily_schedule, hours_monday, hours_tuesday, hours_wednesday, hours_thursday, hours_friday, is_hidden, token_version, exempt_from_arbzg, is_night_worker, totp_secret, totp_enabled, deactivated_at, first_work_day, last_work_day, profile_picture, tenant_id, last_totp_counter, onboarding_completed_at, department, receives_company_closures, child_sick_days_per_year, milog_working_time_account, agreed_monthly_hours, use_fixed_monthly_target, work_blocks) FROM stdin;
+COPY public.users (id, email, password_hash, first_name, last_name, role, weekly_hours, vacation_days, is_active, created_at, updated_at, track_hours, calendar_color, work_days_per_week, username, vacation_carryover_deadline, use_daily_schedule, hours_monday, hours_tuesday, hours_wednesday, hours_thursday, hours_friday, is_hidden, token_version, exempt_from_arbzg, is_night_worker, totp_secret, totp_enabled, deactivated_at, first_work_day, last_work_day, profile_picture, tenant_id, last_totp_counter, onboarding_completed_at, department, receives_company_closures, child_sick_days_per_year, milog_working_time_account, agreed_monthly_hours, use_fixed_monthly_target, work_blocks, last_seen_notice) FROM stdin;
 \.
 
 
@@ -1714,10 +1752,18 @@ COPY public.vacation_requests (id, user_id, date, end_date, hours, note, status,
 
 
 --
+-- Data for Name: vacation_supplements; Type: TABLE DATA; Schema: public; Owner: praxiszeit
+--
+
+COPY public.vacation_supplements (id, tenant_id, user_id, year, days, note, created_at, updated_at, updated_by) FROM stdin;
+\.
+
+
+--
 -- Data for Name: working_hours_changes; Type: TABLE DATA; Schema: public; Owner: praxiszeit
 --
 
-COPY public.working_hours_changes (id, user_id, effective_from, weekly_hours, note, created_at, tenant_id, use_daily_schedule, hours_monday, hours_tuesday, hours_wednesday, hours_thursday, hours_friday, work_days_per_week, blocks, vacation_days, track_hours, milog_working_time_account, agreed_monthly_hours, use_fixed_monthly_target) FROM stdin;
+COPY public.working_hours_changes (id, user_id, effective_from, weekly_hours, note, created_at, tenant_id, use_daily_schedule, hours_monday, hours_tuesday, hours_wednesday, hours_thursday, hours_friday, work_days_per_week, blocks, vacation_days, track_hours, milog_working_time_account, agreed_monthly_hours, use_fixed_monthly_target, rotation) FROM stdin;
 \.
 
 
@@ -2082,6 +2128,14 @@ ALTER TABLE ONLY public.tenants
 
 
 --
+-- Name: vacation_supplements uq_vacation_supplements_tenant_user_year; Type: CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.vacation_supplements
+    ADD CONSTRAINT uq_vacation_supplements_tenant_user_year UNIQUE (tenant_id, user_id, year);
+
+
+--
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: praxiszeit
 --
 
@@ -2095,6 +2149,14 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.vacation_requests
     ADD CONSTRAINT vacation_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: vacation_supplements vacation_supplements_pkey; Type: CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.vacation_supplements
+    ADD CONSTRAINT vacation_supplements_pkey PRIMARY KEY (id);
 
 
 --
@@ -2603,6 +2665,13 @@ CREATE INDEX ix_vacation_requests_tenant_id ON public.vacation_requests USING bt
 --
 
 CREATE INDEX ix_vacation_requests_user_id ON public.vacation_requests USING btree (user_id);
+
+
+--
+-- Name: ix_vacation_supplements_user_id; Type: INDEX; Schema: public; Owner: praxiszeit
+--
+
+CREATE INDEX ix_vacation_supplements_user_id ON public.vacation_supplements USING btree (user_id);
 
 
 --
@@ -3142,6 +3211,30 @@ ALTER TABLE ONLY public.vacation_requests
 
 
 --
+-- Name: vacation_supplements vacation_supplements_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.vacation_supplements
+    ADD CONSTRAINT vacation_supplements_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: vacation_supplements vacation_supplements_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.vacation_supplements
+    ADD CONSTRAINT vacation_supplements_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: vacation_supplements vacation_supplements_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.vacation_supplements
+    ADD CONSTRAINT vacation_supplements_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: working_hours_changes working_hours_changes_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
 --
 
@@ -3493,6 +3586,13 @@ CREATE POLICY tenant_isolation ON public.vacation_requests USING (((current_sett
 
 
 --
+-- Name: vacation_supplements tenant_isolation; Type: POLICY; Schema: public; Owner: praxiszeit
+--
+
+CREATE POLICY tenant_isolation ON public.vacation_supplements USING (((current_setting('app.is_superadmin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.is_superadmin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+--
 -- Name: working_hours_changes tenant_isolation; Type: POLICY; Schema: public; Owner: praxiszeit
 --
 
@@ -3549,6 +3649,12 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.vacation_requests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: vacation_supplements; Type: ROW SECURITY; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE public.vacation_supplements ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: working_hours_changes; Type: ROW SECURITY; Schema: public; Owner: praxiszeit
@@ -3828,6 +3934,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.vacation_requests TO praxiszei
 
 
 --
+-- Name: TABLE vacation_supplements; Type: ACL; Schema: public; Owner: praxiszeit
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.vacation_supplements TO praxiszeit_app;
+
+
+--
 -- Name: TABLE working_hours_changes; Type: ACL; Schema: public; Owner: praxiszeit
 --
 
@@ -3873,5 +3986,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE praxiszeit IN SCHEMA public GRANT SELECT,INSER
 -- PostgreSQL database dump complete
 --
 
-\unrestrict B1WiWmb7QwTUeEFX9N3iOmgsu96Q0bboOzdgVbQm15MVgOcV1H1vWPF7YCNNPbY
+\unrestrict wYG4zKPGxBgOM0ioTgpaTLQneN5nmqdyzANQPfs3C1l9ZPVjKuQcqbJFfBwEv3E
 

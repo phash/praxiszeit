@@ -9,6 +9,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.database import get_db
 from app.middleware.auth import require_admin
 from app.models import User, WorkingHoursChange
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/api/admin", tags=["admin-team-schedule"], dependenci
 
 @router.get("/team-schedule", response_model=List[TeamScheduleRow])
 def team_schedule(
-    on_date: Optional[date] = Query(None, alias="date", description="Stand am (YYYY-MM-DD), Standard heute"),
+    on_date: Optional[PlausibleDate] = Query(None, alias="date", description="Stand am (YYYY-MM-DD), Standard heute"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):

@@ -30,8 +30,8 @@ export default function ConfirmDialog({
       button: 'bg-red-600 hover:bg-red-700 focus:ring-red-500',
     },
     warning: {
-      icon: 'bg-yellow-100 text-yellow-600',
-      button: 'bg-yellow-600 hover:bg-yellow-700 focus:ring-yellow-500',
+      icon: 'bg-yellow-100 text-yellow-700',
+      button: 'bg-amber-700 hover:bg-amber-800 focus:ring-amber-500',
     },
     info: {
       icon: 'bg-blue-100 text-blue-600',
@@ -43,10 +43,12 @@ export default function ConfirmDialog({
 
   return (
     <div className="fixed inset-0 z-10000 flex items-center justify-center">
-      {/* Backdrop */}
+      {/* Backdrop. Audit R2-C-09: der zweite Klick eines Doppelklicks auf den
+          auslösenden Knopf landet hier (detail > 1) und brach den eben
+          geöffneten Dialog still ab — nur einzelne Klicks schließen. */}
       <div
         className="absolute inset-0 bg-black/50 transition-opacity"
-        onClick={onCancel}
+        onClick={(e) => { if (e.detail <= 1) onCancel(); }}
         aria-hidden="true"
       />
 

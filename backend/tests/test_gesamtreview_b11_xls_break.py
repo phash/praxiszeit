@@ -142,12 +142,14 @@ def test_confirm_with_overwrite_restores_the_overwritten_entry(db, test_user, te
 
 
 def test_day_with_carryable_break_is_imported(db, test_user, test_admin):
-    """Kontrolle: Bestand 08:00–17:00 + 17:00–17:20 + 17:20–17:50 — die Zeilen
-    tragen die 45 Min zusammen (B4) → der Tag wird übernommen."""
-    _entry(db, test_user, time(8), time(17))
-    preview = parse_xls(_xls((_mon(17), _mon(17, 20)), (_mon(17, 20), _mon(17, 50))),
+    """Kontrolle: Bestand 07:00–16:00 mit 15 Min Pause + 16:00–16:20 + 16:20–16:45
+    — die Zeilen tragen die fehlenden 30 Min zusammen (B4) → der Tag wird
+    übernommen. (R1-D-02: ein Bestand 08:00–17:00 OHNE Pause läuft 9 h am
+    Stück, § 4 Satz 3 — dieser Tag wird übersprungen, siehe b4-Test.)"""
+    _entry(db, test_user, time(7), time(16), break_minutes=15)
+    preview = parse_xls(_xls((_mon(16), _mon(16, 20)), (_mon(16, 20), _mon(16, 45))),
                         test_user.id, db)
-    assert [r.break_minutes for r in preview] == [15, 30]
+    assert [r.break_minutes for r in preview] == [15, 15]
     assert not any("bersprungen" in w for r in preview for w in r.arbzg_warnings)
     result = _run(db, test_user, test_admin, preview)
     assert (result.imported, result.skipped) == (2, 0)

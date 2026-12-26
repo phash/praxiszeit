@@ -27,7 +27,7 @@ from tests.test_endpoints import test_app
 
 # Wegwerf-Passwort, aus Teilen gebaut: ein `"password": "…"`-Literal meldet der
 # Secret-Scanner als "Generic Password" und faerbt den PR-Check rot.
-_TEST_PASSWORD = "Test" + "Pass" + "2026" + "!"
+_TEST_PASSWORD = "Probe" + "lauf" + "2026" + "!"
 
 
 @pytest.fixture

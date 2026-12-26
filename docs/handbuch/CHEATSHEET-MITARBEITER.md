@@ -6,6 +6,7 @@
 **URL:** `https://[Server-Adresse]/login`
 Beim ersten Aufruf evtl. Zertifikat-Warnung → „Erweitert" → „Weiter zu …".
 Benutzernamen + Passwort eingeben → **Anmelden**
+Nach in der Regel **12 Stunden ohne Nutzung** meldet PraxisZeit Sie ab (auch bei offener Seite), spätestens nach **7 Tagen**.
 
 ---
 
@@ -32,7 +33,7 @@ Beim **Ausstempeln** Feld **Pause (Min.)** ausfüllen → **Jetzt ausstempeln**.
 - Erst danach ist das Ausstempeln fertig (flüchtiger Hinweis reicht nicht mehr).
 - Gezählt wird der **ganze Tag**: aus- und gleich wieder einstempeln ist keine Pause (erst ab **15 Min.** Unterbrechung).
 - Kein Begründungsfeld? Dann hat die Praxis die Ausnahme abgeschaltet → Pause eintragen.
-- Sonn-/Feiertag: beim Ausstempeln **Ausnahmegrund (§10 ArbZG)** eintragen.
+- Sonn-/Feiertag: beim Ausstempeln **Ausnahmegrund (§10 ArbZG)** eintragen. Danach Hinweis *„Sonntagsarbeit eingetragen (§9 ArbZG)"* bzw. *„Feiertagsarbeit …"*; ohne Grund bittet er darum.
 - Ausstempeln vergessen? Der Eintrag wird automatisch geschlossen; die Stempeluhr bietet **Arbeitsende per Antrag nachtragen** an.
 - Einträge eines Tages dürfen sich **nicht überschneiden**; das Ende darf nicht in der Zukunft liegen. Keine Dienste über Mitternacht.
 - Mit **Arbeitszeit-Blöcken**: Eine Pause, die Sie in der Lücke zwischen zwei Blöcken gemacht haben, nicht zusätzlich eintragen (→ „Arbeitszeit-Blöcke" unten).
@@ -65,6 +66,11 @@ Aktionsspalte in der Einträge-Tabelle:
 | > 9 Stunden | **45 Minuten** |
 
 Gilt für den **ganzen Tag** (alle Einträge zusammen); Lücken unter 15 Min. zählen nicht als Pause.
+Außerdem **nie mehr als 6 Stunden am Stück** ohne Pause von mind. 15 Min. (Pause spätestens nach 6 h beginnen) – Einträge mit weniger als 15 Min. Abstand zählen als ein Stück; eine eingetragene Pause zählt nur für ihren eigenen Eintrag.
+
+### Ruhezeit (§5 ArbZG)
+- Weniger als **11 Stunden** zwischen Arbeitsende und nächstem Arbeitsbeginn → Warnung (z. B. *„Nur 10:30 h Ruhezeit seit dem Arbeitsende am …"*), gespeichert wird trotzdem.
+- Kommt beim Einstempeln, beim Eintragen, beim Bearbeiten (nur wenn Datum oder Zeiten sich ändern) und beim Antrag – zum Vortag und zum nächsten Arbeitstag.
 
 ### Tagesgrenze (§3 ArbZG)
 - Warnung ab **8 Stunden** Nettoarbeitszeit
@@ -128,7 +134,9 @@ Zurückziehen: Button **Zurückziehen** bei offenen Anträgen
 | Zeitraum | Checkbox „Zeitraum" + Enddatum |
 | Speichern | Wochenenden/Feiertage werden übersprungen |
 
-> **Eigene Gründe:** Richtet Ihre Praxis weitere Gründe ein (z. B. „Schule"), erscheinen sie bei „Typ wählen" unter **„Eigene Gründe"**.
+> **Eigene Gründe:** Richtet Ihre Praxis weitere Gründe ein (z. B. „Schule"), erscheinen sie im Feld „Typ" unter **„Eigene Gründe"**.
+
+**Schon gestempelt?** Eine Abwesenheit ersetzt die Zeiteinträge ihrer Tage (z. B. heute); anerkannter Eintrag am Tag → Verwaltung fragen. Halben Tag gearbeitet, dann krank → Verwaltung trägt den Rest des Tages ein; Ihr Eintrag bleibt stehen.
 
 **Vergangener Tag:** nur per Antrag: Journal → **+** (Eintrag anlegen) in der Zeile des Tages → Art wählen (Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder eigener Grund; Urlaub trägt die Verwaltung ein) – *„Für vergangene Tage bitte einen Änderungsantrag stellen."*
 
@@ -145,6 +153,7 @@ Hat Ihre Praxis Heiligabend / Silvester als frei oder halben Tag eingestellt, si
 ### Urlaubsberechnung
 - **1 freier Arbeitstag = 1 Urlaubstag** (egal wie viele Stunden der Tag hat)
 - Freie Woche = Anzahl Ihrer Arbeitstage; Konto zeigt Resttage
+- Urlaubstag wird nachträglich Feiertag → kostet keinen Urlaubstag mehr (bleibt im Kalender stehen)
 
 ---
 
@@ -178,8 +187,11 @@ Für manche Mitarbeitende führt die Praxis **keine Stundenzählung**:
 
 **Profil → Passwort ändern → Ändern**
 - Altes Passwort eingeben
-- Neues Passwort: **min. 10 Zeichen** + Groß- + Kleinbuchstabe + Ziffer
-- Bestätigen → **Speichern**
+- Neues Passwort: **min. 10 Zeichen** (höchstens 128) + Groß- + Kleinbuchstabe + Ziffer
+- Abgelehnt werden gängige Passwörter (z. B. „Sommer2026!") und Passwörter mit Ihrem Namen, Benutzernamen, Ihrer E-Mail-Adresse oder dem Praxisnamen – gut sind mehrere zufällige Wörter
+- Bestätigen → **Speichern**; andere Sitzungen (z. B. Smartphone) werden abgemeldet
+
+**Meine Daten exportieren** (Profil → Weitere Einstellungen) → **JSON herunterladen**: Ihre gespeicherten Daten als Datei (Art. 15/20 DSGVO).
 
 ---
 
@@ -187,7 +199,7 @@ Für manche Mitarbeitende führt die Praxis **keine Stundenzählung**:
 
 Zusätzlicher Schutz per Einmal-Code aus einer Authenticator-App (z. B. Google Authenticator, Authy).
 
-**Aktivieren:** Profil → Karte „Zwei-Faktor-Authentifizierung" → **2FA aktivieren** → aktuelles **Passwort** bestätigen → QR-Code scannen (oder Schlüssel manuell eintragen) → 6-stelligen Code eingeben → **Bestätigen**
+**Aktivieren:** Profil → Weitere Einstellungen → „Zwei-Faktor-Authentifizierung (2FA)" → **2FA aktivieren** → aktuelles **Passwort** bestätigen → QR-Code scannen (oder Schlüssel manuell eintragen) → 6-stelligen Code eingeben → **Bestätigen & 2FA aktivieren** (andere Sitzungen werden abgemeldet)
 **Login:** Benutzername + Passwort → danach **6-stelligen Code** aus der App
 **Deaktivieren:** **2FA deaktivieren** → aktuelles **Passwort** + aktuellen **6-stelligen Code** bestätigen
 **Neues Handy:** erst deaktivieren (Code vom alten Gerät), dann neu einrichten

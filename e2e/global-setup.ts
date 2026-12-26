@@ -72,6 +72,9 @@ export const PREV_SETTINGS_ENV = 'E2E_PREV_TENANT_SETTINGS';
 export default async function globalSetup(): Promise<void> {
   const api = new ApiHelper();
   await api.login(ADMIN_USER, ADMIN_PASS);
+  // Migration 082: der Jahresgruß des Start-Kontos legte sich sonst über jede
+  // Spec, die sich über das Anmeldeformular anmeldet.
+  await api.dismissOneTimeNotices();
 
   // Fehlt die Zeile ganz, ist der wirksame Wert bei beiden Schaltern der
   // Default `false` — das Zurückschreiben von 'false' ist dazu gleichbedeutend

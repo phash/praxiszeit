@@ -45,7 +45,7 @@ test.describe('Vertrag ab dem ersten Arbeitstag (Plan 2026-11-21)', () => {
     const unique = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
     const user = await createUser({
       username: `e2e_eintritt_${unique}`,
-      password: 'TestPass123!',
+      password: 'Probelauf2026!',
       first_name: 'Eintritt',
       last_name: `Aushilfe${unique}`,
       role: 'employee',

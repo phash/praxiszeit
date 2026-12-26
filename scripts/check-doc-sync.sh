@@ -1272,7 +1272,7 @@ group_restore() {
   # app/ – ohne Beiseitelegen fand die alte Version 073 und wandte sie erneut an.
   f=docs/UPDATE.md
   need "$f" 'sudo mv /opt/praxiszeit/app /opt/praxiszeit/app.neu-$(date +%F)'
-  need "$f" 'sudo mv /usr/local/praxiszeit/app /usr/local/praxiszeit/app.neu-$(date +%F)'
+  # macOS-Zeile entfaellt seit 1.29.0 (macOS wird nicht mehr angeboten).
   need "$f" 'ren app app.neu'
   forbid "$f" 'Andersherum scheitert schon der'
   need docs/NATIVE-BETRIEB.md '**`app/` beiseitelegen**'
@@ -1390,7 +1390,7 @@ group_db_port() {
 # der Generator vergleicht im --check-Modus, schreibt nichts.
 # TOOL-1 (Release-Review 1.24.0): local-ci Schritt 0 läuft vor jeder
 # Installation; im frischen Checkout (oder mit root-eigenem, älterem
-# node_modules ohne tsx) fehlt tsx. Dann prüft ein node:20-Container: Repo nur
+# node_modules ohne tsx) fehlt tsx. Dann prüft ein node:22-Container: Repo nur
 # lesend, Kopie von frontend/ + docs/handbuch/ nach /tmp, dort `npm ci` — der
 # Host-Checkout bleibt unberührt. Ohne Docker wird die Gruppe mit Hinweis
 # übersprungen, statt mit Exit 127 das ganze Gate abzubrechen.
@@ -1401,12 +1401,12 @@ group_handbuch_md() {
   fi
   if ! command -v docker >/dev/null 2>&1; then
     echo "ÜBERSPRUNGEN handbuch_md: frontend/node_modules/.bin/tsx fehlt und Docker ist nicht verfügbar"
-    echo "             → installieren: docker run --rm --user \$(id -u):\$(id -g) -e HOME=/tmp -v \"\$PWD/frontend\":/app -w /app node:20-alpine npm ci"
+    echo "             → installieren: docker run --rm --user \$(id -u):\$(id -g) -e HOME=/tmp -v \"\$PWD/frontend\":/app -w /app node:22-alpine npm ci"
     return
   fi
-  echo "handbuch_md: tsx fehlt in frontend/node_modules — prüfe im node:20-Container (npm ci, ~1–2 min)"
+  echo "handbuch_md: tsx fehlt in frontend/node_modules — prüfe im node:22-Container (npm ci, ~1–2 min)"
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_update_notifier=false \
-    -v "$PWD":/repo:ro node:20-alpine sh -c '
+    -v "$PWD":/repo:ro node:22-alpine sh -c '
       set -e
       mkdir -p /tmp/r
       tar -C /repo --exclude=frontend/node_modules --exclude=frontend/dist -cf - frontend docs/handbuch | tar -C /tmp/r -xf -

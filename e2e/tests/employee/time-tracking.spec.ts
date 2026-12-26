@@ -165,7 +165,7 @@ test.describe('Employee Time Tracking', () => {
     await employeePage.locator('#break-minutes').fill('45');
     await employeePage.getByRole('button', { name: 'Speichern' }).click();
 
-    // Backend returns 422 with "Tagesarbeitszeit würde 12.2h betragen und überschreitet..."
+    // Backend returns 422 with "Tagesarbeitszeit würde 12:12 h betragen und überschreitet..."
     // The toast.error shows this message. Also accept any error toast or inline error.
     await expect(
       employeePage.locator('[role="alert"]')

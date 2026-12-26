@@ -5,14 +5,15 @@ from typing import Optional, Literal
 import uuid
 
 from app.schemas.validators import (
+    PlausibleDate,
     validate_half_day_single_day,
     validate_vr_absence_type,
 )
 
 
 class VacationRequestCreate(BaseModel):
-    date: date
-    end_date: Optional[date] = None
+    date: PlausibleDate  # Audit 2026-12 (R1-E2-03/04): Eingabegrenze
+    end_date: Optional[PlausibleDate] = None
     # Release-Review 1.16.0: Grenzen wie in VacationRequestUpdate und AbsenceBase.
     # Ohne sie ergab `hours: 1000` beim COMMIT einen numeric-Overflow der
     # numeric(5,2)-Spalte → HTTP 500 statt 422, und `hours: -8` legte einen Antrag
@@ -54,8 +55,8 @@ class VacationRequestUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    date: Optional[_date_type] = None
-    end_date: Optional[_date_type] = None
+    date: Optional[PlausibleDate] = None
+    end_date: Optional[PlausibleDate] = None
     hours: Optional[float] = Field(None, ge=0, le=24)
     note: Optional[str] = Field(None, max_length=2000)  # S2-2
     absence_type: Optional[str] = None

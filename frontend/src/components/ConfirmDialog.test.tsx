@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ConfirmDialog from './ConfirmDialog';
@@ -80,6 +80,19 @@ describe('ConfirmDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  // Audit R2-C-09: Doppelklick auf einen Knopf, der diesen Dialog öffnet — der
+  // erste Klick öffnet, der zweite (detail 2) trifft den Hintergrund. Der darf
+  // den gerade geöffneten Dialog nicht still wieder abbrechen.
+  it('ignores the second click of a double-click on the backdrop', () => {
+    const { onCancel } = renderDialog();
+    const backdrop = document.querySelector('[aria-hidden="true"].absolute.inset-0') as Element;
+    fireEvent.click(backdrop, { detail: 2 });
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(backdrop, { detail: 1 });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('autofocuses the cancel button so danger actions never confirm by Enter', () => {
     // Defensive default for destructive ops: the SAFE button gets focus, so
     // a pressed Enter cancels rather than approves the deletion.
@@ -89,7 +102,7 @@ describe('ConfirmDialog', () => {
 
   it.each([
     ['danger', 'bg-red-600'],
-    ['warning', 'bg-yellow-600'],
+    ['warning', 'bg-amber-700'],
     ['info', 'bg-blue-600'],
   ] as const)('applies the %s variant button colour (%s)', (variant, expectedClass) => {
     renderDialog({ variant, confirmLabel: 'OK' });

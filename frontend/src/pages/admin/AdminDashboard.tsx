@@ -16,7 +16,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { deHoursExact, formatHoursHM, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatMonthYearDe, formatFixedDe } from '../../utils/formatters';
 import type { WeeklyHoursChangeInPeriod } from '../../utils/formatters';
 import { submitWithBreakWaiver } from '../../utils/breakWaiverRetry';
-import { showArbzgWarnings } from '../../utils/arbzgWarnings';
+import { showArbzgWarnings, showResponseWarning } from '../../utils/arbzgWarnings';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import UpdateBanner from '../../components/UpdateBanner';
 import AutoClosedEntriesCard from '../../components/AutoClosedEntriesCard';
@@ -57,6 +57,19 @@ interface EmployeeReport {
 // mit der herausgelösten Detailtabelle. #201/#462: raw_start_time/raw_end_time
 // bleiben dort Teil des Typs; ohne die Anzeige sähe der Admin nur die gekappte Zeit.
 type TimeEntry = EmployeeTimeEntry;
+
+// #191 / Audit 2026-12 (R1-B3-01): ohne Stundenzählung im Zeitraum gibt es kein
+// Soll, Ist und Saldo (BERECHNUNGEN §12.1) — „—" statt einer 0:00, die wie ein
+// ausgeglichenes Konto aussähe. ``track_hours`` des Berichts gilt für den Zeitraum.
+const NO_HOURS_TITLE = 'Ohne Stundenzählung – kein Soll, Ist oder Saldo';
+
+function withoutHours(emp: EmployeeReport): boolean {
+  return emp.track_hours === false;
+}
+
+function NoHours() {
+  return <span className="text-gray-400" title={NO_HOURS_TITLE} aria-label={NO_HOURS_TITLE}>—</span>;
+}
 
 interface Absence {
   id: string;
@@ -266,7 +279,7 @@ export default function AdminDashboard() {
   const handleYearClosing = async () => {
     const year = currentYear;
     let isOpenYear = false;
-    let manualCount = 0;
+    let manualCount: number;
     try {
       // calc-01: Vorab-Fakten (laufendes Jahr, manuelle Übernahmen) für den Dialog.
       const pre = await apiClient.get(`/admin/year-closing/${year}/preview`);
@@ -290,6 +303,7 @@ export default function AdminDashboard() {
           );
           const count = res.data.employees?.length || 0;
           toast.success(`Jahresabschluss ${year} erstellt: ${count} Mitarbeiter übernommen nach ${year + 1}`);
+          showResponseWarning(toast, res?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
           fetchYearlyAbsences();
         } catch (error: any) {
           toast.error(getErrorMessage(error, 'Fehler beim Jahresabschluss'));
@@ -309,6 +323,7 @@ export default function AdminDashboard() {
           const res = await apiClient.delete(`/admin/year-closing/${currentYear}`);
           const count = res.data.deleted_count || 0;
           toast.success(`Jahresabschluss ${currentYear} gelöscht: ${count} Übernahmen für ${currentYear + 1} entfernt`);
+          showResponseWarning(toast, res?.data); // R3-B2-01
           fetchYearlyAbsences();
         } catch (error: any) {
           toast.error(getErrorMessage(error, 'Fehler beim Löschen des Jahresabschlusses'));
@@ -390,7 +405,7 @@ export default function AdminDashboard() {
     const seq = detailSeq.current;
     const reportRows = fetchReport();
     if (!employee) return;
-    let monthlyRows: EmployeeReport[] | null = null;
+    let monthlyRows: EmployeeReport[] | null;
     if (viewMode === 'week') {
       try {
         const hp = showHealthData ? '&include_health_data=true' : '';
@@ -540,8 +555,9 @@ export default function AdminDashboard() {
       variant: 'danger',
       onConfirm: async () => {
         try {
-          await apiClient.delete(`/admin/time-entries/${entryId}`);
+          const delRes = await apiClient.delete(`/admin/time-entries/${entryId}`);
           toast.success('Eintrag gelöscht');
+          showResponseWarning(toast, delRes?.data); // abgeschlossenes Jahr (R2-F-04)
           if (selectedEmployee) {
             const entriesResponse = await apiClient.get('/time-entries', {
               params: { user_id: selectedEmployee.user_id, month: currentMonth }
@@ -650,14 +666,14 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-gray-600">Ø Saldo ({viewMode === 'week' ? 'Woche' : 'Monat'})</h3>
             <TrendingUp
-              className={avgBalance >= 0 ? 'text-green-600' : 'text-red-600'}
+              className={avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}
               size={24}
             />
           </div>
           {avgRows.length === 0 ? (
             <p className="text-3xl font-bold text-gray-400" title="Keine Mitarbeitenden in der Berechnung">—</p>
           ) : (
-            <p className={`text-3xl font-bold ${avgBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            <p className={`text-3xl font-bold ${avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}`}>
               {avgBalance >= 0 ? '+' : ''}
               {formatHoursHM(avgBalance)}
             </p>
@@ -899,7 +915,7 @@ export default function AdminDashboard() {
                 filteredAndSortedReport.map((emp) => (
                   <tr
                     key={emp.user_id}
-                    className="hover:bg-gray-50 cursor-pointer focus:outline-hidden focus:bg-blue-50"
+                    className="hover:bg-gray-50 cursor-pointer focus:outline-hidden focus:bg-blue-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     onClick={() => fetchEmployeeDetails(emp)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fetchEmployeeDetails(emp); } }}
                     tabIndex={0}
@@ -923,19 +939,23 @@ export default function AdminDashboard() {
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{formatHoursHM(emp.target_hours)}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{formatHoursHM(emp.actual_hours)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.target_hours)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.actual_hours)}</td>
                     <td className="px-6 py-4 text-sm">
-                      <span className={emp.balance >= 0 ? 'text-green-600' : 'text-red-600'}>
-                        {emp.balance >= 0 ? '+' : ''}
-                        {formatHoursHM(emp.balance)}
-                      </span>
+                      {withoutHours(emp) ? <NoHours /> : (
+                        <span className={emp.balance >= 0 ? 'text-green-700' : 'text-red-600'}>
+                          {emp.balance >= 0 ? '+' : ''}
+                          {formatHoursHM(emp.balance)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm">
-                      <span className={emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'}>
-                        {emp.overtime_cumulative >= 0 ? '+' : ''}
-                        {formatHoursHM(emp.overtime_cumulative)}
-                      </span>
+                      {withoutHours(emp) ? <NoHours /> : (
+                        <span className={emp.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'}>
+                          {emp.overtime_cumulative >= 0 ? '+' : ''}
+                          {formatHoursHM(emp.overtime_cumulative)}
+                        </span>
+                      )}
                     </td>
                     {/* #402: proj. Jahresende-Saldo, grau (auch bei Minus – Kundenwunsch); „—" wenn kein künftiger Ausgleich */}
                     {showYearEndCol && (
@@ -981,7 +1001,7 @@ export default function AdminDashboard() {
               {filteredAndSortedReport.map((emp) => (
                 <div
                   key={emp.user_id}
-                  className="p-4 hover:bg-gray-50 cursor-pointer transition focus:outline-hidden focus:bg-blue-50"
+                  className="p-4 hover:bg-gray-50 cursor-pointer transition focus:outline-hidden focus:bg-blue-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-primary"
                   onClick={() => fetchEmployeeDetails(emp)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fetchEmployeeDetails(emp); } }}
                   tabIndex={0}
@@ -1001,12 +1021,14 @@ export default function AdminDashboard() {
                       )}
                     </div>
                     <div className="flex items-center space-x-2">
-                      <span className={`text-lg font-bold ${
-                        emp.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
-                      }`}>
-                        {emp.overtime_cumulative >= 0 ? '+' : ''}
-                        {formatHoursHM(emp.overtime_cumulative)}
-                      </span>
+                      {withoutHours(emp) ? <NoHours /> : (
+                        <span className={`text-lg font-bold ${
+                          emp.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'
+                        }`}>
+                          {emp.overtime_cumulative >= 0 ? '+' : ''}
+                          {formatHoursHM(emp.overtime_cumulative)}
+                        </span>
+                      )}
                       <ChevronRight size={20} className="text-gray-400" />
                     </div>
                   </div>
@@ -1015,18 +1037,18 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-3 gap-3 text-sm mb-3">
                     <div>
                       <span className="text-gray-500 block">Soll</span>
-                      <p className="font-medium">{formatHoursHM(emp.target_hours)}</p>
+                      <p className="font-medium">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.target_hours)}</p>
                     </div>
                     <div>
                       <span className="text-gray-500 block">Ist</span>
-                      <p className="font-medium">{formatHoursHM(emp.actual_hours)}</p>
+                      <p className="font-medium">{withoutHours(emp) ? <NoHours /> : formatHoursHM(emp.actual_hours)}</p>
                     </div>
                     <div>
                       <span className="text-gray-500 block">Saldo</span>
                       <p className={`font-medium ${
-                        emp.balance >= 0 ? 'text-green-600' : 'text-red-600'
+                        withoutHours(emp) ? '' : emp.balance >= 0 ? 'text-green-700' : 'text-red-600'
                       }`}>
-                        {emp.balance >= 0 ? '+' : ''}{formatHoursHM(emp.balance)}
+                        {withoutHours(emp) ? <NoHours /> : <>{emp.balance >= 0 ? '+' : ''}{formatHoursHM(emp.balance)}</>}
                       </p>
                     </div>
                   </div>
@@ -1054,12 +1076,13 @@ export default function AdminDashboard() {
       {/* Yearly Absences Overview */}
       <div className="mt-8">
         <HiddenStaffHint count={hiddenYearly} />
-        <div className="flex items-center justify-between mb-4">
+        {/* R1-C-01: Kopfzeile bricht auf Handy/Tablet um statt abzuschneiden */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
             <h2 className="text-2xl font-bold text-gray-900">Jahresübersicht</h2>
             <HandbookHint hintId="admin-year-closing" />
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="year-select" className="sr-only">Jahr auswählen</label>
             <input
               id="year-select"
@@ -1073,18 +1096,20 @@ export default function AdminDashboard() {
             />
             <button
               onClick={handleYearClosing}
-              className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition"
+              className="bg-amber-500 hover:bg-amber-400 text-gray-900 px-4 py-2 rounded-lg flex items-center space-x-2 transition"
               title={`Jahresabschluss ${currentYear} erstellen`}
+              aria-label={`Jahresabschluss ${currentYear} erstellen`}
             >
-              <BookCheck size={20} />
+              <BookCheck size={20} aria-hidden="true" />
               <span className="hidden sm:inline">Jahresabschluss</span>
             </button>
             <button
               onClick={handleDeleteYearClosing}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition"
               title={`Jahresabschluss ${currentYear} löschen`}
+              aria-label={`Jahresabschluss ${currentYear} löschen`}
             >
-              <Trash2 size={20} />
+              <Trash2 size={20} aria-hidden="true" />
               <span className="hidden sm:inline">Abschluss löschen</span>
             </button>
             <Link
@@ -1449,7 +1474,7 @@ export default function AdminDashboard() {
                         </div>
                         <div>
                           <p className="text-gray-500 mb-1">Zeiterfassung</p>
-                          <p className={`font-medium ${trackHoursToday(selectedUserDetails) ? 'text-green-600' : 'text-gray-400'}`}>
+                          <p className={`font-medium ${trackHoursToday(selectedUserDetails) ? 'text-green-700' : 'text-gray-400'}`}>
                             {trackHoursToday(selectedUserDetails) ? 'Aktiv' : 'Deaktiviert'}
                           </p>
                         </div>
@@ -1465,32 +1490,30 @@ export default function AdminDashboard() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Soll</p>
-                      <p className="text-xl font-bold">{formatHoursHM(summary.target_hours)}</p>
+                      <p className="text-xl font-bold">{withoutHours(summary) ? <NoHours /> : formatHoursHM(summary.target_hours)}</p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Ist</p>
-                      <p className="text-xl font-bold">{formatHoursHM(summary.actual_hours)}</p>
+                      <p className="text-xl font-bold">{withoutHours(summary) ? <NoHours /> : formatHoursHM(summary.actual_hours)}</p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Saldo</p>
                       <p
                         className={`text-xl font-bold ${
-                          summary.balance >= 0 ? 'text-green-600' : 'text-red-600'
+                          withoutHours(summary) ? '' : summary.balance >= 0 ? 'text-green-700' : 'text-red-600'
                         }`}
                       >
-                        {summary.balance >= 0 ? '+' : ''}
-                        {formatHoursHM(summary.balance)}
+                        {withoutHours(summary) ? <NoHours /> : <>{summary.balance >= 0 ? '+' : ''}{formatHoursHM(summary.balance)}</>}
                       </p>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-4">
                       <p className="text-xs text-gray-500 mb-1">Überstunden kum.</p>
                       <p
                         className={`text-xl font-bold ${
-                          summary.overtime_cumulative >= 0 ? 'text-green-600' : 'text-red-600'
+                          withoutHours(summary) ? '' : summary.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'
                         }`}
                       >
-                        {summary.overtime_cumulative >= 0 ? '+' : ''}
-                        {formatHoursHM(summary.overtime_cumulative)}
+                        {withoutHours(summary) ? <NoHours /> : <>{summary.overtime_cumulative >= 0 ? '+' : ''}{formatHoursHM(summary.overtime_cumulative)}</>}
                       </p>
                     </div>
                   </div>

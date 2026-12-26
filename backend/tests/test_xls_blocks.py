@@ -48,7 +48,7 @@ def _run(db, user, admin, entries, overwrite=False):
 
 @pytest.mark.parametrize("start, end, segments, expected", [
     (time(8), time(18), [150], 0),        # K1: Lücke deckt §4 (heute 45 → Doppelabzug)
-    (time(8), time(17, 30), [10], 45),    # Segment < 15 deckt nichts
+    (time(8), time(17, 30), [10], 30),    # Segment < 15 deckt nichts; 9:20 − 30 ≤ 9 h (R4-D-02)
     (time(8), time(17), [20], 15),        # Rest 10 Min → auf 15 aufgerundet (§4 Satz 2)
     (time(8), time(16, 1), [], 30),       # ohne Blöcke wie bisher
 ])
@@ -148,7 +148,7 @@ def test_rest_time_uses_the_raw_end(db, test_user):
     """7.3: §5 gegen den Rohstempel (raw_end or end) wie rest_time_service."""
     _entry(db, test_user, time(12), time(20), day=date(2026, 5, 31), raw_end_time=time(23, 0))
     [row] = parse_xls(_xls((_dt(2026, 6, 1, 8, 0), _dt(2026, 6, 1, 12, 0))), test_user.id, db)
-    assert any(w.startswith("§5 ArbZG: Ruhezeit 9.0h") for w in row.arbzg_warnings), row.arbzg_warnings
+    assert any(w.startswith("§5 ArbZG: Ruhezeit 9:00 h") for w in row.arbzg_warnings), row.arbzg_warnings
 
 
 def test_rest_time_uses_the_raw_start_of_a_clamped_row(db, test_user):
@@ -159,7 +159,7 @@ def test_rest_time_uses_the_raw_start_of_a_clamped_row(db, test_user):
     _entry(db, test_user, time(12), time(20), day=date(2026, 5, 31))
     [row] = parse_xls(_xls((_dt(2026, 6, 1, 6, 0), _dt(2026, 6, 1, 12, 0))), test_user.id, db)
     assert (row.start_time, row.raw_start_time) == (time(7, 45), time(6, 0))
-    assert any(w.startswith("§5 ArbZG: Ruhezeit 10.0h") for w in row.arbzg_warnings), row.arbzg_warnings
+    assert any(w.startswith("§5 ArbZG: Ruhezeit 10:00 h") for w in row.arbzg_warnings), row.arbzg_warnings
 
 
 def test_overwriting_an_acknowledged_entry_keeps_the_flag_and_warns(db, test_user, test_admin):

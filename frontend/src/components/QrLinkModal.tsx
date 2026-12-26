@@ -48,7 +48,7 @@ export default function QrLinkModal({ open, onClose, url }: QrLinkModalProps) {
         </p>
         <div className="flex justify-center mb-4">
           <div className="p-3 bg-white border border-gray-200 rounded-xl">
-            <QRCodeSVG value={target} size={200} />
+            <QRCodeSVG value={target} size={200} title="QR-Code zum Öffnen auf dem Smartphone" />
           </div>
         </div>
         <a

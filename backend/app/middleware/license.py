@@ -54,6 +54,9 @@ _EXEMPT_PATH_PREFIXES: tuple[str, ...] = (
     # #557: Problem melden must work under a read-only license (that is when
     # support is needed); preview/send write nothing but the install_id setting.
     "/api/feedback/",
+    # Jahresgruß (Migration 082): „gesehen" ist reiner Anzeigezustand — sonst erschiene
+    # das Fenster bei abgelaufener Lizenz bei jedem Laden neu.
+    "/api/auth/notice/seen",
 )
 
 # DSGVO-Betroffenenrechte: muessen IMMER durchgelassen werden, auch bei

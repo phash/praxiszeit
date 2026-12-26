@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { LogIn, LogOut, Play, Square, Check } from 'lucide-react';
-import apiClient from '../api/client';
+import apiClient, { BACKGROUND_REQUEST } from '../api/client';
+import type { AxiosRequestConfig } from 'axios';
 import { useToast } from '../contexts/ToastContext';
 import { useAuthStore } from '../stores/authStore';
 import { trackHoursToday } from '../utils/contractToday';
@@ -99,9 +100,9 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
   // #540 (A2-7): Antrag für das tatsächliche Ende eines automatisch geschlossenen Eintrags.
   const [crEntry, setCrEntry] = useState<AutoClosedEntry | null>(null);
 
-  const fetchStatus = useCallback(async () => {
+  const fetchStatus = useCallback(async (config?: AxiosRequestConfig) => {
     try {
-      const res = await apiClient.get('/time-entries/clock-status');
+      const res = await apiClient.get('/time-entries/clock-status', config);
       setStatus(res.data);
       const base = res.data.elapsed_minutes ?? 0;
       elapsedBase.current = { minutes: base, at: Date.now() };
@@ -121,7 +122,8 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchStatus();
+      // R2-E1-01: Rückkehr in den Tab ist keine Nutzeraktion → kein Refresh.
+      if (document.visibilityState === 'visible') fetchStatus(BACKGROUND_REQUEST);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -239,7 +241,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
       } else {
         toast.success('Erfolgreich ausgestempelt');
       }
-      showArbzgWarnings(toast, res.data?.warnings);
+      showArbzgWarnings(toast, res.data?.warnings, res.data);
       setShowBreakInput(false);
       setBreakMinutes(0);
       setBreakWarn(null);
@@ -327,7 +329,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
           <button
             type="button"
             onClick={() => setCrEntry(autoClosed)}
-            className="mt-2 px-3 py-1.5 text-sm rounded-lg bg-amber-600 text-white hover:bg-amber-700"
+            className="mt-2 px-3 py-1.5 text-sm rounded-lg bg-amber-500 text-gray-900 hover:bg-amber-400"
           >
             Arbeitsende per Antrag nachtragen
           </button>
@@ -339,9 +341,10 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
           requestType="update"
           actualEndRequired
           onClose={() => setCrEntry(null)}
-          onSuccess={() => {
+          onSuccess={(warnings) => {
             setCrEntry(null);
             toast.success('Änderungsantrag eingereicht');
+            showArbzgWarnings(toast, warnings);
             fetchStatus();
           }}
         />
@@ -480,7 +483,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
   return (
     <div className={`rounded-2xl shadow-card border p-6 mb-8 transition-colors ${
       isClockedIn
-        ? 'bg-success/10 border-success/30'
+        ? 'bg-success/5 border-success/30'
         : 'bg-muted border-border'
     }`}>
       <div className="flex flex-col sm:flex-row items-center gap-4">

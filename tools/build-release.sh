@@ -1,12 +1,14 @@
 #!/bin/bash
 # PraxisZeit Release Builder
-# Baut Installer-Pakete fuer Linux, Windows und macOS mit gebuendelten Binaries.
+# Baut Installer-Pakete fuer Linux und Windows mit gebuendelten Binaries,
+# dazu das Docker-Bundle. macOS wird seit 1.29.0 nicht mehr angeboten
+# (Entscheidung 2026-12-25): der Standardlauf baut keine macOS-Pakete mehr.
 #
 # Usage:
-#   bash tools/build-release.sh                    # Build alle Plattformen
+#   bash tools/build-release.sh                    # Build aller ausgelieferten Plattformen (Linux, Windows, Docker)
 #   bash tools/build-release.sh --linux-only       # Nur Linux
 #   bash tools/build-release.sh --windows-only     # Nur Windows
-#   bash tools/build-release.sh --macos-only       # Nur macOS (Intel + Apple Silicon)
+#   bash tools/build-release.sh --macos-only       # Nur macOS (nicht ausgeliefert, nur bewusster Aufruf)
 #   bash tools/build-release.sh --skip-download    # Binaries nicht neu laden (cache)
 #   bash tools/build-release.sh --version 1.3.0    # Versionsnummer setzen
 set -euo pipefail
@@ -87,7 +89,9 @@ NSSM_VERSION="2.24"
 
 BUILD_LINUX=true
 BUILD_WINDOWS=true
-BUILD_MACOS=true
+# macOS wird nicht mehr ausgeliefert (seit 1.29.0): nur ueber --macos-only.
+# backend/tests/test_requirements_lock.py haelt den Standard auf false.
+BUILD_MACOS=false
 BUILD_DOCKER=true
 SKIP_DOWNLOAD=false
 SKIP_FRONTEND=false
@@ -99,7 +103,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --linux-only)    BUILD_WINDOWS=false; BUILD_MACOS=false; BUILD_DOCKER=false; shift ;;
         --windows-only)  BUILD_LINUX=false; BUILD_MACOS=false; BUILD_DOCKER=false; shift ;;
-        --macos-only)    BUILD_LINUX=false; BUILD_WINDOWS=false; BUILD_DOCKER=false; shift ;;
+        --macos-only)    BUILD_MACOS=true; BUILD_LINUX=false; BUILD_WINDOWS=false; BUILD_DOCKER=false; shift ;;
         --docker-only)   BUILD_LINUX=false; BUILD_WINDOWS=false; BUILD_MACOS=false; shift ;;
         # #81: nur die Windows-setup.exe (fuer schnelle Installer-Iteration) —
         # baut den Windows-Payload-Tree + setup.exe, ueberspringt Linux/macOS/Docker
@@ -116,7 +120,8 @@ Usage: build-release.sh [options] [VERSION]
 Options:
   --linux-only       Build nur die Linux-Plattform
   --windows-only     Build nur die Windows-Plattform
-  --macos-only       Build nur die macOS-Plattform
+  --macos-only       Build nur die macOS-Plattform (nicht ausgeliefert; ohne
+                     Wheel-Pruefung fuer macOS, Standardlauf baut sie nicht)
   --docker-only      Build nur das Docker-Bundle (compose + Build-Kontext)
   --setup-only       Nur die Windows-GUI-setup.exe iterieren (Windows-Payload +
                      setup.exe; ohne Linux/macOS/Docker UND ohne windows-x64.zip)
@@ -983,7 +988,8 @@ else
 fi
 
 # =============================================================================
-# Phase 6: macOS-Pakete (Intel x64 + Apple Silicon arm64)
+# Phase 6: macOS-Pakete (Intel x64 + Apple Silicon arm64) — nicht ausgeliefert
+# seit 1.29.0, nur mit --macos-only
 # =============================================================================
 
 if [ "$BUILD_MACOS" = true ]; then
@@ -1085,7 +1091,7 @@ if [ "$BUILD_MACOS" = true ]; then
     _build_macos_arch "x64"   "${CACHE_DIR}/python-${PYTHON_VERSION}+${PYTHON_STANDALONE_TAG}-macos-x64.tar.gz"   "${CACHE_DIR}/postgresql-${POSTGRESQL_VERSION}-macos-x64.tar.gz"
     _build_macos_arch "arm64" "${CACHE_DIR}/python-${PYTHON_VERSION}+${PYTHON_STANDALONE_TAG}-macos-arm64.tar.gz" "${CACHE_DIR}/postgresql-${POSTGRESQL_VERSION}-macos-arm64.tar.gz"
 else
-    step "6 — macOS: uebersprungen"
+    step "6 — macOS: uebersprungen (nicht ausgeliefert)"
 fi
 
 # =============================================================================
@@ -1179,7 +1185,7 @@ Deshalb den Projektnamen der alten Installation in die .env uebernehmen:
     grep -q '^COMPOSE_PROJECT_NAME=' .env || echo "COMPOSE_PROJECT_NAME=<alter-projektname>" >> .env
     docker compose config | grep -E '^name:|_postgres_data'   # muss den alten Namen zeigen
     docker compose pull db                          # PostgreSQL-18-Patchstand (Sicherheitsupdates)
-    docker compose build --pull                     # Frontend-Basis-Image neu (Backend-Basis per Digest fest, kommt mit dem Update)
+    docker compose build --pull                     # Backend + Frontend neu (Basis-Images per Digest fest, kommen mit dem Update)
     docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d   # nur HTTP: docker compose up -d
     docker compose exec -T db psql -U praxiszeit -d praxiszeit -tAc 'SELECT count(*) FROM users'
     # NUR falls die Daten trotz richtigem Projektnamen fehlen (count = 1):
@@ -1229,7 +1235,7 @@ DOCKEREOF
     tar -czf "${DIST_DIR}/praxiszeit-${APP_VERSION}-docker.tar.gz" \
         -C "${BUILD_DIR}/docker" "praxiszeit-${APP_VERSION}"
     info "Docker-Bundle: $(du -h "${DIST_DIR}/praxiszeit-${APP_VERSION}-docker.tar.gz" | cut -f1)"
-    info "Docker-Bundle: gehoert in den pzweb-Shop (os=docker) — alle 6 Artefakte (pzweb #35);"
+    info "Docker-Bundle: gehoert in den pzweb-Shop (os=docker) — alle 4 Artefakte (pzweb #35);"
     info "setup.exe + docker werden zusaetzlich ans GitHub-Release gehaengt."
 else
     step "6b — Docker: uebersprungen"

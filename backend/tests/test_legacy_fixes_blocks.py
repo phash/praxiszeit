@@ -221,7 +221,7 @@ def test_e41_entry_counts_exactly_once(_db_session, employee_user, admin_client)
     es mit genau diesem Wert; gar nicht gezählt (40 h) schwiege die Warnung,
     doppelt gezählt (56,5 h) nennte sie einen anderen Wert."""
     warnings = _seed_week_and_approve_fri(_db_session, employee_user, admin_client, time(8), time(17), 45)
-    assert warnings == ["§3 ArbZG: Wochenarbeitszeit 48.2h überschreitet 48h-Grenze."], warnings
+    assert warnings == ["§3 ArbZG: Wochenarbeitszeit 48:15 h überschreitet 48h-Grenze."], warnings
 
 
 def test_e41_post_commit_uses_credited_time(_db_session, employee_user, admin_client):

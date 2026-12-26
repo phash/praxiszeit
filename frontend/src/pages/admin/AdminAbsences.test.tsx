@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { format } from 'date-fns';
+import { addDays, format } from 'date-fns';
 import AdminAbsences from './AdminAbsences';
 
 const getMock = vi.fn();
@@ -28,6 +28,9 @@ const closure = {
   counts_as_vacation: true,
   affected_employees: 3,
 };
+// „Von“ belegt das Formular mit heute vor — „Bis“ relativ dazu, sonst läge ein
+// festes Datum irgendwann vor „Von“ und das Formular lehnte (zu Recht) ab.
+const CLOSURE_END = format(addDays(new Date(), 10), 'yyyy-MM-dd');
 const STALE =
   'Jahresabschluss 2026 bereits erfolgt — Carryover 2027 ist nun veraltet, bitte Jahresabschluss erneut ausführen.';
 
@@ -73,7 +76,7 @@ describe('<AdminAbsences /> Betriebsferien: Jahresabschluss-Warnung', () => {
       target: { value: 'Nachtrag' },
     });
     const [, bis] = Array.from(document.querySelectorAll('form input[type="date"]'));
-    fireEvent.change(bis, { target: { value: '2026-12-31' } });
+    fireEvent.change(bis, { target: { value: CLOSURE_END } });
     fireEvent.click(screen.getByRole('button', { name: 'Betriebsferien erstellen & Urlaub eintragen' }));
     // abw-04: Anlegen verlangt die ausdrückliche Bestätigung.
     fireEvent.click(await screen.findByRole('button', { name: 'Anlegen' }));
@@ -245,11 +248,39 @@ describe('<AdminAbsences /> Review abw', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Betriebsferien erstellen' }));
     fireEvent.change(screen.getByPlaceholderText('z.B. Betriebsferien Sommer 2026'), { target: { value: 'Nachtrag' } });
     const [, bis] = Array.from(document.querySelectorAll('form input[type="date"]'));
-    fireEvent.change(bis, { target: { value: '2026-12-31' } });
+    fireEvent.change(bis, { target: { value: CLOSURE_END } });
     fireEvent.click(screen.getByRole('button', { name: 'Betriebsferien erstellen & Urlaub eintragen' }));
     expect(await screen.findByText(/gestempelten Zeiteinträge/)).toBeInTheDocument();
     expect(postMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
     await waitFor(() => expect(postMock).toHaveBeenCalled());
+  });
+});
+
+// Audit R1-C-04: Pflichtfelder der Formulare über ihr Label erreichbar.
+describe('<AdminAbsences /> Beschriftungen', () => {
+  it('Betriebsferien-Formular: Bezeichnung, Von, Bis', async () => {
+    await openClosuresTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Betriebsferien erstellen' }));
+    expect(screen.getByLabelText('Bezeichnung')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('Von')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Bis')).toHaveAttribute('type', 'date');
+    expect(screen.getByRole('radiogroup', { name: 'Verrechnung' })).toBeInTheDocument();
+  });
+
+  it('Abwesenheits-Formular: Datum, Typ, Notiz', async () => {
+    getMock.mockImplementation((url: string) =>
+      url === '/admin/users'
+        ? Promise.resolve({ data: [{ id: 'u1', first_name: 'Anna', last_name: 'Test', is_active: true }] })
+        : Promise.resolve({ data: [] }),
+    );
+    render(<AdminAbsences />);
+    const select = await screen.findByTestId('absence-employee-filter');
+    await screen.findByRole('option', { name: 'Anna Test' });
+    fireEvent.change(select, { target: { value: 'u1' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Abwesenheit eintragen' }));
+    expect(await screen.findByLabelText('Datum')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Typ').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Notiz')).toBeInTheDocument();
   });
 });

@@ -6,7 +6,8 @@ re-split WITHOUT importing the router — which would risk a circular import.
 ``company_closures`` re-imports ``resplit_year_closures`` as
 ``_resplit_year_closures`` so its existing call sites keep working.
 """
-from datetime import date
+from datetime import date, timedelta
+from typing import Dict, Iterable, Optional, Set
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -112,8 +113,11 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
     # (Release-Review 1.14.3). Config einmal je Jahr laden; `_wt(d)` = 0,5/1,0.
     special_cfg = special_days_service.get_special_day_config(db, tenant_id, year)
 
+    # R1-B2-01: ein Tag, der nachträglich Feiertag oder `free`-Sondertag wurde,
+    # kostet 0 — dieselbe Regel wie ``get_vacation_account``
+    # (``calculation_service.vacation_day_weight``).
     def _wt(d: date) -> Decimal:
-        return calculation_service.half_special_day_weight(d, special_cfg)
+        return calculation_service.vacation_day_weight(d, holiday_dates_year, special_cfg)
 
     for user_id, absences in by_user.items():
         employee = users.get(user_id)
@@ -170,9 +174,10 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             a for a in private
             if calculation_service._within_employment_window(employee, a.date)
         ]
-        private_dates = {a.date for a in private}
         consumed = Decimal('0')
         for a in private:
+            if _wt(a.date) <= 0:
+                continue  # R1-B2-01: Feiertag/`free`-Tag kostet nichts
             if not _tracked(a.date):
                 # Teil A: ohne Stundenzählung zählt der Tag tagebasiert (#191) —
                 # wie ``get_vacation_account``/``absence_days``.
@@ -201,9 +206,9 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             else:
                 # #394: an einem Halbtags-Sondertag kostet der Urlaubstag 0,5.
                 consumed += (Decimal('0.5') if a.half_day else Decimal('1')) * _wt(a.date)
+        # R1-B2-01: eine echte Zeile auf einem `free`-Tag zählt oben 0, der Tag
+        # kostet hier genau einmal (wie ``get_vacation_account``).
         for d in deduction_dates:
-            if d in private_dates:
-                continue  # already counted via a real VACATION absence
             if employee.first_work_day and d < employee.first_work_day:
                 continue
             if employee.last_work_day and d > employee.last_work_day:
@@ -252,6 +257,11 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             if not calculation_service._within_employment_window(employee, a.date):
                 a.type = AbsenceType.VACATION  # Basistyp, siehe unten
                 continue
+            # R1-B2-01: Schließtag, der nachträglich Feiertag/`free`-Sondertag
+            # wurde — kostet kein Budget, bleibt auf dem Basistyp.
+            if _wt(a.date) <= 0:
+                a.type = AbsenceType.VACATION
+                continue
             # Teil A: ein Tag ohne Stundenzählung hat kein Überstundenkonto →
             # bleibt Urlaub (auch über das Budget hinaus, wie bisher für
             # track_hours=False) und verbraucht tagebasiert Budget, das den
@@ -290,7 +300,8 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
                 a.type = AbsenceType.OVERTIME
 
 
-def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acting_user: User) -> None:
+def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acting_user: User,
+                              lock: bool = True) -> None:
     """#511: book the closure absence on days that just became free.
 
     ``_create_closure_absences`` skips every day on which the employee already
@@ -313,7 +324,8 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
 
     Locking: the caller holds the employee's anchor lock already;
     ``_create_closure_absences`` takes the same row again, which is a no-op
-    inside the transaction.
+    inside the transaction. ``lock=False`` only for a preview that rolls back
+    (R-RF-01: the working-hours previews take no anchor lock).
     """
     # Lazy import: the router imports this module (circular otherwise).
     from app.routers.company_closures import (
@@ -355,7 +367,7 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
         if not workdays:
             continue
         if _create_closure_absences(
-            db, closure, workdays, [user], acting_user, delete_time_entries=False
+            db, closure, workdays, [user], acting_user, delete_time_entries=False, lock=lock,
         ):
             # Flush per closure: overlapping closures must see this booking
             # (same reason as in ``_enroll_user_in_open_closures``).
@@ -368,3 +380,480 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
     ):
         for yr in sorted(resplit_years):
             resplit_year_closures(db, tenant_id, yr)
+
+
+def _in_window(d: date, window: dict) -> bool:
+    first, last = window.get('first_work_day'), window.get('last_work_day')
+    return (first is None or d >= first) and (last is None or d <= last)
+
+
+def window_diff_years(years: Iterable[int], old: dict, new: dict) -> Set[int]:
+    """Jahre aus ``years``, in denen sich das Beschäftigungsfenster ändert —
+    mindestens ein Tag liegt nur im alten oder nur im neuen Fenster. Die
+    Zugehörigkeit wechselt nur an den Grenzen, also genügt der Vergleich an
+    Jahresanfang/-ende und an den Grenztagen beider Fenster."""
+    out: Set[int] = set()
+    bounds = [d for w in (old, new) for f in ('first_work_day', 'last_work_day')
+              for d in (w.get(f),) if d is not None]
+    for y in years:
+        lo, hi = date(y, 1, 1), date(y, 12, 31)
+        probes = {lo, hi}
+        for b in bounds:
+            for p in (b - timedelta(days=1), b, b + timedelta(days=1)):
+                if lo <= p <= hi:
+                    probes.add(p)
+        if any(_in_window(p, old) != _in_window(p, new) for p in probes):
+            out.add(y)
+    return out
+
+
+def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: dict, new: dict,
+                                      acting_user: User) -> Optional[str]:
+    """R4-B2-01 / R4-B1-03: Betriebsferien einem verschobenen Beschäftigungsfenster
+    folgen lassen — in der Transaktion des Aufrufers, VOR der #314-Neuaufteilung
+    (``resplit_after_budget_change``).
+
+    - Neu abgedeckte Schließtage (im neuen, nicht im alten Fenster) bucht
+      ``rebook_freed_closure_days`` mit allen Schutzregeln des Anlegens
+      (gearbeitete Tage, Tage ohne Soll laut Snapshot, ``free``-Sondertage,
+      bestehende Abwesenheiten, Teilnahme). Auch vergangene Schließungen offener
+      Jahre — sonst hinge das Ergebnis von der Reihenfolge der Eingaben ab.
+    - Schließtag-Zeilen (``closure_id`` gesetzt) außerhalb des neuen Fensters
+      fallen weg (Summenprotokoll je Schließung); private Abwesenheiten bleiben.
+    - Abgeschlossene Jahre werden nie angefasst, nur gemeldet (Fix #5).
+
+    Rückgabe: Hinweistext (oder None)."""
+    from app.routers.company_closures import (
+        _audit_closure_absence_booking, _audit_closure_absence_deletion,
+    )
+
+    closures = db.query(CompanyClosure).filter(
+        CompanyClosure.tenant_id == tenant_id,  # F-026
+    ).order_by(CompanyClosure.start_date).all()
+    span_years: Set[int] = set()
+    for cl in closures:
+        span_years.update(range(cl.start_date.year, cl.end_date.year + 1))
+    closed = set(calculation_service.closed_years_in_range(db, tenant_id, span_years))
+
+    # 1. Verkürzt: Schließtag-Zeilen außerhalb des neuen Fensters (offene Jahre).
+    outside = [
+        a for a in db.query(Absence).filter(
+            Absence.tenant_id == tenant_id,  # F-026
+            Absence.user_id == user.id,
+            Absence.closure_id.isnot(None),
+        ).all()
+        if not _in_window(a.date, new) and a.date.year not in closed
+    ]
+    by_closure: Dict = {}
+    for a in outside:
+        by_closure[a.closure_id] = by_closure.get(a.closure_id, 0) + 1
+        db.delete(a)
+    closure_by_id = {cl.id: cl for cl in closures}
+    for cid, n in by_closure.items():
+        if cid in closure_by_id:
+            _audit_closure_absence_deletion(
+                db, acting_user, closure_by_id[cid], n,
+                "Tag außerhalb des geänderten Beschäftigungszeitraums",
+                subject_user_id=user.id,
+            )
+    if outside:
+        db.flush()
+
+    # 2. Erweitert: neu abgedeckte Tage der Schließungen (offene Jahre).
+    newly = set()
+    for cl in closures:
+        d = cl.start_date
+        while d <= cl.end_date:
+            if d.year not in closed and _in_window(d, new) and not _in_window(d, old):
+                newly.add(d)
+            d += timedelta(days=1)
+    booked = 0
+    if newly:
+        def _count() -> Dict:
+            out: Dict = {}
+            for (cid,) in db.query(Absence.closure_id).filter(
+                Absence.tenant_id == tenant_id,  # F-026
+                Absence.user_id == user.id,
+                Absence.closure_id.isnot(None),
+                Absence.date.in_(sorted(newly)),
+            ).all():
+                out[cid] = out.get(cid, 0) + 1
+            return out
+        before = _count()
+        rebook_freed_closure_days(db, tenant_id, user.id, newly, acting_user)
+        db.flush()
+        after = _count()
+        for cid, n in after.items():
+            added = n - before.get(cid, 0)
+            booked += added
+            if added and cid in closure_by_id:
+                _audit_closure_absence_booking(
+                    db, acting_user, closure_by_id[cid], added,
+                    "Tag im geänderten Beschäftigungszeitraum", user.id,
+                )
+
+    parts = []
+    if booked:
+        parts.append(
+            f"Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht: {_days(booked)}."
+        )
+    if outside:
+        parts.append(
+            f"Betriebsferien außerhalb des geänderten Beschäftigungszeitraums entfernt: "
+            f"{_days(len(outside))}."
+        )
+    stale = calculation_service.closed_year_warning_text(
+        sorted(window_diff_years(closed, old, new)))
+    if stale:
+        parts.append(stale)
+    return " ".join(parts) or None
+
+
+def rebook_closures_for_participation_change(db: Session, tenant_id, user: User, enabled: bool,
+                                             acting_user: User, today: date) -> tuple:
+    """R-RF-02 (Entscheidung 2026-12-26): Teilnahme an Betriebsferien nachträglich
+    umgeschaltet — in der Transaktion des Aufrufers, NACH dem Setzen von
+    ``receives_company_closures`` und vor der #314-Neuaufteilung des Routers.
+
+    - **Aus:** Schließtag-Zeilen (``closure_id`` gesetzt) mit Datum NACH ``today``
+      fallen weg (offene Jahre); heutige und vergangene bleiben stehen,
+      Privaturlaub wird nie angefasst. Sammelzeile je Schließung im Protokoll
+      der Person.
+    - **An:** alle Schließtage offener Jahre im Beschäftigungsfenster werden
+      gebucht, auch vergangene — wie beim Anlegen einer Person mit vergangenem
+      Eintritt (R5-B2-02). Ohne ersten Arbeitstag wie beim Anlegen nur laufende und
+      künftige Schließungen (#290). Gebucht wird über :func:`rebook_freed_closure_days`
+      mit allen Schutzregeln des Anlegens (gearbeitete Tage, Tage ohne Soll,
+      ``free``-Sondertage, vorhandene Abwesenheiten, aktiv). Abgeschlossene Jahre
+      werden nie angefasst, nur gemeldet (Fix #5).
+
+    Rückgabe: ``(hinweis oder None, Jahre mit entfernten Zeilen)`` — die Jahre
+    braucht der Aufrufer für ``resplit_after_budget_change``."""
+    from app.routers.company_closures import (
+        _audit_closure_absence_booking, _audit_closure_absence_deletion,
+    )
+
+    closures = db.query(CompanyClosure).filter(
+        CompanyClosure.tenant_id == tenant_id,  # F-026
+    ).order_by(CompanyClosure.start_date).all()
+    span_years: Set[int] = set()
+    for cl in closures:
+        span_years.update(range(cl.start_date.year, cl.end_date.year + 1))
+    closed = set(calculation_service.closed_years_in_range(db, tenant_id, span_years))
+    closure_by_id = {cl.id: cl for cl in closures}
+    window = {"first_work_day": user.first_work_day, "last_work_day": user.last_work_day}
+
+    if not enabled:
+        future = [
+            a for a in db.query(Absence).filter(
+                Absence.tenant_id == tenant_id,  # F-026
+                Absence.user_id == user.id,
+                Absence.closure_id.isnot(None),
+                Absence.date > today,
+            ).all()
+            if a.date.year not in closed
+        ]
+        by_closure: Dict = {}
+        for a in future:
+            by_closure[a.closure_id] = by_closure.get(a.closure_id, 0) + 1
+            db.delete(a)
+        for cid, n in by_closure.items():
+            if cid in closure_by_id:
+                _audit_closure_absence_deletion(
+                    db, acting_user, closure_by_id[cid], n,
+                    "Teilnahme an Betriebsferien beendet", subject_user_id=user.id,
+                )
+        if future:
+            db.flush()
+        hint = (f"Künftige Betriebsferien entfernt (Teilnahme beendet): {_days(len(future))}."
+                if future else None)
+        return hint, {a.date.year for a in future}
+
+    days: Set[date] = set()
+    stale_years: Set[int] = set()
+    for cl in closures:
+        # Ohne ersten Arbeitstag ist der Eintritt unbekannt: wie beim Anlegen (#290)
+        # nur laufende und künftige Schließungen — sonst hinge das Ergebnis davon ab,
+        # ob die Teilnahme beim Anlegen oder später eingeschaltet wurde.
+        if user.first_work_day is None and cl.end_date < today:
+            continue
+        d = cl.start_date
+        while d <= cl.end_date:
+            if _in_window(d, window) and d.weekday() < 5:
+                if d.year in closed:
+                    stale_years.add(d.year)
+                else:
+                    days.add(d)
+            d += timedelta(days=1)
+    booked = 0
+    if days:
+        def _count() -> Dict:
+            out: Dict = {}
+            for (cid,) in db.query(Absence.closure_id).filter(
+                Absence.tenant_id == tenant_id,  # F-026
+                Absence.user_id == user.id,
+                Absence.closure_id.isnot(None),
+                Absence.date.in_(sorted(days)),
+            ).all():
+                out[cid] = out.get(cid, 0) + 1
+            return out
+        before = _count()
+        rebook_freed_closure_days(db, tenant_id, user.id, days, acting_user)
+        db.flush()
+        for cid, n in _count().items():
+            added = n - before.get(cid, 0)
+            booked += added
+            if added and cid in closure_by_id:
+                _audit_closure_absence_booking(
+                    db, acting_user, closure_by_id[cid], added,
+                    "Teilnahme an Betriebsferien eingeschaltet", user.id,
+                )
+    parts = []
+    if booked:
+        parts.append(f"Betriebsferien nachgebucht (Teilnahme eingeschaltet): {_days(booked)}.")
+    if stale_years:
+        ys = ", ".join(str(y) for y in sorted(stale_years))
+        parts.append(f"Betriebsferien in abgeschlossenen Jahren ({ys}) nicht gebucht — "
+                     f"der Jahresabschluss bleibt unverändert.")
+    return (" ".join(parts) or None), set()
+
+
+def closure_billable_days(db: Session, user: User, lo: date, hi: date) -> Dict[date, bool]:
+    """R-RF-01: je Werktag einer Schließung zwischen ``lo`` und ``hi`` (offene
+    Jahre), ob der Tag laut Snapshot gebucht würde
+    (``calculation_service.is_vacation_billable_day``). Aufgenommen VOR einer
+    Arbeitszeit-Änderung, verglichen danach in
+    :func:`rebook_closure_days_with_new_target`."""
+    closures = db.query(CompanyClosure.start_date, CompanyClosure.end_date).filter(
+        CompanyClosure.tenant_id == user.tenant_id,  # F-026
+        CompanyClosure.start_date <= hi,
+        CompanyClosure.end_date >= lo,
+    ).all()
+    days: Set[date] = set()
+    for start, end in closures:
+        d = max(start, lo)
+        while d <= min(end, hi):
+            if d.weekday() < 5:
+                days.add(d)
+            d += timedelta(days=1)
+    if not days:
+        return {}
+    closed = set(calculation_service.closed_years_in_range(
+        db, user.tenant_id, {d.year for d in days}))
+    rows = calculation_service.user_wh_changes(db, user)
+    return {
+        d: calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)
+        for d in sorted(days) if d.year not in closed
+    }
+
+
+def rebook_closure_days_with_new_target(db: Session, user: User, before: Dict[date, bool],
+                                        acting_user: User, lock: bool = True,
+                                        audit: bool = True) -> int:
+    """R-RF-01: Schließtage, die durch eine Arbeitszeit-Änderung (Anlegen oder
+    Löschen) NEU ein Soll bekommen, nachbuchen — in der Transaktion des
+    Aufrufers, nach dem Anwenden der Änderung und vor der #314-Neuaufteilung
+    des Routers. ``before`` stammt aus :func:`closure_billable_days`.
+
+    Nur Tage, die vorher nicht gebucht würden und jetzt schon: ein Tag, der
+    schon vorher Soll hatte und leer ist, wurde bewusst geleert (#511) und
+    bleibt leer. Gebucht wird über :func:`rebook_freed_closure_days` mit allen
+    Schutzregeln des Anlegens (gearbeitete Tage, Fenster, ``free``-Sondertage,
+    bestehende Abwesenheiten, Teilnahme) — auch vergangene Tage offener Jahre,
+    wie bei R4-B2-01; abgeschlossene Jahre stehen nicht in ``before``.
+
+    Protokoll wie beim verschobenen Beschäftigungszeitraum (R5-E1-02): je
+    Schließung eine Sammelzeile bei der Person — nur mit ``audit=True``; die
+    Vorschauen rufen mit ``audit=False`` (sie protokollieren nie).
+
+    Rückgabe: Zahl der gebuchten Schließtage."""
+    from app.routers.company_closures import _audit_closure_absence_booking
+
+    if not before:
+        return 0
+    rows = calculation_service.user_wh_changes(db, user)
+    gained = {d for d, was in before.items()
+              if not was and calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)}
+    if not gained:
+        return 0
+
+    def _count() -> Dict:
+        out: Dict = {}
+        for (cid,) in db.query(Absence.closure_id).filter(
+            Absence.tenant_id == user.tenant_id,  # F-026
+            Absence.user_id == user.id,
+            Absence.closure_id.isnot(None),
+            Absence.date.in_(sorted(gained)),
+        ).all():
+            out[cid] = out.get(cid, 0) + 1
+        return out
+
+    n_before = _count()
+    rebook_freed_closure_days(db, user.tenant_id, user.id, gained, acting_user, lock=lock)
+    db.flush()
+    booked = 0
+    for cid, n in _count().items():
+        added = n - n_before.get(cid, 0)
+        booked += added
+        if added and audit:
+            closure = db.query(CompanyClosure).filter(
+                CompanyClosure.tenant_id == user.tenant_id,  # F-026
+                CompanyClosure.id == cid,
+            ).first()
+            if closure is not None:
+                _audit_closure_absence_booking(
+                    db, acting_user, closure, added,
+                    "Tag mit neuem Soll nach einer Arbeitszeit-Änderung", user.id,
+                )
+    return booked
+
+
+def remove_closure_days_without_target(db: Session, user: User, before: Dict[date, bool],
+                                       acting_user: User, audit: bool = True) -> int:
+    """R-RF-03: Schließtag-Zeilen an Tagen, die durch eine Arbeitszeit-Änderung
+    (Anlegen oder Löschen) ihr Soll VERLIEREN, entfernen — Gegenstück zu
+    :func:`rebook_closure_days_with_new_target` und dieselbe Regel wie das
+    Neuspeichern einer Schließung (B5): die Schließung bucht an Tagen ohne Soll
+    nichts, das Ergebnis hängt so nicht von der Reihenfolge ab. Nur Tage, die
+    vorher gebucht würden (``before`` aus :func:`closure_billable_days`, offene
+    Jahre); Privaturlaub bleibt unangetastet. Sammelzeile je Schließung im
+    Protokoll der Person nur mit ``audit=True`` (Vorschauen nie).
+
+    Rückgabe: Zahl der entfernten Schließtage."""
+    from app.routers.company_closures import _audit_closure_absence_deletion
+
+    if not before:
+        return 0
+    rows = calculation_service.user_wh_changes(db, user)
+    lost = {d for d, was in before.items()
+            if was and not calculation_service.is_vacation_billable_day(db, user, d, wh_changes=rows)}
+    if not lost:
+        return 0
+    doomed = db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.closure_id.isnot(None),
+        Absence.date.in_(sorted(lost)),
+    ).all()
+    by_closure: Dict = {}
+    for a in doomed:
+        by_closure[a.closure_id] = by_closure.get(a.closure_id, 0) + 1
+        db.delete(a)
+    if doomed:
+        db.flush()
+    if audit:
+        for cid, n in by_closure.items():
+            closure = db.query(CompanyClosure).filter(
+                CompanyClosure.tenant_id == user.tenant_id,  # F-026
+                CompanyClosure.id == cid,
+            ).first()
+            if closure is not None:
+                _audit_closure_absence_deletion(
+                    db, acting_user, closure, n,
+                    "Tag ohne Soll nach einer Arbeitszeit-Änderung", subject_user_id=user.id,
+                )
+    return len(doomed)
+
+
+def closure_removed_hint(n: int) -> Optional[str]:
+    """Hinweis zu :func:`remove_closure_days_without_target` (0 → None)."""
+    return f"Betriebsferien an Tagen ohne Soll entfernt: {_days(n)}." if n else None
+
+
+def closure_rebook_hint(n: int) -> Optional[str]:
+    """Hinweis zu :func:`rebook_closure_days_with_new_target` (0 → None)."""
+    return f"Betriebsferien an Tagen mit neuem Soll nachgebucht: {_days(n)}." if n else None
+
+
+def vacation_closure_years(db: Session, tenant_id, lo: Optional[date] = None,
+                           hi: Optional[date] = None) -> Set[int]:
+    """Jahre, die eine Betriebsferien-Schließung mit ``counts_as_vacation`` berührt,
+    beschränkt auf den Zeitraum ``lo..hi`` (``None`` = offen). Für Budget-Schreibwege
+    ohne festes Jahr (Arbeitszeit-Änderung ab Datum, Ein-/Austritt verschoben)."""
+    q = db.query(CompanyClosure.start_date, CompanyClosure.end_date).filter(
+        CompanyClosure.tenant_id == tenant_id,  # F-026
+        CompanyClosure.counts_as_vacation == True,  # noqa: E712
+    )
+    if lo is not None:
+        q = q.filter(CompanyClosure.end_date >= lo)
+    if hi is not None:
+        q = q.filter(CompanyClosure.start_date <= hi)
+    years: Set[int] = set()
+    for start, end in q.all():
+        first = max(start.year, lo.year) if lo is not None else start.year
+        last = min(end.year, hi.year) if hi is not None else end.year
+        years.update(range(first, last + 1))
+    return years
+
+
+def _closure_types(db: Session, tenant_id, years: Iterable[int], user_ids) -> Dict[tuple, AbsenceType]:
+    q = db.query(Absence.id, Absence.user_id, Absence.date, Absence.type).filter(
+        Absence.tenant_id == tenant_id,  # F-026
+        Absence.closure_id.isnot(None),
+        Absence.date >= date(min(years), 1, 1),
+        Absence.date <= date(max(years), 12, 31),
+    )
+    if user_ids is not None:
+        q = q.filter(Absence.user_id.in_(list(user_ids)))
+    return {(r.id, r.user_id, r.date): r.type for r in q.all()}
+
+
+def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
+                                user_ids: Optional[Iterable] = None) -> Optional[str]:
+    """R3-B2-01: #314-Aufteilung nach einer Änderung des Urlaubs-BUDGETS neu rechnen.
+
+    ``resplit_year_closures`` verteilt das Jahresbudget (``get_vacation_account.
+    budget_days``) auf Privaturlaub und Schließtage. Ändert sich das Budget —
+    „Urlaub ergänzen“, Vertrags-``vacation_days`` (Arbeitszeit-Änderung anlegen/
+    löschen), manueller Übertrag, Jahresabschluss anlegen/löschen (Übertrag ins
+    Folgejahr), Ein-/Austritt verschoben —, muss die Aufteilung folgen, sonst hängt
+    das Ergebnis von der Reihenfolge der Eingaben ab (BERECHNUNGEN §9.4) und der
+    Resturlaub kann negativ werden.
+
+    Nur bei eingeschaltetem ``closure_overtime_after_vacation``; abgeschlossene Jahre
+    (``closed_years_in_range``) bleiben unangetastet (Fix #5: nur melden, das tun die
+    Aufrufer über ``stale_year_closing_warning``). Rückgabe: Hinweistext, wenn sich
+    bei ``user_ids`` (``None`` = alle) Schließtage zwischen Urlaub und
+    Überstundenausgleich verschoben haben — der Saldo ändert sich dann sichtbar.
+    """
+    if not settings_service.get_bool_setting(db, "closure_overtime_after_vacation", tenant_id, False):
+        return None
+    wanted = set(years)
+    if not wanted:
+        return None
+    db.flush()  # die Budgetänderung muss für ``get_vacation_account`` sichtbar sein
+    open_years = sorted(wanted - set(calculation_service.closed_years_in_range(db, tenant_id, wanted)))
+    if not open_years:
+        return None
+    ids = set(user_ids) if user_ids is not None else None
+    before = _closure_types(db, tenant_id, open_years, ids)
+    if not before:
+        return None
+    for yr in open_years:
+        resplit_year_closures(db, tenant_id, yr)
+    db.flush()
+    after = _closure_types(db, tenant_id, open_years, ids)
+    to_overtime = sum(1 for k, t in before.items()
+                      if t == AbsenceType.VACATION and after.get(k) == AbsenceType.OVERTIME)
+    to_vacation = sum(1 for k, t in before.items()
+                      if t == AbsenceType.OVERTIME and after.get(k) == AbsenceType.VACATION)
+    return budget_resplit_hint(to_vacation, to_overtime,
+                               len({k[1] for k, t in before.items() if after.get(k) != t}))
+
+
+def _days(n: int) -> str:
+    return "1 Schließtag" if n == 1 else f"{n} Schließtage"
+
+
+def budget_resplit_hint(to_vacation: int, to_overtime: int, persons: int = 1) -> Optional[str]:
+    """Deutscher Hinweis zu ``resplit_after_budget_change`` (keine Änderung → None)."""
+    parts = []
+    if to_vacation:
+        parts.append(f"{_days(to_vacation)} jetzt Urlaub statt Überstundenausgleich")
+    if to_overtime:
+        parts.append(f"{_days(to_overtime)} jetzt Überstundenausgleich statt Urlaub")
+    if not parts:
+        return None
+    who = f" ({persons} Personen)" if persons > 1 else ""
+    return ("Betriebsferien neu aufgeteilt" + who + ": " + ", ".join(parts)
+            + ". Der Überstundensaldo ändert sich entsprechend.")

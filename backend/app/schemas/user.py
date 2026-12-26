@@ -1,29 +1,27 @@
-import re
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 from typing import Any, List, Optional
 from datetime import datetime, date
 from decimal import Decimal
 from uuid import UUID
+from app.core import password_policy
+from app.core.notices import KNOWN_NOTICE_KEYS, NOTICE_KEY_MAX_LENGTH
+from app.core.email_rules import email_format_error, normalize_email
 from app.models.user import UserRole
 from app.schemas.validators import (
+    PlausibleDate,
     WEEK_SUM_TOLERANCE, quantize_agreed_hours, quantize_one_decimal, strip_legacy_window_fields,
     validate_employment_order, validate_week_blocks,
 )
 from app.schemas.working_hours_change import DayBlocksIn
+from app.schemas.vacation_supplement import StatutoryVacationWarning
 from app.services import work_blocks_service
 
 
 def _validate_password_complexity(password: str) -> str:
-    """Validate password meets complexity requirements."""
-    if len(password) < 10:
-        raise ValueError("Passwort muss mindestens 10 Zeichen lang sein")
-    if not re.search(r"[A-Z]", password):
-        raise ValueError("Passwort muss mindestens einen Grossbuchstaben enthalten")
-    if not re.search(r"[a-z]", password):
-        raise ValueError("Passwort muss mindestens einen Kleinbuchstaben enthalten")
-    if not re.search(r"[0-9]", password):
-        raise ValueError("Passwort muss mindestens eine Ziffer enthalten")
-    return password
+    """Passwortregel ohne Kontext (Länge, Zeichenklassen, Liste gängiger
+    Passwörter) — Quelle ``app.core.password_policy`` (R1-E1-02). Kontextwörter
+    (Name, Benutzername, Praxisname) prüfen ``UserCreate`` und die Router."""
+    return password_policy.validate_password(password)
 
 
 class DailySchedule(BaseModel):
@@ -61,9 +59,10 @@ class UserBase(BaseModel):
     department: Optional[str] = Field(None, max_length=100)  # #162: Abteilung/Bereich
     child_sick_days_per_year: Optional[int] = Field(None, ge=0, le=70)  # #376 §45 SGB V; None = Tenant-Default
 
-    @model_validator(mode='after')
-    def check_work_day_order(self):
-        return validate_employment_order(self)  # #219: shared
+    # R5-B3-01: die Reihenfolge erster < letzter Arbeitstag prüft nur
+    # ``UserCreate`` (bzw. ``UserUpdate``) — nie die Antwortschemas, sonst wirft
+    # ein Bestand mit erster = letzter Arbeitstag beim Lesen 500 (``/auth/me``,
+    # ``GET /admin/users/{id}``) und ist nicht mehr korrigierbar.
 
     @model_validator(mode='after')
     def check_fixed_monthly_target_requirements(self):
@@ -88,6 +87,12 @@ def _strip_username_input(v):
 
 
 class UserCreate(UserBase):
+    @model_validator(mode='after')
+    def check_work_day_order(self):
+        return validate_employment_order(self)  # #219: shared; R5-B3-01: nur Eingabe
+
+    first_work_day: Optional[PlausibleDate] = None  # Audit 2026-12 (R1-E2-03)
+    last_work_day: Optional[PlausibleDate] = None
     password: str = Field(..., min_length=10)
     role: UserRole = UserRole.EMPLOYEE
     # EXT-01: Passwort-Rueckfrage der HANDELNDEN Person — Pflicht nur beim
@@ -99,6 +104,17 @@ class UserCreate(UserBase):
     work_blocks: Optional[List[DayBlocksIn]] = None
     # Spec 11.4 (E26): gesetzt vom before-Validator, nie serialisiert.
     legacy_window_fields_sent: bool = Field(False, exclude=True)
+
+    # Audit 2026-12 (R3-E2-03): dieselbe lockere Regel wie Verwaltung und
+    # Profil (``app.core.email_rules``) — nur hier im Schreibschema, nie in
+    # ``UserBase`` (Leseschemas tragen auch Bestandsadressen ohne Prüfung).
+    @field_validator('email', mode='before')
+    @classmethod
+    def check_email(cls, v):
+        v = normalize_email(v)
+        if v is not None and (err := email_format_error(v)):
+            raise ValueError(err)
+        return v
 
     @model_validator(mode='before')
     @classmethod
@@ -137,6 +153,14 @@ class UserCreate(UserBase):
     @classmethod
     def check_password(cls, v: str) -> str:
         return _validate_password_complexity(v)
+
+    @model_validator(mode='after')
+    def check_password_context(self):
+        """R1-E1-02: kein Passwort aus Benutzername, Namen oder E-Mail."""
+        password_policy.validate_password(self.password, password_policy.context_for(
+            self.username, self.first_name, self.last_name, self.email,
+        ))
+        return self
 
     # Reihenfolge zählt: Pydantic führt die ``after``-Validatoren einer Klasse in
     # Definitionsreihenfolge aus — ``derive_from_work_blocks`` muss das Soll
@@ -237,7 +261,7 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_hidden: Optional[bool] = None
     calendar_color: Optional[str] = Field(None, pattern=r'^#[0-9A-Fa-f]{6}$')
-    vacation_carryover_deadline: Optional[date] = None  # Individual deadline, None = default
+    vacation_carryover_deadline: Optional[PlausibleDate] = None  # Individual deadline, None = default
     use_daily_schedule: Optional[bool] = None
     hours_monday: Optional[float] = Field(None, ge=0, le=24)
     hours_tuesday: Optional[float] = Field(None, ge=0, le=24)
@@ -250,8 +274,8 @@ class UserUpdate(BaseModel):
     agreed_monthly_hours: Optional[Any] = None  # gesperrt, siehe vacation_days
     use_fixed_monthly_target: Optional[Any] = None  # gesperrt, siehe vacation_days
     receives_company_closures: Optional[bool] = None  # #189: Betriebsferien-Teilnahme
-    first_work_day: Optional[date] = None   # Erster Arbeitstag
-    last_work_day: Optional[date] = None    # Letzter Arbeitstag
+    first_work_day: Optional[PlausibleDate] = None   # Erster Arbeitstag
+    last_work_day: Optional[PlausibleDate] = None    # Letzter Arbeitstag
     department: Optional[str] = Field(None, max_length=100)  # #162: Abteilung/Bereich
     child_sick_days_per_year: Optional[int] = Field(None, ge=0, le=70)  # #376
     # E27: nur deklariert, damit die Sperre in update_user greift (400) —
@@ -264,6 +288,24 @@ class UserUpdate(BaseModel):
     @classmethod
     def reject_legacy_window_fields(cls, data):
         return strip_legacy_window_fields(data)
+
+    # Audit 2026-12 (R3-E2-02): Felder, die in ``users`` NOT NULL sind, dürfen
+    # nicht explizit ``null`` sein — sonst schreibt ``update_user`` per setattr
+    # NULL (IntegrityError → 500). Weglassen = beibehalten (Muster
+    # ``TimeEntryUpdate.reject_explicit_null``). ``is_active`` verwirft der
+    # Router, die historisierten Felder lehnt er mit 400 ab — beide nicht hier.
+    @field_validator(
+        'username', 'role', 'first_name', 'last_name', 'calendar_color',
+        'is_hidden', 'exempt_from_arbzg', 'is_night_worker',
+        'receives_company_closures',
+    )
+    @classmethod
+    def reject_explicit_null(cls, v, info):
+        if v is None:
+            raise ValueError(
+                f"{info.field_name} darf nicht leer sein – zum Beibehalten weglassen"
+            )
+        return v
 
     @model_validator(mode='after')
     def check_work_day_order(self):
@@ -335,6 +377,9 @@ class UserResponse(UserBase):
     profile_picture: Optional[str] = None
     deactivated_at: Optional[datetime] = None  # Grace-Period-Start
     onboarding_completed_at: Optional[datetime] = None  # NULL = Onboarding noch nicht gesehen
+    # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (app.core.notices); nur /me
+    # und Benutzerdetail der Verwaltung, nie in UserListResponse/Kollegen-Feeds.
+    last_seen_notice: Optional[str] = None
     created_at: datetime
     suggested_vacation_days: int
     vacation_carryover_deadline: Optional[date] = None
@@ -467,6 +512,18 @@ class AdminSetPassword(BaseModel):
 
 class UserCreateResponse(BaseModel):
     user: UserResponse
+    # R2-D-01: Mindesturlaub unterschritten (laufendes/nächstes Jahr) — nur Verwaltung.
+    vacation_minimum_warnings: List[StatutoryVacationWarning] = []
+    # R5-B2-02: vergangene Betriebsferien offener Jahre nachgebucht / abgeschlossene Jahre.
+    warning: Optional[str] = None
+
+
+class AdminUserUpdateResponse(UserResponse):
+    """``PUT /api/admin/users/{id}``: ``UserResponse`` + Mindesturlaub-Warnung (R2-D-01).
+    Eigenes Schema, damit ``/me`` und andere Leseflächen das Feld nie tragen."""
+    vacation_minimum_warnings: List[StatutoryVacationWarning] = []
+    # R3-B2-01: Betriebsferien nach verschobenem Ein-/Austritt neu aufgeteilt.
+    warning: Optional[str] = None
 
 
 class ChangePasswordRequest(BaseModel):
@@ -481,6 +538,18 @@ class ChangePasswordRequest(BaseModel):
 
 class UpdateCalendarColorRequest(BaseModel):
     calendar_color: str = Field(..., pattern=r'^#[0-9A-Fa-f]{6}$')
+
+
+class NoticeSeenRequest(BaseModel):
+    """Migration 082: einmaligen Hinweis als gesehen markieren (nur Positivliste)."""
+    key: str = Field(..., min_length=1, max_length=NOTICE_KEY_MAX_LENGTH)
+
+    @field_validator('key')
+    @classmethod
+    def known_key(cls, v: str) -> str:
+        if v not in KNOWN_NOTICE_KEYS:
+            raise ValueError('Unbekannter Hinweis.')
+        return v
 
 
 # F-019: TOTP 2FA schemas

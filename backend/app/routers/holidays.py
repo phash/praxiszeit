@@ -9,8 +9,27 @@ from app.models import User
 from app.models.public_holiday import PublicHoliday
 from app.schemas.holiday import HolidayCreate, HolidayUpdate, HolidayResponse, HolidayWriteResponse
 from app.services import admin_change_audit, calculation_service, holiday_service, work_window_service
+from app.services.holiday_gap_service import absence_gap_hint
 
 router = APIRouter(prefix="/api/holidays", tags=["holidays"])
+
+
+def _resave_closures_for_holiday_dates(db: Session, current_user: User, dates, years) -> None:
+    """R2-B2-01/-02: ein Feiertag ändert Soll und Urlaubsverbrauch des Tages —
+    Betriebsferien an diesen Daten neu buchen (ein weggefallener Feiertag in
+    einer Schließung bekommt seine Buchung, auf einem neuen fällt sie weg) und
+    den #314-Re-Split der offenen Jahre auslösen (ein Privaturlaubstag auf
+    einem neuen Feiertag kostet nichts mehr). Abgeschlossene Jahre bleiben
+    unangetastet (nur Warnung, Fix #5). Der neue Zustand ist geflusht; der
+    Feiertags-Cache wird vorher geleert, damit jede Rechnung ihn sieht."""
+    from app.routers import company_closures  # Router nicht auf Modulebene verketten
+
+    db.flush()
+    for y in years:
+        holiday_service.invalidate_holiday_cache(tenant_id=current_user.tenant_id, year=y)
+    company_closures.resave_closures_for_dates(
+        db, current_user, set(dates), reason=company_closures.HOLIDAY_REBOOK_REASON,
+    )
 
 
 def _get_custom_holiday_in_tenant(db: Session, holiday_id: str, current_user: User) -> PublicHoliday:
@@ -93,6 +112,7 @@ def create_holiday(
     # #537 (A2-5): ein Feiertag setzt Soll und Gutschrift des Tages auf 0.
     admin_change_audit.log_holiday(db, current_user=current_user, before=None,
                                    after=(holiday.date, holiday.name))
+    _resave_closures_for_holiday_dates(db, current_user, {holiday.date}, {holiday.year})
     db.commit()
     db.refresh(holiday)
 
@@ -153,6 +173,10 @@ def update_holiday(
 
     admin_change_audit.log_holiday(db, current_user=current_user, before=(old_date, old_name),
                                    after=(holiday.date, holiday.name))
+    if date_changed:
+        _resave_closures_for_holiday_dates(
+            db, current_user, {old_date, holiday.date}, {old_year, holiday.year}
+        )
     db.commit()
     db.refresh(holiday)
 
@@ -171,6 +195,8 @@ def update_holiday(
             work_window_service.stale_clamp_hint(
                 db, current_user.tenant_id, {old_date, holiday.date}
             ),
+            # R3-B2-02: der alte Tag liegt evtl. mitten in einer Abwesenheit.
+            absence_gap_hint(db, current_user.tenant_id, {old_date}),
         )
     return response
 
@@ -189,6 +215,7 @@ def delete_holiday(
     admin_change_audit.log_holiday(db, current_user=current_user, before=(day, holiday.name),
                                    after=None)
     db.delete(holiday)
+    _resave_closures_for_holiday_dates(db, current_user, {day}, {year})
     db.commit()
 
     # F-034: invalidate the per-(tenant, year) holiday cache after the delete.
@@ -200,6 +227,8 @@ def delete_holiday(
             db, current_user.tenant_id, {year}
         ),
         work_window_service.stale_clamp_hint(db, current_user.tenant_id, {day}),
+        # R3-B2-02: Tag mitten in einer Abwesenheit jetzt ohne Buchung → nennen.
+        absence_gap_hint(db, current_user.tenant_id, {day}),
     )
     if warning:
         return JSONResponse(status_code=200, content={"warning": warning})

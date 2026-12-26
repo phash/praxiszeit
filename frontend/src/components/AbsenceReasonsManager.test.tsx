@@ -36,3 +36,23 @@ describe('AbsenceReasonsManager Eingabefelder (P4.1)', () => {
     }
   });
 });
+
+// Audit R1-C-04: Anlegen-Formular und Listenzeilen tragen zugängliche Namen.
+describe('AbsenceReasonsManager Beschriftungen', () => {
+  it('Formularfelder über ihr Label, Listenfelder mit Namen des Grundes', async () => {
+    vi.spyOn(api, 'listReasons').mockResolvedValue([
+      { id: 'r1', name: 'Schule', color: '#123456', base_behavior: 'worked', is_active: true, sort_order: 0, tracks_child_sick_limit: false },
+    ] as never);
+    render(
+      <ToastProvider>
+        <AbsenceReasonsManager />
+      </ToastProvider>,
+    );
+    expect(screen.getByLabelText('Bezeichnung')).toHaveAttribute('placeholder', 'z. B. Schule');
+    expect(screen.getByLabelText('Verhalten').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Farbe')).toHaveAttribute('type', 'color');
+    expect(await screen.findByLabelText('Name des Grundes „Schule“')).toHaveValue('Schule');
+    expect(screen.getByLabelText('Farbe des Grundes „Schule“')).toHaveAttribute('type', 'color');
+    expect(screen.getByRole('button', { name: '„Schule“ löschen' })).toBeInTheDocument();
+  });
+});

@@ -79,9 +79,10 @@ def _actor() -> str:
     return f"cli:{user}@{host}"[:200]
 
 
-def _prompt_password() -> str:
-    """Zweimal abfragen und gegen dieselbe Regel pruefen wie die Anwendung."""
-    from app.schemas.user import _validate_password_complexity
+def _prompt_password(context=()) -> str:
+    """Zweimal abfragen und gegen dieselbe Regel pruefen wie die Anwendung
+    (``app.core.password_policy``, samt Kontextwoertern des Kontos)."""
+    from app.core.password_policy import validate_password
 
     for _ in range(3):
         first = getpass.getpass("Neues Passwort: ")
@@ -90,7 +91,7 @@ def _prompt_password() -> str:
             print("Die Eingaben stimmen nicht ueberein.", file=sys.stderr)
             continue
         try:
-            return _validate_password_complexity(first)
+            return validate_password(first, context)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
     _fail("Zu viele Fehlversuche.")
@@ -160,7 +161,8 @@ def main(argv: list[str] | None = None) -> int:
                 "den Befehl mit --reactivate wiederholen."
             )
 
-        password = _prompt_password()
+        from app.core.password_policy import context_for_user
+        password = _prompt_password(context_for_user(db, user))
 
         user.password_hash = auth_service.hash_password(password)
         # Alle bestehenden Zugangs-Token entwerten.

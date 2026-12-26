@@ -18,6 +18,9 @@ import WorkingHoursModal from './users/WorkingHoursModal';
 import { contractToday } from './users/workingHoursTexts';
 import { todayBerlin, graceRemainingDays } from '../../utils/absenceRules';
 import UserForm from './users/UserForm';
+import VacationSupplementModal from './users/VacationSupplementModal';
+import type { SupplementCurrent } from './users/VacationSupplementModal';
+import type { StatutoryVacationWarning } from '../../utils/vacationMinimum';
 
 import type { ScheduleToday, User } from '../../types/user';
 
@@ -79,6 +82,12 @@ export default function Users() {
   // „Gleichmäßig“ mit < 5 Arbeitstagen: Soll liegt über dem Vertrag
   const [evenScheduleInfo, setEvenScheduleInfo] = useState<Record<string, string>>({});
   const [childSickInfo, setChildSickInfo] = useState<Record<string, { used: number; cap: number }>>({}); // #376 Kind krank §45 SGB V
+  // R2-D-01: Jahresanspruch unter dem gesetzlichen Mindesturlaub (Regel im Backend)
+  const [vacationMinimumInfo, setVacationMinimumInfo] = useState<Record<string, StatutoryVacationWarning[]>>({});
+  // R2-D-01 aus dem Warnkasten (``warning``), R3-F-02 aus der Liste „Ergänzter Urlaub“ (``current``).
+  const [supplementTarget, setSupplementTarget] = useState<
+    { user: User; warning?: StatutoryVacationWarning; current?: SupplementCurrent } | null
+  >(null);
   const [loading, setLoading] = useState(true);
   // user-06: Zustand des Sammelabrufs /admin/users-overview
   const [overviewStatus, setOverviewStatus] = useState<'loading' | 'ok' | 'error'>('loading');
@@ -110,6 +119,19 @@ export default function Users() {
     fetchUsers();
   }, [showInactive, showHidden]);
 
+  // R3-C-05: nach „Urlaub ergänzen“ die Warnung der Person sofort aus der
+  // Serverantwort übernehmen (die Übersicht lädt bei vielen Personen spürbar),
+  // dann im Hintergrund alles neu laden.
+  const applySupplementWarnings = (userId: string, warnings: StatutoryVacationWarning[]) => {
+    setVacationMinimumInfo((prev) => {
+      const next = { ...prev };
+      if (warnings.length) next[userId] = warnings;
+      else delete next[userId];
+      return next;
+    });
+    fetchUsers();
+  };
+
   const fetchUsers = async () => {
     const seq = ++fetchSeq.current;
     const isStale = () => seq !== fetchSeq.current;
@@ -136,11 +158,13 @@ export default function Users() {
         const mMap: Record<string, string[]> = {};
         const esMap: Record<string, string> = {};
         const csMap: Record<string, { used: number; cap: number }> = {};
+        const vmMap: Record<string, StatutoryVacationWarning[]> = {};
         overview.data.forEach((row: {
           user_id: string; track_hours: boolean;
           vacation: VacationInfo; overtime: { overtime: number };
           milog_warnings?: string[]; // #377
           even_schedule_warning?: string | null;
+          vacation_minimum_warnings?: StatutoryVacationWarning[]; // R2-D-01
           child_sick_used?: number; child_sick_cap?: number; // #376
         }) => {
           vMap[row.user_id] = row.vacation;
@@ -149,12 +173,14 @@ export default function Users() {
           oMap[row.user_id] = { overtime: row.overtime?.overtime ?? 0, track_hours: row.track_hours };
           mMap[row.user_id] = row.milog_warnings ?? []; // #377
           if (row.even_schedule_warning) esMap[row.user_id] = row.even_schedule_warning;
+          if (row.vacation_minimum_warnings?.length) vmMap[row.user_id] = row.vacation_minimum_warnings;
           csMap[row.user_id] = { used: row.child_sick_used ?? 0, cap: row.child_sick_cap ?? 0 }; // #376
         });
         setVacationInfo(vMap);
         setOvertimeInfo(oMap);
         setMilogInfo(mMap);
         setEvenScheduleInfo(esMap);
+        setVacationMinimumInfo(vmMap);
         setChildSickInfo(csMap);
         setOverviewStatus('ok');
       } catch {
@@ -485,11 +511,12 @@ export default function Users() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
-      <div className="flex items-center justify-between mb-8">
+      {/* R1-C-01: auf dem Handy stapeln und umbrechen statt rechts abschneiden */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Benutzerverwaltung</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -547,6 +574,39 @@ export default function Users() {
         );
       })()}
 
+      {(() => {
+        // R2-D-01: Hinweis je Person und Jahr, solange die Unterschreitung besteht.
+        const affected = users.filter((u) => vacationMinimumInfo[u.id]?.length);
+        if (affected.length === 0) return null;
+        return (
+          <div role="status" data-testid="vacation-minimum-banner"
+            className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+            <p className="font-medium">Urlaubsanspruch unter dem gesetzlichen Mindesturlaub</p>
+            <p className="mt-1">
+              PraxisZeit rechnet den eingetragenen Urlaub unverändert weiter. Prüfen Sie den Anspruch und ergänzen Sie
+              fehlende Tage bei Bedarf für das betroffene Jahr.
+            </p>
+            <ul className="mt-2 space-y-2">
+              {affected.flatMap((u) => vacationMinimumInfo[u.id].map((w) => (
+                <li key={`${u.id}-${w.year}`} className="flex flex-col sm:flex-row sm:items-start gap-2">
+                  <span className="flex-1">
+                    <span className="font-medium">{`${u.first_name} ${u.last_name}`}</span>: {w.text}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSupplementTarget({ user: u, warning: w })}
+                    className="shrink-0 px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-amber-900 hover:bg-amber-100 transition"
+                    aria-label={`Urlaub ergänzen ${w.year}: ${u.first_name} ${u.last_name}`}
+                  >
+                    Urlaub ergänzen
+                  </button>
+                </li>
+              )))}
+            </ul>
+          </div>
+        );
+      })()}
+
       {/* User Form */}
       {showForm && (
         <div ref={formRef}>
@@ -571,6 +631,7 @@ export default function Users() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
           <input
+            aria-label="Mitarbeitende suchen"
             type="text"
             placeholder="Suche nach Name oder Benutzername..."
             value={filterText}
@@ -702,7 +763,7 @@ export default function Users() {
                           </div>
                           <div className="flex items-center space-x-2">
                             <span className="text-gray-600">Genommen:</span>
-                            <span className="font-medium text-orange-600">
+                            <span className="font-medium text-orange-700">
                               {formatFixedDe(vacationInfo[user.id].used_days ?? 0, 1)} Tage
                             </span>
                           </div>
@@ -710,9 +771,9 @@ export default function Users() {
                             <span className="text-gray-600">Übrig:</span>
                             <span className={`font-semibold ${
                               vacationInfo[user.id].remaining_days > 5
-                                ? 'text-green-600'
+                                ? 'text-green-700'
                                 : vacationInfo[user.id].remaining_days > 0
-                                ? 'text-yellow-600'
+                                ? 'text-yellow-700'
                                 : 'text-red-600'
                             }`}>
                               {formatFixedDe(vacationInfo[user.id].remaining_days ?? 0, 1)} Tage
@@ -751,7 +812,7 @@ export default function Users() {
                         overtimeInfo[user.id].track_hours ? (
                           <span className={`font-semibold ${
                             overtimeInfo[user.id].overtime > 0
-                              ? 'text-green-600'
+                              ? 'text-green-700'
                               : overtimeInfo[user.id].overtime < 0
                               ? 'text-red-600'
                               : 'text-gray-600'
@@ -778,6 +839,12 @@ export default function Users() {
                           <Badge variant="warning">Tagessoll prüfen</Badge>
                         </span>
                       )}
+                      {vacationMinimumInfo[user.id]?.length > 0 && (
+                        <span className="ml-2 inline-block"
+                          title={vacationMinimumInfo[user.id].map((w) => w.text).join('\n')}>
+                          <Badge variant="warning">Mindesturlaub</Badge>
+                        </span>
+                      )}
                       {/* #376 Kind krank §45 SGB V: Jahresverbrauch je MA */}
                       {childSickInfo[user.id]?.used > 0 && (
                         <div
@@ -794,7 +861,7 @@ export default function Users() {
                     </td>
                     <td className="px-6 py-4 text-sm">
                       {contractToday(user).track_hours ? (
-                        <span className="text-green-600">✓ Aktiv</span>
+                        <span className="text-green-700">✓ Aktiv</span>
                       ) : (
                         <span className="text-gray-500">✗ Deaktiviert</span>
                       )}
@@ -802,7 +869,7 @@ export default function Users() {
                     <td className="px-6 py-4 text-sm">
                       <div className="flex flex-col gap-1">
                         {user.is_active ? (
-                          <span className="text-green-600">Aktiv</span>
+                          <span className="text-green-700">Aktiv</span>
                         ) : (
                           <span className="text-red-600">Inaktiv</span>
                         )}
@@ -813,11 +880,11 @@ export default function Users() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right text-sm space-x-3">
+                    <td className="px-6 py-4 text-right text-sm space-x-1">
                       {/* Journal button */}
                       <button
                         onClick={() => navigate(`/admin/users/${user.id}/journal`)}
-                        className="text-blue-600 hover:text-blue-800"
+                        className="text-blue-600 hover:text-blue-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                         title="Monatsjournal anzeigen"
                       >
                         <BookOpen size={16} />
@@ -827,7 +894,7 @@ export default function Users() {
                         <button
                           onClick={() => handleImpersonate(user)}
                           disabled={impersonatingId === user.id}
-                          className="text-indigo-600 hover:text-indigo-800 disabled:opacity-40"
+                          className="text-indigo-600 hover:text-indigo-800 disabled:opacity-40 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                           title="Als diese:n Mitarbeiter:in ansehen (nur Lesen)"
                         >
                           <LogIn size={16} />
@@ -835,14 +902,14 @@ export default function Users() {
                       )}
                       <button
                         onClick={() => handleEdit(user)}
-                        className="text-primary hover:text-primary-dark"
+                        className="text-primary hover:text-primary-dark inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                         title="Bearbeiten"
                       >
                         <Edit2 size={16} />
                       </button>
                       <button
                         onClick={() => setHoursModalUser(user)}
-                        className="text-blue-600 hover:text-blue-800"
+                        className="text-blue-600 hover:text-blue-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                         title="Arbeitszeit & Wochenstunden"
                         aria-label={`Arbeitszeit & Wochenstunden für ${user.first_name} ${user.last_name}`}
                       >
@@ -850,7 +917,7 @@ export default function Users() {
                       </button>
                       <button
                         onClick={() => setCarryoverUser(user)}
-                        className="text-teal-600 hover:text-teal-800"
+                        className="text-teal-700 hover:text-teal-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                         title="Vorjahresübernahme"
                       >
                         <ArrowLeftRight size={16} />
@@ -858,7 +925,7 @@ export default function Users() {
 {user.id !== currentUserId && (
                       <button
                         onClick={() => handleSetPassword(user.id, `${user.first_name} ${user.last_name}`)}
-                        className="text-orange-600 hover:text-orange-800"
+                        className="text-orange-700 hover:text-orange-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                         title="Passwort setzen"
                       >
                         <Key size={16} />
@@ -867,7 +934,7 @@ export default function Users() {
                       {user.totp_enabled && user.id !== currentUserId && (
                         <button
                           onClick={() => setTotpResetUser(user)}
-                          className="text-orange-600 hover:text-orange-800"
+                          className="text-orange-700 hover:text-orange-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                           title="Zwei-Faktor zurücksetzen"
                           aria-label={`Zwei-Faktor für ${user.first_name} ${user.last_name} zurücksetzen`}
                         >
@@ -878,7 +945,7 @@ export default function Users() {
 user.id !== currentUserId ? (
                         <button
                           onClick={() => handleDeactivate(user.id, `${user.first_name} ${user.last_name}`)}
-                          className="text-red-600 hover:text-red-800"
+                          className="text-red-600 hover:text-red-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                           title="Deaktivieren"
                         >
                           <UserX size={16} />
@@ -887,7 +954,7 @@ user.id !== currentUserId ? (
                       ) : (
                         <button
                           onClick={() => handleReactivate(user)}
-                          className="text-green-600 hover:text-green-800"
+                          className="text-green-700 hover:text-green-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                           title="Reaktivieren"
                         >
                           <UserCheck size={16} />
@@ -895,7 +962,7 @@ user.id !== currentUserId ? (
                       )}
                       <button
                         onClick={() => handleToggleHidden(user.id, `${user.first_name} ${user.last_name}`, user.is_hidden)}
-                        className={user.is_hidden ? 'text-gray-400 hover:text-gray-600' : 'text-gray-500 hover:text-gray-700'}
+                        className={`${user.is_hidden ? 'text-gray-400 hover:text-gray-600' : 'text-gray-500 hover:text-gray-700'} inline-flex items-center justify-center min-w-6 min-h-6 align-middle`}
                         title={user.is_hidden ? 'Sichtbar schalten' : 'Ausblenden'}
                       >
                         {user.is_hidden ? <Eye size={16} /> : <EyeOff size={16} />}
@@ -912,7 +979,7 @@ user.id !== currentUserId ? (
                         ) : (
                           <button
                             onClick={() => handleAnonymize(user.id, `${user.first_name} ${user.last_name}`)}
-                            className="text-amber-600 hover:text-amber-800"
+                            className="text-amber-700 hover:text-amber-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                             title="Anonymisieren (DSGVO Art. 17)"
                           >
                             <UserMinus size={16} />
@@ -922,7 +989,7 @@ user.id !== currentUserId ? (
                       {!user.is_active && user.username.startsWith('deleted_') && (
                         <button
                           onClick={() => handlePurge(user.id, `${user.first_name} ${user.last_name}`)}
-                          className="text-red-700 hover:text-red-900"
+                          className="text-red-700 hover:text-red-900 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
                           title="Endgültig löschen (DSGVO Art. 17)"
                         >
                           <Trash2 size={16} />
@@ -971,6 +1038,9 @@ user.id !== currentUserId ? (
                         {evenScheduleInfo[user.id] && (
                           <Badge variant="warning" size="sm">Tagessoll prüfen</Badge>
                         )}
+                        {vacationMinimumInfo[user.id]?.length > 0 && (
+                          <Badge variant="warning" size="sm">Mindesturlaub</Badge>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1010,9 +1080,9 @@ user.id !== currentUserId ? (
                           <span className="text-gray-600">Übrig:</span>
                           <span className={`font-semibold ${
                             vacationInfo[user.id].remaining_days > 5
-                              ? 'text-green-600'
+                              ? 'text-green-700'
                               : vacationInfo[user.id].remaining_days > 0
-                              ? 'text-yellow-600'
+                              ? 'text-yellow-700'
                               : 'text-red-600'
                           }`}>
                             {formatFixedDe(vacationInfo[user.id].remaining_days ?? 0, 1)} Tage
@@ -1049,7 +1119,7 @@ user.id !== currentUserId ? (
                     </button>
                     <button
                       onClick={() => setCarryoverUser(user)}
-                      className="p-2 bg-teal-50 text-teal-600 rounded-lg hover:bg-teal-100 transition"
+                      className="p-2 bg-teal-50 text-teal-700 rounded-lg hover:bg-teal-100 transition"
                       aria-label="Vorjahresübernahme"
                       title="Vorjahresübernahme"
                     >
@@ -1089,7 +1159,7 @@ user.id !== currentUserId ? (
                     ) : (
                       <button
                         onClick={() => handleReactivate(user)}
-                        className="p-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition"
+                        className="p-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition"
                         aria-label="Benutzer reaktivieren"
                         title="Reaktivieren"
                       >
@@ -1116,7 +1186,7 @@ user.id !== currentUserId ? (
                       ) : (
                         <button
                           onClick={() => handleAnonymize(user.id, `${user.first_name} ${user.last_name}`)}
-                          className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100 transition"
+                          className="p-2 bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-100 transition"
                           aria-label="Anonymisieren (DSGVO Art. 17)"
                           title="Anonymisieren"
                         >
@@ -1127,7 +1197,7 @@ user.id !== currentUserId ? (
                     {!user.is_active && user.username.startsWith('deleted_') && (
                       <button
                         onClick={() => handlePurge(user.id, `${user.first_name} ${user.last_name}`)}
-                        className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition"
+                        className="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 hover:text-red-800 transition"
                         aria-label="Endgültig löschen (DSGVO Art. 17)"
                         title="Endgültig löschen"
                       >
@@ -1204,6 +1274,18 @@ user.id !== currentUserId ? (
         />
       )}
 
+      {/* R2-D-01: Urlaub ergänzen */}
+      {supplementTarget && (
+        <VacationSupplementModal
+          userId={supplementTarget.user.id}
+          userName={`${supplementTarget.user.first_name} ${supplementTarget.user.last_name}`}
+          warning={supplementTarget.warning}
+          current={supplementTarget.current}
+          onClose={() => setSupplementTarget(null)}
+          onSaved={(ws) => applySupplementWarnings(supplementTarget.user.id, ws)}
+        />
+      )}
+
       {/* Carryover Modal */}
       {carryoverUser && (
         <CarryoverModal
@@ -1211,6 +1293,11 @@ user.id !== currentUserId ? (
           userName={`${carryoverUser.first_name} ${carryoverUser.last_name}`}
           onClose={() => setCarryoverUser(null)}
           onSaved={fetchUsers}
+          onEditSupplement={(current) => {
+            setSupplementTarget({ user: carryoverUser, current });
+            setCarryoverUser(null);
+          }}
+          onSupplementChanged={(ws) => applySupplementWarnings(carryoverUser.id, ws)}
         />
       )}
     </div>

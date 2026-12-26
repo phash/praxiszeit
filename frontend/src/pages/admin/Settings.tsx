@@ -106,7 +106,6 @@ export default function Settings() {
   // Holiday state
   const [states, setStates] = useState<string[]>([]);
   const [selectedState, setSelectedState] = useState('');
-  const [originalState, setOriginalState] = useState('');
 
   // Vacation approval
   const [approvalRequired, setApprovalRequired] = useState(false);
@@ -228,7 +227,6 @@ export default function Settings() {
       // Holiday states
       setStates(statesRes.data.states);
       setSelectedState(statesRes.data.current_state);
-      setOriginalState(statesRes.data.current_state);
 
       // Vacation approval
       const approvalSetting = settingsRes.data.find((s) => s.key === 'vacation_approval_required');
@@ -335,7 +333,6 @@ export default function Settings() {
     setSavingHolidayState(true);
     try {
       const res = await apiClient.put('/admin/settings/holiday_state', { value: selectedState });
-      setOriginalState(selectedState);
       toast.success('Bundesland aktualisiert. Feiertage wurden neu berechnet.');
       // Gesamtreview 1.20 (B9): die Feiertage ALLER Jahre werden neu erzeugt —
       // ändert sich dabei ein abgeschlossenes Jahr, trägt die Antwort `warning`
@@ -734,7 +731,8 @@ const saveYearEndProjection = async () => {
           Bei Änderung werden die gesetzlichen Feiertage aller Jahre automatisch neu berechnet,
           auch zurückliegender – Soll und Salden dieser Jahre ändern sich entsprechend. Eigene
           Feiertage (siehe unten) bleiben dabei erhalten. Betrifft die Änderung ein bereits
-          abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin.
+          abgeschlossenes Jahr, weist PraxisZeit auf den veralteten Übertrag hin. Fehlen einem
+          abgeschlossenen Jahr die Feiertage, speichern Sie das Bundesland einfach erneut.
         </p>
         <div className="flex items-end gap-4">
           <div className="flex-1 max-w-sm">
@@ -756,7 +754,9 @@ const saveYearEndProjection = async () => {
           </div>
           <button
             onClick={saveHolidayState}
-            disabled={savingHolidayState || selectedState === originalState}
+            // R1-B1-01: auch unverändert speicherbar — erneutes Speichern legt die
+            // Feiertage aller Jahre mit Daten an, auch abgeschlossener (mit Hinweis).
+            disabled={savingHolidayState}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <Save size={16} />
@@ -858,6 +858,7 @@ const saveYearEndProjection = async () => {
                       <td className="py-2 pr-4 whitespace-nowrap">
                         {isEditing ? (
                           <input
+                            aria-label="Datum des Feiertags"
                             type="date"
                             value={editDate}
                             onChange={(e) => setEditDate(e.target.value)}
@@ -870,6 +871,7 @@ const saveYearEndProjection = async () => {
                       <td className="py-2 pr-4">
                         {isEditing ? (
                           <input
+                            aria-label="Name des Feiertags"
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
@@ -899,7 +901,7 @@ const saveYearEndProjection = async () => {
                                 onClick={() => saveEdit(h.id)}
                                 disabled={mutating}
                                 title="Speichern"
-                                className="p-1.5 text-green-600 hover:bg-green-50 rounded disabled:opacity-50"
+                                className="p-1.5 text-green-700 hover:bg-green-50 rounded disabled:opacity-50"
                               >
                                 <Check size={16} />
                               </button>

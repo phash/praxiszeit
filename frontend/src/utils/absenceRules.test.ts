@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PAST_DAY_ABSENCE_HINT, isPastDay, mayBookAbsenceDirectly, mayDeleteAbsenceByDate, todayBerlin, graceRemainingDays,
+  MAX_SPAN_DAYS, maxSpanEnd,
 } from './absenceRules';
 
 const TODAY = '2026-06-10';
@@ -49,5 +50,17 @@ describe('graceRemainingDays (Review F4)', () => {
   it('liefert 0 ohne Deaktivierung und nie negativ', () => {
     expect(graceRemainingDays(null)).toBe(0);
     expect(graceRemainingDays('2026-01-01T10:00:00Z', '2026-06-01')).toBe(0);
+  });
+});
+
+describe('maxSpanEnd (R5-E2-03)', () => {
+  it('366 Tage nach dem Beginn, auch über Schaltjahre', () => {
+    expect(maxSpanEnd('2027-01-04')).toBe('2028-01-05');
+    expect(maxSpanEnd('2028-02-01')).toBe('2029-02-01');
+    expect(MAX_SPAN_DAYS).toBe(366);
+  });
+  it('ohne gültigen Beginn keine Grenze', () => {
+    expect(maxSpanEnd('')).toBeUndefined();
+    expect(maxSpanEnd('2027-1-4')).toBeUndefined();
   });
 });

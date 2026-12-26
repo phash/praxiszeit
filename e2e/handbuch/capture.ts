@@ -165,6 +165,15 @@ async function login(page: Page, baseUrl: string, username: string) {
       welcome.click(),
     ]);
   }
+  // Migration 082: Jahresgruß der Verwaltung ebenso dauerhaft schließen (POST
+  // /auth/notice/seen) — er erscheint erst beim nächsten Laden nach der Tour.
+  const greeting = page.getByRole('dialog', { name: /Ein Jahr PraxisZeit/ });
+  if (await greeting.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false)) {
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/auth/notice/seen'), { timeout: 5000 }),
+      greeting.getByRole('button', { name: 'Schließen', exact: true }).click(),
+    ]);
+  }
 }
 
 type SettingsValues = Record<string, boolean | string | number>;
@@ -499,6 +508,9 @@ async function main() {
   try {
     for (const def of defs) {
       if (def.fixture && !active.has(def.fixture)) {
+        // Immer nur eine Zusatzdaten-Gruppe zugleich (orderShots hält Gruppen zusammen).
+        for (const f of active) setFixture(f, false);
+        active.clear();
         setFixture(def.fixture, true);
         active.add(def.fixture);
       }

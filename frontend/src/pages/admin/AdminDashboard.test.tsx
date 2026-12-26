@@ -524,3 +524,61 @@ describe('AdminDashboard Hinweis auf ausgeblendete Personen (calc-13)', () => {
     expect(screen.getAllByTestId('hidden-staff-hint')).toHaveLength(1);
   });
 });
+
+// #191 / Audit 2026-12 (R1-B3-01): ohne Stundenzählung zeigt die Übersicht kein
+// Soll, Ist, Saldo oder Konto (BERECHNUNGEN §12.1) — „—" statt 0:00.
+describe('AdminDashboard ohne Stundenzählung (R1-B3-01)', () => {
+  function row(id: string, last: string, trackHours: boolean) {
+    return {
+      user_id: id, first_name: 'Petra', last_name: last, weekly_hours: 40,
+      target_hours: trackHours ? 160 : 0, actual_hours: trackHours ? 150 : 0,
+      balance: trackHours ? -10 : 0, overtime_cumulative: trackHours ? -10 : 0,
+      vacation_used_hours: 0, vacation_used_days: 0, sick_hours: 0, sick_days: 0,
+      track_hours: trackHours,
+    };
+  }
+
+  it('zeigt „—" statt Stunden nur in der Zeile ohne Stundenzählung', async () => {
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith('/admin/reports/monthly')) {
+        return Promise.resolve({ data: [row('u1', 'Schulz', false), row('u2', 'Berg', true)] });
+      }
+      if (url.startsWith('/admin/reports/')) return Promise.resolve({ data: [] });
+      return Promise.resolve({ data: null });
+    });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    const [untracked] = await screen.findAllByRole('button', { name: 'Details für Schulz, Petra anzeigen' });
+    const [tracked] = screen.getAllByRole('button', { name: 'Details für Berg, Petra anzeigen' });
+    expect(within(untracked).getAllByLabelText(/Ohne Stundenzählung/).length).toBe(4);
+    expect(within(untracked).queryByText('0:00')).toBeNull();
+    expect(within(tracked).queryAllByLabelText(/Ohne Stundenzählung/)).toHaveLength(0);
+    expect(within(tracked).getByText('160:00')).toBeInTheDocument();
+  });
+});
+
+// R3-C-03 (WCAG 2.4.7): Die Zeilen (role="button", Tastaturweg zur Detailansicht)
+// zeigten den Fokus nur als Hintergrund blue-50 (1,09:1 gegen Weiß). Jetzt mit
+// Umriss in der Primärfarbe (#36719a, 5:1). jsdom rechnet kein CSS; den Browser
+// belegt die Playwright-Probe.
+describe('AdminDashboard Fokus sichtbar (R3-C-03)', () => {
+  it('Tabellenzeile und Handy-Karte tragen einen sichtbaren Fokusumriss', async () => {
+    getMock.mockImplementation((url: string) => {
+      if (url.startsWith('/admin/reports/monthly')) {
+        return Promise.resolve({ data: [{
+          user_id: 'u1', first_name: 'Anna', last_name: 'Kern', weekly_hours: 40,
+          target_hours: 160, actual_hours: 160, balance: 0, overtime_cumulative: 0,
+          vacation_used_hours: 0, vacation_used_days: 0, sick_hours: 0, sick_days: 0,
+        }] });
+      }
+      if (url.startsWith('/admin/reports/')) return Promise.resolve({ data: [] });
+      return Promise.resolve({ data: null });
+    });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    const rows = await screen.findAllByRole('button', { name: 'Details für Kern, Anna anzeigen' });
+    expect(rows).toHaveLength(2);
+    rows.forEach((row) => {
+      expect(row).toHaveAttribute('tabindex', '0');
+      expect(row).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-solid', 'focus-visible:outline-primary');
+    });
+  });
+});

@@ -126,6 +126,11 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # Audit 2026-12 (R1-E1-03, ASVS 7.3.1): Leerlaufgrenze. Jedes /auth/refresh
+    # stellt ein neues Refresh-Cookie aus, das nach so vielen Stunden ohne
+    # weiteren Refresh abläuft — nie später als REFRESH_TOKEN_EXPIRE_DAYS nach
+    # der Anmeldung (absolute Grenze).
+    REFRESH_TOKEN_IDLE_HOURS: int = 12
 
     # CORS
     CORS_ORIGINS: str = "http://localhost,http://localhost:5173"

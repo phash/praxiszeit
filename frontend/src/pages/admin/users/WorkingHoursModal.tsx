@@ -8,6 +8,7 @@ import HandbookHint from '../../../components/HandbookHint';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { parseHours, deHoursExact, formatDayNumber, formatDayPlan, formatDecimalDe } from '../../../utils/formatters';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
+import { showVacationMinimumWarnings } from '../../../utils/vacationMinimum';
 import { blocksOf, deriveTargets, emptyWeek, formatBlocksText, validateWeekBlocks } from '../../../utils/workBlocks';
 import type { WeekBlocks } from '../../../types/workBlocks';
 import { DEFAULT_VACATION_DAYS, MAX_VACATION_DAYS } from './workingHoursTypes';
@@ -747,10 +748,11 @@ export default function WorkingHoursModal({
       resetFormTo(freshChanges);
       const created: {
         adjusted_time_entries?: number; skipped_time_entries?: number; adjusted_absences?: number;
-        warning?: string | null;
+        warning?: string | null; vacation_minimum_warnings?: unknown;
       } = res.data ?? {};
       toast.success(savedMessage(created));
       showResponseWarning(toast, created);
+      showVacationMinimumWarnings(toast, created); // R2-D-01
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Fehler beim Speichern'));
     } finally {
@@ -936,7 +938,7 @@ export default function WorkingHoursModal({
 
                   {startHint && (
                     <div className="flex flex-col sm:flex-row sm:items-start gap-3 bg-white border border-amber-300 rounded-lg p-3">
-                      <Info size={18} className="shrink-0 text-amber-600 mt-0.5" aria-hidden="true" />
+                      <Info size={18} className="shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
                       <div className="flex flex-1 items-start gap-1">
                         <p className="text-sm text-gray-800">
                           {firstWorkDayHintText(
@@ -1262,7 +1264,7 @@ export default function WorkingHoursModal({
                                 type="checkbox"
                                 checked={confirmedRetroactive}
                                 onChange={(e) => setConfirmedRetroactive(e.target.checked)}
-                                className="w-4 h-4 shrink-0 text-amber-600 border-gray-300 rounded-sm focus:ring-amber-500"
+                                className="w-4 h-4 shrink-0 text-amber-700 border-gray-300 rounded-sm focus:ring-amber-500"
                               />
                               Ich habe die Auswirkungen geprüft und möchte speichern
                             </label>

@@ -1,7 +1,7 @@
 # Verarbeitungsverzeichnis nach Art. 30 DSGVO
 
 **Verantwortlicher:** [Name der Praxis / des Unternehmens]
-**Stand:** 2026-10 (PraxisZeit 1.20.0)
+**Stand:** 2026-12 (PraxisZeit 1.29.0)
 **Erstellt mit:** PraxisZeit-Zeiterfassungssystem
 
 ---
@@ -66,6 +66,7 @@
 | Datenkategorie | Felder | Rechtsgrundlage | Besondere Kategorie |
 |----------------|--------|-----------------|---------------------|
 | Urlaub | Datum, Zeitraum | Art. 6 Abs. 1 lit. b DSGVO | Nein |
+| Ergänzter Urlaub (seit 1.29.0, `vacation_supplements`) | Jahr, Tage, Notiz (Freitext, keine Gesundheitsangaben; bei Anonymisierung geleert), wer/wann geändert | Art. 6 Abs. 1 lit. b DSGVO (Gewährung von Urlaub, u. a. Mindesturlaub nach BUrlG); § 26 BDSG nur ergänzend | Nein |
 | Fortbildung | Datum, Zeitraum | Art. 6 Abs. 1 lit. b DSGVO | Nein |
 | Sonstige Abwesenheit | Datum, Zeitraum | Art. 6 Abs. 1 lit. b DSGVO | Nein |
 | **Krankmeldung** | Datum, Zeitraum | Art. 9 Abs. 2 lit. b DSGVO i.V.m. §26 Abs. 3 BDSG | **Ja (Art. 9)** |
@@ -120,6 +121,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
    - E-Mail → leer
    - Abwesenheitsdaten bleiben (Typ, Stunden — sie tragen Saldo und Urlaubskonto der Aufbewahrungsjahre); Notiz und eigener Abwesenheitsgrund werden geleert (Sicherheitsaudit 2026-11-28, B-2)
    - Freitexte von Änderungs-/Urlaubsanträgen, Vertragshistorie und Änderungsprotokoll werden geleert, die Zeilen bleiben
+   - Notiz des ergänzten Urlaubs wird geleert, Jahr und Tage bleiben (Urlaubskonto)
    - Zeiterfassungsdaten bleiben (ArbZG-Pflicht), aber ohne Personenbezug
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht
@@ -148,10 +150,10 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
 
 | Maßnahme | Umsetzung |
 |----------|-----------|
-| **Zugangskontrolle** | Benutzername + Passwort (bcrypt, min. 10 Zeichen + Komplexität), JWT-Tokens, optionale TOTP-2FA für alle Nutzer |
+| **Zugangskontrolle** | Benutzername + Passwort (bcrypt, 10–128 Zeichen + Komplexität, Abgleich mit einer Liste gängiger Passwörter und naheliegender Wörter beim Setzen), JWT-Tokens, optionale TOTP-2FA für alle Nutzer |
 | **Zugriffskontrolle** | Rollenmodell (Admin / Mitarbeiter); Mitarbeitende sehen nur eigene Daten |
-| **Token-Sicherheit** | Refresh-Token als HttpOnly-Cookie (XSS-Schutz); Access-Token kurzlebig (30 min) |
-| **Weitergabekontrolle** | HTTPS (TLS) für alle Verbindungen (Pflicht in Produktion); kein API-Caching sensibler Daten |
+| **Token-Sicherheit** | Refresh-Token als HttpOnly-Cookie (XSS-Schutz), bei jeder Verlängerung neu ausgestellt, Ablauf nach 12 h ohne Nutzung (`REFRESH_TOKEN_IDLE_HOURS`), spätestens 7 Tage nach der Anmeldung; Access-Token kurzlebig (30 min) |
+| **Weitergabekontrolle** | HTTPS (TLS) für alle Verbindungen (Pflicht in Produktion); kein API-Caching sensibler Daten (`Cache-Control: no-store` für alle `/api`-Antworten) |
 | **Eingabekontrolle** | Audit-Log für Admin-Schreibaktionen und DSGVO-relevante Exporte/Lesezugriffe (Gesundheitsdaten) |
 | **Verfügbarkeitskontrolle** | Docker-Health-Checks, PostgreSQL-Backups |
 | **Trennungsgebot** | Rollenbasierte Datentrennung; Krankheitsdaten in Exporten standardmäßig ausgeblendet |
@@ -169,7 +171,7 @@ Mitarbeitende haben folgende Rechte gem. DSGVO:
 
 | Recht | Grundlage | Umsetzung |
 |-------|-----------|-----------|
-| Auskunft | Art. 15 DSGVO | GET /api/me/data-export (vollständig: Stammdaten inkl. ArbZG-Status und Arbeitszeit-Blöcken samt Verlauf, Zeit + §10-Begründung + nicht angerechnete Minuten/Anerkennung, Abwesenheiten, Urlaubs- und Änderungsanträge inkl. Begründung + proposed/original + Antrag auf Anrechnung, Audit-Logs mit old/new-Werten); zusätzlich `art15_meta`-Block mit Pflichtangaben Art. 15 (1)(a-h). Profile-Button "Meine Daten exportieren". Self-Export wird selbst als Audit-Eintrag (source=self_data_export) festgehalten. Diese Audit-Rows bleiben auch nach Anonymisierung erhalten (Rechenschaftspflicht Art. 5 Abs. 2). |
+| Auskunft | Art. 15 DSGVO | GET /api/me/data-export (vollständig: Stammdaten inkl. ArbZG-Status und Arbeitszeit-Blöcken samt Verlauf, Zeit + §10-Begründung + nicht angerechnete Minuten/Anerkennung, Abwesenheiten, ergänzter Urlaub und Jahresüberträge, Urlaubs- und Änderungsanträge inkl. Begründung + proposed/original + Antrag auf Anrechnung, Audit-Logs mit old/new-Werten); zusätzlich `art15_meta`-Block mit Pflichtangaben Art. 15 (1)(a-h). Profile-Button "Meine Daten exportieren". Self-Export wird selbst als Audit-Eintrag (source=self_data_export) festgehalten. Diese Audit-Rows bleiben auch nach Anonymisierung erhalten (Rechenschaftspflicht Art. 5 Abs. 2). |
 | Berichtigung | Art. 16 DSGVO | PUT /api/auth/profile: Name und E-Mail direkt änderbar; Änderungsantrag für Zeiteinträge |
 | Löschung | Art. 17 DSGVO | Anonymisierung + Purge-Prozess (s. Abschnitt 5); POST /anonymize, DELETE /purge |
 | Einschränkung | Art. 18 DSGVO | Deaktivierung des Kontos auf Anfrage (is_active = False) |
@@ -213,6 +215,7 @@ Wahrnehmung der Rechte").
 | 2026-05-24 | 1.2 | Self-Service-Art-15-Export `/api/me/data-export` (Issue #119); Vacation-Audit-Purge nach 730 Tagen dokumentiert; Self-Export-Audit-Rows bleiben nach Anonymisierung erhalten (Art. 5 Abs. 2 Rechenschaftspflicht) | Claude Opus 4.7 |
 | 2026-05-26 | 1.3 | H2-Fix: `LicenseReadOnlyMiddleware` exempted DSGVO-Betroffenenrechts-Endpoints (Art. 16 PUT /api/auth/profile; Art. 17 anonymize/purge/request-deletion/cancel-deletion) via Method+Pattern-Allowlist — Lizenz ist kein Druckmittel gegen Art. 12 Abs. 2 mehr | Claude Opus 4.7 |
 | 2026-10 | 1.4 | PraxisZeit 1.20.0: Arbeitszeit-Blöcke als Vertragsdaten und im Verlauf; neue Kategorie „Anrechnung der Arbeitszeit" (`uncredited_minutes`, `credit_override`, `auto_closed`, `clamp_grace_minutes`); Rechtsgrundlage nach EuGH C-34/21 (§ 26 BDSG nur ergänzend); Hinweis zur automatisierten Anrechnung (Art. 22, Art. 13 Abs. 2 lit. f DSGVO) | Claude Opus 5.5 |
+| 2026-12 | 1.5 | PraxisZeit 1.29.0: Kategorie ergänzter Urlaub (`vacation_supplements`); Datenauszug mit ergänztem Urlaub und Jahresüberträgen; Passwortregel 10–128 Zeichen mit Liste gängiger Passwörter; Sitzung endet nach 12 h ohne Nutzung; `Cache-Control: no-store` für API-Antworten | Claude Opus 5.5 |
 
 ---
 

@@ -5,6 +5,7 @@ import apiClient, {
   getAccessToken,
   tryRefreshSession,
   setImpersonating,
+  BACKGROUND_REQUEST,
 } from './client';
 
 // Tests for the security-critical auth plumbing in client.ts: the Bearer-token
@@ -331,5 +332,51 @@ describe('Log-Audit 2026-11-15: Basis-Routen und auth:refreshed', () => {
       window.removeEventListener('auth:refreshed', handler);
     }
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+// Audit 2026-12 (R2-E1-01): Hintergrundabfragen (Polling, Rückkehr in den Tab)
+// dürfen die Sitzung nicht verlängern — sonst greift die Leerlaufgrenze nie.
+describe('Hintergrundabfragen erneuern die Sitzung nicht', () => {
+  it('401 einer Hintergrundabfrage löst keinen Refresh aus und wird durchgereicht', async () => {
+    const refresh = vi.spyOn(axios, 'post');
+    const onExpired = vi.fn();
+    window.addEventListener('auth:session-expired', onExpired);
+    apiClient.defaults.adapter = (config) => reply(config, 401);
+
+    await expect(apiClient.get('/time-entries/clock-status', BACKGROUND_REQUEST))
+      .rejects.toMatchObject({ response: { status: 401 } });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(onExpired).not.toHaveBeenCalled();
+    window.removeEventListener('auth:session-expired', onExpired);
+  });
+
+  it('auch während „Login als“ kein Rücksprung aus einer Hintergrundabfrage', async () => {
+    setImpersonating(true);
+    const onExpired = vi.fn();
+    window.addEventListener('impersonation:expired', onExpired);
+    apiClient.defaults.adapter = (config) => reply(config, 401);
+
+    await expect(apiClient.get('/x', BACKGROUND_REQUEST)).rejects.toBeTruthy();
+    expect(onExpired).not.toHaveBeenCalled();
+    window.removeEventListener('impersonation:expired', onExpired);
+    setImpersonating(false);
+  });
+
+  it('die nächste normale Abfrage erneuert wie gewohnt', async () => {
+    const refresh = vi
+      .spyOn(axios, 'post')
+      .mockResolvedValue({ data: { access_token: 'fresh-token' } } as any);
+    let call = 0;
+    apiClient.defaults.adapter = (config) => {
+      call++;
+      if (call <= 2) return reply(config, 401);
+      return reply(config, 200, { ok: true });
+    };
+    await expect(apiClient.get('/x', BACKGROUND_REQUEST)).rejects.toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
+    const res = await apiClient.get('/x');
+    expect(res.data).toEqual({ ok: true });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

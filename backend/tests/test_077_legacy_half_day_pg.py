@@ -142,13 +142,20 @@ def _accounts(engine) -> dict:
 
     out = {}
     # Die App-Schicht von HEUTE liest Spalten, die erst nach 077 entstanden sind
-    # (#613: ``working_hours_changes.rotation``, Migration 080). In einer
+    # (#613: ``working_hours_changes.rotation``, Migration 080; Tabelle
+    # ``vacation_supplements``, Migration 081). In einer
     # Transaktion angelegt und danach zurückgerollt (DDL ist auf PostgreSQL
     # transaktional) — die geprüfte Datenbank bleibt auf ihrem Stand. Neue
     # Spalten an Tabellen, die ``_accounts`` liest, hier ergänzen.
     with engine.connect() as conn:
         trans = conn.begin()
         conn.execute(text("ALTER TABLE working_hours_changes ADD COLUMN IF NOT EXISTS rotation jsonb"))
+        # Migration 081: ergänzter Urlaub je Jahr fließt in den Anspruch
+        conn.execute(text(
+            "CREATE TABLE IF NOT EXISTS vacation_supplements (tenant_id uuid, user_id uuid, "
+            "year integer, days numeric(5, 2))"))
+        # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (ORM lädt die Spalte mit)
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_notice varchar(40)"))
         with Session(bind=conn) as db:
             for uid in PEOPLE:
                 user = db.get(User, uuid.UUID(uid))

@@ -79,6 +79,8 @@ const actionLabels: Record<string, string> = {
   // #537 (A2-5): Verwaltungsänderungen mit Wirkung auf Ist, Saldo oder Urlaub
   carryover_set: 'Übertrag gesetzt',
   carryover_delete: 'Übertrag gelöscht',
+  vacation_supplement_set: 'Urlaub ergänzt',
+  vacation_supplement_delete: 'Ergänzter Urlaub entfernt',
   setting_change: 'Einstellung geändert',
   holiday_change: 'Feiertag geändert',
   reduced_day_change: 'Verkürzter Tag geändert',
@@ -106,6 +108,8 @@ const actionColors: Record<string, string> = {
   license_readonly_mode_entered: 'bg-amber-100 text-amber-800',
   carryover_set: 'bg-blue-100 text-blue-800',
   carryover_delete: 'bg-red-100 text-red-800',
+  vacation_supplement_set: 'bg-blue-100 text-blue-800',
+  vacation_supplement_delete: 'bg-red-100 text-red-800',
   setting_change: 'bg-blue-100 text-blue-800',
   holiday_change: 'bg-blue-100 text-blue-800',
   reduced_day_change: 'bg-blue-100 text-blue-800',
@@ -202,9 +206,10 @@ export default function AuditLog() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-6">
         <MonthSelector value={currentMonth} onChange={setCurrentMonth} />
         <select
+          aria-label="Mitarbeitende filtern"
           value={filterUserId}
           onChange={(e) => setFilterUserId(e.target.value)}
-          className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary text-sm"
+          className="min-w-0 max-w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary text-sm"
         >
           <option value="">Alle Mitarbeitende</option>
           <optgroup label="Aktive Mitarbeitende">

@@ -26,6 +26,7 @@ export const authTest = base.extend<AuthFixtures, AuthWorkerFixtures>({
       // onboarding_completed_at == null. Idempotent; best-effort.
       await api.post('/auth/onboarding/complete').catch(() => {});
       if (api.userData) api.userData.onboarding_completed_at = new Date().toISOString();
+      await api.dismissOneTimeNotices(); // Migration 082: Jahresgruß
       await use(api);
     },
     { scope: 'worker' },

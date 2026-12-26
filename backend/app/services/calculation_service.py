@@ -2,7 +2,7 @@ import logging
 from datetime import date, datetime, timedelta
 from app.services.timezone_service import today_local
 from app.services.date_filters import date_in_year, date_in_month, date_in_range
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from calendar import monthrange
 from typing import Any, Dict, List, NamedTuple, Optional
 from sqlalchemy.orm import Session
@@ -411,14 +411,14 @@ def _tracked_day_predicate(
 def ist_counted_predicate(db: Session, user: User, wh_changes: List[WorkingHoursChange]):
     """F001/F901: ``d -> bool`` „zählt das Ist dieses Tages?" — DIE Regel für
     ``get_range_actual`` und die Tageszeilen (Journal-Saldo, Spalte „Differenz"
-    der Datei-Exporte). An Tagen ohne Stundenzählung einer Person, die an
-    IRGENDEINEM Tag Stunden zählt, zählt kein Ist (sonst Saldo +Ist gegen Soll 0).
-    Wer NIE Stunden zählt, behält den alten, ungefilterten Pfad (bitgleich; dort
-    blenden die Berichte die Stundenspalten aus)."""
-    values = _track_hours_values(db, user, wh_changes)
-    if True in values:
-        return _tracked_day_predicate(db, user, wh_changes, values)
-    return lambda _d: True
+    der Datei-Exporte). An Tagen ohne Stundenzählung zählt kein Ist (sonst Saldo
+    +Ist gegen Soll 0) — dieselbe Regel wie Konto, Verlauf und Jahressaldo.
+
+    Audit 2026-12 (R1-B3-01/R1-B1-05): das gilt auch für Personen, die NIE
+    Stunden zählen. Bis 1.28.2 behielten sie das ungefilterte Ist, in der
+    Annahme, die Berichte blendeten die Stundenspalten aus — das taten Admin-
+    Dashboard, Journal und Exporte nicht (Saldo Monat +x neben Konto 0)."""
+    return _tracked_day_predicate(db, user, wh_changes)
 
 
 def get_weekly_hours_for_date(
@@ -776,7 +776,7 @@ def retarget_window(db: Session, user: User, effective_from: date) -> RetargetWi
 
     ``OVERTIME`` bleibt bei der Abwesenheits-Suche aussen vor — genau wie in
     ``retarget_absence_hours``, damit der Ausloeser nicht fuer Zeilen feuert,
-    die ohnehin nie angefasst wuerden.
+    die ohnehin nie angefasst wuerden (ausser Schließtag-Zeilen, R-RF-03).
     """
     next_change = db.query(WorkingHoursChange).filter(
         WorkingHoursChange.user_id == user.id,
@@ -789,7 +789,8 @@ def retarget_window(db: Session, user: User, effective_from: date) -> RetargetWi
         Absence.user_id == user.id,
         Absence.tenant_id == user.tenant_id,  # F-026
         Absence.date >= effective_from,
-        Absence.type != AbsenceType.OVERTIME,
+        # R-RF-03: Schließtag-Zeilen als OVERTIME zieht die Rückrechnung mit.
+        or_(Absence.type != AbsenceType.OVERTIME, Absence.closure_id.isnot(None)),
     )
     if hard_end is not None:
         absence_q = absence_q.filter(Absence.date <= hard_end)
@@ -921,7 +922,9 @@ def retarget_absence_hours(
     Bewusst ausgenommen:
 
     * ``OVERTIME`` — Freizeitausgleich traegt explizit beantragte Stunden, kein
-      abgeleitetes Tagessoll (CLAUDE.md: Soll bleibt, Ist = 0).
+      abgeleitetes Tagessoll (CLAUDE.md: Soll bleibt, Ist = 0). Ausnahme
+      (R-RF-03): Schließtag-Zeilen (``closure_id``) als OVERTIME tragen das
+      Tagessoll wie beim Anlegen der Schließung und werden mitgezogen.
     * Teil A (Task 10, Variante A): ``track_hours`` gilt je TAG laut Snapshot,
       nicht nach der User-Zeile. Ein Tag, der VORHER Stunden zaehlte
       (``old_tracked_by_date``, :func:`track_hours_by_date`) und nachher nicht,
@@ -1000,7 +1003,11 @@ def retarget_absence_hours(
         Absence.tenant_id == user.tenant_id,  # F-026
         Absence.date >= start,
         Absence.date <= end,
-        Absence.type != AbsenceType.OVERTIME,
+        # R-RF-03: Schließtag-Zeilen auch als OVERTIME — ihre Stunden sind das
+        # Tagessoll des Tages (wie beim Anlegen der Schließung), keine
+        # beantragten Stunden; sonst hinge die Zeile von der Reihenfolge ab
+        # (der #314-Re-Split flippt nur den Typ).
+        or_(Absence.type != AbsenceType.OVERTIME, Absence.closure_id.isnot(None)),
     ).all()
 
     # Spec 9.6: Σ Netto der GESCHLOSSENEN Einträge je Tag (ein offener Eintrag
@@ -1066,7 +1073,9 @@ def retarget_absence_hours(
         # Typ 0 (``get_daily_target_for_date`` liefert dort 0) — nicht nur fuer
         # SICK/TRAINING. Mit Stundenzaehlung gelten die Regeln darunter
         # unveraendert.
-        if target <= 0 and schedule.track_hours and a.type not in _IST_CREDITED_ABSENCE_TYPES:
+        # R-RF-03: Schließtag-Zeilen an einem Tag ohne Soll entfernt
+        # ``closure_split_service.remove_closure_days_without_target`` (wie B5).
+        if target <= 0 and schedule.track_hours and a.closure_id is not None:
             continue
 
         # Gesamtreview 1.20 (Fund 4): an einem Tag OHNE Soll (Wochentag ohne
@@ -1077,10 +1086,14 @@ def retarget_absence_hours(
         # :func:`credit_day_weight` einen Wochentag mit 1,0 wertet (seine
         # Annahme: dort ist ``hours`` 0), stand Soll 0 gegen eine volle
         # Gutschrift — Phantom-Überstunden, ohne Zeile in der Vorschau, ohne
-        # Protokoll. Andere Typen bleiben wie bisher stehen: ihre ``hours``
-        # tragen kein Saldo, und der Urlaubsverbrauch zählt Tage mit Soll 0
-        # ohnehin nicht. Das Löschen der Änderung zieht die Zeile über denselben
-        # Weg wieder auf das Tagessoll hoch. Die F1-Klemmung unten ändert daran
+        # Protokoll. R-RF-03 (2026-12-26): dasselbe für die übrigen Typen
+        # (Urlaub, bezahlt/unbezahlt frei) — die Zeile bleibt als Beleg stehen,
+        # ihre ``hours`` gehen auf 0 (``raw_hours`` behält den Buchungswert).
+        # Vorher behielt sie die Stunden des letzten Vertrags mit Soll, und der
+        # Wert hing von der Reihenfolge der Änderungen ab. Saldo und
+        # Urlaubsverbrauch ändert das nicht (Tag ohne Soll kostet 0). Das Löschen
+        # der Änderung zieht die Zeile über denselben Weg wieder auf das
+        # Tagessoll hoch. Die F1-Klemmung unten ändert daran
         # nichts (``f1_clamp_hours`` mit Tagessoll 0 ergibt 0, keine Klemmung).
         if target <= 0:
             target = Decimal('0')
@@ -1555,8 +1568,9 @@ def fixed_monthly_target(
     if in_window == 0:
         return Decimal('0')
     if in_window == days_in_month:
-        return agreed.quantize(Decimal('0.01'))
-    return (agreed * Decimal(in_window) / Decimal(days_in_month)).quantize(Decimal('0.01'))
+        return agreed
+    # R1-B1-07: ungerundet — gerundet wird erst der angezeigte Wert.
+    return agreed * Decimal(in_window) / Decimal(days_in_month)
 
 
 # #377 Baustein 2b: bezahlte Fehltag-Typen, die im Fix-Modus geplante Stunden dem
@@ -1624,7 +1638,15 @@ def fixed_day_covered_hours(planned: Decimal, day_absences, worked: Decimal,
 
 def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include_holidays,
                                 from_date=None, wh_changes=None):
-    """Gemeinsame Schleife: Σ geplante Stunden für Tage mit einem passenden
+    """Σ von :func:`_fixed_month_absence_hours_by_day` (ungerundet)."""
+    return sum(_fixed_month_absence_hours_by_day(
+        db, user, year, month, types, up_to_date, include_holidays,
+        from_date=from_date, wh_changes=wh_changes).values(), Decimal('0'))
+
+
+def _fixed_month_absence_hours_by_day(db, user, year, month, types, up_to_date, include_holidays,
+                                      from_date=None, wh_changes=None) -> Dict[date, Decimal]:
+    """Gemeinsame Schleife (je Tag): Σ geplante Stunden für Tage mit einem passenden
     ganztägigen Absence-Typ (bzw. Feiertag, wenn include_holidays), im Fenster,
     ≥ from_date (falls gesetzt) und ≤ up_to_date.
 
@@ -1682,7 +1704,7 @@ def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include
     # Teil A (Task 12): ein übergebener Preload (users-overview) wird genutzt.
     if wh_changes is None:
         wh_changes = user_wh_changes(db, user)
-    total = Decimal('0')
+    by_day: Dict[date, Decimal] = {}
     for day in range(1, days_in_month + 1):
         d = date(year, month, day)
         if up_to_date is not None and d > up_to_date:
@@ -1700,10 +1722,10 @@ def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include
         planned = _fixed_planned_hours(db, user, d, cfg, wh_changes=wh_changes)
         # Die Deckungs-/Klemm-Regel steht in fixed_day_covered_hours — dieselbe
         # Funktion nutzt journal_service fuer die Tageszeile (#463).
-        total += fixed_day_covered_hours(
+        by_day[d] = fixed_day_covered_hours(
             planned, day_absences, worked_by_date.get(d, Decimal('0')), is_holiday_day,
         )
-    return total.quantize(Decimal('0.01'))
+    return by_day  # R1-B1-07: ungerundet, gerundet wird der angezeigte Wert
 
 
 def fixed_month_credit(db: Session, user: User, year: int, month: int, up_to_date: date = None,
@@ -2244,7 +2266,20 @@ def get_range_target(
     Returns 0 for an empty range. Days without hours tracking (``track_hours``
     of the day's snapshot, Teil A) contribute 0 through
     :func:`get_daily_target_for_date`.
+
+    Auf 0,01 gerundet (Anzeige). Summen über mehrere Monate (Konto, Verlauf,
+    Jahressaldo) nehmen :func:`_range_target` mit ``exact=True``.
     """
+    return _range_target(db, user, start, end, up_to_date, wh_changes, exact=False)
+
+
+def _range_target(
+    db: Session, user: User, start: date, end: date, up_to_date: Optional[date],
+    wh_changes: Optional[List[WorkingHoursChange]], *, exact: bool,
+) -> Decimal:
+    """Rechnung hinter :func:`get_range_target`. ``exact=True`` liefert den
+    ungerundeten Wert (Konto/Verlauf/Jahressaldo, #592: gerundet wird nur die
+    Anzeige), ``exact=False`` den angezeigten Wert auf 0,01."""
     if end < start:
         return Decimal('0')
 
@@ -2266,7 +2301,8 @@ def get_range_target(
     fixed_months = {ym for ym in _months_between(start, end)
                     if month_contract(db, user, ym[0], ym[1], wh_changes).fixed_mode}
     if not fixed_months:
-        return _range_target_by_day(db, user, start, end, up_to_date, wh_changes).quantize(Decimal('0.01'))
+        total = _range_target_by_day(db, user, start, end, up_to_date, wh_changes)
+        return total if exact else total.quantize(Decimal('0.01'))
 
     total_fixed = Decimal('0')
     for y, m in _months_between(start, end):
@@ -2279,35 +2315,70 @@ def get_range_target(
         if (y, m) not in fixed_months:
             total_fixed += _range_target_by_day(db, user, month_start, month_end, None, wh_changes)
             continue
-        # Review-Medium: NUR das Ziel wird über den Range-Anteil skaliert;
-        # die unbezahlte Reduktion wird direkt für [month_start,month_end]
-        # ermittelt (from_date=month_start) statt whole-month-dann-skaliert
-        # — sonst "smeart" eine einzelne Abwesenheit über jede Woche des
-        # Monats, auch Wochen, die den Abwesenheitstag gar nicht enthalten.
-        mt = fixed_monthly_target(db, user, y, m, wh_changes)
-        # Range-/cutoff-Skalierung: Anteil der in [month_start,month_end] ∩ Fenster
-        # liegenden Kalendertage an den Fenster-Tagen des Monats.
-        win_days = sum(1 for dd in range(1, monthrange(y, m)[1] + 1)
-                       if _within_employment_window(user, date(y, m, dd)))
-        in_days = sum(1 for dd in range(month_start.day, month_end.day + 1)
-                      if _within_employment_window(user, date(y, m, dd)))
-        if win_days > 0 and in_days < win_days:
-            mt = (mt * Decimal(in_days) / Decimal(win_days))
-        # L4 (Audit 2026-07-31): Untergrenze 0 je Monatsscheibe. Ziel und
-        # Minderung haben unterschiedliche Basen — das Ziel ist
-        # KALENDERTAG-anteilig (agreed × Fenstertage), die Minderung ist
-        # die Summe der PLANSTUNDEN der unbezahlten Fehltage. Ein Monat
-        # kann mehr Planstunden tragen als `agreed` (22 Werktage sind
-        # 4,4 Wochen, mehr als die 13/3 der Ableitung), ebenso eine
-        # Wochenscheibe mehr als ihr Kalendertag-Anteil. Ohne Klemmung
-        # ergab ein voller Monat unbezahlt frei ein NEGATIVES Soll und
-        # damit Phantom-Überstunden in genau dieser Höhe (Monat −2,00 h,
-        # Wochenbericht −0,65 h). Mehr als das ganze Soll kann eine
-        # unbezahlte Freistellung nie streichen.
-        mt = max(Decimal('0'), mt - fixed_month_unpaid_reduction(
-            db, user, y, m, from_date=month_start, up_to_date=month_end, wh_changes=wh_changes))
-        total_fixed += mt
-    return total_fixed.quantize(Decimal('0.01'))
+        # Audit 2026-12 (R1-B2-02/-04): die Scheibe ist die Differenz zweier
+        # aufgelaufener Monatswerte, S(Scheibenende) − S(Tag vor Scheibenbeginn)
+        # (:func:`_fixed_month_cumulative_series`). Teleskopsumme: alle Scheiben
+        # eines Monats ergeben genau den Monat — auch mit Stichtag und gleich,
+        # wie der Monat zerlegt wird (Wochen, Tage). Bis 1.28.2 klemmte L4 je
+        # Scheibe auf 0, Σ Wochen lag dann über dem Monat (60 h vereinbart, eine
+        # Woche unbezahlt: Monat 40, Σ Wochen 46). Für die Anzeige werden die
+        # AUFGELAUFENEN Werte gerundet, nicht die Scheibe — so bleibt Σ der
+        # angezeigten Wochen = angezeigter Monat (vorher 39,98 gegen 40,00).
+        horizon = last if up_to_date is None else min(last, up_to_date)
+        series = _fixed_month_cumulative_series(db, user, y, m, horizon, wh_changes)
+        upper = series[month_end.day]
+        lower = series[month_start.day - 1]
+        if exact:
+            total_fixed += upper - lower
+        else:
+            total_fixed += upper.quantize(Decimal('0.01')) - lower.quantize(Decimal('0.01'))
+    return total_fixed if exact else total_fixed.quantize(Decimal('0.01'))
+
+
+def _fixed_month_cumulative_series(
+    db: Session, user: User, y: int, m: int, horizon: date,
+    wh_changes: List[WorkingHoursChange],
+) -> List[Decimal]:
+    """#377 2b: aufgelaufenes festes Monats-Soll je Tag, ungerundet —
+    ``series[k]`` = Soll vom Monatsersten bis einschließlich Tag ``k``
+    (``series[0]`` = 0), für ``k`` bis ``horizon`` (Monatsende bzw. Stichtag).
+
+    Roh S(k) = agreed × Fenstertage(1..k) ÷ Fenstertage des Monats − Planstunden
+    der unbezahlten Fehltage (OTHER) bis k. Ziel und Minderung haben
+    unterschiedliche Basen (Kalendertage gegen Planstunden), deshalb kann S
+    zwischendurch fallen. Verwendet wird ``min(S(j) für k ≤ j ≤ horizon)``, nie
+    unter 0 (L4, Audit 2026-07-31: mehr als das Soll kann eine unbezahlte
+    Freistellung nie streichen):
+
+    * nicht fallend → jede Scheibe ≥ 0 (ein ganzer Monat unbezahlt frei hat in
+      jeder Woche 0),
+    * ``series[horizon]`` = S(horizon) = das Monats-Soll (bis zum Stichtag),
+    * Σ Scheiben = Monat für jede Zerlegung (Teleskopsumme, R1-B2-02).
+
+    Die Minderung, die eine Woche über ihren Kalendertag-Anteil hinaus trägt,
+    geht damit zulasten der Tage davor im selben Monat."""
+    first = date(y, m, 1)
+    mt = fixed_monthly_target(db, user, y, m, wh_changes)
+    days = monthrange(y, m)[1]
+    in_window = [_within_employment_window(user, date(y, m, dd)) for dd in range(1, days + 1)]
+    win_days = sum(in_window)
+    reduction = _fixed_month_absence_hours_by_day(
+        db, user, y, m, _FIXED_UNPAID_TYPES, horizon, include_holidays=False,
+        from_date=first, wh_changes=wh_changes,
+    ) if month_contract(db, user, y, m, wh_changes).use_fixed_monthly_target else {}
+    raw: List[Decimal] = [Decimal('0')]
+    in_days = 0
+    reduced = Decimal('0')
+    for k in range(1, horizon.day + 1):
+        in_days += 1 if in_window[k - 1] else 0
+        reduced += reduction.get(date(y, m, k), Decimal('0'))
+        target = mt if (win_days == 0 or in_days >= win_days) else mt * Decimal(in_days) / Decimal(win_days)
+        raw.append(max(Decimal('0'), target - reduced))
+    # Laufendes Minimum von hinten: nicht fallend, Endwert unverändert.
+    for k in range(horizon.day - 1, -1, -1):
+        if raw[k + 1] < raw[k]:
+            raw[k] = raw[k + 1]
+    return raw
 
 
 def _range_target_by_day(
@@ -2386,7 +2457,17 @@ def get_range_actual(
     Sum of TimeEntry net_hours + credited TRAINING/SICK hours, both windowed by
     the employment window (#195) and the optional ``up_to_date`` cutoff.
     ``get_monthly_actual`` delegates here.
+
+    Auf 0,01 gerundet (Anzeige); ungerundet über :func:`_range_actual`.
     """
+    return _range_actual(db, user, start, end, up_to_date, wh_changes, exact=False)
+
+
+def _range_actual(
+    db: Session, user: User, start: date, end: date, up_to_date: Optional[date] = None,
+    wh_changes: Optional[List[WorkingHoursChange]] = None, *, exact: bool,
+) -> Decimal:
+    """Rechnung hinter :func:`get_range_actual`; ``exact=True`` ungerundet."""
     if end < start:
         return Decimal('0')
 
@@ -2394,7 +2475,11 @@ def get_range_actual(
         wh_changes = user_wh_changes(db, user)
     # F001: Ist zaehlt nur an Tagen MIT Stundenzaehlung (Snapshot des Tages) —
     # dieselbe Regel wie Konto/Verlauf/YTD, sonst Saldo +Ist gegen Soll 0.
-    tracked_on = ist_counted_predicate(db, user, wh_changes)
+    # Wer nie Stunden zaehlt, hat kein Ist (R1-B3-01) — ohne Abfragen.
+    track_values = _track_hours_values(db, user, wh_changes)
+    if True not in track_values:
+        return Decimal('0.00')
+    tracked_on = _tracked_day_predicate(db, user, wh_changes, track_values)
 
     # F-033: sargable date range. The Python-level Decimal sum is kept because
     # the SQL @expression for net_hours relies on Postgres EXTRACT(EPOCH ...)
@@ -2452,7 +2537,8 @@ def get_range_actual(
             fixed_credit += fixed_month_credit(db, user, y, m, from_date=month_start, up_to_date=month_end,
                                                wh_changes=wh_changes)
 
-    return (Decimal(str(total)) + credited_hours + fixed_credit).quantize(Decimal('0.01'))
+    result = Decimal(str(total)) + credited_hours + fixed_credit
+    return result if exact else result.quantize(Decimal('0.01'))
 
 
 def get_monthly_target(
@@ -2488,6 +2574,20 @@ def get_monthly_actual(
         db, user, date(year, month, 1), date(year, month, last_day), up_to_date=up_to_date,
         wh_changes=wh_changes,
     )
+
+
+def _monthly_exact(
+    db: Session, user: User, year: int, month: int, up_to_date: Optional[date],
+    wh_changes: Optional[List[WorkingHoursChange]],
+) -> tuple:
+    """(Soll, Ist) eines Monats UNGERUNDET — für die Fix-Modus-Zweige von Konto,
+    Verlauf und Jahressaldo (R1-B1-07): summiert wird wie im Normalmodus über
+    ungerundete Monatswerte, gerundet erst das Ergebnis. Gerundet entsprechen
+    die Werte genau :func:`get_monthly_target`/:func:`get_monthly_actual`."""
+    first = date(year, month, 1)
+    last = date(year, month, monthrange(year, month)[1])
+    return (_range_target(db, user, first, last, up_to_date, wh_changes, exact=True),
+            _range_actual(db, user, first, last, up_to_date, wh_changes, exact=True))
 
 
 def get_gross_monthly_target(db: Session, user: User, year: int, month: int) -> Decimal:
@@ -2775,10 +2875,9 @@ def get_overtime_accounts(
         # nur für den Bulk-Fetch-Query-Bound gedacht).
         # Teil A (Task 11): Modus je Monat laut Monatsvertrag, nicht je Person.
         if month_contract(db, user, current_year, current_month, wh_changes).fixed_mode:
-            monthly_target = get_monthly_target(db, user, current_year, current_month,
-                                                up_to_date=cutoff_date, wh_changes=wh_changes)
-            monthly_actual = get_monthly_actual(db, user, current_year, current_month,
-                                                up_to_date=cutoff_date, wh_changes=wh_changes)
+            # R1-B1-07: ungerundete Monatswerte, gerundet wird nur das Konto.
+            monthly_target, monthly_actual = _monthly_exact(
+                db, user, current_year, current_month, cutoff_date, wh_changes)
             delta = monthly_actual - monthly_target
             month_deltas[cache_key] = delta
             return delta
@@ -3094,10 +3193,9 @@ def get_overtime_history_detailed(
         # gegen das jeweilige Monatsende.
         # Teil A (Task 11): Modus je Monat laut Monatsvertrag, nicht je Person.
         if month_contract(db, user, cy, cm, wh_changes).fixed_mode:
-            monthly_target = get_monthly_target(db, user, cy, cm, up_to_date=cutoff_date,
-                                                wh_changes=wh_changes)
-            monthly_actual = get_monthly_actual(db, user, cy, cm, up_to_date=cutoff_date,
-                                                wh_changes=wh_changes)
+            # R1-B1-07: ungerundet akkumulieren (bitgleich zum Konto); die
+            # gespeicherten Monatswerte sind gerundet = get_monthly_target/actual.
+            monthly_target, monthly_actual = _monthly_exact(db, user, cy, cm, cutoff_date, wh_changes)
             total_balance += (monthly_actual - monthly_target)
             history[(cy, cm)] = MonthlyOvertime(
                 target=monthly_target.quantize(Decimal('0.01')),
@@ -3248,8 +3346,10 @@ def get_ytd_summary(
     fixed_target = Decimal('0')
     fixed_actual = Decimal('0')
     for m in sorted(fixed_months):
-        fixed_target += get_monthly_target(db, user, year, m, up_to_date=end, wh_changes=wh_changes)
-        fixed_actual += get_monthly_actual(db, user, year, m, up_to_date=end, wh_changes=wh_changes)
+        # R1-B1-07: ungerundete Monatswerte, gerundet wird die Jahressumme.
+        m_target, m_actual = _monthly_exact(db, user, year, m, end, wh_changes)
+        fixed_target += m_target
+        fixed_actual += m_actual
     # Sind alle Monate fest, laeuft die Tagesschleife unten leer (jeder Monat
     # steht in ``fixed_months``) — EIN Uebertrags-/Rueckgabeblock fuer beide Faelle.
 
@@ -3380,6 +3480,41 @@ def half_special_day_weight(d: date, special_cfg: dict) -> Decimal:
     return Decimal('1')
 
 
+def vacation_day_weight(d: date, holiday_dates, special_cfg: dict) -> Decimal:
+    """R1-B2-01: was eine gebuchte Abwesenheitszeile am Tag ``d`` an Urlaubs-/
+    Abwesenheitstagen zählt (vor dem Halbtags-Faktor der Zeile): **0** an einem
+    Feiertag (§ 3 Abs. 2 BUrlG) und an einem als ``free`` eingestellten
+    24./31.12., sonst ``half_special_day_weight`` (0,5 am halben/verkürzten Tag,
+    sonst 1,0).
+
+    Die Buchungspfade lassen solche Tage beim Buchen schon aus; eine Zeile kann
+    aber NACHTRÄGLICH dort liegen (eigener Feiertag, Bundesland-Wechsel,
+    Feiertage eines Jahres erst nach der Buchung angelegt, 24./31.12. auf
+    ``free`` umgestellt). Vorher zählte sie weiter als ganzer Urlaubstag — der
+    Stand hing von der Reihenfolge ab. Eine Regel beim LESEN für alle Zähler
+    (``get_vacation_account`` in beiden Modi, ``absence_days``,
+    ``closure_split_service``, ``vacation_day_contribution``) und die
+    Budget-Vorprüfungen (``vacation_day_cost_by_year``); die Zeile selbst bleibt
+    stehen (§16-Beleg). Ein ``free`` + ``counts_as_vacation``-Tag kostet seinen
+    Urlaubstag über ``vacation_deduction_dates_for_year`` — genau einmal, mit
+    oder ohne Zeile. Wie die Gutschrift (``credit_day_weight``)."""
+    if d in (holiday_dates or ()):
+        return Decimal('0')
+    if special_days_service.special_day_mode(d, special_cfg or {}) == special_days_service.MODE_FREE:
+        return Decimal('0')
+    return half_special_day_weight(d, special_cfg)
+
+
+def _tenant_holiday_dates_in_year(db: Session, tenant_id, year: int) -> set:
+    """Feiertagsdaten (alle Quellen) des Mandanten in ``year`` (F-026)."""
+    return {
+        h for (h,) in db.query(PublicHoliday.date).filter(
+            PublicHoliday.tenant_id == tenant_id,
+            date_in_year(PublicHoliday.date, year),
+        ).all()
+    }
+
+
 def absence_days(db: Session, user: User, absences: list,
                  wh_changes: Optional[List[WorkingHoursChange]] = None) -> Decimal:
     """Zähle Abwesenheiten TAGEBASIERT (Tagesprinzip §3 BUrlG, #156/#205) — exakt
@@ -3399,20 +3534,29 @@ def absence_days(db: Session, user: User, absences: list,
     total = Decimal('0')
     # #394: Halbtags-Sondertag (24./31.12.) → ein Absenz-Tag darauf zählt 0,5
     # (halber Arbeitstag). Config lazy je Jahr (Liste kann jahresübergreifend sein).
+    # R1-B2-01: Feiertag/`free`-Sondertag zählt 0 (``vacation_day_weight``).
     _sd_cfg: dict = {}
+    _hol: dict = {}
 
     def _weight(d: date) -> Decimal:
         cfg = _sd_cfg.get(d.year)
         if cfg is None:
             cfg = special_days_service.get_special_day_config(db, user.tenant_id, d.year)
             _sd_cfg[d.year] = cfg
-        return half_special_day_weight(d, cfg)
+        hol = _hol.get(d.year)
+        if hol is None:
+            hol = _tenant_holiday_dates_in_year(db, user.tenant_id, d.year)
+            _hol[d.year] = hol
+        return vacation_day_weight(d, hol, cfg)
 
     for a in absences:
+        weight = _weight(a.date)
+        if weight <= 0:
+            continue
         schedule = get_schedule_for_date(db, user, a.date, wh_changes=wh_changes)
         if not schedule.track_hours:  # = counts_vacation_by_day_only an diesem Tag
             base = Decimal('0.5') if a.half_day else Decimal('1')
-            total += base * _weight(a.date)
+            total += base * weight
             continue
         dt_day = get_daily_target_for_date(user, a.date, schedule)
         if dt_day > 0:
@@ -3420,7 +3564,7 @@ def absence_days(db: Session, user: User, absences: list,
                 total += Decimal(str(a.hours)) / Decimal(str(dt_day))
             else:
                 base = Decimal('0.5') if a.half_day else Decimal('1')
-                total += base * _weight(a.date)
+                total += base * weight
     return total
 
 
@@ -3608,6 +3752,19 @@ def _month_share(start: date, end: date) -> Decimal:
     return Decimal(str(full)) + partial
 
 
+def _entitlement_window(user: User, year: int):
+    """Beschäftigungsfenster im Jahr ``(start, end)`` oder ``None`` (Jahr ganz außerhalb)."""
+    window_start = date(year, 1, 1)
+    window_end = date(year, 12, 31)
+    if user.first_work_day and user.first_work_day > window_start:
+        window_start = user.first_work_day
+    if user.last_work_day and user.last_work_day < window_end:
+        window_end = user.last_work_day
+    if window_start > window_end:
+        return None
+    return window_start, window_end
+
+
 def vacation_entitlement_days(
     db: Session,
     user: User,
@@ -3616,19 +3773,47 @@ def vacation_entitlement_days(
 ) -> Decimal:
     """Teil A: Urlaubsanspruch des Jahres OHNE Übertrag — die EINZIGE Rechenstelle.
 
+    = vertraglicher Anteil (``contract_entitlement_days``) + von der Verwaltung
+    ergänzter Urlaub GENAU dieses Jahres (``vacation_supplement_days``, R2-D-01
+    „Urlaub ergänzen“, nicht anteilig gekürzt). Ohne Ergänzung bitgleich zum
+    vertraglichen Anteil. Der gesetzliche Mindesturlaub wird hier bewusst NICHT
+    eingerechnet (Entscheidung 2026-12-25: nur warnen, ``statutory_vacation_shortfall``).
+    Jahr ganz außerhalb des Fensters → 0 (Fix #1), auch mit Ergänzung."""
+    contract = contract_entitlement_days(db, user, year, wh_changes)
+    if _entitlement_window(user, year) is None:
+        return contract
+    supplement = vacation_supplement_days(db, user, year)
+    return contract + supplement if supplement else contract
+
+
+def vacation_supplement_days(db: Session, user: User, year: int) -> Decimal:
+    """R2-D-01: ergänzter Urlaub (``VacationSupplement``) der Person im Jahr, sonst 0."""
+    from app.models.vacation_supplement import VacationSupplement
+    days = db.query(VacationSupplement.days).filter(
+        VacationSupplement.tenant_id == user.tenant_id,  # F-026
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.year == year,
+    ).scalar()
+    return Decimal(str(days)) if days else Decimal('0')
+
+
+def contract_entitlement_days(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """Vertraglicher Anspruch des Jahres ohne Ergänzung — die Rechnung vor R2-D-01.
+
     Segmente = Abschnitte gleichen ``vacation_days`` laut Vertragsverlauf
     (``get_schedule_for_date``: keine Zeile → User-Zeile, vor der ersten Zeile →
     erste Zeile), geschnitten mit dem Beschäftigungsfenster.
     Anspruch = Σ Wert × Monatsanteil ÷ 12, gerundet auf 0,1. Genau ein Segment:
     Altlogik ``_legacy_window_pro_rata`` (ganzes Jahr → Wert ungerundet)."""
-    window_start = date(year, 1, 1)
-    window_end = date(year, 12, 31)
-    if user.first_work_day and user.first_work_day > window_start:
-        window_start = user.first_work_day
-    if user.last_work_day and user.last_work_day < window_end:
-        window_end = user.last_work_day
-    if window_start > window_end:
+    window = _entitlement_window(user, year)
+    if window is None:
         return Decimal('0')
+    window_start, window_end = window
     if wh_changes is None:
         wh_changes = user_wh_changes(db, user)  # F-026
 
@@ -3653,6 +3838,249 @@ def vacation_entitlement_days(
         Decimal('0'),
     )
     return total.quantize(Decimal('0.1'))
+
+
+STATUTORY_VACATION_WEEKS = Decimal('4')  # § 3 BUrlG: 24 Werktage = 4 Wochen
+
+
+def statutory_work_days_per_week(schedule: Schedule) -> Decimal:
+    """Arbeitstage je Woche für den gesetzlichen Mindesturlaub (R2-D-01), aus dem
+    Vertrags-Snapshot: Wechsel alle N Wochen (#613) → Tage mit Soll im Zyklus ÷ N;
+    ohne Stundenzählung → ``work_days_per_week``; Tagesplan → Wochentage mit Soll
+    > 0; gleichmäßig → ``work_days_per_week``, 0 bei 0 Wochenstunden (kein
+    Arbeitstag, z. B. Elternzeit — der eingetragene Anspruch bleibt dann maßgeblich)."""
+    if not schedule.track_hours:
+        return Decimal(max(0, int(schedule.work_days_per_week or 0)))
+    if schedule.rotation is not None:
+        weeks = schedule.rotation.rotation.weeks
+        days = sum(1 for w in weeks for h in w.day_hours if h and h > 0)
+        return Decimal(days) / Decimal(len(weeks)) if weeks else Decimal('0')
+    if schedule.use_daily_schedule:
+        return Decimal(sum(1 for h in schedule.day_hours if h and h > 0))
+    if not schedule.weekly_hours or schedule.weekly_hours <= 0:
+        return Decimal('0')
+    return Decimal(max(0, int(schedule.work_days_per_week or 0)))
+
+
+def _months_later_minus_one_day(start: date, months: int) -> date:
+    """Ende einer Frist von ``months`` Monaten ab ``start`` (Beginn zählt mit,
+    §§ 187 Abs. 2, 188 Abs. 2/3 BGB): Tag vor dem gleichnamigen Tag, fehlt er im
+    Zielmonat, dessen letzter Tag (31.08. + 1 Monat → 30.09.)."""
+    total = start.month - 1 + months
+    y, m = start.year + total // 12, total % 12 + 1
+    last = monthrange(y, m)[1]
+    if start.day > last:
+        return date(y, m, last)
+    return date(y, m, start.day) - timedelta(days=1)
+
+
+def _full_months(start: date, end: date) -> int:
+    """Volle Monate des Bestehens in [start, end], gezählt ab ``start`` (§ 5 Abs. 1)."""
+    n = 0
+    while _months_later_minus_one_day(start, n + 1) <= end:
+        n += 1
+    return n
+
+
+class StatutoryMinimum(NamedTuple):
+    """Gesetzlicher Mindesturlaub eines Jahres (``statutory_vacation_minimum``)."""
+    days: Decimal          # Anzeige: auf 0,1 kaufmännisch (R3-D-01)
+    reason_code: str       # Schlüssel aus ``STATUTORY_VACATION_REASONS``
+    exact: Decimal = Decimal('0')  # ungerundeter Wert (Vergleich in ``statutory_vacation_shortfall``)
+
+
+# Begründungen der Warnung (Wortlaut im Hinweis; Handbuch „Urlaub ergänzen“).
+STATUTORY_VACATION_REASONS = {
+    "full_year": "ganzes Jahr beschäftigt: mindestens vier Wochen (§ 3 BUrlG)",
+    "full_entry": ("Eintritt bis 30.06.: Wartezeit von sechs Monaten im Eintrittsjahr erfüllt, "
+                   "voller gesetzlicher Jahresurlaub (§§ 3, 4 BUrlG)"),
+    "full_exit": ("Austritt nach dem 30.06. nach erfüllter Wartezeit: voller gesetzlicher "
+                  "Jahresurlaub (§ 5 Abs. 1 c BUrlG gilt nur bis 30.06.)"),
+    "full_entry_exit": ("Eintritt bis 30.06. und Austritt nach erfüllter Wartezeit in der zweiten "
+                        "Jahreshälfte: voller gesetzlicher Jahresurlaub (§§ 3–5 BUrlG)"),
+    "partial_entry": ("Eintritt ab 01.07.: Wartezeit im Eintrittsjahr nicht erfüllt, Teilurlaub "
+                      "1/12 je vollem Monat, Bruchteile ab 0,5 aufgerundet (§ 5 Abs. 1 a, Abs. 2 BUrlG)"),
+    "partial_exit_waiting": ("Austritt vor erfüllter Wartezeit: Teilurlaub 1/12 je vollem Monat, "
+                             "Bruchteile ab 0,5 aufgerundet (§ 5 Abs. 1 b, Abs. 2 BUrlG)"),
+    "partial_exit_first_half": ("Austritt bis 30.06. nach erfüllter Wartezeit: Teilurlaub 1/12 je vollem "
+                                "Monat, Bruchteile ab 0,5 aufgerundet (§ 5 Abs. 1 c, Abs. 2 BUrlG)"),
+}
+
+
+def statutory_vacation_minimum(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Optional[StatutoryMinimum]:
+    """R2-D-01: gesetzlicher Mindesturlaub des Jahres nach BUrlG §§ 3–5 — reine
+    PRÜFfunktion, fließt in keine Rechnung ein (nur ``statutory_vacation_shortfall``).
+
+    - § 3: 24 Werktage = 4 Wochen × Arbeitstage je Woche
+      (``statutory_work_days_per_week``); wechseln die Arbeitstage im Fenster,
+      nach Kalendertagen gemittelt.
+    - § 4: der volle Anspruch entsteht erst NACH sechs Monaten Bestand — Wartezeit
+      endet ``_months_later_minus_one_day(Eintritt, 6)``; ohne Eintrittsdatum gilt
+      sie als erfüllt. Eintritt genau am 01.07. → Ende 31.12. → im Eintrittsjahr
+      KEIN Vollurlaub (BAG 17.11.2015, 9 AZR 179/15, Leitsatz).
+    - § 5 Abs. 1: 1/12 je vollem Monat des Bestehens im Jahr nur, wenn a) der
+      volle Anspruch im Eintrittsjahr nicht mehr entsteht (Wartezeitende ≥ 31.12.),
+      b) vor Entstehen des vollen Anspruchs ausgeschieden wird (Austritt ≤
+      Wartezeitende), c) nach erfüllter Wartezeit bis einschließlich 30.06.
+      ausgeschieden wird (BAG a. a. O.: Ausscheiden zum 30.06. = erste Hälfte).
+      Sonst voller Anspruch, auch bei Ein- und Austritt im selben Jahr.
+    - § 5 Abs. 2: nur beim Teilurlaub Bruchteile ab 0,5 auf volle Tage; kleinere
+      Bruchteile bleiben stehen. Volle Ansprüche werden nicht gerundet (4,5-Tage-
+      Woche → 18). Anzeige auf 0,1 kaufmännisch (Raster der App, R3-D-01: der
+      gesetzliche Wert wird NICHT künstlich aufgerundet — 2/12 × 20 = 3,33 bleibt
+      3,3 wie der anteilige Vertragswert; § 5 Abs. 2 rundet erst ab 0,5).
+
+    ``None``: Jahr ganz außerhalb des Fensters oder kein Arbeitstag (Elternzeit,
+    0-Stunden-Vertrag) — dann keine Warnung. Urlaub eines Vorarbeitgebers (§ 6)
+    und Zusatzurlaub (SGB IX, JArbSchG, Tarif) kennt PraxisZeit nicht."""
+    window = _entitlement_window(user, year)
+    if window is None:
+        return None
+    window_start, window_end = window
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+
+    boundaries = sorted({c.effective_from for c in wh_changes
+                         if window_start < c.effective_from <= window_end})
+    weighted = Decimal('0')
+    for seg_start, next_start in zip([window_start] + boundaries, boundaries + [None]):
+        seg_end = next_start - timedelta(days=1) if next_start else window_end
+        days = Decimal((seg_end - seg_start).days + 1)
+        schedule = get_schedule_for_date(db, user, seg_start, wh_changes=wh_changes)
+        weighted += statutory_work_days_per_week(schedule) * days
+    work_days = weighted / Decimal((window_end - window_start).days + 1)
+    full = STATUTORY_VACATION_WEEKS * work_days
+    if full <= 0:
+        return None
+
+    fwd, lwd = user.first_work_day, user.last_work_day
+    wait_end = _months_later_minus_one_day(fwd, 6) if fwd else None
+    year_end = date(year, 12, 31)
+    entered = bool(fwd and fwd.year == year)
+    leaves = bool(lwd and lwd.year == year)
+    if entered and wait_end >= year_end:
+        reason = "partial_entry"                                         # § 5 Abs. 1 a
+    elif leaves and wait_end is not None and lwd <= wait_end:
+        reason = "partial_exit_waiting"                                  # b
+    elif leaves and lwd <= date(year, 6, 30):
+        reason = "partial_exit_first_half"                               # c
+    elif entered and leaves:
+        reason = "full_entry_exit"
+    elif entered:
+        reason = "full_entry"
+    elif leaves:
+        reason = "full_exit"
+    else:
+        reason = "full_year"
+    if reason.startswith("partial"):
+        value = full * Decimal(_full_months(window_start, window_end)) / Decimal('12')
+        if value - int(value) >= Decimal('0.5'):
+            value = Decimal(int(value) + 1)                              # § 5 Abs. 2
+    else:
+        value = full
+    return StatutoryMinimum(value.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP), reason, value)
+
+
+def statutory_minimum_vacation_days(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """Tageszahl von ``statutory_vacation_minimum`` (0 ohne Arbeitstage/außerhalb)."""
+    minimum = statutory_vacation_minimum(db, user, year, wh_changes)
+    return minimum.days if minimum else Decimal('0')
+
+
+def _de_days(value: Decimal) -> str:
+    text = f"{value:.1f}".replace(".", ",")
+    return text[:-2] if text.endswith(",0") else text
+
+
+def _de_day_count(value: Decimal) -> str:
+    """„1 Tag“ / „3,3 Tage“ (R4-D-03)."""
+    return "1 Tag" if value == 1 else f"{_de_days(value)} Tage"
+
+
+def statutory_vacation_shortfall(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Optional[Dict]:
+    """R2-D-01 — DIE Regel der Mindesturlaub-Warnung (nur Verwaltung, nur Hinweis).
+
+    Vergleicht den eingetragenen Jahresanspruch (``vacation_entitlement_days``:
+    Vertrag + ergänzter Urlaub, ohne Übertrag) mit ``statutory_vacation_minimum``.
+    ``None`` = keine Unterschreitung. Sonst die Felder der Warnung samt Text; das
+    Frontend rechnet nichts nach. Ändert keine Zahl."""
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    minimum = statutory_vacation_minimum(db, user, year, wh_changes)
+    if minimum is None:
+        return None
+    entered = vacation_entitlement_days(db, user, year, wh_changes)
+    # R3-D-01: gegen den UNGERUNDETEN gesetzlichen Wert vergleichen; eine Lücke unter
+    # einem halben Rasterschritt (0,05) ist reine 0,1-Rundung des Anspruchs, keine
+    # Unterschreitung (sonst „es fehlen 0,1 Tage“ bei 3,3 gegen 3,33). Der Vorschlag
+    # rundet auf 0,1 AUF, damit er die Lücke sicher schließt.
+    gap = minimum.exact - entered
+    if gap < Decimal('0.05'):
+        return None
+    # R4-D-03: „fehlt“ = ANGEZEIGTER gesetzlicher Wert − eingetragen (sonst „3,3 gegen
+    # 3,2 – es fehlen 0,2“). Er schließt die Lücke: danach bleibt höchstens die
+    # Rundungslücke unter 0,05. Rückfall (eingetragen nicht im 0,1-Raster): aufrunden.
+    missing = (minimum.days - entered).quantize(Decimal('0.1'), rounding=ROUND_CEILING)
+    if missing <= 0 or entered + missing <= minimum.exact - Decimal('0.05'):
+        missing = gap.quantize(Decimal('0.1'), rounding=ROUND_CEILING)
+    reason = STATUTORY_VACATION_REASONS[minimum.reason_code]
+    missing_text = "es fehlt 1 Tag" if missing == 1 else f"es fehlen {_de_days(missing)} Tage"
+    text = (
+        f"Urlaub {year}: eingetragen {_de_day_count(entered)}, gesetzlicher Mindesturlaub "
+        f"{_de_day_count(minimum.days)} – {missing_text}. Grund: {reason}. "
+        "Zusatzurlaub (z. B. Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub eines "
+        "früheren Arbeitgebers im selben Jahr (§ 6 BUrlG) kennt PraxisZeit nicht. "
+        "Hinweis ohne Rechtsberatung."
+    )
+    return {
+        "year": year,
+        "entered_days": float(entered),
+        "statutory_days": float(minimum.days),
+        "missing_days": float(missing),
+        "supplement_days": float(vacation_supplement_days(db, user, year)),
+        "reason_code": minimum.reason_code,
+        "reason": reason,
+        "text": text,
+    }
+
+
+def statutory_vacation_warnings(
+    db: Session,
+    user: User,
+    today: date,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    closed_years: Optional[set] = None,
+) -> List[Dict]:
+    """R2-D-01: Warnungen für das laufende und das nächste Jahr, ohne Jahre mit
+    Jahresabschluss (``closed_years_in_range``; ``closed_years`` = Preload)."""
+    years = [today.year, today.year + 1]
+    if closed_years is None:
+        closed_years = set(closed_years_in_range(db, user.tenant_id, years))
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    result = []
+    for year in years:
+        if year in closed_years:
+            continue
+        shortfall = statutory_vacation_shortfall(db, user, year, wh_changes)
+        if shortfall:
+            result.append(shortfall)
+    return result
 
 
 def get_vacation_account(
@@ -3778,16 +4206,25 @@ def get_vacation_account(
     # solchen Tag ist nur ein halber Arbeitstag und kostet daher 0,5 (§3 BUrlG).
     # Für alle anderen Tage bleibt der Faktor 1,0 → byte-identisch zur Altlogik.
     special_cfg_vac = special_days_service.get_special_day_config(db, user.tenant_id, year)
+    holiday_dates_year = holidays if holidays is not None else _tenant_holiday_dates_in_year(
+        db, user.tenant_id, year
+    )
     used_hours = Decimal('0')
     used_days = Decimal('0')
     for a in vacation_absences:
         h = Decimal(str(a.hours))
+        # R1-B2-01: eine Zeile, die nachträglich auf einem Feiertag oder einem
+        # `free`-Sondertag liegt, kostet keinen Urlaub (§ 3 Abs. 2 BUrlG) — in
+        # beiden Modi, auch keine (informativen) Stunden.
+        weight = vacation_day_weight(a.date, holiday_dates_year, special_cfg_vac)
+        if weight <= 0:
+            continue
         schedule = get_schedule_for_date(db, user, a.date, wh_changes=wh_changes)
         if not schedule.track_hours:
             # #191/B11, Teil A: Tag ohne Stundenzählung — reine Tageszählung
             # (Halbtag 0,5, sonst 1,0; × 0,5 am Halbtags-Sondertag), keine Stunden.
             base = Decimal('0.5') if a.half_day else Decimal('1')
-            used_days += base * half_special_day_weight(a.date, special_cfg_vac)
+            used_days += base * weight
             continue
         used_hours += h
         dt_day = get_daily_target_for_date(user, a.date, schedule)
@@ -3808,7 +4245,7 @@ def get_vacation_account(
                 # spaeteren Aenderungen des Tagessolls (kein Drift mehr).
                 # #394: × 0,5 an einem Halbtags-Sondertag (zentraler Helper).
                 base = Decimal('0.5') if a.half_day else Decimal('1')
-                used_days += base * half_special_day_weight(a.date, special_cfg_vac)
+                used_days += base * weight
 
     # #146: a special day (24./31.12.) configured as `free` + counts_as_vacation
     # consumes one vacation day too. We account for it non-invasively here
@@ -3816,20 +4253,15 @@ def get_vacation_account(
     # unless the employee already has a real VACATION absence on that day
     # (already counted above) or it falls outside their employment window.
     # Weekends / existing holidays are excluded inside the helper.
-    holiday_dates_year = holidays if holidays is not None else {
-        h.date for h in db.query(PublicHoliday).filter(
-            date_in_year(PublicHoliday.date, year),
-            PublicHoliday.tenant_id == user.tenant_id,
-        ).all()
-    }
+    # R1-B2-01: eine echte Urlaubszeile auf einem `free`-Tag zählt oben 0
+    # (``vacation_day_weight``) — der Tag kostet hier genau einmal, mit oder
+    # ohne Zeile (vorher: Zeile zählte, Tag hier übersprungen; nach der
+    # Umstellung auf `free` ohne counts_as_vacation kostete die Zeile weiter).
     deduction_dates = special_days_service.vacation_deduction_dates_for_year(
         db, user.tenant_id, year, holiday_dates_year
     )
-    existing_vacation_dates = {a.date for a in vacation_absences}
 
     for d in deduction_dates:
-        if d in existing_vacation_dates:
-            continue  # already counted via a real VACATION absence
         if user.first_work_day and d < user.first_work_day:
             continue
         if user.last_work_day and d > user.last_work_day:
@@ -3987,9 +4419,83 @@ def vacation_day_cost_by_year(
     for d in dates:
         if not is_vacation_billable_day(db, user, d, wh_changes=wh_changes):
             continue
-        cfg = _request_year_info(db, user.tenant_id, d.year, year_cache)["special_cfg"]
-        cost[d.year] = cost.get(d.year, Decimal('0')) + base * half_special_day_weight(d, cfg)
+        info = _request_year_info(db, user.tenant_id, d.year, year_cache)
+        # R1-B2-01: dieselbe Tagesregel wie das Konto (Feiertag/`free` = 0).
+        cost[d.year] = cost.get(d.year, Decimal('0')) + base * vacation_day_weight(
+            d, info["holidays"], info["special_cfg"]
+        )
     return cost
+
+
+def closure_days_convertible_to_overtime(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """R1-B2-E1: Urlaubstage der Betriebsferien-Zeilen im Jahr, die der #314-Re-Split
+    (``closure_split_service.resplit_year_closures``) in Überstundenausgleich
+    verschieben kann, wenn der Privaturlaub das Budget braucht — 0 bei
+    ausgeschaltetem ``closure_overtime_after_vacation``.
+
+    §9.4: der Re-Split zieht den privaten Urlaub VORWEG vom Jahresbudget ab, die
+    Schließtage nehmen nur den Rest. Die Vorprüfung des Privaturlaubs zählte die
+    schon gebuchten Schließtage aber als Verbrauch: erst Betriebsferien, dann
+    Privaturlaub → 400, umgekehrt angenommen. Gezählt wird genau, was der Walk
+    des Re-Splits auf OVERTIME setzen darf: VACATION-Zeile einer Schließung im
+    Beschäftigungsfenster, an einem Tag mit Stundenzählung und Tagessoll > 0, mit
+    ihren Tageskosten (``vacation_day_weight``). Tage ohne Stundenzählung haben
+    kein Überstundenkonto, bleiben Urlaub und zählen weiter."""
+    if not settings_service.get_bool_setting(
+        db, "closure_overtime_after_vacation", user.tenant_id, False
+    ):
+        return Decimal('0')
+    rows = db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.type == AbsenceType.VACATION,
+        Absence.closure_id.isnot(None),
+        date_in_year(Absence.date, year),
+    ).all()
+    if not rows:
+        return Decimal('0')
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)
+    holiday_dates = _tenant_holiday_dates_in_year(db, user.tenant_id, year)
+    special_cfg = special_days_service.get_special_day_config(db, user.tenant_id, year)
+    total = Decimal('0')
+    for a in rows:
+        if not _within_employment_window(user, a.date):
+            continue
+        weight = vacation_day_weight(a.date, holiday_dates, special_cfg)
+        if weight <= 0:
+            continue
+        schedule = get_schedule_for_date(db, user, a.date, wh_changes=wh_changes)
+        if not schedule.track_hours:
+            continue
+        if get_daily_target_for_date(user, a.date, schedule) <= 0:
+            continue
+        total += weight
+    return total
+
+
+def private_vacation_available_days(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> float:
+    """R1-B2-E1: Urlaubstage, die PRIVATER Urlaub im Jahr noch kosten darf — der
+    Resturlaub plus die Schließtage, die der #314-Re-Split danach in
+    Überstundenausgleich verschiebt (:func:`closure_days_convertible_to_overtime`).
+    DIE Grenze aller Privaturlaubs-Vorprüfungen (``vacation_budget_shortfall`` und
+    die beiden Zweige des Änderungsantrags); bei ausgeschaltetem Schalter =
+    ``remaining_days``. Nach Buchung + Re-Split steht dasselbe Konto wie in
+    umgekehrter Reihenfolge (erst Privaturlaub, dann Betriebsferien)."""
+    remaining = Decimal(str(
+        get_vacation_account(db, user, year, wh_changes=wh_changes)["remaining_days"]
+    ))
+    return float(remaining + closure_days_convertible_to_overtime(db, user, year, wh_changes))
 
 
 def vacation_budget_shortfall(
@@ -4016,9 +4522,8 @@ def vacation_budget_shortfall(
         needed = float(cost_by_year[year])
         if needed <= 1e-9:
             continue
-        remaining = float(
-            get_vacation_account(db, user, year, wh_changes=wh_changes)["remaining_days"]
-        )
+        # R1-B2-E1: bei #314 an einschließlich der umwandelbaren Schließtage.
+        remaining = private_vacation_available_days(db, user, year, wh_changes=wh_changes)
         if needed > remaining + 1e-9:
             return year, remaining
     return None
@@ -4059,7 +4564,7 @@ def request_day_count(
 
 
 def vacation_day_contribution(db: Session, user: User, d: date, half_day,
-                              wh_changes=None, special_cfg=None) -> float:
+                              wh_changes=None, special_cfg=None, holiday_dates=None) -> float:
     """Fix #4: tagebasierter Urlaubsverbrauch EINES VACATION-Tags am Datum ``d``,
     exakt nach der Regel in ``get_vacation_account``: ohne Stundenzählung
     (``counts_vacation_by_day_only``, allein ``track_hours=False``, B11) →
@@ -4075,7 +4580,13 @@ def vacation_day_contribution(db: Session, user: User, d: date, half_day,
     # Aufrufer mit vielen Tagen vorab laden (N+1, Folgeaufgabe 1.26.0).
     _cfg = (special_cfg if special_cfg is not None
             else special_days_service.get_special_day_config(db, user.tenant_id, d.year))
-    weight = float(half_special_day_weight(d, _cfg))
+    # R1-B2-01: Feiertag/`free`-Sondertag = 0 wie im Konto (``holiday_dates``
+    # = Feiertage des Jahres von ``d``, optional vorab geladen).
+    _hol = (holiday_dates if holiday_dates is not None
+            else _tenant_holiday_dates_in_year(db, user.tenant_id, d.year))
+    weight = float(vacation_day_weight(d, _hol, _cfg))
+    if weight <= 0:
+        return 0.0
     # EIN Preload der Verlaufszeilen fuer Modus und Tagessoll (statt zweier Aufloesungen).
     if wh_changes is None:
         wh_changes = user_wh_changes(db, user)
@@ -4158,7 +4669,8 @@ def _pending_change_request_vacation_days(db: Session, user: User, year: int) ->
     def _contribution(d: date, half_day) -> float:
         # Nur Tage in ``year`` (``_bookable_vacation_day`` bzw. ``absence.date.year``).
         return vacation_day_contribution(db, user, d, half_day,
-                                         wh_changes=wh_changes, special_cfg=special_cfg)
+                                         wh_changes=wh_changes, special_cfg=special_cfg,
+                                         holiday_dates=holiday_dates)
 
     total = Decimal('0')
     for cr in crs:
@@ -4338,7 +4850,7 @@ def stale_year_closing_warning(db: Session, tenant_id, years) -> Optional[str]:
     return closed_year_warning_text(closed_years_in_range(db, tenant_id, years))
 
 
-def create_year_closing(db: Session, year: int, users: list, changed_by=None) -> list:
+def create_year_closing(db: Session, year: int, users: list, changed_by=None, commit: bool = True) -> list:
     """
     Create year-end closing for all given users.
 
@@ -4352,6 +4864,8 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None) ->
         users: List of User objects
         changed_by: handelnder Verwalter — gesetzt, schreibt je Person eine
             Protokollzeile mit dem Uebertrag vorher/nachher (#537, A2-5)
+        commit: False = nur flushen; der Router zieht danach die #314-Aufteilung
+            des Folgejahres in derselben Transaktion nach (R3-B2-01)
 
     Returns:
         List of dicts with user info and carryover values
@@ -4411,5 +4925,8 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None) ->
             "vacation_days": float(remaining_vacation.quantize(Decimal('0.1'))),
         })
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()  # R3-B2-01: der Router teilt das Folgejahr in derselben Transaktion neu auf
     return results

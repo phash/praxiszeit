@@ -8,6 +8,8 @@ from starlette.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from app.core import password_policy
+from app.core.email_rules import email_format_error, normalize_email
 from app.core.limiter import limiter
 from app.middleware.static_serving import (
     SecurityHeadersMiddleware,
@@ -151,6 +153,7 @@ def audit_license_readonly_event(
 def _bootstrap_admin(db, default_tenant_id) -> None:
     """Startup step 4 (onprem): create the initial admin from the config."""
     admin = db.query(User).filter(User.username == settings.ADMIN_USERNAME).first()
+    created = False
     # Security review 2026-10-28: only bootstrap into an EMPTY admin
     # set. A renamed admin used to come back on the next start as a
     # second "admin" with the install password from the config.
@@ -167,9 +170,17 @@ def _bootstrap_admin(db, default_tenant_id) -> None:
                 "Set your own password ([admin] password in praxiszeit.conf or .env)."
             )
         print(f"👤 Creating admin user: {settings.ADMIN_USERNAME}")
+        # Audit 2026-12 (R3-E2-03): dieselbe Regel wie Anlegen/Profil; eine
+        # ungültige Angabe bricht den Start nie ab (Installer-Zwillinge fehlen),
+        # sondern bleibt leer und kann im Profil nachgetragen werden.
+        admin_email = normalize_email(settings.ADMIN_EMAIL)
+        if admin_email is not None and email_format_error(admin_email):
+            print(f"⚠️  Die E-Mail-Adresse aus der Konfiguration ({admin_email!r}) hat kein gültiges "
+                  f"Format und wurde nicht übernommen — bitte nach der ersten Anmeldung im Profil eintragen.")
+            admin_email = None
         admin = User(
             username=settings.ADMIN_USERNAME,
-            email=settings.ADMIN_EMAIL,
+            email=admin_email,
             password_hash=auth_service.hash_password(settings.ADMIN_PASSWORD),
             first_name=settings.ADMIN_FIRST_NAME,
             last_name=settings.ADMIN_LAST_NAME,
@@ -186,6 +197,7 @@ def _bootstrap_admin(db, default_tenant_id) -> None:
         )
         db.add(admin)
         db.commit()
+        created = True
         print(f"✅ Admin user created")
     else:
         print(f"✅ Admin user already exists: {settings.ADMIN_USERNAME}")
@@ -200,6 +212,19 @@ def _bootstrap_admin(db, default_tenant_id) -> None:
             if settings.ENVIRONMENT == "production":
                 raise RuntimeError(msg)
             print(f"⚠️  {msg}")
+
+    # Audit 2026-12 (R1-E1-02): beim ANLEGEN des Start-Kontos zusätzlich die
+    # Passwortregel samt Liste gängiger Passwörter — nur als Warnung. Ein harter
+    # Abbruch bräuchte denselben Zwilling in praxiszeit-server.py
+    # (native_environment) und in den Installern, sonst ginge eine frische
+    # Installation in eine Absturzschleife; der harte Abbruch oben bleibt wie er ist.
+    if created and (rule_error := password_policy.password_rule_error(
+        settings.ADMIN_PASSWORD,
+        password_policy.context_for(settings.ADMIN_USERNAME, settings.ADMIN_FIRST_NAME,
+                                    settings.ADMIN_LAST_NAME, settings.ADMIN_EMAIL),
+    )):
+        print(f"⚠️  SECURITY: Das Start-Passwort des Kontos {settings.ADMIN_USERNAME!r} erfüllt die "
+              f"Passwortregel nicht ({rule_error}) — bitte nach der ersten Anmeldung ändern.")
 
 
 @asynccontextmanager
@@ -285,6 +310,7 @@ async def lifespan(app: FastAPI):
         db.close()
 
     # 6. Sync public holidays for current and next year (onprem default tenant)
+    #    + R1-B1-01: every year with data that has none yet (not closed years)
     if is_onprem() and default_tenant_id is not None:
         print("📅 Syncing public holidays...")
         db = SessionLocal()
@@ -293,7 +319,10 @@ async def lifespan(app: FastAPI):
             state = holiday_service.get_holiday_state(db, tenant_id=default_tenant_id)
             result = holiday_service.sync_current_and_next_year(db, state=state, tenant_id=default_tenant_id)
             print(f"✅ Holidays synced for {result['state']}: {result['current_year']}({result['current_count']}), "
-                  f"{result['next_year']}({result['next_count']})")
+                  f"{result['next_year']}({result['next_count']})"
+                  + (f", filled years {result['filled_years']}" if result['filled_years'] else "")
+                  + (f", closed years without holidays (not filled) {result['skipped_closed_years']}"
+                     if result['skipped_closed_years'] else ""))
         finally:
             db.close()
 
@@ -436,6 +465,12 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # #483: ungueltige ID (PostgreSQL 22P02) -> 422 statt 500 + error_logs-Eintrag.
 from app.core.db_errors import register_db_error_handlers
 register_db_error_handlers(app)
+
+# Audit 2026-12 (R1-E2-01/02/03): NUL-Zeichen, NaN/Infinity und Datumswerte am
+# Kalenderrand -> 422 statt 500. Die Middleware sitzt innen (vor CSRF
+# registriert), die Rumpfgroesse begrenzt RequestSizeLimitMiddleware weiter aussen.
+from app.core.input_guard import register_input_guards
+register_input_guards(app)
 
 # Prometheus metrics – DSGVO F-014: group_paths=True prevents UUIDs in metric labels
 # In native mode (SERVE_FRONTEND=True), don't expose metrics endpoint (no nginx to block it)

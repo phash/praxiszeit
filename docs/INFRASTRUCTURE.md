@@ -5,10 +5,21 @@
 | Service | Image | Port (intern) | Port (extern) | Zweck |
 |---------|-------|---------------|----------------|-------|
 | **db** | postgres:18-alpine | 5432 | — | PostgreSQL mit RLS |
-| **backend** | praxiszeit-backend | 8000 | — | FastAPI (Python 3.12) |
-| **frontend** | praxiszeit-frontend | 80/443 | 80, 443 (SSL) | nginx Reverse Proxy + SPA |
-| **prometheus** | prom/prometheus | 9090 | 127.0.0.1:9090 | Metriken |
-| **grafana** | grafana/grafana | 3000 | — (via /grafana/) | Monitoring-Dashboard |
+| **backend** | praxiszeit-backend (Basis `python:3.12.16-slim-bookworm`) | 8000 | — | FastAPI (Python 3.12) |
+| **frontend** | praxiszeit-frontend (Basis `nginx:1.31.11-alpine`, Build `node:22.24.0-alpine`) | 80/443 | 80, 443 (SSL) | nginx Reverse Proxy + SPA |
+| **prometheus** | prom/prometheus:v3.13.7 (LTS-Linie 3.13) | 9090 | 127.0.0.1:9090 | Metriken |
+| **grafana** | grafana/grafana:13.4.1 | 3000 | — (via /grafana/) | Monitoring-Dashboard |
+
+**Image-Stände (Lieferkette, Audit 2026-12):** Alle Basis-Images (backend/frontend
+`Dockerfile`) sowie Prometheus und Grafana stehen auf Patch-Version **und**
+Manifest-Digest — ein unter demselben Tag neu veröffentlichtes Image kommt nie
+unbemerkt in den Betrieb; Updates kommen bewusst mit einer PraxisZeit-Version
+(Bump-Befehl jeweils im Kommentar daneben, Test `backend/tests/test_docker_image_pins.py`).
+Ausnahme mit Absicht: `postgres:18-alpine` bleibt schwimmend, den
+PostgreSQL-18-Patchstand holt `docker compose pull db` (docs/UPDATE.md).
+Das Backend-Image installiert die Python-Pakete ausschließlich aus
+`backend/requirements.lock` (+ `requirements-build.lock`) mit `--require-hashes`
+— dieselben geprüften Versionen wie die nativen Pakete.
 
 ### Docker Compose Files
 
@@ -36,7 +47,7 @@ docker compose -f docker-compose.yml -f docker-compose.ssl.yml up -d
 | `ssl/nginx-ssl.conf` | HTTPS (Produktion) |
 
 Routing:
-- `/api/*` → Backend (proxy_pass)
+- `/api/*` → Backend (proxy_pass); die Antworten tragen `Cache-Control: no-store` (setzt das Backend, nginx reicht durch)
 - `/grafana/*` → Grafana (nur private IPs: 10.x, 172.16.x, 192.168.x)
 - `/assets/*` → Statische Dateien (immutable cache)
 - `/*` → SPA Fallback (index.html)

@@ -250,9 +250,12 @@ export const useAuthStore = create<AuthState>()(
       // profile_picture is deliberately excluded — it can be ~500 KB base64
       // and exhausts localStorage quota on admin machines. Re-fetched via
       // /auth/me during hydrate().
+      // Migration 082: last_seen_notice nie speichern — ob ein Verwaltungs-Hinweis
+      // erscheint, entscheidet allein der frisch geladene /auth/me-Stand (fehlt das
+      // Feld, bleibt der Hinweis zu; kein Aufblitzen aus einem alten Browserstand).
       partialize: (state) => ({
         user: state.user
-          ? { ...state.user, profile_picture: null }
+          ? (({ last_seen_notice: _notice, ...rest }) => ({ ...rest, profile_picture: null }))(state.user)
           : null,
         isAuthenticated: state.isAuthenticated,
       }),

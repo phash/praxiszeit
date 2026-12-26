@@ -229,13 +229,13 @@ const shots: ShotDef[] = [
     viewport: 'desktop',
     route: '/absences',
     prepare: [{ waitFor: { css: 'main [data-testid="vacation-plannable"]' } }],
-    crop: { around: ['anspruch', 'verplanbar', 'rest'], pad: 40 },
+    crop: { around: ['anspruch', 'verplanbar', 'rest'], pad: 96 },
     markers: [
       { n: 1, id: 'anspruch', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Anspruch")' }, badge: 'top' },
       { n: 2, id: 'gebucht', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Gebucht")' }, badge: 'top' },
       { n: 3, id: 'beantragt', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Beantragt (offen)")' }, badge: 'top' },
       { n: 4, id: 'rest', locator: { css: 'main section[aria-label^="Urlaub"] dt:has-text("Rest nach Buchungen")' }, badge: 'top' },
-      { n: 5, id: 'verplanbar', locator: { css: 'main [data-testid="vacation-plannable"]' }, badge: 'right' },
+      { n: 5, id: 'verplanbar', locator: { css: 'main [data-testid="vacation-plannable"]' }, badge: 'top' },
     ],
     alt: 'Karte „Urlaub“ über dem Abwesenheitskalender: Anspruch, gebuchte Tage mit Betriebsferien, offene Anträge, Rest nach Buchungen und „Noch verplanbar“',
   },
@@ -396,6 +396,8 @@ const shots: ShotDef[] = [
     persona: 'maria',
     viewport: 'mobile',
     route: '/',
+    // Der Stempel-Knopf heißt erst nach geladenem Stempelstatus „Eingestempelt – …“.
+    prepare: [{ waitFor: { role: 'button', name: 'Eingestempelt – Stempeluhr öffnen', exact: true } }],
     crop: 'full',
     markers: [
       { n: 1, id: 'menue', locator: { role: 'button', name: 'Menü öffnen', exact: true }, badge: 'left' },
@@ -468,6 +470,21 @@ const shots: ShotDef[] = [
       { n: 3, id: 'verlauf', locator: { role: 'list', name: 'Verlauf der Arbeitszeit', exact: true }, badge: 'top' },
     ],
     alt: 'Karte „Meine Arbeitszeit“: Arbeitszeit-Blöcke je Wochentag mit Tagessoll, Wochenstunden und darunter der Verlauf der Änderungen',
+  },
+  {
+    id: 'ma-arbeitszeit-wechsel',
+    fixture: 'wechsel',
+    persona: 'lars',
+    viewport: 'desktop',
+    route: '/profile',
+    prepare: [{ scrollTo: { role: 'list', name: 'Verlauf der Arbeitszeit', exact: true } }],
+    crop: { around: ['karte'], pad: 16 },
+    markers: [
+      { n: 1, id: 'karte', locator: { css: "xpath=//main//h2[normalize-space()='Meine Arbeitszeit']/ancestor::div[contains(@class,'rounded-xl')][1]" }, badge: 'corner' },
+      { n: 2, id: 'vermerk', locator: { css: "main p:has-text('Im Wechsel über')" }, badge: 'top' },
+      { n: 3, id: 'wochen', locator: { css: "xpath=//main//h3[normalize-space()='Wochen im Wechsel']/.." }, badge: 'top' },
+    ],
+    alt: 'Karte „Meine Arbeitszeit“ bei Arbeitszeit im Wechsel: Vermerk „Im Wechsel über 2 Wochen – diese Woche: Woche 1 von 2“, die Tage der laufenden Woche und die Liste „Wochen im Wechsel“',
   },
   {
     id: 'ma-passwort-aendern',
@@ -659,7 +676,8 @@ export const mitarbeitende: Handbook = {
           tone: 'info',
           text:
             'Unten links in der Seitenleiste: [[Hilfe]] öffnet die Hilfe zur aktuellen Seite; darüber stehen [[Mitarbeiter-Handbuch]] und [[Cheat-Sheet]]. ' +
-            '[[Abmelden]] beendet Ihre Sitzung.',
+            '[[Abmelden]] beendet Ihre Sitzung. In der Regel nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt: ' +
+            'Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.',
         },
         {
           kind: 'tip',
@@ -792,7 +810,9 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem.',
+            '**Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem. ' +
+            'Dieselbe Warnung erscheint, wenn Sie einen Eintrag oder Antrag erfassen, der die Ruhezeit zum Vortag oder zum nächsten Arbeitstag unterschreitet – ' +
+            'beim Bearbeiten nur, wenn sich Datum oder Zeiten ändern. Sie nennt die Ruhezeit in Stunden:Minuten, z. B. „Nur 10:30 h Ruhezeit seit dem Arbeitsende am …“. Gespeichert wird trotzdem.',
         },
         {
           kind: 'tip',
@@ -818,6 +838,8 @@ export const mitarbeitende: Handbook = {
           text:
             '**Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden ' +
             'mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. ' +
+            'Außerdem dürfen Sie nicht länger als 6 Stunden am Stück ohne Pause arbeiten: Wer z. B. 7 Stunden durcharbeitet und erst danach Pause macht, ' +
+            'verstößt dagegen – die Pause muss spätestens nach 6 Stunden beginnen. Tragen Sie sie im betroffenen Eintrag ein (eine eingetragene Pause zählt nur für ihren eigenen Eintrag). ' +
             'Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), ' +
             'sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: ' +
             'Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.',
@@ -1003,7 +1025,7 @@ export const mitarbeitende: Handbook = {
             'Über dem Kalender unter [[Abwesenheiten]] steht die Karte **Urlaub** für das angezeigte Jahr. ' +
             'Blättern Sie mit [[Jahr]] und den Pfeilen ins nächste Jahr, um Ihren Urlaub dort zu planen.',
           steps: [
-            { n: 1, text: '**Anspruch:** Ihre Urlaubstage im Jahr, darunter ein Übertrag aus dem Vorjahr. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.' },
+            { n: 1, text: '**Anspruch:** Ihre Urlaubstage im Jahr (auch Tage, die die Verwaltung für dieses Jahr ergänzt hat), darunter ein Übertrag aus dem Vorjahr. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.' },
             { n: 2, text: '**Gebucht:** eingetragener und genehmigter Urlaub, darunter die Tage aus **Betriebsferien**.' },
             { n: 3, text: '**Beantragt (offen):** Urlaubsanträge und Änderungsanträge auf Urlaub, die die Verwaltung noch nicht genehmigt hat.' },
             { n: 4, text: '**Rest nach Buchungen:** Anspruch und Übertrag abzüglich des gebuchten Urlaubs, ohne die offenen Anträge.' },
@@ -1025,7 +1047,7 @@ export const mitarbeitende: Handbook = {
           shot: 'ma-abwesenheit-eintragen',
           steps: [
             { n: 1, text: 'Mehrere Tage? Setzen Sie den Haken bei [[Zeitraum (mehrere Tage)]]. Wochenenden, Feiertage und Ihre freien Tage werden ausgelassen.' },
-            { n: 2, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis**.' },
+            { n: 2, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis** (höchstens ein Jahr; Längeres in zwei Einträgen).' },
             { n: 3, text: 'Wählen Sie den **Typ**: Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Sonstiges – oder einen eigenen Grund Ihrer Praxis.' },
             { text: 'Das Feld **Stunden** bleibt ausgegraut: Gebucht wird Ihr Tagessoll laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich füllen Sie es aus.' },
             { n: 4, text: 'Klicken Sie auf [[Speichern]]. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.' },
@@ -1037,6 +1059,16 @@ export const mitarbeitende: Handbook = {
           text:
             '**Stunden** sind bei allen Arten außer **Überstundenausgleich** gesperrt – gebucht wird Ihr Tagessoll. Beim Überstundenausgleich ' +
             'tragen Sie einen Wert über 0 ein. Für Ihr Überstundenkonto zählt trotzdem immer der ganze Tag: Es sinkt um das Tagessoll, auch wenn Sie weniger Stunden eintragen.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Schon Zeit erfasst?** Haben Sie an einem der Tage (z. B. heute) schon gestempelt, ersetzt die Abwesenheit diese Zeiteinträge. ' +
+            'Ist ein Eintrag dieses Tages von der Verwaltung anerkannt, geht das nicht – dann trägt die Verwaltung die Abwesenheit ein (siehe unten). ' +
+            'Haben Sie nur einen Teil des Tages gearbeitet und waren dann krank, bitten Sie die Verwaltung, den Rest des Tages einzutragen: ' +
+            'Dann bleibt Ihr Eintrag stehen, und die Abwesenheit füllt nur den nicht gearbeiteten Rest Ihres Tagessolls auf. ' +
+            'Ändert sich danach die Arbeitszeit des Tages (Bearbeiten, Ausstempeln, Antrag), passt PraxisZeit diesen Rest an.',
         },
         {
           kind: 'tip',
@@ -1124,6 +1156,7 @@ export const mitarbeitende: Handbook = {
             '**So zählt Urlaub:** Ein freier Arbeitstag ist genau 1 Urlaubstag – egal, wie viele Stunden Sie an dem Tag arbeiten würden. ' +
             'Eine freie Woche kostet so viele Tage, wie sie Tage mit Tagessoll hat: Arbeiten Sie Montag bis Mittwoch, sind es 3. ' +
             'Kostet sie bei Ihnen 5 Tage, obwohl Sie an weniger Tagen arbeiten, ist Ihre Arbeitszeit noch gleichmäßig auf alle Werktage hinterlegt – sprechen Sie die Verwaltung an. Ohne Stundenzählung zählt immer jeder Werktag. **Betriebsferien** trägt PraxisZeit automatisch für Sie ein. ' +
+            'Wird ein gebuchter Urlaubstag nachträglich zum Feiertag, kostet er keinen Urlaubstag mehr; er bleibt im Kalender stehen. ' +
             'Mehr dazu: [So rechnet PraxisZeit: Urlaubskonto](handbuch:so-rechnet#urlaubskonto) und [So rechnet PraxisZeit: Betriebsferien](handbuch:so-rechnet#betriebsferien).',
         },
       ],
@@ -1362,10 +1395,10 @@ export const mitarbeitende: Handbook = {
           intro: 'Klicken Sie in der Navigation auf [[Profil]].',
           shot: 'ma-profil',
           steps: [
-            { n: 1, text: '[[Bearbeiten]]: Vorname, Nachname und E-Mail ändern und mit [[Speichern]] übernehmen. Ein Profilbild setzen Sie per Klick auf das runde Bild.' },
+            { n: 1, text: '[[Bearbeiten]]: Vorname, Nachname und E-Mail ändern und mit [[Speichern]] übernehmen. Auch interne Adressen wie name@praxis.local gehen. Ein Profilbild setzen Sie per Klick auf das runde Bild.' },
             { n: 2, text: '**Passwort ändern** → [[Ändern]], siehe unten.' },
             { n: 3, text: '**Meine Arbeitszeit**: Ihre heute gültige Arbeitszeit, siehe unten.' },
-            { n: 4, text: '**Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** ([[JSON herunterladen]]).' },
+            { n: 4, text: '**Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** ([[JSON herunterladen]]): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen und ergänztem Urlaub.' },
           ],
         },
         {
@@ -1391,9 +1424,21 @@ export const mitarbeitende: Handbook = {
           text:
             'Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, ' +
             'heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. ' +
-            '**Arbeitszeit im Wechsel:** Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine kurze und eine lange Woche), zeigt die Karte alle Wochen des Wechsels und markiert die laufende; als Wochenstunden steht das Mittel („Ø“). Tagessoll und Stempelkarte nutzen immer die Werte der laufenden Woche. ' +
             '**Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. ' +
             'Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“',
+        },
+        {
+          kind: 'task',
+          id: 'meine-arbeitszeit-wechsel',
+          title: 'Wie sehe ich meine Arbeitszeit, wenn ich im Wechsel arbeite?',
+          intro: 'Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine lange und eine kurze Woche), zeigt die Karte **Meine Arbeitszeit** alle Wochen.',
+          shot: 'ma-arbeitszeit-wechsel',
+          steps: [
+            { n: 1, text: 'Die Karte **Meine Arbeitszeit** im Profil.' },
+            { n: 2, text: 'Oben steht z. B. „Im Wechsel über 2 Wochen – diese Woche: Woche 1 von 2“; die Wochentage darunter zeigen die laufende Woche. Als Wochenstunden steht das Mittel, z. B. „Wochenstunden: Ø 30,0 (diese Woche 26,0)“.' },
+            { n: 3, text: 'Unter **Wochen im Wechsel** stehen alle Wochen mit ihren Stunden; die laufende ist markiert.' },
+            { text: 'Tagessoll, Anrechnung und Stempelkarte nutzen an jedem Tag die Werte seiner Woche.' },
+          ],
         },
         {
           kind: 'task',
@@ -1403,7 +1448,7 @@ export const mitarbeitende: Handbook = {
           shot: 'ma-passwort-aendern',
           steps: [
             { n: 1, text: '**Aktuelles Passwort** eingeben.' },
-            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer.' },
+            { n: 2, text: '**Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Höchstens 128 Zeichen. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die Ihren Namen, Benutzernamen, Ihre E-Mail-Adresse oder den Praxisnamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter. Ihr bisheriges Passwort bleibt gültig, bis Sie es ändern.' },
             { n: 3, text: 'Unter **Passwort bestätigen** das neue Passwort wiederholen.' },
             { text: 'Klicken Sie auf [[Speichern]].' },
           ],
@@ -1427,7 +1472,7 @@ export const mitarbeitende: Handbook = {
           steps: [
             { n: 1, text: 'Scannen Sie den **QR-Code** mit Ihrer Authenticator-App. Alternativ tippen Sie den Schlüssel darunter in die App ein.' },
             { n: 2, text: 'Geben Sie den **6-stelligen Code** ein, den die App jetzt anzeigt.' },
-            { text: 'Klicken Sie auf [[Bestätigen & 2FA aktivieren]]. Ab jetzt fragt die Anmeldung nach dem Code, siehe [Anmelden mit 2FA](#anmelden-mit-2fa).' },
+            { text: 'Klicken Sie auf [[Bestätigen & 2FA aktivieren]]. Ab jetzt fragt die Anmeldung nach dem Code, siehe [Anmelden mit 2FA](#anmelden-mit-2fa). Hier bleiben Sie angemeldet; alle anderen Sitzungen – etwa auf dem Smartphone – werden abgemeldet.' },
           ],
         },
         {
@@ -1536,9 +1581,9 @@ export const mitarbeitende: Handbook = {
           steps: [
             { text: '**Mehr als 8 Stunden netto:** Hinweis – zulässig, wenn es ausgeglichen wird (§ 3 ArbZG).' },
             { text: '**Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.' },
-            { text: '**Zu kurze Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.' },
+            { text: '**Zu kurze Pause oder mehr als 6 Stunden am Stück ohne Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.' },
             { text: '**Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.' },
-            { text: '**Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende (§ 5 ArbZG): Warnung beim Einstempeln, gesperrt wird nichts.' },
+            { text: '**Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, Eintragen, Bearbeiten und beim Antrag, gesperrt wird nichts.' },
           ],
         },
         {
@@ -1602,7 +1647,8 @@ export const mitarbeitende: Handbook = {
           id: 'faq-wochenende-feiertag',
           title: 'Wie trage ich Arbeit am Wochenende oder Feiertag ein, z. B. einen Notdienst?',
           steps: [
-            { text: '**Am selben Tag:** stempeln Sie wie gewohnt oder legen Sie über [[Neuer Eintrag]] einen Eintrag an. An Sonn- und Feiertagen fragt das Formular nach dem **Ausnahmegrund**.' },
+            { text: '**Am selben Tag:** stempeln Sie wie gewohnt oder legen Sie über [[Neuer Eintrag]] einen Eintrag an. An Sonn- und Feiertagen fragen das Formular und beim Ausstempeln die Stempelkarte nach dem **Ausnahmegrund**, z. B. „Notdienst“.' },
+            { text: 'Nach dem Speichern erscheint der Hinweis „Sonntagsarbeit eingetragen (§9 ArbZG)“ bzw. „Feiertagsarbeit eingetragen (§9 ArbZG)“. Fehlt der Ausnahmegrund, bittet er darum (§ 10 ArbZG); ist einer eingetragen, bestätigt er ihn.' },
             { text: '**Nachträglich:** über den Knopf [[Antrag]] oder im Journal über das **+** in der Zeile des Tages – beide fragen an Sonn- und Feiertagen nach dem [[Ausnahmegrund (§10 ArbZG)]].' },
             { text: 'An diesen Tagen ist Ihr Soll 0 – die angerechneten Stunden erhöhen Ihren Saldo. Solche Einträge tragen in der Liste das Kennzeichen „So/FT“.' },
           ],

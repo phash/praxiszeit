@@ -1,11 +1,16 @@
 import { useState, useEffect, useId } from 'react';
 import DialogFocusTrap from '../../../components/DialogFocusTrap';
 import apiClient from '../../../api/client';
-import { Save, X } from 'lucide-react';
+import { Save, Trash2, X } from 'lucide-react';
+import ConfirmDialog from '../../../components/ConfirmDialog';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { showResponseWarning } from '../../../utils/arbzgWarnings';
 import { formatFixedDe } from '../../../utils/formatters';
 import DecimalInput from '../../../components/DecimalInput';
+import VacationSupplementList from './VacationSupplementList';
+import type { SupplementCurrent } from './VacationSupplementModal';
+import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 
 interface YearCarryover {
   id: string;
@@ -15,6 +20,8 @@ interface YearCarryover {
   vacation_days: number;
   created_at: string;
   updated_at: string;
+  /** R-RF-04: 'manual' = von Hand (löschbar), 'year_closing' = aus dem Jahresabschluss. */
+  source?: string | null;
 }
 
 interface CarryoverModalProps {
@@ -22,13 +29,20 @@ interface CarryoverModalProps {
   userName: string;
   onClose: () => void;
   onSaved: () => void;
+  /** R3-F-02: Abschnitt „Ergänzter Urlaub“ — Dialog zum Ändern/Ergänzen öffnen. */
+  onEditSupplement?: (current: SupplementCurrent) => void;
+  /** R3-F-02: nach dem Entfernen einer Ergänzung (Warnungen laut Server). */
+  onSupplementChanged?: (warnings: StatutoryVacationWarning[]) => void;
 }
 
-export default function CarryoverModal({ userId, userName, onClose, onSaved }: CarryoverModalProps) {
+export default function CarryoverModal({
+  userId, userName, onClose, onSaved, onEditSupplement, onSupplementChanged,
+}: CarryoverModalProps) {
   const titleId = useId();
   const toast = useToast();
   const [carryovers, setCarryovers] = useState<YearCarryover[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [formData, setFormData] = useState({
     year: new Date().getFullYear(),
     overtime_hours: 0,
@@ -72,7 +86,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
     if (submitting) return;
     setSubmitting(true);
     try {
-      await apiClient.put(
+      const saved = await apiClient.put(
         `/admin/users/${userId}/carryovers/${formData.year}`,
         {
           overtime_hours: formData.overtime_hours,
@@ -80,6 +94,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
         }
       );
       toast.success(`Übernahme für ${formData.year} gespeichert`);
+      showResponseWarning(toast, saved?.data); // R3-B2-01 / abgeschlossenes Jahr
       // Refresh list
       const res = await apiClient.get(`/admin/users/${userId}/carryovers`);
       setCarryovers(Array.isArray(res.data) ? res.data : []); // #382
@@ -91,9 +106,31 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
     }
   };
 
+  // R-RF-04: gespeicherter Übertrag des gewählten Jahres (für „Übertrag löschen“).
+  const savedForYear = carryovers.find((c) => c.year === formData.year);
+
+  const handleDelete = async () => {
+    if (submitting) return;
+    setConfirmDelete(false);
+    setSubmitting(true);
+    try {
+      const res = await apiClient.delete(`/admin/users/${userId}/carryovers/${formData.year}`);
+      toast.success(`Übertrag ${formData.year} gelöscht`);
+      showResponseWarning(toast, res?.data);
+      const list = await apiClient.get(`/admin/users/${userId}/carryovers`);
+      setCarryovers(Array.isArray(list.data) ? list.data : []);
+      setFormData({ year: formData.year, overtime_hours: 0, vacation_days: 0 });
+      onSaved();
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, 'Fehler beim Löschen'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, onDeactivate: onClose, initialFocus: false }}>
+      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, onDeactivate: onClose }}>
         <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-white rounded-xl shadow-lg max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <h3 id={titleId} className="text-lg font-semibold text-gray-900">
@@ -171,6 +208,27 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
             <span>Speichern</span>
           </button>
 
+          {/* R-RF-04: eine eingetragene 0 ist ein Startpunkt des Überstundenkontos —
+              „kein Übertrag" stellt nur das Löschen wieder her. */}
+          {savedForYear && savedForYear.source === 'manual' && (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              disabled={submitting}
+              className="w-full border border-red-300 text-red-700 hover:bg-red-50 px-4 py-2 rounded-lg flex items-center justify-center space-x-2 transition mb-3 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              <span>Übertrag {formData.year} löschen</span>
+            </button>
+          )}
+          {savedForYear && savedForYear.source === 'year_closing' && (
+            <p className="text-xs text-gray-600 mb-3">
+              Dieser Übertrag gilt als Übertrag aus dem Jahresabschluss {formData.year - 1}; entfernen lässt er sich
+              nur über „Abschluss löschen“ im Admin-Dashboard. Haben Sie ihn vor Version 1.12.3 von Hand eingetragen,
+              speichern Sie ihn einmal unverändert – danach erscheint hier „Übertrag {formData.year} löschen“ (nicht für Überträge aus einem Jahresabschluss).
+            </p>
+          )}
+
           {/* Existing carryovers table */}
           {carryovers.length > 0 && (
             <div className="mt-4 border-t border-gray-200 pt-4">
@@ -191,7 +249,7 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
                       onClick={() => handleYearChange(c.year)}
                     >
                       <td className="py-1.5 pr-4 font-medium">{c.year}</td>
-                      <td className={`py-1.5 pr-4 ${c.overtime_hours >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      <td className={`py-1.5 pr-4 ${c.overtime_hours >= 0 ? 'text-green-700' : 'text-red-600'}`}>
                         {c.overtime_hours >= 0 ? '+' : ''}{formatFixedDe(c.overtime_hours, 1)}h
                       </td>
                       <td className="py-1.5">{formatFixedDe(c.vacation_days, 1)} Tage</td>
@@ -202,6 +260,14 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
             </div>
           )}
 
+          {onEditSupplement && (
+            <VacationSupplementList
+              userId={userId}
+              onEdit={onEditSupplement}
+              onChanged={(ws) => onSupplementChanged?.(ws)}
+            />
+          )}
+
           <button
             onClick={onClose}
             className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg transition mt-3"
@@ -210,6 +276,16 @@ export default function CarryoverModal({ userId, userName, onClose, onSaved }: C
           </button>
         </div>
       </DialogFocusTrap>
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        title={`Übertrag ${formData.year} löschen?`}
+        message={`Danach gilt ${formData.year} wie ohne Übertrag: Die übertragenen Urlaubstage fallen weg, und das Überstundenkonto beginnt nicht mehr am 01.01.${formData.year} mit diesem Wert. (Eine eingetragene 0 ist dagegen ein Startpunkt des Kontos.) Sind Betriebsferien als Überstundenabbau eingestellt, werden sie neu aufgeteilt.`}
+        confirmLabel="Löschen"
+        cancelLabel="Abbrechen"
+        variant="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

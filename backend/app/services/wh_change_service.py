@@ -11,8 +11,11 @@ EIN Rechenpfad (9.3 Schritte 2–7) für Anlegen, Löschen und beide Vorschauen:
    Abwesenheiten);
 7. Saldo nachher und Klassifikation nach 9.4/9.5 (a)–(c).
 
-Kein commit, kein Protokoll, keine Sperre: das gehört dem Router — die Vorschau
-rollt danach zurück und darf nichts festschreiben (E57).
+Kein commit: das gehört dem Router — die Vorschau rollt danach zurück und darf
+nichts festschreiben (E57). Protokoll und Sperren schreibt der Router; einzige
+Ausnahme ist das Nachbuchen der Betriebsferien (Schritt 6b, R-RF-01), das beim
+Speichern wie das Anlegen einer Schließung sperrt und je Schließung eine
+Sammelzeile schreibt — gesteuert über das Pflicht-Schlüsselwort ``preview``.
 """
 from collections import defaultdict
 from datetime import date, timedelta
@@ -95,6 +98,12 @@ class ChangeImpact(NamedTuple):
     # ``blockless_workday``, ``newly_clamped``).
     recognized_ids: frozenset = frozenset()
     entry_flags: dict = _NO_FLAGS
+    # R-RF-01: Schließtage, die durch die Änderung neu ein Soll bekommen haben
+    # und nachgebucht wurden (Hinweis ``closure_split_service.closure_rebook_hint``).
+    closure_rebooked: int = 0
+    # R-RF-03: Schließtage, die ihr Soll verloren und entfernt wurden
+    # (Hinweis ``closure_split_service.closure_removed_hint``).
+    closure_removed: int = 0
 
     @property
     def is_shortening(self) -> bool:
@@ -360,7 +369,8 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
                after_close: Optional[Callable[[], None]] = None,
                recognize_entry_ids: frozenset = frozenset(),
                lock_recognized: bool = False,
-               new_has_rotation: bool = False) -> ChangeImpact:
+               new_has_rotation: bool = False,
+               preview: bool) -> ChangeImpact:
     """Spec 9.3 Schritte 2–7 (Docstring des Moduls). ``apply`` legt die neue Zeile
     an bzw. löscht die bestehende — ohne commit.
 
@@ -373,6 +383,11 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     ``new_has_rotation`` (#613): der neue Stand ist ein Wechsel — dann hält
     ``run_change`` den alten Snapshot je Datum vor ``apply()`` fest.
 
+    ``preview`` (R-RF-01, Pflicht-Schlüsselwort ohne Vorgabe): Aufruf aus einer
+    Vorschau, die zurückrollt — das Nachbuchen der Betriebsferien (Schritt 6b)
+    nimmt dann keine Ankersperre und schreibt keine Protokollzeile. Beim
+    Speichern (``preview=False``) sperrt und protokolliert Schritt 6b selbst.
+
     ``after_close`` (Gesamtreview 1.20, Fund 10) läuft nach Schritt 2 und vor
     Schritt 3 — dort, wo auch der Saldo „vorher" entsteht. Die Vorschauen erheben
     darin ihr ``overtime_before``/``vacation_days_before``: vor dem Lauf erhoben,
@@ -382,6 +397,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     ``saldo_delta_hours`` = ``overtime_after − overtime_before``). Die neue Zeile
     sieht der Callback noch nicht (``apply`` folgt erst in Schritt 4)."""
     from app.routers.time_entries import _close_stale_entry  # lokal: kein Router-Import beim Modul-Laden
+    from app.services import closure_split_service  # lokal wie oben
 
     today = timezone_service.today_local()
     window = calculation_service.retarget_window(db, user, effective_from)
@@ -397,7 +413,7 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         TimeEntry.date < today,
     ).order_by(TimeEntry.date).all()
     for e in stale:
-        _close_stale_entry(db, e, changed_by_id=admin_id)
+        _close_stale_entry(db, e, changed_by_id=admin_id, reclamp_mixed_day=False)
     if stale:
         db.flush()
     if after_close is not None:
@@ -433,6 +449,14 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
     # Aufrufer (Eingabe bzw. der Vorgänger der gelöschten Zeile).
     old_by_date = (_old_schedules_by_date(db, user, window, today)
                    if old_schedule.rotation is not None or new_has_rotation else None)
+
+    # R-RF-01: welche Schließtage im Wirkungsbereich würden VORHER gebucht?
+    # Bis zum Tag vor der nächsten Änderung — nicht ``window.end``, das bei
+    # offenem Ende an der letzten Abwesenheit endet.
+    nxt_row = _next_change(db, user, effective_from)
+    closure_before = closure_split_service.closure_billable_days(
+        db, user, effective_from,
+        (nxt_row.effective_from - timedelta(days=1)) if nxt_row is not None else date.max)
 
     # Schritt 4
     apply()
@@ -500,6 +524,22 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         absences = calculation_service.retarget_absence_hours(
             db, user, window.start, window.end, old_full_target_by_date=old_full,
             old_tracked_by_date=old_tracked, old_kept_net_by_date=old_kept)
+
+    # Schritt 6b (R-RF-01): Schließtage, die NEU ein Soll bekommen, nachbuchen —
+    # wie beim Anlegen der Schließung (Reihenfolge-Unabhängigkeit), vor der
+    # Klassifikation: Vorschau und Speichern sehen so dieselben Zahlen.
+    closure_rebooked = 0
+    closure_removed = 0
+    if closure_before:
+        acting = db.query(User).filter(
+            User.id == admin_id, User.tenant_id == user.tenant_id,  # F-026
+        ).first()
+        if acting is not None:
+            closure_rebooked = closure_split_service.rebook_closure_days_with_new_target(
+                db, user, closure_before, acting, lock=not preview, audit=not preview)
+            # R-RF-03: Schließtage, die ihr Soll VERLIEREN, räumen (wie B5).
+            closure_removed = closure_split_service.remove_closure_days_without_target(
+                db, user, closure_before, acting, audit=not preview)
 
     # Schritt 7
     ent_after = _entitlements(db, user, ent_years)
@@ -596,6 +636,8 @@ def run_change(db: Session, user: User, *, admin_id, effective_from: date,
         entitlement_lost_years=tuple(ent_lost),
         recognized_ids=recognized,
         entry_flags=entry_flags,
+        closure_rebooked=closure_rebooked,
+        closure_removed=closure_removed,
     )
 
 

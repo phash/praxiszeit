@@ -10,7 +10,7 @@
 
 > Beim ersten Aufruf erscheint evtl. eine Zertifikatswarnung (selbstsigniertes Zertifikat) → **„Erweitert" → „Weiter zu …"**. Einmalig pro Gerät.
 
-**Passwort sofort ändern:** Profil (unten links) → *Passwort ändern*.
+**Passwort sofort ändern:** Profil (unten links) → *Passwort ändern*. Neue Passwörter: mindestens 10 Zeichen mit Groß- und Kleinbuchstabe und Ziffer; gängige Passwörter und der eigene Name werden abgelehnt. Nach 12 Stunden ohne Nutzung meldet PraxisZeit ab.
 
 ---
 
@@ -31,8 +31,8 @@
 
 **Benutzerverwaltung → „Neue:r Mitarbeiter:in"** – pro Person:
 
-1. **Benutzername** + **Passwort** (Startpasswort, Mitarbeiter ändert es selbst)
-2. **Vor- / Nachname**, optional E-Mail
+1. **Benutzername** + **Passwort** (Startpasswort nach derselben Regel, Mitarbeiter ändert es selbst)
+2. **Vor- / Nachname**, optional E-Mail (auch interne Adressen wie name@praxis.local)
 3. **Wochenstunden** (z. B. 40 für Vollzeit, 20 für Teilzeit)
 4. **Arbeitstage** bzw. – bei ungleichmäßiger Verteilung – **Tagesplan** (Stunden je Wochentag) oder **Arbeitszeit-Blöcke** (Modus „Nach Arbeitsblöcken"); „Gleichmäßig" gibt es nicht bei weniger als 5 Arbeitstagen pro Woche
 5. **Urlaubsanspruch** (Tage/Jahr)
@@ -40,7 +40,7 @@
 
 **Sonderfälle:**
 - **Ohne Stundenzählung:** Häkchen *„Stundenzählung aktiv (Soll-Stunden werden berechnet)"* entfernen – kein Soll/Ist, keine Überstunden; Urlaub/Krank werden trotzdem tagebasiert geführt. Hat nichts mit § 18 ArbZG zu tun (eigene Checkbox *„ArbZG-Prüfungen aussetzen"*).
-- **Ein-/Austritt:** *Erster/Letzter Arbeitstag* setzen – außerhalb zählt kein Soll.
+- **Ein-/Austritt:** *Erster/Letzter Arbeitstag* setzen – außerhalb zählt kein Soll. Liegt der anteilige Urlaub dadurch unter dem gesetzlichen Mindesturlaub, zeigt die Benutzerverwaltung den Hinweis „Mindesturlaub" mit dem Knopf „Urlaub ergänzen"; PraxisZeit warnt nur, der Anspruch bleibt unverändert, bis Sie selbst Tage ergänzen.
 - **Arbeitszeit-Blöcke (optional):** Modus „Nach Arbeitsblöcken" – je Wochentag bis zu drei Blöcke „von–bis" plus „Pause innerhalb der Blöcke"; daraus folgen Tagessoll und Anrechnung (Zeit vor, nach und zwischen den Blöcken zählt nur bis zum Puffer).
 - **Spätere Änderungen:** Wochenstunden, Tagesplan, Blöcke, Modus und Arbeitstage lassen sich nach dem Anlegen nur noch über den Button „Arbeitszeit anpassen…" mit Wirkungsdatum ändern – direkt im Formular sind diese Felder dann nur noch Anzeige (siehe [Admin-Handbuch](HANDBUCH-ADMIN.md#mitarbeiter-bearbeiten)).
 
@@ -67,8 +67,8 @@
 
 ## 5. Pflichten nicht vergessen (§16 ArbZG)
 
-- **Zeitaufzeichnungen 2 Jahre aufbewahren** – sorgen Sie für **Backups** (Docker: DB-Dump; nativ: tägliches Backup läuft automatisch).
-- Über **10 h** Nettoarbeitszeit ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über **8 h** kommt eine Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.).
+- **Zeitaufzeichnungen 2 Jahre aufbewahren** – sorgen Sie für **Backups**: Admin → *Datensicherung* (*Jetzt sichern*; unter Docker dort die tägliche Sicherung einschalten, nativ sichert das Betriebssystem täglich). Aufbewahrung für § 16 mindestens 730 Tage (*Datensicherung → Aufbewahrung*; nativ zusätzlich `retention_days` im Abschnitt [backup] der Datei config/praxiszeit.conf, Standard 31) oder Jahresarchive außerhalb des Servers.
+- Über **10 h** Nettoarbeitszeit ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über **8 h** kommt eine Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.), nie mehr als 6 h am Stück ohne Pause.
 
 ---
 

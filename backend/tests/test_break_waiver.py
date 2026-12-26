@@ -16,6 +16,7 @@ Abgedeckt:
 
 import uuid
 import pytest
+from collections.abc import Mapping
 from datetime import date, time, timedelta
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -178,32 +179,54 @@ def _set_break_setting(db, value: str):
     db.commit()
 
 
+class _TodayPayload(Mapping):
+    """Muster-Nutzlast, deren Datum beim ZUGRIFF aus ``today_local()`` kommt.
+
+    Als Modul-Konstante mit fest eingesetztem Datum lief die Suite über
+    Mitternacht falsch: gesammelt vor 0 Uhr, ausgeführt danach → das Datum war
+    „gestern“ und die Route lehnte mit 403 „vergangene Tage“ ab.
+    """
+
+    def __init__(self, date_key: str, days_back: int, fields: dict):
+        self._date_key, self._days_back, self._fields = date_key, days_back, fields
+
+    def _current(self) -> dict:
+        d = today_local() - timedelta(days=self._days_back)
+        return {self._date_key: d.isoformat(), **self._fields}
+
+    def __getitem__(self, key):
+        return self._current()[key]
+
+    def __iter__(self):
+        return iter(self._current())
+
+    def __len__(self):
+        return len(self._current())
+
+
 # A >9h day with no break → §4 break validation fails (needs 45min).
-_LONG_DAY = {
-    "date": today_local().isoformat(),
+_LONG_DAY = _TodayPayload("date", 0, {
     "start_time": "07:00",
     "end_time": "17:30",  # 10.5h gross, 0 break → §4 violation AND §3 (>10h)
-}
+})
 # A 7h day with no break → §4 needs 30min, but under §3 hard limit.
-_OVER_6H = {
-    "date": today_local().isoformat(),
+_OVER_6H = _TodayPayload("date", 0, {
     "start_time": "08:00",
     "end_time": "15:30",  # 7.5h gross, 0 break → §4 violation, under 10h
-}
+})
 
 # CR-Variante (proposed_*-Keys) eines §4-verletzenden Eintrags.
-_CR_OVER_6H = {
+# Vergangenes Datum (heute − 7). Bewusst NICHT als "Werktag" bezeichnet: heute − 7 hat immer
+# denselben Wochentag wie heute, laeuft die Suite an einem Sa/So ist das ein
+# Wochenende. Folgenlos, weil change_requests.py nur `proposed_date >= today`
+# prueft und die §3/§4-Checks brutto rechnen (kein Tagessoll).
+_CR_OVER_6H = _TodayPayload("proposed_date", 7, {
     "request_type": "create",
-    # Vergangenes Datum. Bewusst NICHT als "Werktag" bezeichnet: heute − 7 hat immer
-    # denselben Wochentag wie heute, laeuft die Suite an einem Sa/So ist das ein
-    # Wochenende. Folgenlos, weil change_requests.py nur `proposed_date >= today`
-    # prueft und die §3/§4-Checks brutto rechnen (kein Tagessoll).
-    "proposed_date": (today_local() - timedelta(days=7)).isoformat(),
     "proposed_start_time": "08:00",
     "proposed_end_time": "15:46",  # 7h46m brutto, 0 Pause → §4-Verstoß, unter 10h
     "proposed_break_minutes": 0,
     "reason": "Korrektur Zeiteintrag",
-}
+})
 
 
 class TestChangeRequestBreakWaiver:
@@ -212,7 +235,7 @@ class TestChangeRequestBreakWaiver:
 
     def test_cr_without_waiver_blocked(self, db, employee_client):
         """Ohne Begründung bleibt der §4-Block (400) — Kontrolle."""
-        resp = employee_client.post("/api/change-requests/", json=_CR_OVER_6H)
+        resp = employee_client.post("/api/change-requests/", json={**_CR_OVER_6H})
         assert resp.status_code == 400
         assert "Pause" in resp.json()["detail"]
 
@@ -1180,3 +1203,19 @@ class TestWaiverAntragTraegtParagraph10Grund:
         assert cr.proposed_sunday_exception_reason == "Notdienst"
         db.refresh(entry)
         assert entry.sunday_exception_reason is None  # Original bleibt bis zur Genehmigung
+
+
+def test_payload_dates_follow_the_clock_not_the_import_time(monkeypatch):
+    """Die Muster-Eintraege tragen das Datum des Testlaufs, nicht der Sammelzeit.
+
+    Laeuft die Suite ueber Mitternacht (Start vor 0 Uhr, diese Datei danach),
+    war "heute" beim Import gestern → 403 "vergangene Tage". Das Datum muss
+    beim Zugriff berechnet werden.
+    """
+    import tests.test_break_waiver as mod
+    later = date(2031, 3, 4)
+    monkeypatch.setattr(mod, "today_local", lambda: later)
+    assert {**mod._OVER_6H}["date"] == later.isoformat()
+    assert {**mod._LONG_DAY}["date"] == later.isoformat()
+    assert {**mod._CR_OVER_6H}["proposed_date"] == (later - timedelta(days=7)).isoformat()
+

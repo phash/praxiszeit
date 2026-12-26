@@ -3,6 +3,7 @@ Service für den Import historischer Zeiterfassungsdaten aus TimeRec-XLS-Dateien
 Dateiformat: Sheet "Zeiterfassung", Spalten: Datum, Tag, Total, Ein, Aus, Tagesnotiz
 """
 import logging
+import math
 import uuid
 import xlrd
 from bisect import bisect_left
@@ -12,19 +13,28 @@ from typing import Optional, Sequence
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, computed_field
 
+from app.core.hours_format import format_hours_hm, format_rest_hm
+from app.core.input_guard import DATE_MAX, DATE_MIN
 from app.models import TimeEntry, TimeEntryAuditLog, User
-from app.schemas.validators import MinuteTime
+from app.schemas.validators import MinuteTime, PlausibleDate
 from app.services.arbzg_utils import is_night_work
-from app.services import entry_guard_service, presence_service, work_window_service
+from app.services import entry_guard_service, mixed_day_service, presence_service, work_window_service
 from app.services.timezone_service import hours_between, now_local, today_local
 from app.services.break_validation_service import (
-    BreakBlock, break_block_for_entry, break_block_for_new, daily_break_figures,
+    BreakBlock, PAUSE_SEGMENT_MIN, break_block_for_entry, break_block_for_new,
+    continuous_work_error, continuous_work_violations, daily_break_figures,
 )
 
 EXCEL_EPOCH = datetime(1899, 12, 30)
 MAX_DAILY_NET_HOURS = 10.0   # §3 ArbZG
 MIN_REST_HOURS = 11.0        # §5 ArbZG
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+# Audit 2026-12 (R2-E2-07): die Vorschau rechnet je Zeile — eine große Datei
+# liefe über die Proxy-Frist hinaus weiter. Ein Jahr mit geteilten Diensten
+# (~500 Zeilen) passt.
+MAX_DATA_ROWS = 1000
+# Excel-Seriennummer des 01.01.10000 — größere Werte laufen in ``timedelta`` über.
+_SERIAL_MAX = 2958466
 
 # Spec 2026-10-08 P3: Hinweis in der Vorschau, wenn die Zeile einen anerkannten
 # Eintrag überschreibt — die neuen Zeiten werden dann ungekappt angerechnet.
@@ -74,7 +84,8 @@ class ImportedEntryIn(BaseModel):
     Spec 2026-10-08 E11 / 7.1 („``ImportedEntry``-Eingabe"): Felder, die der
     Server selbst ableitet (``uncredited_minutes`` usw.), gibt es hier nicht —
     ein mitgeschickter Wert fällt beim Einlesen weg (Pydantic ``extra=ignore``)."""
-    date: date
+    # Audit 2026-12 (R2-E1-02): Datumsgrenze wie überall (auch als Zahl geschickt).
+    date: PlausibleDate
     # Gesamtreview 1.20 (B1): ``/confirm`` nimmt die Zeilen vom Client — wie die
     # Datei (``parse_xls`` schneidet Sekunden ab) minutengenau (``MinuteTime``).
     start_time: MinuteTime
@@ -116,6 +127,24 @@ class ImportResult(BaseModel):
     warnings: list[str]
 
 
+def _checked_serial(cell, row_number: int, label: str) -> float:
+    """Zeitzelle der Datei (Audit 2026-12, R2-E2-04): endliche Zahl im
+    Kalenderbereich, sonst ``ValueError`` mit deutscher Meldung (Router → 400).
+
+    Leer oder Text (z. B. ein in TimeRec noch offener Eintrag) und Zahlen
+    außerhalb des Kalenders endeten sonst als 500 bzw. mit roher Meldung."""
+    value = cell.value
+    if cell.ctype not in (xlrd.XL_CELL_NUMBER, xlrd.XL_CELL_DATE) \
+            or isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or not math.isfinite(value) or not 0 <= value < _SERIAL_MAX:
+        raise ValueError(
+            f"Zeile {row_number}: {label} ist keine gültige Zeitangabe "
+            "(leer, Text oder außerhalb des Kalenders, z. B. ein noch offener Eintrag). "
+            "Bitte die Zeile in der Datei korrigieren oder entfernen."
+        )
+    return float(value)
+
+
 def _excel_serial_to_datetime(serial: float) -> datetime:
     """Konvertiert Excel-Serial-Datetime zu Python-datetime. Basis: 1899-12-30."""
     return EXCEL_EPOCH + timedelta(days=serial)
@@ -125,7 +154,23 @@ def _day_break_minutes(
     rows: Sequence[tuple[time, time, Sequence[int]]],
     kept: Sequence[BreakBlock] = (),
 ) -> list[int]:
-    """ArbZG §4: Auto-Pause je TAG aus der ANGERECHNETEN Zeit (Spec 7.4, #499).
+    """ArbZG §4: Auto-Pause je TAG. Zuerst Satz 3 (nie länger als 6 h am Stück:
+    je nötigem Abschnitt 15 Min, ``_add_continuous_breaks``, R1-D-02), dann
+    Satz 1 auf diesen Pausen (``_satz1_break_minutes``) — so zählen die
+    Satz-3-Abschnitte zur Tagespause und der Tag bekommt nicht mehr Pause als
+    nötig."""
+    if not rows:
+        return []
+    base = _add_continuous_breaks(rows, kept, [0] * len(rows))
+    return _satz1_break_minutes(rows, kept, base)
+
+
+def _satz1_break_minutes(
+    rows: Sequence[tuple[time, time, Sequence[int]]],
+    kept: Sequence[BreakBlock] = (),
+    base: Optional[Sequence[int]] = None,
+) -> list[int]:
+    """ArbZG §4 Satz 1: Auto-Pause je TAG aus der ANGERECHNETEN Zeit (Spec 7.4, #499).
 
     ``rows`` = die Importzeilen eines Tages als ``(eff_start, eff_end, segments)``
     (``segments`` = ``work_window_service.gap_segments`` der Zeile), ``kept`` =
@@ -157,15 +202,47 @@ def _day_break_minutes(
     Note: assumes end > start (no overnight shifts) — TimeRec liefert keine."""
     if not rows:
         return []
-    own = [break_block_for_new(s, e, 0, segs) for s, e, segs in rows]
-    credited, covered = daily_break_figures(list(kept) + own)
+    base = list(base) if base is not None else [0] * len(rows)
+    own = [break_block_for_new(s, e, b, segs) for (s, e, segs), b in zip(rows, base)]
+    # Obergrenze des Bedarfs aus der angerechneten Zeit OHNE Automatik-Pause (die
+    # Satz-3-Abschnitte senken ihn nicht), Deckung mit ihnen.
+    credited, _ = daily_break_figures(
+        list(kept) + [break_block_for_new(s, e, 0, segs) for s, e, segs in rows])
+    _, covered = daily_break_figures(list(kept) + own)
     required = 45 if credited > 9 * 60 else 30 if credited > 6 * 60 else 0
-    rest = max(0, required - covered)
-    breaks = [0] * len(rows)
+    rest_max = max(0, required - covered)
+    if not rest_max:
+        return list(base)
+    # R4-D-02: die Pause senkt die angerechnete Zeit und damit ggf. den Bedarf
+    # (§ 4 S. 1 i. V. m. § 2 Abs. 1 ArbZG) — 08:00–17:15 braucht 30, nicht 45 Min.
+    # Deshalb die KLEINSTE Pause, mit der dieselbe Tagesprüfung wie bei den
+    # manuellen Wegen besteht (``_day_break_shortfall`` = ``validate_daily_break``).
+    for rest in range(0, rest_max):
+        breaks = _place_break_rest(own, base, rest)
+        if not _day_break_shortfall(
+                [(s, e, segs, b) for (s, e, segs), b in zip(rows, breaks)], kept):
+            return breaks
+    return _place_break_rest(own, base, rest_max)
+
+
+def _place_break_rest(own: Sequence[BreakBlock], base: Sequence[int], rest: int) -> list:
+    """Verteilt ``rest`` Minuten Pause auf die Importzeilen (Regeln siehe
+    ``_satz1_break_minutes``): zuerst Zeilen mit vorhandenem Abschnitt, dann so
+    wenige Zeilen wie möglich, je Stück mindestens 15 Min, längste zuerst."""
+    breaks = list(base)
     if not rest:
         return breaks
-    caps = [b.end - b.start - b.deduct_minutes for b in own]
-    order = [i for i in sorted(range(len(own)), key=lambda i: (-caps[i], i)) if caps[i] >= 15]
+    caps = [b.end - b.start - b.deduct_minutes - base[i] for i, b in enumerate(own)]
+    # R1-D-02: eine Zeile, die schon einen Pausenabschnitt trägt (Satz 3),
+    # nimmt den Rest ohne neues 15-Minuten-Stück auf — längste zuerst.
+    for i in sorted((i for i in range(len(own)) if base[i] >= 15), key=lambda i: (-caps[i], i)):
+        add = min(rest, caps[i])
+        breaks[i] += add
+        rest -= add
+    if not rest:
+        return breaks
+    order = [i for i in sorted(range(len(own)), key=lambda i: (-caps[i], i))
+             if caps[i] >= 15 and base[i] == 0]
     used, carry = [], 0
     for i in order:
         if carry >= rest:
@@ -177,8 +254,42 @@ def _day_break_minutes(
     extra = min(rest, carry) - 15 * len(used)
     for i in used:
         add = max(0, min(extra, caps[i] - 15))
-        breaks[i] = 15 + add
+        breaks[i] = base[i] + 15 + add
         extra -= add
+    return breaks
+
+
+def _continuous_excess(kept: Sequence[BreakBlock], rows, breaks) -> int:
+    """Minuten über der 6-Stunden-Grenze (§ 4 Satz 3) über alle Arbeitsblöcke."""
+    blocks = list(kept) + [break_block_for_new(s, e, b, segs) for (s, e, segs), b in zip(rows, breaks)]
+    return sum(r.longest - 360 for r in continuous_work_violations(blocks))
+
+
+def _add_continuous_breaks(rows, kept: Sequence[BreakBlock], breaks: list) -> list:
+    """R1-D-02: § 4 Satz 3 — nach Satz 1 je 15 Min Pause in Zeilen nachtragen,
+    solange ein Arbeitsblock länger als 6 Stunden ohne Pause läuft. Jeder
+    Schritt muss die Strecke über 6 h verkürzen; die Zeile mit der meisten
+    Arbeit zuerst. Eine Zeile trägt höchstens ihre angerechneten Minuten. Was
+    die Zeilen nicht lösen können (Pause gehörte in einen stehenden Eintrag),
+    meldet ``_day_break_shortfall``."""
+    breaks = list(breaks)
+    own = [break_block_for_new(s, e, 0, segs) for s, e, segs in rows]
+    caps = [b.end - b.start - b.deduct_minutes for b in own]
+    excess = _continuous_excess(kept, rows, breaks)
+    while excess > 0:
+        candidates = sorted(
+            (i for i in range(len(rows)) if breaks[i] + PAUSE_SEGMENT_MIN <= caps[i]),
+            key=lambda i: (-(caps[i] - breaks[i]), i),
+        )
+        for i in candidates:
+            trial = list(breaks)
+            trial[i] = breaks[i] + PAUSE_SEGMENT_MIN
+            trial_excess = _continuous_excess(kept, rows, trial)
+            if trial_excess < excess:
+                breaks, excess = trial, trial_excess
+                break
+        else:
+            break
     return breaks
 
 
@@ -199,11 +310,16 @@ def _day_break_shortfall(
     mit der Pause aus ``_day_break_minutes``, ``kept`` wie dort. Dieselbe Regel
     wie die §4-Tagesprüfung der Vorschau (``_check_arbzg``) und
     ``validate_daily_break`` (``daily_break_figures``): die eingetragene Pause
-    senkt die angerechnete Zeit und damit ggf. den Bedarf."""
+    senkt die angerechnete Zeit und damit ggf. den Bedarf. Bleibt danach ein
+    Arbeitsblock über 6 h ohne Pause (§ 4 Satz 3), fehlen 15 Min."""
     blocks = list(kept) + [break_block_for_new(s, e, b, segs) for s, e, segs, b in rows]
     credited, covered = daily_break_figures(blocks)
     required = 45 if credited > 9 * 60 else 30 if credited > 6 * 60 else 0
-    return max(0, required - covered)
+    missing = max(0, required - covered)
+    if missing:
+        return missing
+    # R1-D-02: § 4 Satz 3 — es fehlt (mindestens) ein Pausenabschnitt von 15 Min.
+    return PAUSE_SEGMENT_MIN if continuous_work_violations(blocks) else 0
 
 
 def break_shortfall_skip_reason(missing_minutes: int) -> str:
@@ -308,34 +424,39 @@ def _check_arbzg(
         # §3 / §6 Abs. 2 auf Tagesbasis
         if is_night_worker and total_net_hours > NIGHT_WORKER_MAX_NET_HOURS:
             warnings.append(
-                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Tages-Netto-Arbeitszeit {total_net_hours:.1f}h überschreitet 8h-Limit"
+                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h überschreitet 8h-Limit"
             )
         elif total_net_hours > MAX_DAILY_NET_HOURS:
             warnings.append(
-                f"§3 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h überschreitet das 10h-Tageslimit"
+                f"§3 ArbZG: Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h überschreitet das 10h-Tageslimit"
             )
 
         # §4 Pausenpflicht auf Tagesbasis
         if total_net_min > 540 and total_effective_break < 45:
             warnings.append(
-                f"§4 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h erfordert mindestens 45 Minuten Pause "
+                f"§4 ArbZG: Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h erfordert mindestens 45 Minuten Pause "
                 f"(Gesamtpause: {total_effective_break} Minuten)"
             )
         elif total_net_min > 360 and total_effective_break < 30:
             warnings.append(
-                f"§4 ArbZG: Tages-Netto-Arbeitszeit {total_net_hours:.1f}h erfordert mindestens 30 Minuten Pause "
+                f"§4 ArbZG: Tages-Netto-Arbeitszeit {format_hours_hm(total_net_hours)} h erfordert mindestens 30 Minuten Pause "
                 f"(Gesamtpause: {total_effective_break} Minuten)"
             )
+        else:
+            # R1-D-02: § 4 Satz 3 aus derselben Tagesrechnung wie ``validate_daily_break``.
+            _s3 = continuous_work_error(list(same_day_blocks) + [own])
+            if _s3:
+                warnings.append(f"§4 ArbZG: {_s3}")
     else:
         # Einzeleintrag: §3 / §6 Abs. 2 nur anhand dieses Eintrags
         if is_night_worker and net_hours > NIGHT_WORKER_MAX_NET_HOURS:
             warnings.append(
-                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Netto-Arbeitszeit {net_hours:.1f}h überschreitet 8h-Limit"
+                f"§6 Abs. 2 ArbZG: Nachtarbeitnehmer — Netto-Arbeitszeit {format_hours_hm(net_hours)} h überschreitet 8h-Limit"
             )
         elif net_hours > MAX_DAILY_NET_HOURS:
             # §3: allgemeines 10h-Tageslimit
             warnings.append(
-                f"§3 ArbZG: Netto-Arbeitszeit {net_hours:.1f}h überschreitet das 10h-Tageslimit"
+                f"§3 ArbZG: Netto-Arbeitszeit {format_hours_hm(net_hours)} h überschreitet das 10h-Tageslimit"
             )
 
     if is_night_work(start, end):
@@ -347,7 +468,7 @@ def _check_arbzg(
         rest_hours = hours_between(prev_end_dt.date(), prev_end_dt.time(), entry_date, rest_start or start)
         if rest_hours < MIN_REST_HOURS:
             warnings.append(
-                f"§5 ArbZG: Ruhezeit {rest_hours:.1f}h unterschreitet das 11h-Minimum "
+                f"§5 ArbZG: Ruhezeit {format_rest_hm(rest_hours)} h unterschreitet das 11h-Minimum "
                 f"(vorheriger Eintrag endete {prev_end_dt.strftime('%d.%m.%Y %H:%M')})"
             )
 
@@ -356,7 +477,7 @@ def _check_arbzg(
         rest_hours = hours_between(day_end_dt.date(), day_end_dt.time(), next_start_dt.date(), next_start_dt.time())
         if rest_hours < MIN_REST_HOURS:
             warnings.append(
-                f"§5 ArbZG: Ruhezeit {rest_hours:.1f}h unterschreitet das 11h-Minimum "
+                f"§5 ArbZG: Ruhezeit {format_rest_hm(rest_hours)} h unterschreitet das 11h-Minimum "
                 f"(nächster vorhandener Eintrag beginnt {next_start_dt.strftime('%d.%m.%Y %H:%M')})"
             )
 
@@ -621,6 +742,12 @@ def parse_xls(
         ) from e
     finally:
         wb.release_resources()
+    data_rows = sum(1 for i in range(ws.nrows) if _cell(ws, i, 3).ctype == 3)
+    if data_rows > MAX_DATA_ROWS:
+        raise ValueError(
+            f"Die Datei enthält {data_rows} Zeiteinträge, höchstens {MAX_DATA_ROWS} "
+            "sind je Import möglich. Bitte kleinere Zeiträume exportieren und einzeln importieren."
+        )
     rows = _read_rows(ws, db, user, user_id, user_tenant, grace)
     if not rows:
         raise ValueError("Keine Datenzeilen im Sheet 'Zeiterfassung' gefunden")
@@ -882,15 +1009,24 @@ def _read_rows(ws, db: Session, user, user_id, user_tenant, grace: int) -> list:
         if _cell(ws, row_idx, 3).ctype != 3:
             continue
 
-        ein_serial = _cell(ws, row_idx, 3).value
-        aus_serial = _cell(ws, row_idx, 4).value
+        ein_cell = _cell(ws, row_idx, 3)
+        aus_cell = _cell(ws, row_idx, 4)
         notiz_raw = _cell(ws, row_idx, 5).value
 
-        ein_dt = _excel_serial_to_datetime(ein_serial)
-        aus_dt = _excel_serial_to_datetime(aus_serial)
+        ein_dt = _excel_serial_to_datetime(_checked_serial(ein_cell, row_idx + 1, "Beginn"))
+        aus_dt = _excel_serial_to_datetime(_checked_serial(aus_cell, row_idx + 1, "Ende"))
         note = str(notiz_raw).strip() if notiz_raw is not None and str(notiz_raw).strip() else None
 
         entry_date = ein_dt.date()
+        # R3-E1-01/R3-E2-04: dieselbe Datumsgrenze wie überall (``PlausibleDate``),
+        # aber als deutsche Meldung mit Zeile — sonst scheiterte erst der Bau der
+        # Vorschauzeile mit roher Pydantic-Meldung.
+        if not DATE_MIN <= entry_date <= DATE_MAX:
+            raise ValueError(
+                f"Zeile {row_idx + 1}: Datum {entry_date.strftime('%d.%m.%Y')} liegt außerhalb des "
+                f"zulässigen Bereichs ({DATE_MIN.strftime('%d.%m.%Y')}–{DATE_MAX.strftime('%d.%m.%Y')}). "
+                "Bitte die Zeile in der Datei korrigieren oder entfernen."
+            )
         # Sekunden auf 0 setzen (XLS hat keine Sekunden)
         file_start = ein_dt.time().replace(second=0, microsecond=0)
         file_end = aus_dt.time().replace(second=0, microsecond=0)
@@ -1057,7 +1193,7 @@ def _confirm_day_warnings(db: Session, user, day: date, written: list) -> list[s
         rest = hours_between(prev.date, prev_end, day, first_start)
         if rest < MIN_REST_HOURS:
             out.append(
-                f"{prefix}: §5 ArbZG: Ruhezeit {rest:.1f}h unterschreitet das 11h-Minimum "
+                f"{prefix}: §5 ArbZG: Ruhezeit {format_rest_hm(rest)} h unterschreitet das 11h-Minimum "
                 f"(vorheriger Eintrag endete {prev.date.strftime('%d.%m.%Y')} {prev_end.strftime('%H:%M')})"
             )
     return out
@@ -1166,6 +1302,7 @@ def _execute_import_inner(
     for entry in entries:
         by_date.setdefault(entry.date, []).append(entry)
 
+    written_days: list = []
     for day, day_entries in by_date.items():
         # Eintrags-ID → (Eintrag, Lückensegmente, Pause der Vorschau) in
         # Schreibreihenfolge; die Protokollzeilen entstehen erst mit der
@@ -1401,8 +1538,15 @@ def _execute_import_inner(
             all_warnings.extend(notes)
             imported += day_imported
             overwritten += day_overwritten
+            if day_imported or day_overwritten:
+                written_days.append(day)
         else:
             all_warnings.extend(day_warnings)
+
+    # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit an den
+    # übernommenen Tagen neu klemmen (eine Zeile je angepasster Abwesenheit).
+    mixed_day_service.reclamp_days(db, target_user, written_days, changed_by=changed_by_id,
+                                   source="import")
 
     # Zusammenfassungs-Eintrag im Audit-Log (action="import", time_entry_id=None)
     username = f"{target_user.first_name} {target_user.last_name}" if target_user else str(user_id)
@@ -1421,6 +1565,11 @@ def _execute_import_inner(
     )
     db.add(summary_log)
     db.commit()
+
+    # R2-F-04: übernommene Tage in einem abgeschlossenen Jahr → Übertrag veraltet.
+    _closed_warn = mixed_day_service.closed_year_warning(db, tenant_id, written_days)
+    if _closed_warn:
+        all_warnings.append(_closed_warn)
 
     return ImportResult(
         imported=imported,

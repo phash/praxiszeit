@@ -95,9 +95,9 @@ export default function WorkBlocksEditor({
                       // Spec 3.4: ein Tag ohne Blöcke hat Pause 0.
                       updateDay(i, { blocks: rest, pause_minutes: rest.length ? day.pause_minutes : 0 });
                     }}
-                    className="p-1 text-gray-500 hover:text-red-600"
+                    className="inline-flex items-center justify-center min-w-6 min-h-6 p-1 text-gray-500 hover:text-red-600"
                   >
-                    <X size={14} />
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </span>
               ))}

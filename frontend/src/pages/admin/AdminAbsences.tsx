@@ -12,6 +12,7 @@ import MonthSelector from '../../components/MonthSelector';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { parseHours, formatHoursHM } from '../../utils/formatters';
 import { myReasons } from '../../api/absenceReasons';
+import { maxSpanEnd } from '../../utils/absenceRules';
 import type { AbsenceReason } from '../../api/absenceReasons';
 
 interface CompanyClosure {
@@ -412,8 +413,9 @@ export default function AdminAbsences() {
               </p>
               <form onSubmit={handleSubmitClosure} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bezeichnung</label>
+                  <label htmlFor="closure-name" className="block text-sm font-medium text-gray-700 mb-1">Bezeichnung</label>
                   <input
+                    id="closure-name"
                     type="text"
                     value={closureForm.name}
                     maxLength={255}
@@ -425,8 +427,9 @@ export default function AdminAbsences() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Von</label>
+                    <label htmlFor="closure-start" className="block text-sm font-medium text-gray-700 mb-1">Von</label>
                     <input
+                      id="closure-start"
                       type="date"
                       value={closureForm.start_date}
                       onChange={e => setClosureForm(p => ({ ...p, start_date: e.target.value }))}
@@ -435,21 +438,23 @@ export default function AdminAbsences() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                    <label htmlFor="closure-end" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                     <input
+                      id="closure-end"
                       type="date"
                       value={closureForm.end_date}
                       onChange={e => setClosureForm(p => ({ ...p, end_date: e.target.value }))}
                       required
                       min={closureForm.start_date}
+                      max={maxSpanEnd(closureForm.start_date)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                     />
                   </div>
                 </div>
                 {/* #145: Urlaub vs. bezahlte Freistellung */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Verrechnung</label>
-                  <div className="space-y-2">
+                  <p id="closure-accounting-label" className="block text-sm font-medium text-gray-700 mb-2">Verrechnung</p>
+                  <div role="radiogroup" aria-labelledby="closure-accounting-label" className="space-y-2">
                     <label className="flex items-start space-x-2 cursor-pointer">
                       <input
                         type="radio"
@@ -590,7 +595,7 @@ export default function AdminAbsences() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Monat</label>
+            <span className="block text-sm font-medium text-gray-700 mb-1">Monat</span>
             <MonthSelector value={currentMonth} onChange={setCurrentMonth} />
           </div>
         </div>
@@ -636,8 +641,9 @@ export default function AdminAbsences() {
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{isDateRange ? 'Von' : 'Datum'}</label>
+                <label htmlFor="admin-absence-date" className="block text-sm font-medium text-gray-700 mb-1">{isDateRange ? 'Von' : 'Datum'}</label>
                 <input
+                  id="admin-absence-date"
                   type="date"
                   value={formData.date}
                   onChange={e => setFormData(p => ({ ...p, date: e.target.value }))}
@@ -647,20 +653,23 @@ export default function AdminAbsences() {
               </div>
               {isDateRange && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
+                  <label htmlFor="admin-absence-end-date" className="block text-sm font-medium text-gray-700 mb-1">Bis</label>
                   <input
+                    id="admin-absence-end-date"
                     type="date"
                     value={formData.end_date}
                     onChange={e => setFormData(p => ({ ...p, end_date: e.target.value }))}
                     required
                     min={formData.date}
+                    max={maxSpanEnd(formData.date)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
                   />
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
+                <label htmlFor="admin-absence-type" className="block text-sm font-medium text-gray-700 mb-1">Typ</label>
                 <select
+                  id="admin-absence-type"
                   value={selectedReasonId ? `reason:${selectedReasonId}` : formData.type}
                   onChange={e => {
                     const v = e.target.value;
@@ -719,8 +728,9 @@ export default function AdminAbsences() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
+              <label htmlFor="admin-absence-note" className="block text-sm font-medium text-gray-700 mb-1">Notiz</label>
               <input
+                id="admin-absence-note"
                 type="text"
                 value={formData.note}
                 onChange={e => setFormData(p => ({ ...p, note: e.target.value }))}
@@ -800,37 +810,42 @@ export default function AdminAbsences() {
             const isExpanded = expandedEmployees[emp.id];
             return (
               <div key={emp.id} className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden">
-                <button
-                  onClick={() => toggleEmployee(emp.id)}
-                  className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition"
-                >
-                  <div className="flex items-center space-x-3">
-                    <span className="font-semibold text-gray-900">
-                      {emp.first_name} {emp.last_name}
-                    </span>
-                    {empAbsences.length > 0 && (
-                      <span className="text-sm text-gray-500">
-                        {empAbsences.length} {empAbsences.length === 1 ? 'Eintrag' : 'Einträge'}
+                {/* R1-C-09/R1-C-01: Kopf als Zeile mit zwei getrennten Knöpfen (kein Knopf im
+                    Knopf); lange Namen brechen um, „+ Eintragen“ bleibt sichtbar. */}
+                <div className="flex items-center gap-2 pr-4 sm:pr-6 hover:bg-gray-50 transition">
+                  <button
+                    onClick={() => toggleEmployee(emp.id)}
+                    aria-expanded={!!isExpanded}
+                    className="flex-1 min-w-0 pl-4 sm:pl-6 py-4 flex items-center justify-between gap-2 text-left"
+                  >
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                      <span className="font-semibold text-gray-900 break-words min-w-0">
+                        {emp.first_name} {emp.last_name}
                       </span>
-                    )}
-                    {empAbsences.length === 0 && (
-                      <span className="text-sm text-gray-400">Keine Abwesenheiten</span>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={e => {
-                        e.stopPropagation();
-                        setSelectedEmployee(emp.id);
-                        setShowForm(true);
-                      }}
-                      className="text-xs bg-primary text-white px-2 py-1 rounded-sm hover:bg-primary-dark transition"
-                    >
-                      + Eintragen
-                    </button>
-                    {isExpanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
-                  </div>
-                </button>
+                      {empAbsences.length > 0 && (
+                        <span className="text-sm text-gray-500">
+                          {empAbsences.length} {empAbsences.length === 1 ? 'Eintrag' : 'Einträge'}
+                        </span>
+                      )}
+                      {empAbsences.length === 0 && (
+                        <span className="text-sm text-gray-400">Keine Abwesenheiten</span>
+                      )}
+                    </span>
+                    {isExpanded
+                      ? <ChevronUp size={16} className="text-gray-400 shrink-0" aria-hidden="true" />
+                      : <ChevronDown size={16} className="text-gray-400 shrink-0" aria-hidden="true" />}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedEmployee(emp.id);
+                      setShowForm(true);
+                    }}
+                    aria-label={`Abwesenheit für ${emp.first_name} ${emp.last_name} eintragen`}
+                    className="shrink-0 text-xs bg-primary text-white px-2 py-1 min-h-6 rounded-sm hover:bg-primary-dark transition"
+                  >
+                    + Eintragen
+                  </button>
+                </div>
 
                 {isExpanded && empAbsences.length > 0 && (
                   <div className="border-t border-gray-200">

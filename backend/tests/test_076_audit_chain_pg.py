@@ -76,6 +76,11 @@ def _make_env(seed):
                 conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{role}"'))
                 conn.execute(text(
                     f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{role}"'))
+                # wie init-db-user.sql: Tabellen späterer Migrationen (z. B. 081
+                # vacation_supplements) erhält die App-Rolle über die Standardrechte
+                conn.execute(text(
+                    f'ALTER DEFAULT PRIVILEGES IN SCHEMA public '
+                    f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "{role}"'))
                 seed(conn)
             _alembic(url, "upgrade", HEAD_REV)
             app_url = make_url(url).set(username=role, password=password).render_as_string(
@@ -1128,6 +1133,13 @@ def _b1_user(engine, username, role="EMPLOYEE", deactivated_days_ago=None):
     return uuid.UUID(uid)
 
 
+def _upgrade_to_head(url):
+    """``purge_user``/``anonymize_user`` laufen mit dem Code von HEUTE und lesen
+    Tabellen späterer Migrationen (081 ``vacation_supplements``) — die DB dafür
+    auf den neuesten Stand bringen; die Kette aus 076 bleibt dabei unverändert."""
+    _alembic(url, "upgrade", "head")
+
+
 def test_b1_purging_admin_who_purged_before_is_refused_and_chain_stays_intact(env):
     """Verwaltung B hat Person C endgeloescht (Vermerke mit user_id = B). Die
     Endloeschung von B wird mit 409 abgelehnt, ``delete_rows`` verweigert die
@@ -1138,6 +1150,7 @@ def test_b1_purging_admin_who_purged_before_is_refused_and_chain_stays_intact(en
     from app.routers import admin_users
     from app.services import audit_chain_service
     url, engine, app_url, role = env
+    _upgrade_to_head(url)
     b_id = _b1_user(engine, "b1_verwaltung", role="ADMIN")
     d_id = _b1_user(engine, "b1_verwaltung2", role="ADMIN")
     c_id = _b1_user(engine, "b1_ehemals", deactivated_days_ago=1)
@@ -1186,6 +1199,7 @@ def test_b1_retention_marker_is_folded_into_purge_marker(env):
     from app.routers import admin_users
     from app.services import audit_chain_service
     url, engine, app_url, role = env
+    _upgrade_to_head(url)
     c_id = _b1_user(engine, "b1_mitarbeiterin", deactivated_days_ago=1)
     eng, s = _app_session(app_url)
     try:
@@ -1292,6 +1306,7 @@ def test_pr590_anonymizing_short_username_keeps_marker_links(env, username):
     from app.routers import admin_users
     from app.services import audit_chain_service
     url, engine, app_url, role = env
+    _upgrade_to_head(url)
     b_id = _b1_user(engine, username, role="ADMIN")
     c_id = _b1_user(engine, f"pr590_ehemals_{username}", deactivated_days_ago=1)
     eng, s = _app_session(app_url)
@@ -1454,6 +1469,7 @@ def test_595_anonymizing_accepting_admin_keeps_fingerprints(env_foreign_key):
     from app.routers import admin_users
     from app.services import audit_chain_service
     url, engine, app_url, role = env_foreign_key
+    _upgrade_to_head(url)
     b_id = _b1_user(engine, "b595_verwaltung", role="ADMIN")
     eng, s = _app_session(app_url)
     try:
