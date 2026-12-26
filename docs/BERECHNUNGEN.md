@@ -1938,7 +1938,8 @@ Nur Tage, die VORHER nicht gebucht worden wären: ein Schließtag, der schon vor
 und leer ist, wurde bewusst entfernt und bleibt leer (#511). Danach folgt die
 #314-Neuaufteilung (§9.4). Die Vorschauen laufen denselben Pfad (ohne Sperre, mit Rollback)
 und zeigen so dieselben Zahlen wie das Speichern; die Antwort meldet „Betriebsferien an Tagen
-mit neuem Soll nachgebucht: N Schließtage“. Das Ergebnis hängt damit nicht mehr davon ab, ob
+mit neuem Soll nachgebucht: N Schließtage“, das Änderungsprotokoll der Person erhält je Schließung
+eine Summenzeile wie beim verschobenen Beschäftigungszeitraum (§9.1; die Vorschauen protokollieren nicht). Das Ergebnis hängt damit nicht mehr davon ab, ob
 die Schließung vor oder nach der Arbeitszeit-Änderung eingetragen wurde. Wird ein Schließtag
 dagegen soll-frei, bleibt seine Zeile stehen und kostet nichts (§8.4).
 
