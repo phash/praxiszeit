@@ -136,7 +136,8 @@ def upsert_carryover(
 CARRYOVER_FROM_YEAR_CLOSING_DETAIL = (
     "Dieser Übertrag gilt als Übertrag aus dem Jahresabschluss {prev} und lässt sich nur über "
     "„Abschluss löschen“ im Admin-Dashboard entfernen. Haben Sie ihn vor Version 1.12.3 von Hand "
-    "eingetragen, speichern Sie ihn einmal unverändert – danach lässt er sich hier löschen."
+    "eingetragen, speichern Sie ihn einmal unverändert – danach lässt er sich hier löschen "
+    "(nicht für Überträge aus einem Jahresabschluss)."
 )
 
 

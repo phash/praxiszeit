@@ -225,7 +225,7 @@ export default function CarryoverModal({
             <p className="text-xs text-gray-600 mb-3">
               Dieser Übertrag gilt als Übertrag aus dem Jahresabschluss {formData.year - 1}; entfernen lässt er sich
               nur über „Abschluss löschen“ im Admin-Dashboard. Haben Sie ihn vor Version 1.12.3 von Hand eingetragen,
-              speichern Sie ihn einmal unverändert – danach erscheint hier „Übertrag {formData.year} löschen“.
+              speichern Sie ihn einmal unverändert – danach erscheint hier „Übertrag {formData.year} löschen“ (nicht für Überträge aus einem Jahresabschluss).
             </p>
           )}
 

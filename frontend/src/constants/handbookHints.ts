@@ -62,7 +62,7 @@ const HINTS = {
     text:
       'Mit Haken bekommt die Person bei Betriebsferien automatisch die Abwesenheiten, unabhängig von ihrer Rolle. ' +
       'Für reine Verwaltungskonten können Sie ihn abwählen. Nachträglich gesetzt, trägt PraxisZeit beim Speichern alle Betriebsferien ' +
-      'offener Jahre nach, auch vergangene (kostet Urlaub); entfernt, fallen die Betriebsferien ab morgen weg.',
+      'offener Jahre nach, auch vergangene (kostet Urlaub; ohne Ersten Arbeitstag nur laufende und künftige); entfernt, fallen die Betriebsferien ab morgen weg.',
   },
   'user-work-period': {
     book: 'praxisleitung',

@@ -22,12 +22,20 @@ function renderForm(editUser?: Record<string, unknown>) {
 
 describe('Teilnahme an Betriebsferien nachträglich umschalten (R-RF-02)', () => {
   it('einschalten: sagt vor dem Speichern, dass auch vergangene Betriebsferien gebucht werden', () => {
-    renderForm({ ...base, receives_company_closures: false });
+    renderForm({ ...base, first_work_day: '2026-01-01', receives_company_closures: false });
     expect(screen.queryByTestId('closure-participation-notice')).toBeNull();
     fireEvent.click(screen.getByLabelText(/Nimmt an Betriebsferien teil/));
     const n = screen.getByTestId('closure-participation-notice');
     expect(n).toHaveTextContent(/auch vergangene/);
     expect(n).toHaveTextContent(/kostet .*Urlaub/);
+  });
+
+  it('einschalten ohne Ersten Arbeitstag: nur laufende und künftige (wie beim Anlegen)', () => {
+    renderForm({ ...base, receives_company_closures: false });
+    fireEvent.click(screen.getByLabelText(/Nimmt an Betriebsferien teil/));
+    const n = screen.getByTestId('closure-participation-notice');
+    expect(n).toHaveTextContent(/laufenden und künftigen/);
+    expect(n).not.toHaveTextContent(/auch vergangene/);
   });
 
   it('ausschalten: sagt, dass künftige Schließtage entfernt werden, vergangene bleiben', () => {
