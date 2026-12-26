@@ -875,10 +875,13 @@ def test_abgeschlossenes_jahr_bleibt():
 
 
 def test_mindesturlaub_rundung():
-    """Lücke < 0,05 kein Hinweis; Vorschlag = Lücke auf 0,1 nach oben; Anzeige kaufmännisch."""
+    """Lücke < 0,05 kein Hinweis; Vorschlag = angezeigter Mindesturlaub − Anspruch (R4-D-03); Anzeige kaufmännisch."""
     t, p, w, ent = _mw(date(2026, 3, 1), date(2026, 7, 31), 20)
     assert ent == F("8.3") and w is None
     t, p, w, ent = _mw(date(2026, 9, 1), None, 20)     # 6,7 gegen 7 → 0,3
     assert w["missing_days"] == F("0.3") and w["statutory_days"] == 7
     t, p, w, ent = _mw(date(2026, 3, 1), date(2026, 7, 31), 20, c=Contract.even(40, vacation_days=F(1)))
-    assert w["statutory_days"] == F("8.3") and w["missing_days"] == F(8)   # 8,333 − 0,4 = 7,93 → 8,0
+    assert w["statutory_days"] == F("8.3") and w["missing_days"] == F("7.9")   # angezeigt 8,3 − 0,4
+    # BER §8.1.1 Tabelle: Austritt 28.02., Vertrag 19 → PraxisZeit 3,2, gesetzlich 3,3 → „ja, 0,1“ (bis 1.28.2: 0,2)
+    t, p, w, ent = _mw(date(2026, 1, 1), date(2026, 2, 28), 19)
+    assert ent == F("3.2") and w["statutory_days"] == F("3.3") and w["missing_days"] == F("0.1")

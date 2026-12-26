@@ -891,7 +891,7 @@ class Run:
 
     def cmp_resplit_hint(self, what, p, before, r):
         after = self.closure_types(p)
-        changed = bool(before) and before != after
+        changed = any(before[d] != after[d] for d in before if d in after)
         w = ""
         if isinstance(r, dict):
             w = r.get("warning") or ""
@@ -969,9 +969,6 @@ class Run:
                             nf = date(nf.year, nf.month, 1)
                         if nf == p.first or (books and nf > min(books)) or (p.last and nf >= p.last):
                             continue
-                        lo_, hi_ = min(nf, p.first), max(nf, p.first)
-                        if any(not (cl.end < lo_ or cl.start > hi_) for cl in t.closures):
-                            continue     # Fenster über Betriebsferien verschieben: Nach-/Ausbuchung nicht modelliert
                         r = self.api.put(f"/admin/users/{p.id}", {"first_work_day": nf.isoformat()})
                         self.ev("set_first", key=p.key, old=p.first, new=nf)
                         t.set_window(p, first=nf)
@@ -991,8 +988,6 @@ class Run:
                             continue
                         lo_ = min(x for x in (nl, p.last) if x is not None) if (nl or p.last) else None
                         hi_ = date(2099, 1, 1) if (nl is None or p.last is None) else max(nl, p.last)
-                        if lo_ and any(not (cl.end < lo_ or cl.start > hi_) for cl in t.closures):
-                            continue
                         r = self.api.put(f"/admin/users/{p.id}", {"last_work_day": nl.isoformat() if nl else None})
                         self.ev("set_last", key=p.key, old=p.last, new=nl, budget_op=True)
                         t.set_window(p, last=nl)

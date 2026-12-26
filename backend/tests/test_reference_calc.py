@@ -184,3 +184,79 @@ def test_budget_resplit_orders_match_reference(ref_app, tmp_path):
     assert not bad, bad[:5]
     unexplained = {k: v for k, v in run.mism.items() if "~" not in k}
     assert not unexplained, unexplained
+# --- Anhang für backend/tests/test_reference_calc.py (R5-B1): Teil 4–6 -------------------------------------------
+# Voraussetzung: refcalc/refcalc.py mit refcalc.py.patch (Basiszeile beim Vorverlegen, Betriebsferien folgen dem
+# Fenster, Mindesturlaub-Vorschlag = angezeigt − eingetragen) und refcalc/window_cases.py; refcalc/driver.py mit driver.py.patch (Fenster-Wege über
+# Betriebsferien nicht mehr ausgespart, Hinweis-Vergleich nur für gemeinsame Tage).
+
+_R5_API = {}
+
+
+def _run(app, client, tmp_path, batch, cfg):
+    """Eine Anmeldung für alle Teil-4–6-Tests (Login-Rate-Limit 5/min), kein Dashboard je Person (Personen-Logins)."""
+    import budget_orders as B
+    if "api" not in _R5_API:
+        _R5_API["api"] = _apis(app, client)
+    api, user_api = _R5_API["api"]
+    args = types.SimpleNamespace(seed=0, tag=f"r5-{batch}", persons=0, dash_share=0, journal_share=0,
+                                 closing_share=0, mix_share=0)
+    run = D.Run(args, api=api, user_api=user_api, out=str(tmp_path))
+    run.batch = batch
+    run.setup_tenant(B.base_cfg(**cfg))
+    return run
+
+
+def _check(run, minimum):
+    import window_cases as W
+    bad = [r for r in W.RESULTS if not r["ok"]]
+    assert len(W.RESULTS) >= minimum, len(W.RESULTS)
+    assert not bad, bad[:5]
+    unexplained = {k: v for k, v in run.mism.items() if "~" not in k}
+    assert not unexplained, unexplained
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_window_change_follows_closures(ref_app, tmp_path, flag):
+    """BER §9.1 (R4-B2-01): Ein-/Austritt über Betriebsferien verschieben bucht nach bzw. entfernt — gleich wie bei
+    einer Person, die das Fenster schon vorher hatte; abgeschlossenes Jahr bleibt."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 60 + int(flag), dict(state="Bayern", flag314=flag))
+    W.window_closures(run, flag)
+    if flag:
+        W.window_closed_year(run)
+    _check(run, 30 if flag else 25)
+
+
+def test_first_work_day_before_oldest_row(ref_app, tmp_path):
+    """BER TZ-E (R4-B1-01): Vorverlegen vor die älteste Verlaufszeile hält den Vertrag fest."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 70, dict(state="Niedersachsen"))
+    W.first_before_oldest_row(run)
+    _check(run, 18)
+
+
+def test_first_work_day_before_oldest_row_contract_of_entry_day(ref_app, tmp_path):
+    """R5-B1-01 (Regressionstest, behoben mit bfdeef8e): liegt die älteste Zeile vor dem bisherigen Eintritt (Basiszeile am
+    Vortag einer Änderung zum Eintrittstag, oder Eintritt vorher nach hinten verschoben), gilt der Vertrag des
+    bisherigen Eintrittstags — nicht der der ältesten Zeile."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 71, dict(state="Niedersachsen"))
+    W.first_before_oldest_row(run, regression=True)
+    _check(run, 8)
+
+
+def test_xls_import_minimal_auto_pause(ref_app, tmp_path):
+    """BER §4 (R4-D-02): Automatikpause des XLS-Imports = kleinste zulässige Pause, Vorschau = confirm,
+    /confirm übernimmt nie die Pause des Clients."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 80, dict(state="Sachsen"))
+    W.xls_auto_pause(run, client)
+    _check(run, 700)

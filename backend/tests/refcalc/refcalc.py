@@ -953,7 +953,7 @@ class Tenant:
             return None
         disp = F(q(v, 1, ROUND_HALF_UP))
         return {"year": year, "entered_days": ent, "statutory_days": disp,
-                "missing_days": F(math.ceil(gap * 10), 10), "case": case, "gap": gap}
+                "missing_days": disp - ent, "case": case, "gap": gap}
 
     def year_outside(self, p: Person, year: int) -> bool:
         return (p.first is not None and p.first.year > year) or (p.last is not None and p.last.year < year)
@@ -1234,6 +1234,20 @@ class Tenant:
         self.thaw()
         ys = set()
         lo, hi = min(self.years), max(self.years)
+        old_first, old_last = p.first, p.last
+        # BER TZ-E (R4-B1-01): Eintritt vor die älteste Verlaufszeile vorverlegt → Zeile ab dem neuen Beginn mit dem
+        # Vertrag des bisher frühesten gedeckten Tages (älteste Zeile; lag der Beginn schon davor oder liegt sie in der
+        # Zukunft: User-Zeile).
+        self.last_window_baseline = None
+        if first != "keep" and first is not None and p.rows:
+            r0 = min(r.eff for r in p.rows)
+            if first < r0 and (p.first is None or first < p.first):
+                if p.first is None or p.first < r0 or r0 > self.today:
+                    c = self.user_row(p)
+                else:
+                    c = self._row_at(p, p.first).c
+                p.rows.append(Row(first, c, "baseline"))
+                self.last_window_baseline = (first, c)
         if first != "keep":
             a, b = p.first, first
             da = a.year if a else lo
@@ -1246,6 +1260,29 @@ class Tenant:
             db = b.year if b else hi
             ys |= set(range(min(da, db), max(da, db) + 1))
             p.last = last
+        # BER §9.1 (R4-B2-01): Betriebsferien folgen dem Fenster — neu abgedeckte Schließtage nachbuchen (Regeln der
+        # Schließung, ein Zeiteintrag gewinnt), Schließtag-Zeilen außerhalb entfallen; abgeschlossene Jahre nie.
+        self.last_window_rebook = (0, 0)
+        added = removed = 0
+        for cl in self.closures:
+            for d in daterange(cl.start, cl.end):
+                if self.year_closed(d.year):
+                    continue
+                if not self.in_window(p, d):
+                    n0 = len(p.absences)
+                    p.absences = [a for a in p.absences if not (a.closure_id == cl.id and a.d == d)]
+                    if n0 != len(p.absences):
+                        removed += n0 - len(p.absences)
+                        ys.add(d.year)
+                elif not ((old_first is None or d >= old_first) and (old_last is None or d <= old_last)):
+                    if any(a.closure_id == cl.id and a.d == d for a in p.absences) or any(e.d == d for e in p.entries):
+                        continue
+                    if d in self.closure_days_for(p, cl):
+                        typ = VACATION if cl.cav else PAID_LEAVE
+                        p.absences.append(Absence(None, d, typ, self.closure_hours(p, d), False, cl.id))
+                        added += 1
+                        ys.add(d.year)
+        self.last_window_rebook = (added, removed)
         self.resplit_open(p, ys)
         return ys
 
