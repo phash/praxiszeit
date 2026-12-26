@@ -90,7 +90,8 @@ PostgreSQL-18-Patchstand — `up` allein nimmt das bereits vorhandene Image;
 | Variable | Bedeutung |
 |----------|-----------|
 | `CORS_ORIGINS` | Erlaubte Origins (eigene Domain statt `localhost`) |
-| `ADMIN_USERNAME` / `ADMIN_EMAIL` | Initialer Admin |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` | Initialer Admin (wird angelegt, solange es kein Admin-Konto gibt; eine E-Mail-Adresse ohne gültiges Format wird nicht übernommen und kann im Profil nachgetragen werden, interne Adressen wie `admin@praxis.local` sind erlaubt) |
+| `REFRESH_TOKEN_IDLE_HOURS` | Automatische Abmeldung nach so vielen Stunden ohne Nutzung (Vorgabe 12); spätestens nach `REFRESH_TOKEN_EXPIRE_DAYS` (Vorgabe 7) ab Anmeldung |
 | `PRACTICE_NAME` / `PRACTICE_ADDRESS` | Erscheint u.a. in Excel-Exporten (DSGVO); `PRACTICE_NAME` auch in der Kopfzeile des Schichtplan-Aushangs (PDF) |
 | `HOLIDAY_STATE` | Bundesland für Feiertage (z.B. `Bayern`) |
 | `FEEDBACK_REPORT_KEY` | Optional: Meldeschlüssel für „Problem melden“ (Protokoll mrd-report-1); leer = bisheriger Meldeweg. Erscheint nie in Logs, Vorschau oder gespeicherten Meldungen |

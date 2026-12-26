@@ -1,6 +1,6 @@
 # Stunden- und Urlaubsberechnung – PraxisZeit
 
-> **Stand: Oktober 2026 · App-Version 1.20.0**
+> **Stand: Dezember 2026 · App-Version 1.29.0** (Blockmodell seit App-Version 1.20.0)
 > Diese Doku beschreibt **exakt**, wie PraxisZeit Soll-, Ist-, Überstunden- und
 > Urlaubswerte berechnet. Alle Formeln sind aus
 > [`backend/app/services/calculation_service.py`](../backend/app/services/calculation_service.py)
@@ -27,6 +27,9 @@
 13. [Worked Examples – Vollzeit](#13-worked-examples--vollzeit)
 14. [Worked Examples – Teilzeit](#14-worked-examples--teilzeit)
 15. [Worked Example – Minijob (MiLoG-Fixmodus)](#15-worked-example--minijob-milog-fixmodus)
+16. [Feiertage](#16-feiertage)
+17. [Misch-Tage (Abwesenheit und Arbeit am selben Tag)](#17-misch-tage-abwesenheit-und-arbeit-am-selben-tag)
+18. [Beginn des Überstundenkontos](#18-beginn-des-überstundenkontos)
 
 ---
 
@@ -81,8 +84,13 @@ Diese Felder am `User` steuern die gesamte Berechnung:
 > (`working_hours_changes.blocks`); NULL heißt dort „keine Blöcke", **nie** Rückfall auf
 > `users.work_blocks`. Seit Migration 075 stehen außerdem `vacation_days`, `track_hours`,
 > `milog_working_time_account`, `agreed_monthly_hours` und `use_fixed_monthly_target` im
-> Snapshot (§8.1, §10.4a); die Felder der Benutzerzeile sind dafür nur Rückfall vor der
-> ersten Verlaufszeile und Spiegel des heutigen Stands.
+> Snapshot (§8.1, §10.4a). **Vor der ersten Verlaufszeile** gelten zwei Regeln
+> (`get_schedule_for_date`): Stunden, Modus, Tageswerte, Arbeitstage und Blöcke kommen aus der
+> Benutzerzeile; diese fünf Vertragsfelder dagegen aus der **ersten** Verlaufszeile (die
+> Benutzerzeile spiegelt nur den heutigen Stand). Nur wer gar keine Verlaufszeile hat, rechnet
+> ganz mit der Benutzerzeile. Wird `first_work_day` vor die älteste Zeile vorverlegt, legt das
+> Speichern eine Zeile ab dem neuen Eintritt an (TZ-E, R4-B1-01), damit diese Tage nicht mit
+> dem heutigen Stand rechnen.
 
 ---
 
@@ -231,6 +239,10 @@ net_hours = max( 0 , (end_time − start_time) − break_minutes − uncredited_
   einer heutigen Rechnung abweichen.
 - **Floor bei 0**: kann nie negativ werden (offene Einträge ohne `end_time` → 0).
 - **Pause** wird in Minuten geführt und abgezogen.
+- **Uhrzeit, nicht Zeitzone:** `end_time − start_time` ist die Differenz der Uhrzeiten (Wanduhr).
+  Ein Eintrag über die Zeitumstellung (Ende März/Oktober, 02:00–03:00) zählt nach der Uhr, nicht
+  nach der tatsächlich vergangenen Zeit. Die Ruhezeit nach § 5 ArbZG rechnet dagegen echte
+  Stunden (`timezone_service.hours_between`, UTC).
 - **`uncredited_minutes`** = gestempelte Minuten in der Lücke zwischen zwei Arbeitszeit-Blöcken
   (§4.1); immer serverseitig berechnet, nie Eingabe. Ohne Blöcke 0.
 - Der SQL-Ausdruck (Summen in der Datenbank) rechnet dasselbe ungerundet; Python- und SQL-Summe
@@ -275,6 +287,10 @@ raw_end, uncredited_minutes, grace_minutes)`:
    Zeit als zurückgeschickt, die beim Stellen des Antrags angerechnet war (Beginn und Ende,
    `request_start_for_approval`/`request_end_for_approval`) – eine Neukappung zwischen Antrag und
    Genehmigung macht sie nicht zur neuen Eingabe, der Rohstempel bleibt.
+   Jede Bearbeitung mit einer Uhrzeit oder einem Datum (MA- und Admin-`PUT`) kappt **beide** Seiten neu
+   aus den rekonstruierten Rohstempeln, auch wenn nur Beginn oder Ende mitkommt; `start/end_time` und
+   `raw_*` entstehen aus demselben Kappungslauf (R2-B1-01). Bis 1.28.2 blieb bei einem Eintrag ganz vor
+   oder hinter den Blöcken die nicht geschickte Seite ungekappt. Die Formulare schicken immer beide Zeiten.
 5. **Auto-Close:** Ein offener Eintrag eines vergangenen Tages wird mit Ende 23:59 über `clamp`
    geschlossen (`auto_closed = true`); angerechnet wird bis `letzter Block + g`, 23:59 bleibt als
    `raw_end_time` stehen, gilt aber nicht als Stempel (keine Anwesenheit, kein „nicht angerechnet",
@@ -340,8 +356,9 @@ gegriffen hat (`presence_service`); `BREAK_IN_GAP`, wenn Pause **und** Lücke am
 abgezogen werden. §5 rechnet gegen die Rohstempel; beim automatisch geschlossenen Eintrag ab dem
 wirksamen Ende (`work_window_service.presence_end`, 23:59 ist kein Stempel, P18). Die weiche Warnung
 `REST_TIME_WARNING` (unter 11 h) kommt seit R1-D-01 an jedem Schreibweg aus derselben Prüfung
-`rest_time_service.rest_time_warnings`: zum letzten Arbeitsende eines Vortags, wenn der Eintrag den
-Tag beginnt, und zum ersten Beginn des nächsten Arbeitstags, wenn er ihn beendet (H:MM, abgerundet). Die
+`rest_time_service.rest_time_warnings`: zum letzten Arbeitsende des letzten Tages mit Einträgen davor, wenn der
+Eintrag den Tag beginnt, und zum ersten Beginn des nächsten Arbeitstags, wenn er ihn beendet (H:MM,
+abgerundet; nicht für Personen nach § 18 ArbZG). Die
 24-Wochen-Auswertung (§3 ArbZG, Admin → Berichte) zeigt neben dem Durchschnitt der angerechneten Zeit je Werktag zusätzlich die
 „Anwesenheit laut Stempel" (Σ `presence_minutes`, `presence_hours`/`presence_average` und je
 Kalenderwoche `presence_weeks`); diesen Wert ändert keine Neukappung – außer bei automatisch
@@ -547,6 +564,8 @@ für jeden Tag d im Monat:
     tagessoll = special_day_target(d, tagessoll, cfg)               (#146, Teil B)
                 (half_day ×0,5 · free ×0 · max_hours min(t, X) · verkürzter Tag min(t, X))
     tagessoll ×= 0,5, wenn die soll-reduzierende Abwesenheit ein Halbtag ist
+                (unabhängig von einem Zeiteintrag am Tag — die F1-Regel min(Tagessoll, gearbeitet)
+                 gilt nur bei GANZTÄGIGER Abwesenheit; `_day_soll_contribution`)
     Monats-Soll += tagessoll
 ```
 
@@ -640,9 +659,14 @@ Monatssaldo = Monats-Ist − Monats-Soll
 `get_overtime_account(db, user, jahr, monat, cutoff_date=None)` summiert die Monatssalden
 **kumulativ**:
 
-- **Mit Carryover:** Startwert = `YearCarryover.overtime_hours` (neuester ≤ Jahr), Iteration ab
-  Januar dieses Jahres → kein Doppelzählen.
-- **Ohne Carryover:** Start ab dem ersten Zeiteintrag, Startwert 0.
+- **Mit Carryover:** Startwert = `YearCarryover.overtime_hours` des jüngsten Übertrags mit Jahr ≤ Berechnungsjahr,
+  Iteration ab Januar **des Jahres dieses Übertrags** bis zum Zielmonat (liegt der jüngste Übertrag
+  z. B. für 2025 vor und wird 2027 gerechnet, zählen alle Monate ab Januar 2025) → kein Doppelzählen.
+- **Ohne Carryover:** Start am 1. des Monats des ersten Zeiteintrags, Startwert 0. Ohne
+  Carryover **und** ohne jeden Zeiteintrag (z. B. nur Abwesenheiten) ist das Konto 0, es gibt
+  keinen Verlauf.
+- **Nie Stundenzählung** (in keiner Verlaufszeile `track_hours`): Konto und JTD sind 0 — auch ein
+  eingetragener Überstunden-Übertrag zählt dann nicht (§12.1).
 
 ```
 Konto = Startwert + Σ (Monats-Ist − Monats-Soll)   über alle Monate bis (jahr, monat)
@@ -663,6 +687,9 @@ dieselbe Kette **je Monat** (Soll/Ist/Konto in einem Pass) und sind bitgleich zu
 ```
 JTD-Überstunden = JTD-Ist − JTD-Soll + carryover_hours(Jahr)
 ```
+
+Der Stichtag wirkt nur im **laufenden** Jahr. Für ein vergangenes **und** ein künftiges Jahr
+rechnet `get_ytd_summary` bis zum 31.12. (ein künftiges Jahr enthält damit dessen ganzes Soll).
 
 ### 7.4 Saldo-Stichtag „bis heute" (#313)
 
@@ -769,6 +796,10 @@ budget_hours = budget_days × Tagessoll
   Beispiel (Kundenfall 2026): 24 × 10/12 + 30 × 2/12 = 20,0 + 5,0 = 25,0 Tage;  2027: 30
   ```
 
+  Monatsanteil eines Abschnitts (`_month_share`) = ganze Kalendermonate + angebrochene Monate
+  **taggenau** (Tage im Abschnitt ÷ Tage des Monats), dieselbe Bruchrechnung wie beim
+  Ein-/Austritt; beginnt ein Abschnitt am 16.04., zählt der April mit 15/30.
+
   Bei genau **einem** Abschnitt gilt die bisherige Rechnung: ganzes Jahr = Wert unverändert, Ein-/Austrittsjahr anteilig und auf 0,1 gerundet. Vor der
   ersten Zeile gelten die Werte der ersten Zeile; ohne Zeile die der Benutzerzeile. Der
   einzige Schreibweg ist der Dialog „Arbeitszeit anpassen…“ (Abschnitt „Urlaub und
@@ -835,8 +866,9 @@ Vorschlag = angezeigter Mindesturlaub − Jahresanspruch (R4-D-03: dieselben Zah
 
 - **Wer sieht es:** nur die Verwaltung — Benutzerübersicht (`users-overview` →
   `vacation_minimum_warnings`, Kasten mit Knopf „Urlaub ergänzen“, Kennzeichen „Mindesturlaub“) und als
-  Hinweis nach dem Anlegen einer Person, nach dem Ändern von erstem/letztem Arbeitstag und nach jeder
-  Arbeitszeit-Änderung. Immer das laufende und das nächste Jahr, nie Jahre mit Jahresabschluss
+  Hinweis nach dem Anlegen einer Person, nach dem Ändern von erstem/letztem Arbeitstag, nach dem Speichern
+  ergänzten Urlaubs und nach dem Anlegen einer Arbeitszeit-Änderung (nach dem Löschen einer Änderung nur in
+  der Benutzerübersicht). Immer das laufende und das nächste Jahr, nie Jahre mit Jahresabschluss
   (`closed_years_in_range`). Mitarbeitende sehen nichts davon.
 - **Grenzen:** Zusatzurlaub (Schwerbehinderung § 208 SGB IX, Jugendliche § 19 JArbSchG, Tarifvertrag),
   Urlaub eines früheren Arbeitgebers im selben Jahr (§ 6) und eine Kürzung nach § 17 BEEG kennt die
@@ -924,7 +956,9 @@ konfiguriert ist, verbraucht ebenfalls **1 Urlaubstag** je MA (sofern im Beschä
 und mit Tagessoll laut Snapshot) — er ist als kompletter freier Tag konfiguriert,
 nicht als Halbtag, und kostet daher den vollen Tag. Eine dort (vor der Umstellung) gebuchte
 Urlaubszeile zählt selbst 0, der Tag kostet so genau einmal (seit R1-B2-01; vorher zählte die
-Zeile und kostete ein halber Urlaubstag an diesem Tag 0,5).
+Zeile und kostete ein halber Urlaubstag an diesem Tag 0,5). In den Stundenfeldern zählt ein solcher
+Tag mit seinem Tagessoll laut Snapshot (`used_hours += Tagessoll`); ohne Stundenzählung nur 1 Tag,
+ohne Stunden; ein Tag ohne Soll kostet nichts.
 
 **Tag ohne Soll (z. B. Elternzeit mit 0 Wochenstunden):** Mit Stundenzählung zählen Urlaubszeilen
 und `free`+`counts_as_vacation`-Sondertage nur an Tagen, an denen der **zum Datum aufgelöste**
@@ -1358,9 +1392,28 @@ PAID_LEAVE-Tag auf einem **geplanten** Tag (`hours_<wd> > 0`) schreibt die gepla
 Tagesstunden dem Ist gut (das Konto bleibt neutral):
 
 ```
-Monats-Ist += Σ geplante Tagesstunden an (Feiertag ∪ VACATION ∪ PAID_LEAVE)-Tagen
-              mit hours_<wd> > 0, ohne konkurrierenden TimeEntry
+je Tag mit hours_<wd> > 0 im Beschäftigungsfenster (bis zum Stichtag):
+    geplant   = hours_<wd> laut Snapshot, am Sondertag nach special_day_target
+                (half_day ½ · verkürzter Tag/max_hours min(geplant, X); `free` lässt den
+                 Plan stehen; die Buchungspfade legen dort keine Abwesenheit an, eine trotzdem
+                 vorhandene Zeile — vor der Umstellung gebucht, Änderungsantrag mit anderer Art —
+                 schreibt aber die vollen Planstunden gut)
+    Deckung   = 1 am Feiertag; + 1 je ganztägiger VACATION/PAID_LEAVE, + 0,5 bei half_day;
+                höchstens 1
+    gedeckt   = geplant × Deckung
+    gearbeitet (Netto der Zeiteinträge des Tages) füllt zuerst den NICHT gedeckten Teil;
+    nur der Überhang mindert die Gutschrift:
+    Gutschrift = max(0, gedeckt − max(0, gearbeitet − (geplant − gedeckt)))
+Monats-Ist += Σ Gutschrift              (calculation_service.fixed_day_covered_hours)
 ```
+
+Ein Zeiteintrag am Fehltag lässt die Gutschrift also **nicht** ganz entfallen, sondern füllt den
+Tag bis zur Planung auf (Audit 2026-07-31, L1): geplant 5 h, Feiertag, 2 h gearbeitet → 2 h Ist
+aus dem Eintrag + 3 h Gutschrift = 5 h; 6 h gearbeitet → 6 h + 0. Bei einem Halbtag (Deckung 0,5)
+bleibt die Gutschrift der freien Hälfte, solange nur die Arbeitshälfte gestempelt ist. Ohne
+Zeiteintrag ist die Gutschrift die geplante Stunde (bzw. die Hälfte). Das Monatsjournal zeigt je
+Tag dieselbe Zahl (derselbe Helfer). Dieselbe Klemmung gilt für die Minderung unbezahlter Fehltage
+unten; ein Feiertag mit OTHER zählt nur einmal (als Gutschrift).
 
 > SICK/TRAINING sind **nicht** in dieser Gutschrift enthalten — sie schreiben ihre `hours`
 > bereits über den normalen §3-EntgFG-Pfad (§4.2) dem Ist gut; ein zweites Mal addieren
@@ -1379,18 +1432,29 @@ Soll einer Woche ist die Differenz der bis zum Wochenende und bis zum Vortag des
 Wochenbeginns **aufgelaufenen** Monatswerte (`calculation_service._fixed_month_cumulative_series`):
 
 ```
-S(k)  = agreed × Fenstertage(1..k) ÷ Fenstertage des Monats − Σ Minderung OTHER (1..k), mindestens 0
+S(k)  = Monats-Soll (anteilig) × Fenstertage(1..k) ÷ Fenstertage des Monats − Σ Minderung OTHER (1..k), mindestens 0
+        (= agreed × Fenstertage(1..k) ÷ Kalendertage des Monats, sobald das Fenster im Monat beginnt
+         oder endet; ab dem letzten Fenstertag das volle anteilige Monats-Soll)
 S'(k) = min( S(j) für k ≤ j ≤ Monatsende bzw. Stichtag )
 Soll der Woche = S'(Wochenende) − S'(Vortag des Wochenbeginns)
 ```
 
+**Saldo-Stichtag im laufenden Monat (§7.4):** Mit Stichtag gilt als Monats-Soll `S(Stichtag)` —
+das feste Soll läuft also kalendertag-anteilig bis zum Stichtag auf (z. B. 40 h, Stichtag 15.04.
+→ 40 × 15/30 = 20 h, abzüglich der Minderungen bis dahin), Gutschriften und Minderungen zählen nur
+bis zum Stichtag. Ohne Stichtag (Exporte, Journal, Jahresabschluss) das volle Monats-Soll.
+
 Σ der Wochen eines Monats ist damit genau das Monats-Soll, auch mit Stichtag „bis heute“ und
 in der Anzeige (gerundet werden die aufgelaufenen Werte, nicht die Woche). Keine Woche hat
 ein negatives Soll: mindert eine Woche unbezahlter Freistellung mehr Planstunden, als sie
-kalendertag-anteilig trägt, geht der Rest der Minderung zulasten der Wochen davor im selben
-Monat (Beispiel: 60 h vereinbart, Mo–Fr je 4 h geplant, Mo–Fr 13.–17.07.2026 unbezahlt: Wochen
+kalendertag-anteilig trägt, geht der Rest der Minderung zulasten anderer Wochen im selben Monat —
+meist der Wochen davor (laufendes Minimum von hinten); übersteigt die Minderung alles, was seit
+Monatsanfang aufgelaufen ist (z. B. in der ersten Woche oder nach einer kurzen ersten Woche), schneidet
+der Boden 0 vorwärts ab und der Rest geht zulasten der **folgenden** Wochen (Februar 2027, 40 h,
+Mo/Mi/Fr je 4 h geplant, 01.–05.02. unbezahlt = 12 h gegen 10 h Anteil: Wochen 0 / 8 / 10 / 10 = 28 h =
+40 − 12). Beispiel für den Normalfall: 60 h vereinbart, Mo–Fr je 4 h geplant, Mo–Fr 13.–17.07.2026 unbezahlt: Wochen
 9,68 / 3,22 / 3,87 / 13,55 / 9,68 = 40,00 h; die Woche der Freistellung trägt nur noch den
-Anteil ihres Wochenendes). Ein ganzer Monat unbezahlt frei hat in jeder Woche Soll 0. Bis 1.28.2 wurde je Woche auf 0
+Anteil ihres Wochenendes. Ein ganzer Monat unbezahlt frei hat in jeder Woche Soll 0. Bis 1.28.2 wurde je Woche auf 0
 begrenzt (Σ Wochen 46,46 h gegen 40,00 h Monat) und je Woche gerundet (Σ 39,98 gegen 40,00).
 Konto, Verlauf und Jahressaldo summieren die **ungerundeten** Monatswerte (bis 1.28.2 die
 gerundeten; Abweichung bis 0,005 h je Monat).
@@ -1457,7 +1521,11 @@ gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 > Ändern einer Schließung (`create_closure`/`update_closure`, Feld `warning` der Antwort)
 > warnen, sobald sich ihre Buchungen `(MA, Datum, Typ, Stunden)` in einem abgeschlossenen Jahr
 > ändern — etwa wenn das Neuspeichern 0-h-Altbestand abräumt (§9.1); ein reines Umbenennen
-> und eine wertgleiche #314-Neuaufteilung bleiben still. Ein **Bundesland-Wechsel**
+> und eine wertgleiche #314-Neuaufteilung bleiben still. Seit 1.29.0 warnen auch die Schreibwege
+> für Zeiteinträge (MA/Admin anlegen, bearbeiten, löschen, Änderungsantrag, XLS-Import, Einzel- und
+> Sammel-Anerkennen) an einem Tag eines abgeschlossenen Jahres über
+> `mixed_day_service.closed_year_warning` (`warnings`, Admin-DELETE `{"warning"}`); das gilt auch für
+> die dabei neu geklemmte Misch-Tag-Gutschrift (R2-F-04). Neu gerechnet wird nichts. Ein **Bundesland-Wechsel**
 > (`PUT /admin/settings/holiday_state` → `holiday_service.resync_state`) erzeugt die
 > gesetzlichen Feiertage **aller** Jahre neu, für die der Mandant welche hatte (dazu laufendes
 > und nächstes Jahr), und warnt über das Feld `warning`, sobald sich die Feiertagsdaten eines
@@ -1491,7 +1559,9 @@ Angestellte)" (`exempt_from_arbzg`), die an der Stundenzählung nichts ändert.
 
 - **Gilt ab Datum**: das Häkchen steht im Vertrags-Snapshot und wirkt je Tag ab dem
   Wirkungsdatum der Arbeitszeit-Änderung (§10.4a); der Wechsel erfolgt nur dort.
-- **Kein Soll/Ist**: Tagessoll = 0, keine Überstundenrechnung.
+- **Kein Soll/Ist**: Tagessoll = 0, keine Überstundenrechnung. Wer in **keinem** Vertragsabschnitt
+  Stunden zählt, hat Konto und JTD 0 — ein eingetragener Überstunden-Übertrag wird nicht angezeigt
+  (§7.2); wechselt die Stundenzählung, zählen nur die Tage mit Stundenzählung (§10.4a).
 - **Urlaub trotzdem tagebasiert**: jeder VACATION-Tag = **1 Tag** (Halbtage `half_day=True`
   zählen 0,5, ein Halbtags-Sondertag zusätzlich × 0,5, ein verkürzter Tag (24./31.12. „Verkürzt auf X Stunden“ oder Eintrag unter „Verkürzte Tage“) × 0,5, siehe §8.2/§9.3), jeder
   `free`+`counts_as_vacation`-Sondertag = 1 Tag. Eine Zeile, die nachträglich auf einem Feiertag
@@ -1514,6 +1584,10 @@ Angestellte)" (`exempt_from_arbzg`), die an der Stundenzählung nichts ändert.
 Tenant-Setting je Tag: `working_day` (Faktor 1), `half_day` (Faktor **0,5**) oder `free`
 (Faktor **0**). Bei `free` zusätzlich `counts_as_vacation` (zieht 1 Urlaubstag, §8.2). Der
 Faktor wird **nach** Wochenende/Feiertag/Abwesenheit angewandt, damit kein Tag doppelt behandelt wird.
+An einem `free`-Tag legen Direktbuchung, Urlaubsantrag und Betriebsferien keine Abwesenheit
+an, egal welcher Art (`request_workday_candidates`, AC-11). Der Änderungsantrag (ein vom Menschen
+benannter Tag) sperrt dort nur **Urlaub** (400 „Kein gültiger Arbeitstag (soll-freier Sondertag)
+…“); andere Arten lassen sich so auf einen `free`-Tag legen (Gutschrift dort 0, `credit_day_weight`).
 
 **Halbtags-Sondertag (`half_day`, #394):** kostet in **jeder** tagebasierten Urlaubs-/
 Absenz-Zählung nur **0,5** statt 1,0 — egal ob privat gebuchter Urlaub (§8.2), eine
@@ -1850,6 +1924,23 @@ Trigger nie.
 * `RetargetWindow.has_absences` (= es existiert eine Abwesenheit ≠ `OVERTIME` im Bereich)
   ist der Auslöser. `OVERTIME` bleibt schon bei der Suche außen vor, damit der Trigger
   nicht für Zeilen feuert, die ohnehin nie angefasst würden.
+
+**Betriebsferien an Tagen mit neuem Soll (R-RF-01).** Bekommt ein Schließtag durch die
+Änderung (Anlegen oder Löschen) neu ein Soll — zusätzlicher Arbeitstag im Tagesplan, neuer
+Block, andere Zykluswoche im Wechsel —, bucht `wh_change_service.run_change` ihn nach der
+Rückrechnung nach (`closure_split_service.rebook_closure_days_with_new_target` →
+`rebook_freed_closure_days`, gleiche Regeln wie das Anlegen der Schließung, §9.1: ein
+Zeiteintrag am Tag gewinnt, keine Buchung über eine andere Abwesenheit, `free`-Sondertage
+bleiben frei). Betrachtet wird der Zeitraum ab dem Wirkungsdatum bis zum Tag vor der nächsten
+Änderung (bei offenem Ende ohne Begrenzung auf die letzte Abwesenheit), auch vergangene Tage
+offener Jahre wie bei R4-B2-01; abgeschlossene Jahre bleiben unverändert (nur Warnung, §11).
+Nur Tage, die VORHER nicht gebucht worden wären: ein Schließtag, der schon vorher Soll hatte
+und leer ist, wurde bewusst entfernt und bleibt leer (#511). Danach folgt die
+#314-Neuaufteilung (§9.4). Die Vorschauen laufen denselben Pfad (ohne Sperre, mit Rollback)
+und zeigen so dieselben Zahlen wie das Speichern; die Antwort meldet „Betriebsferien an Tagen
+mit neuem Soll nachgebucht: N Schließtage“. Das Ergebnis hängt damit nicht mehr davon ab, ob
+die Schließung vor oder nach der Arbeitszeit-Änderung eingetragen wurde. Wird ein Schließtag
+dagegen soll-frei, bleibt seine Zeile stehen und kostet nichts (§8.4).
 
 Bewusst ausgenommen:
 
@@ -2221,6 +2312,67 @@ Monatssaldo = 35,00 − 35,00 h                                 = 0,00 h     (sa
 Der unbezahlte Fehltag verschwindet damit korrekt sowohl aus dem Soll als auch aus dem Ist —
 das Konto bleibt neutral, aber der Lohn wird für diesen Tag gekürzt (Reporting, keine
 Lohndaten in PraxisZeit).
+
+---
+
+## 16. Feiertage
+
+Zusammenfassung mit Verweisen; die Regeln stehen an den genannten Stellen.
+
+- **Wirkung:** Ein gesetzlicher oder eigener Feiertag (mandantenweit, `public_holidays`) hat
+  Tagessoll 0 (§3.4, §5), Krank/Fortbildung schreiben dort nichts gut (`credit_day_weight` = 0,
+  §4.2), Urlaub kostet dort keinen Tag (`vacation_day_weight` = 0, §8.2). Im festen Monats-Soll
+  schreibt ein Feiertag auf einem geplanten Tag die Planstunden dem Ist gut (§10.5).
+- **Nachtrag früherer Jahre (seit 1.29.0):** Beim Start und täglich um 03:05 (on-prem) legt
+  PraxisZeit die gesetzlichen Feiertage für das laufende und das nächste Jahr und für jedes Jahr mit
+  Daten an, das noch keine hat; abgeschlossene Jahre nur mit Protokollhinweis (§11). Danach die
+  #314-Neuaufteilung der nachgetragenen offenen Jahre; Schließtage werden dabei nicht neu gebucht
+  (§9.3).
+- **Feiertag im Urlaub:** Liegt eine Urlaubszeile auf einem Tag, der erst nach der Buchung Feiertag
+  wurde (eigener Feiertag, Bundesland-Wechsel, Nachtrag), bleibt sie stehen und kostet 0 Tage (§8.2).
+  Fällt umgekehrt ein Feiertag mitten in einer Abwesenheit weg, bucht PraxisZeit dort nicht nach,
+  sondern nennt Person und Datum im Hinweis der Antwort (§8.2, `holiday_gap_service`).
+- **Feiertagsänderung und Betriebsferien:** Eigenen Feiertag anlegen, verschieben, löschen und der
+  Bundesland-Wechsel buchen die Schließtage an den betroffenen Daten neu (Feiertag weggefallen →
+  Schließtag gebucht, neuer Feiertag → Buchung entfällt) und lösen die #314-Neuaufteilung jedes
+  betroffenen offenen Jahres aus (§9.3, §9.4). Abgeschlossene Jahre: nur Hinweis auf den veralteten
+  Übertrag (§11).
+- **Bundesland-Wechsel:** erzeugt die Feiertage aller Jahre mit Daten neu, auch abgeschlossener
+  (mit Hinweis), eigene Feiertage bleiben (`holiday_service.resync_state`, §11).
+
+## 17. Misch-Tage (Abwesenheit und Arbeit am selben Tag)
+
+Ein **Misch-Tag** hat eine Abwesenheit und einen stehen gebliebenen Zeiteintrag (z. B. Abwesenheit
+mit `keep_time_entries` gebucht, oder Arbeit vor einer Krankmeldung). Es gilt die **F1-Regel**:
+
+- **Soll-mindernde ganztägige Abwesenheit** (Urlaub, bezahlt/unbezahlt frei): Rest-Soll
+  `min(Tagessoll, gearbeitet)` — die Arbeit erzeugt keine Phantom-Überstunde (§5). Bei einem
+  **Halbtag** bleibt das Soll ½ × Tagessoll, unabhängig von der Arbeit (§5).
+- **Krank/Fortbildung:** die Gutschrift deckt nur den nicht gearbeiteten Rest des Tagessolls
+  (bzw. ½ bei `half_day`), in Gutschrifts-Einheiten (`calculation_service.f1_clamp_hours`,
+  Formel in TZ-E „Misch-Tage (F1-Klemmung)“).
+- **Wer klemmt:** das Buchen (`create_absence`), die Rückrechnung einer Arbeitszeit-Änderung
+  (`retarget_absence_hours`), Anerkennen und Antrags-Genehmigung (TZ-E), und seit 1.29.0 jeder
+  Schreibweg eines Zeiteintrags danach (`mixed_day_service.reclamp_days`, mit Protokollzeile; TZ-E
+  „Jede andere Änderung der Arbeits-Seite eines Misch-Tags“). Beispiel: Tagessoll 8 h, Eintrag
+  08–14 Uhr, Krank 2 h; Ende auf 09:00 korrigiert → Krank 7 h.
+- **Festes Monats-Soll:** dort füllt ein Zeiteintrag den nicht gedeckten Teil eines bezahlten
+  Fehltags zuerst auf (§10.5).
+- Die Abwesenheits-**Tage** (Urlaubsverbrauch) ändern sich durch die Klemmung nie (§8.2).
+
+## 18. Beginn des Überstundenkontos
+
+- **Mit Übertrag:** Das Konto beginnt mit dem Überstunden-Übertrag des jüngsten `YearCarryover`
+  (Jahr ≤ Berechnungsjahr) und summiert die Monatssalden ab Januar **des Jahres dieses Übertrags** bis
+  zum Zielmonat — nicht ab Januar des laufenden Jahres, wenn der Übertrag älter ist (§7.2, §11).
+- **Ohne Übertrag:** Start am 1. des Monats des **ersten Zeiteintrags**, Startwert 0 — auch wenn
+  ein Erster Arbeitstag gesetzt ist (§7.2, §12.3). Ohne Übertrag und ohne Zeiteintrag ist das Konto 0.
+- **Abweichung zu JTD und Monatssaldo:** Diese rechnen ab 1. Januar bzw. ab `first_work_day`;
+  liegen davor Monate mit Soll ohne Eintrag, unterscheiden sich Konto und JTD (§12.3). Soll das
+  Konto diese Zeit enthalten, einen Überstunden-Übertrag für das Jahr eintragen.
+- **Nie Stundenzählung:** Konto und JTD sind 0, auch mit Übertrag (§12.1).
+- **Stichtag:** Live-Anzeigen rechnen bis zum Saldo-Stichtag (§7.4), Exporte und Jahresabschluss
+  den vollen Zeitraum.
 
 ---
 

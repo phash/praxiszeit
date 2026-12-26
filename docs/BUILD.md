@@ -1,6 +1,6 @@
 # BUILD.md — Release-Artefakte bauen (alle OS)
 
-Anleitung zum Bauen der PraxisZeit-Release-Pakete für **Linux (x64 + arm64)**,
+Anleitung zum Bauen der PraxisZeit-Release-Pakete für **Linux (x64)**,
 **Windows (x64)** und **Docker**. Mit allen Footguns, die in der Praxis
 zugeschlagen haben. macOS wird seit 1.29.0 nicht mehr gebaut und angeboten
 (`--macos-only` nur noch auf ausdrücklichen Aufruf).
@@ -100,7 +100,7 @@ am Ende ist **kosmetisch** (letztes `$BUILD_LINUX && cat <<EOF` liefert 1 bei fa
 
 ## 6. Pro-OS-Details + Footguns
 
-### Linux (x64 + arm64)
+### Linux (x64)
 - **PostgreSQL = `theseus-rs` 18.6.0** (manylinux, glibc-2.34-portabel: Ubuntu 22.04+/
   Debian 12+/RHEL·Rocky·Alma 9+/Fedora 35+). Download SHA256-verifiziert. Der Build
   **bricht ab**, wenn die Binaries glibc-Symbole **> 2.34** brauchen.
@@ -195,4 +195,4 @@ for f in praxiszeit-X.Y.Z-*.{tar.gz,zip,exe}; do sha256sum "$f" > "checksum_$f";
 - Prüfsummen **pro Datei** (`checksum_<datei>`), nicht gemeinsam.
 
 ---
-*Stand: 1.25.0 (PostgreSQL 18.6 Linux/macOS, 18.7 Windows).*
+*Stand: 1.29.0 (PostgreSQL 18.6 Linux, 18.7 Windows; macOS nicht mehr ausgeliefert).*

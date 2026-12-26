@@ -1,7 +1,7 @@
 # ArbZG-Compliance – Vollständiger Abgleich für PraxisZeit
 
 > Ist-Analyse des Arbeitszeitgesetzes (ArbZG) gegenüber dem aktuellen Implementierungsstand von PraxisZeit.
-> Stand: **10.03.2026** (zuletzt: XLS-Import-Audit) | Gesetz: https://www.gesetze-im-internet.de/arbzg/BJNR117100994.html
+> Stand: **25.12.2026** (zuletzt: 1.29.0 – § 4 Satz 3, § 5 an allen Schreibwegen, XLS-Import) | Gesetz: https://www.gesetze-im-internet.de/arbzg/BJNR117100994.html
 
 ---
 
@@ -19,7 +19,7 @@
 | **§ 14** | Außergewöhnliche Fälle | ℹ️ Nicht anwendbar | Notfall-Ausnahme; 48h-Wochenwarnung kommt aus §3, nicht §14 |
 | **§ 16** | Aufzeichnung & Aufbewahrung | ✅ Vollständig | PraxisZeit zeichnet ALLE Stunden auf (übertrifft §16-Mindestanforderung); gut positioniert für EuGH-Reform |
 | **§ 18** | Ausnahmen leitende Angestellte | ✅ Vollständig | Bypass in allen 3 Pfaden korrekt (Commit `a488985`); `exempt_from_arbzg` jetzt in admin.py + change_requests.py geprüft |
-| **XLS-Import** | §3/§4/§5/§6 im Import-Pfad | 🟡 Teilweise | §4 Pausenberechnung ✅; §3/§5/§6 Warnungen ✅; `exempt_from_arbzg` nicht ausgewertet ⚠️; `is_night_worker` §6 Abs.2 nicht geprüft ⚠️ |
+| **XLS-Import** | §3/§4/§5/§6 im Import-Pfad | ✅ | §4 je Tag: Automatikpause zuerst für Satz 3 (nie > 6 h am Stück), dann die kleinste Pause, mit der die Tagesprüfung besteht (1.29.0); bleibt ein Fehlbetrag oder liegt die angerechnete Tageszeit über 10 h (§3), wird der Tag nicht übernommen; §5/§6 Hinweise ✅; `exempt_from_arbzg` (§18) und `is_night_worker` (§6 Abs. 2, 8 h) werden ausgewertet (Stand 1.29.0, `xls_import_service`) |
 
 ---
 
@@ -336,6 +336,8 @@
 ---
 
 ## 15. XLS-Import-Feature – ArbZG Quick-Check (2026-03-10)
+
+> **Überholt (Stand 1.29.0):** beide Lücken behoben (`exempt_from_arbzg` und `is_night_worker` werden ausgewertet); Automatikpause je Tag (erst Satz 3, dann die kleinste Pause, mit der die Tagesprüfung besteht); ein Tag mit § 4-Fehlbetrag oder angerechnet > 10 h wird nicht übernommen. Der Abschnitt unten ist der Stand vom 10.03.2026.
 
 > Audit des neu implementierten Features `POST /api/admin/import/preview` + `/confirm`
 > Datei: `backend/app/services/xls_import_service.py`

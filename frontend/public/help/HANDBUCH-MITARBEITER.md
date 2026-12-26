@@ -55,7 +55,7 @@ Am PC steht die Navigation links. Auf dem Smartphone liegt sie unten am Bildschi
 3. `Abwesenheiten`: Teamkalender, Urlaub und andere Abwesenheiten eintragen.
 4. `Profil`: Ihre Daten, Ihre Arbeitszeit, Passwort und 2FA.
 
-> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. Nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt (die Praxis kann die Dauer einstellen): Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
+> **Gut zu wissen:** Unten links in der Seitenleiste: `Hilfe` öffnet die Hilfe zur aktuellen Seite; darüber stehen `Mitarbeiter-Handbuch` und `Cheat-Sheet`. `Abmelden` beendet Ihre Sitzung. In der Regel nach 12 Stunden ohne Nutzung meldet PraxisZeit Sie selbst ab, auch wenn die Seite offen bleibt: Beim nächsten Klick erscheint die Anmeldung. Spätestens nach 7 Tagen ist eine neue Anmeldung nötig.
 
 > **Gut zu wissen:** Das ?-Symbol neben einem Feld erklärt es kurz und führt zum passenden Abschnitt.
 
@@ -124,7 +124,7 @@ Die Stempelkarte steht oben auf dem Dashboard.
 1. Steht dort `Nicht eingestempelt`, läuft gerade keine Uhr.
 2. Klicken Sie auf `Einstempeln`. Die Uhr läuft und zeigt die Zeit seit dem Einstempeln – ohne Pausenabzug und ohne frühere Einträge des Tages.
 
-> **Gut zu wissen:** **Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem. Dieselbe Warnung erscheint, wenn Sie einen Eintrag oder Antrag erfassen, der die Ruhezeit zum Vortag oder zum nächsten Arbeitstag unterschreitet.
+> **Gut zu wissen:** **Zu kurze Ruhezeit (§ 5 ArbZG):** Liegen zwischen Ihrem letzten Arbeitsende an einem früheren Tag und dem Einstempeln weniger als 11 Stunden, erscheint eine Warnung. Eingestempelt sind Sie trotzdem. Dieselbe Warnung erscheint, wenn Sie einen Eintrag oder Antrag erfassen, der die Ruhezeit zum Vortag oder zum nächsten Arbeitstag unterschreitet – beim Bearbeiten nur, wenn sich Datum oder Zeiten ändern. Sie nennt die Ruhezeit in Stunden:Minuten, z. B. „Nur 10:30 h Ruhezeit seit dem Arbeitsende am …“. Gespeichert wird trotzdem.
 
 > **Gut zu wissen:** **Nicht über Mitternacht:** Jeder Zeiteintrag gehört zu einem Kalendertag, das Ende ist spätestens 23:59. Arbeiten Sie über Mitternacht, tragen Sie zwei Einträge ein: einen bis 23:59 und einen ab 00:00 am Folgetag. Für den vergangenen Tag geht das per [Antrag](#vergangenen-tag-nachtragen).
 
@@ -139,7 +139,7 @@ Klicken Sie auf der Stempelkarte auf `Ausstempeln`. Daneben erscheint das Pausen
 2. Klicken Sie auf `Jetzt ausstempeln`.
 3. Verklickt? `Abbrechen` schließt das Pausenfeld, die Uhr läuft weiter.
 
-> **Achtung:** **Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. Außerdem dürfen Sie nicht länger als 6 Stunden am Stück ohne Pause arbeiten: Wer z. B. 7 Stunden durcharbeitet und erst danach Pause macht, braucht eine Pause innerhalb dieser 7 Stunden (eine eingetragene Pause zählt für ihren eigenen Eintrag). Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.
+> **Achtung:** **Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. Außerdem dürfen Sie nicht länger als 6 Stunden am Stück ohne Pause arbeiten: Wer z. B. 7 Stunden durcharbeitet und erst danach Pause macht, verstößt dagegen – die Pause muss spätestens nach 6 Stunden beginnen. Tragen Sie sie im betroffenen Eintrag ein (eine eingetragene Pause zählt nur für ihren eigenen Eintrag). Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.
 
 > **Gut zu wissen:** **Vergessen auszustempeln?** PraxisZeit schließt einen offenen Eintrag eines früheren Tages automatisch. Die Stempelkarte bietet dann `Arbeitsende per Antrag nachtragen` an – tragen Sie dort Ihr tatsächliches Ende ein. **Bis** ist leer und Pflicht, eine Begründung ist schon eingetragen.
 
@@ -240,7 +240,7 @@ Klicken Sie in der Navigation auf `Abwesenheiten`. Der Tab `Kalender` zeigt die 
 
 ![Karte „Urlaub“ über dem Abwesenheitskalender: Anspruch, gebuchte Tage mit Betriebsferien, offene Anträge, Rest nach Buchungen und „Noch verplanbar“](/help/img/ma-urlaub-planen.webp)
 
-1. **Anspruch:** Ihre Urlaubstage im Jahr, darunter ein Übertrag aus dem Vorjahr. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.
+1. **Anspruch:** Ihre Urlaubstage im Jahr (auch Tage, die die Verwaltung für dieses Jahr ergänzt hat), darunter ein Übertrag aus dem Vorjahr. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.
 2. **Gebucht:** eingetragener und genehmigter Urlaub, darunter die Tage aus **Betriebsferien**.
 3. **Beantragt (offen):** Urlaubsanträge und Änderungsanträge auf Urlaub, die die Verwaltung noch nicht genehmigt hat.
 4. **Rest nach Buchungen:** Anspruch und Übertrag abzüglich des gebuchten Urlaubs, ohne die offenen Anträge.
@@ -262,6 +262,8 @@ Klicken Sie oben rechts auf `Abwesenheit eintragen`.
 5. Klicken Sie auf `Speichern`. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.
 
 > **Gut zu wissen:** **Stunden** sind bei allen Arten außer **Überstundenausgleich** gesperrt – gebucht wird Ihr Tagessoll. Beim Überstundenausgleich tragen Sie einen Wert über 0 ein. Für Ihr Überstundenkonto zählt trotzdem immer der ganze Tag: Es sinkt um das Tagessoll, auch wenn Sie weniger Stunden eintragen.
+
+> **Gut zu wissen:** **Schon Zeit erfasst?** Haben Sie an einem der Tage (z. B. heute) schon gestempelt, ersetzt die Abwesenheit diese Zeiteinträge. Ist ein Eintrag dieses Tages von der Verwaltung anerkannt, geht das nicht – dann trägt die Verwaltung die Abwesenheit ein (siehe unten). Haben Sie nur einen Teil des Tages gearbeitet und waren dann krank, bitten Sie die Verwaltung, den Rest des Tages einzutragen: Dann bleibt Ihr Eintrag stehen, und die Abwesenheit füllt nur den nicht gearbeiteten Rest Ihres Tagessolls auf. Ändert sich danach die Arbeitszeit des Tages (Bearbeiten, Ausstempeln, Antrag), passt PraxisZeit diesen Rest an.
 
 > **Gut zu wissen:** **Krank im Urlaub:** Melden Sie sich für Tage krank, an denen schon Urlaub gebucht ist, fragt der Dialog „Krankmeldung im Urlaub“ nach. Mit `Urlaub zurückerstatten` werden die Tage als Krank gebucht, und Sie bekommen die Urlaubstage zurück. Liegt der Tag in der Vergangenheit, wenden Sie sich an die Verwaltung.
 
@@ -308,7 +310,7 @@ Unter dem Kalender stehen Ihre Abwesenheiten des Jahres als Liste. Was in der Sp
 
 > **Achtung:** **Betriebsferien-Tage** ändert nur die Verwaltung – dort steht kein Knopf. Genehmigten Urlaub, der noch nicht begonnen hat, nehmen Sie mit `Urlaub stornieren` unter `Meine Anträge` zurück. Ebenfalls nicht selbst löschen können Sie Urlaub bei eingeschalteter Genehmigungspflicht, andere Abwesenheiten aus einem genehmigten Antrag (auch dafür: `Urlaub stornieren`), Abwesenheiten, die die Verwaltung für Sie eingetragen hat, und Tage eines abgeschlossenen Jahres – wenden Sie sich dann an Ihre Verwaltung.
 
-> **Gut zu wissen:** **So zählt Urlaub:** Ein freier Arbeitstag ist genau 1 Urlaubstag – egal, wie viele Stunden Sie an dem Tag arbeiten würden. Eine freie Woche kostet so viele Tage, wie sie Tage mit Tagessoll hat: Arbeiten Sie Montag bis Mittwoch, sind es 3. Kostet sie bei Ihnen 5 Tage, obwohl Sie an weniger Tagen arbeiten, ist Ihre Arbeitszeit noch gleichmäßig auf alle Werktage hinterlegt – sprechen Sie die Verwaltung an. Ohne Stundenzählung zählt immer jeder Werktag. **Betriebsferien** trägt PraxisZeit automatisch für Sie ein. Mehr dazu: [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto) und [So rechnet PraxisZeit: Betriebsferien](SO-RECHNET-PRAXISZEIT.md#betriebsferien).
+> **Gut zu wissen:** **So zählt Urlaub:** Ein freier Arbeitstag ist genau 1 Urlaubstag – egal, wie viele Stunden Sie an dem Tag arbeiten würden. Eine freie Woche kostet so viele Tage, wie sie Tage mit Tagessoll hat: Arbeiten Sie Montag bis Mittwoch, sind es 3. Kostet sie bei Ihnen 5 Tage, obwohl Sie an weniger Tagen arbeiten, ist Ihre Arbeitszeit noch gleichmäßig auf alle Werktage hinterlegt – sprechen Sie die Verwaltung an. Ohne Stundenzählung zählt immer jeder Werktag. **Betriebsferien** trägt PraxisZeit automatisch für Sie ein. Wird ein gebuchter Urlaubstag nachträglich zum Feiertag, kostet er keinen Urlaubstag mehr; er bleibt im Kalender stehen. Mehr dazu: [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto) und [So rechnet PraxisZeit: Betriebsferien](SO-RECHNET-PRAXISZEIT.md#betriebsferien).
 
 <a id="antraege-korrektur-loeschung"></a>
 ## Anträge: Korrektur, Löschung, Status, zurückziehen
@@ -455,10 +457,10 @@ Klicken Sie in der Navigation auf `Profil`.
 
 ![Profilseite mit persönlichen Daten, der Karte „Passwort ändern“, „Meine Arbeitszeit“ und dem Bereich „Weitere Einstellungen“](/help/img/ma-profil.webp)
 
-1. `Bearbeiten`: Vorname, Nachname und E-Mail ändern und mit `Speichern` übernehmen. Ein Profilbild setzen Sie per Klick auf das runde Bild.
+1. `Bearbeiten`: Vorname, Nachname und E-Mail ändern und mit `Speichern` übernehmen. Auch interne Adressen wie name@praxis.local gehen. Ein Profilbild setzen Sie per Klick auf das runde Bild.
 2. **Passwort ändern** → `Ändern`, siehe unten.
 3. **Meine Arbeitszeit**: Ihre heute gültige Arbeitszeit, siehe unten.
-4. **Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** (`JSON herunterladen`).
+4. **Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** (`JSON herunterladen`): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen und ergänztem Urlaub.
 
 > **Gut zu wissen:** Benutzername, Rolle, Urlaubstage und Ihre Arbeitszeit legt die Verwaltung fest. Fehlt dort etwas oder stimmt es nicht, sprechen Sie sie an.
 
@@ -471,7 +473,7 @@ Klicken Sie in der Navigation auf `Profil`.
 2. Je Wochentag Ihre **Arbeitszeit-Blöcke** und Ihr **Tagessoll**, darunter Ihre **Wochenstunden**. Sind keine Blöcke hinterlegt, steht „–“ statt der Zeiten.
 3. Der **Verlauf** listet jede Änderung mit dem Datum, ab dem sie gilt.
 
-> **Gut zu wissen:** Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. **Arbeitszeit im Wechsel:** Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine kurze und eine lange Woche), zeigt die Karte alle Wochen des Wechsels und markiert die laufende; als Wochenstunden steht das Mittel („Ø“). Tagessoll und Stempelkarte nutzen immer die Werte der laufenden Woche. **Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“
+> **Gut zu wissen:** Ändert die Verwaltung Ihre Arbeitszeit, kündigt das Dashboard es 30 Tage lang an. Arbeiten Sie im Minijob mit fester Monatsarbeitszeit, heißen die Tageswerte „geplant“; ohne Stundenzählung gibt es kein Tagessoll. **Arbeitszeit im Wechsel:** Arbeiten Sie in einem festen Rhythmus über mehrere Wochen (z. B. eine kurze und eine lange Woche), steht oben in der Karte z. B. „Im Wechsel über 2 Wochen – diese Woche: Woche 2 von 2“; die Wochentage zeigen die laufende Woche, darunter stehen unter „Wochen im Wechsel“ alle Wochen. Als Wochenstunden steht das Mittel, z. B. „Wochenstunden: Ø 30,0 (diese Woche 26,0)“. Tagessoll, Anrechnung und Stempelkarte nutzen an jedem Tag die Werte seiner Woche. **Übernommenes Arbeitszeit-Fenster:** Hat Ihre Praxis Ihnen vor Version 1.20.0 ein Arbeitszeit-Fenster hinterlegt, gilt es weiter als ein Block je Tag, bis die Verwaltung es umstellt. Die Karte vermerkt dann: „Diese Zeiten begrenzen nur die Anrechnung der erfassten Zeit; das Tagessoll wird nicht aus ihnen berechnet.“
 
 <a id="passwort-aendern"></a>
 ### Wie ändere ich mein Passwort?
@@ -481,7 +483,7 @@ Klicken Sie in der Karte **Passwort ändern** auf `Ändern`.
 ![Karte „Passwort ändern“ mit den Feldern Aktuelles Passwort, Neues Passwort und Passwort bestätigen sowie dem Knopf „Speichern“](/help/img/ma-passwort-aendern.webp)
 
 1. **Aktuelles Passwort** eingeben.
-2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die den eigenen Namen oder Benutzernamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter.
+2. **Neues Passwort** eingeben: mindestens 10 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer. Höchstens 128 Zeichen. Gängige Passwörter (zum Beispiel „Sommer2026!“ oder „Praxis2026!“) und Passwörter, die Ihren Namen, Benutzernamen, Ihre E-Mail-Adresse oder den Praxisnamen enthalten, werden abgelehnt – gut sind mehrere zufällige Wörter. Ihr bisheriges Passwort bleibt gültig, bis Sie es ändern.
 3. Unter **Passwort bestätigen** das neue Passwort wiederholen.
 4. Klicken Sie auf `Speichern`.
 
@@ -558,7 +560,7 @@ PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:
 2. **Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.
 3. **Zu kurze Pause oder mehr als 6 Stunden am Stück ohne Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.
 4. **Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.
-5. **Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, beim Eintragen und beim Antrag, gesperrt wird nichts.
+5. **Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, Eintragen, Bearbeiten und beim Antrag, gesperrt wird nichts.
 
 <a id="faq-angerechnet-ab"></a>
 ### Bei meinem Eintrag steht „gestempelt 07:30 · angerechnet ab 07:45“.
@@ -598,9 +600,10 @@ PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:
 <a id="faq-wochenende-feiertag"></a>
 ### Wie trage ich Arbeit am Wochenende oder Feiertag ein, z. B. einen Notdienst?
 
-1. **Am selben Tag:** stempeln Sie wie gewohnt oder legen Sie über `Neuer Eintrag` einen Eintrag an. An Sonn- und Feiertagen fragt das Formular nach dem **Ausnahmegrund**.
-2. **Nachträglich:** über den Knopf `Antrag` oder im Journal über das **+** in der Zeile des Tages – beide fragen an Sonn- und Feiertagen nach dem `Ausnahmegrund (§10 ArbZG)`.
-3. An diesen Tagen ist Ihr Soll 0 – die angerechneten Stunden erhöhen Ihren Saldo. Solche Einträge tragen in der Liste das Kennzeichen „So/FT“.
+1. **Am selben Tag:** stempeln Sie wie gewohnt oder legen Sie über `Neuer Eintrag` einen Eintrag an. An Sonn- und Feiertagen fragen das Formular und beim Ausstempeln die Stempelkarte nach dem **Ausnahmegrund**, z. B. „Notdienst“.
+2. Nach dem Speichern erscheint der Hinweis „Sonntagsarbeit eingetragen (§9 ArbZG)“ bzw. „Feiertagsarbeit eingetragen (§9 ArbZG)“. Fehlt der Ausnahmegrund, bittet er darum (§ 10 ArbZG); ist einer eingetragen, bestätigt er ihn.
+3. **Nachträglich:** über den Knopf `Antrag` oder im Journal über das **+** in der Zeile des Tages – beide fragen an Sonn- und Feiertagen nach dem `Ausnahmegrund (§10 ArbZG)`.
+4. An diesen Tagen ist Ihr Soll 0 – die angerechneten Stunden erhöhen Ihren Saldo. Solche Einträge tragen in der Liste das Kennzeichen „So/FT“.
 
 <a id="faq-passwort-vergessen"></a>
 ### Ich habe mein Passwort vergessen.

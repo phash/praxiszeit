@@ -1,0 +1,181 @@
+"""Arbeitszeit-Änderung, nachdem Betriebsferien eingetragen sind (R-RF-01).
+
+Bekommt ein Tag durch eine Arbeitszeit-Änderung (Anlegen oder Löschen) neu ein
+Soll, bucht PraxisZeit den Schließtag dort in derselben Transaktion nach — mit
+derselben Buchungslogik wie beim Anlegen der Schließung (gearbeitete Tage, Tage
+ohne Soll, ``free``-Sondertage bleiben frei) und vor der #314-Neuaufteilung.
+Das Ergebnis hängt nicht mehr davon ab, ob die Betriebsferien vor oder nach der
+Änderung eingetragen wurden. Vergangene Schließtage offener Jahre werden wie bei
+R4-B2-01 gebucht, abgeschlossene Jahre nur gemeldet. Die Vorschau zeigt
+dieselben Zahlen wie das Speichern und schreibt nichts."""
+import uuid
+from datetime import date, time
+
+import pytest
+
+from app.models import Absence, TimeEntry, TimeEntryAuditLog, User, YearCarryover
+from app.models.system_setting import SystemSetting
+from app.services import calculation_service as cs
+from tests.conftest import DEFAULT_TENANT_ID
+from tests.test_endpoints import test_app
+from tests.wh_change_helpers import admin_client, freeze
+
+PW = "Kiefernzapfen-73Q-w"
+RETRO = {"retroactive_reason_type": "einvernehmlich",
+         "retroactive_reason_text": "Vertrag rückwirkend angepasst, mit der Mitarbeiterin abgestimmt",
+         "wage_risk_confirmed": True}
+JAN = (date(2027, 1, 1), date(2027, 1, 31))
+
+
+@pytest.fixture
+def c(db, default_tenant, test_admin, monkeypatch):
+    freeze(monkeypatch, date(2026, 12, 1), time(9, 0))
+    cl = admin_client(db, test_admin)
+    yield cl
+    test_app.dependency_overrides.clear()
+
+
+def _toggle(db, on: bool):
+    db.merge(SystemSetting(key="closure_overtime_after_vacation", tenant_id=DEFAULT_TENANT_ID,
+                           value="true" if on else "false"))
+    db.commit()
+
+
+def _plan(fri: float) -> dict:
+    """Tagesplan Mo–Do 8 h, Freitag ``fri``."""
+    days = 4 + (1 if fri else 0)
+    return dict(weekly_hours=32 + fri, use_daily_schedule=True, work_days_per_week=days,
+                hours_monday=8, hours_tuesday=8, hours_wednesday=8, hours_thursday=8, hours_friday=fri)
+
+
+def _user(c, name, fri: float, first="2026-01-01"):
+    body = dict(username=name, first_name="Frieda", last_name=name.capitalize(), vacation_days=30,
+                password=PW, role="employee", first_work_day=first, **_plan(fri))
+    r = c.post("/api/admin/users", json=body)
+    assert r.status_code in (200, 201), r.text
+    return r.json()["user"]["id"]
+
+
+def _closure(c, a, b, name="Winterpause"):
+    r = c.post("/api/company-closures/", json={"name": name, "start_date": a, "end_date": b,
+                                               "counts_as_vacation": True})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def _change(c, uid, eff, fri, retro=False):
+    body = dict(effective_from=eff, vacation_days=30, **_plan(fri))
+    if retro:
+        body.update(RETRO)
+    return c.post(f"/api/admin/users/{uid}/working-hours-changes", json=body)
+
+
+def _rows(db, uid, lo, hi):
+    db.expire_all()
+    return [(a.date, a.type.value, float(a.hours)) for a in db.query(Absence).filter(
+        Absence.user_id == uuid.UUID(uid), Absence.date >= lo, Absence.date <= hi,
+    ).order_by(Absence.date)]
+
+
+def _numbers(db, uid, year, month):
+    db.expire_all()
+    u = db.get(User, uuid.UUID(uid))
+    return (float(cs.get_monthly_target(db, u, year, month)),
+            float(cs.get_vacation_account(db, u, year)["used_days"]))
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_new_friday_books_existing_closure_like_reverse_order(db, c, on):
+    _toggle(db, on)
+    uid = _user(c, "frneu", fri=0)
+    ref = _user(c, "frref", fri=0)
+    r = _change(c, ref, "2027-01-01", fri=8)            # Referenz: erst Änderung …
+    assert r.status_code in (200, 201), r.text
+    _closure(c, "2027-01-04", "2027-01-08")             # … dann Betriebsferien
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7]
+
+    r = _change(c, uid, "2027-01-01", fri=8)            # umgekehrte Reihenfolge
+    assert r.status_code in (200, 201), r.text
+    assert _rows(db, uid, *JAN) == _rows(db, ref, *JAN)
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7, 8]
+    assert _numbers(db, uid, 2027, 1) == _numbers(db, ref, 2027, 1)
+    assert "1 Schließtag" in (r.json().get("warning") or "")
+
+
+def test_preview_shows_the_saved_numbers_and_writes_nothing(db, c):
+    uid = _user(c, "frprev", fri=0)
+    _closure(c, "2027-01-04", "2027-01-08")
+    body = dict(effective_from="2027-01-01", vacation_days=30, **_plan(8))
+    logs_before = db.query(TimeEntryAuditLog).count()
+
+    p = c.post(f"/api/admin/users/{uid}/working-hours-changes/preview", json=body)
+    assert p.status_code == 200, p.text
+    assert db.query(TimeEntryAuditLog).count() == logs_before
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7]   # nichts gebucht
+
+    r = c.post(f"/api/admin/users/{uid}/working-hours-changes", json=body)
+    assert r.status_code in (200, 201), r.text
+    _, used = _numbers(db, uid, 2027, 1)
+    assert p.json()["vacation_days_after"] == used == 5.0
+    assert p.json()["vacation_days_before"] == 4.0
+
+
+def test_deleting_change_books_closure_day_that_gets_target_back(db, c):
+    uid = _user(c, "frdel", fri=8)
+    r = _change(c, uid, "2027-01-01", fri=0)
+    assert r.status_code in (200, 201), r.text
+    wid = r.json()["id"]
+    _closure(c, "2027-01-04", "2027-01-08")
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7]
+
+    p = c.request("POST", f"/api/admin/users/{uid}/working-hours-changes/{wid}/delete-preview", json={})
+    r = c.request("DELETE", f"/api/admin/users/{uid}/working-hours-changes/{wid}", json={})
+    assert r.status_code in (200, 204), r.text
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 7, 8]
+    assert p.status_code == 200, p.text
+    assert p.json()["vacation_days_after"] == _numbers(db, uid, 2027, 1)[1] == 5.0
+    assert "1 Schließtag" in (r.json().get("warning") or "")
+
+
+def test_past_closure_in_open_year_is_booked_except_worked_day(db, c):
+    uid = _user(c, "frpast", fri=0)
+    _closure(c, "2026-08-03", "2026-08-14", name="Sommerpause")
+    aug = (date(2026, 8, 1), date(2026, 8, 31))
+    assert [d.day for d, *_ in _rows(db, uid, *aug)] == [3, 4, 5, 6, 10, 11, 12, 13]
+    db.add(TimeEntry(user_id=uuid.UUID(uid), tenant_id=DEFAULT_TENANT_ID, date=date(2026, 8, 14),
+                     start_time=time(8, 0), end_time=time(12, 0), break_minutes=0))
+    db.commit()
+
+    r = _change(c, uid, "2026-07-01", fri=8, retro=True)
+    assert r.status_code in (200, 201), r.text
+    assert [d.day for d, *_ in _rows(db, uid, *aug)] == [3, 4, 5, 6, 7, 10, 11, 12, 13]
+    assert "1 Schließtag" in r.json()["warning"]
+
+
+def test_closed_year_is_only_reported(db, c):
+    uid = _user(c, "frclosed", fri=0, first="2025-01-01")
+    _closure(c, "2025-08-04", "2025-08-08", name="Sommerpause 2025")
+    db.add(YearCarryover(user_id=uuid.UUID(uid), tenant_id=DEFAULT_TENANT_ID, year=2026,
+                         overtime_hours=0, vacation_days=0, source="year_closing"))
+    db.commit()
+    aug25 = (date(2025, 8, 1), date(2025, 8, 31))
+    before = _rows(db, uid, *aug25)
+
+    r = _change(c, uid, "2025-07-01", fri=8, retro=True)
+    assert r.status_code in (200, 201), r.text
+    assert _rows(db, uid, *aug25) == before
+    assert "2025" in (r.json().get("warning") or "")
+
+
+def test_closure_day_deleted_on_purpose_stays_empty(db, c):
+    """Nur Tage, die NEU ein Soll bekommen: ein bewusst entfernter Schließtag an
+    einem Tag, der schon vorher Soll hatte, kommt nicht zurück (#511)."""
+    uid = _user(c, "frkeep", fri=0)
+    _closure(c, "2027-01-04", "2027-01-08")
+    thu = db.query(Absence).filter(Absence.user_id == uuid.UUID(uid), Absence.date == date(2027, 1, 7)).one()
+    r = c.delete(f"/api/absences/{thu.id}")
+    assert r.status_code in (200, 204), r.text
+
+    r = _change(c, uid, "2027-01-01", fri=8)
+    assert r.status_code in (200, 201), r.text
+    assert [d.day for d, *_ in _rows(db, uid, *JAN)] == [4, 5, 6, 8]
