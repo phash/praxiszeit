@@ -401,6 +401,21 @@ class Run:
         self.ev("wh_delete", key=p.key, eff=row.eff, id=row.id)
         self.stats["wh_deletes"] += 1
 
+    # ---- Teilnahme an Betriebsferien, Übertrag löschen ---------------------------
+    def set_participation(self, p: Person, on: bool):
+        """BER §9.1 (R-RF-02): Teilnahme nachträglich umschalten (``PUT /admin/users/{id}``)."""
+        r = self.api.put(f"/admin/users/{p.id}", {"receives_company_closures": on})
+        self.t.set_participation(p, on)
+        self.ev("participation", key=p.key, on=on, resp_warning=(r or {}).get("warning"))
+        return r
+
+    def delete_carry(self, p: Person, year: int):
+        """BER §11 (R-RF-04): manuellen Übertrag löschen."""
+        r = self.api.delete(f"/admin/users/{p.id}/carryovers/{year}")
+        self.t.delete_carry(p, year)
+        self.ev("carryover_delete", key=p.key, year=year, resp_warning=(r or {}).get("warning"))
+        return r
+
     # ---- Zeiteinträge ---------------------------------------------------------
     def post_entry(self, p: Person, d: date, s: int, e: int, brk: int):
         if d > TODAY or (d == TODAY and e > self.now_min) or e <= s:

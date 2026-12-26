@@ -2214,14 +2214,14 @@ Alt-Zeile ohne Halbtags-Information (TZ-E), die bleibt immer stehen.
 > und Dienstag unverändert. War am (jetzt wegfallenden) Mittwoch bereits ein ganzer
 > Urlaubstag gebucht, zählt dieser Tag rückwirkend **nicht mehr als Urlaubsverbrauch** —
 > sein Tagessoll ist ab dem Wirkungsdatum 0, und `absence_days`/`get_vacation_account`
-> zählen nur Tage mit Tagessoll > 0 (§14 TZ-B/TZ-C). Der bereits gespeicherte
-> `Absence.hours`-Wert bleibt dabei unverändert stehen (`retarget_absence_hours`
-> überspringt Tage mit neuem Tagessoll 0, statt sie auf 0 zu setzen) — nur der
-> **Urlaubsverbrauch** ändert sich, nicht die Stundenzahl. Genau das zeigt die
+> zählen nur Tage mit Tagessoll > 0 (§14 TZ-B/TZ-C). Die Urlaubszeile bleibt als Beleg
+> stehen, ihre `hours` gehen auf 0 (seit 1.29.0, R-RF-03; `raw_hours` behält den
+> Buchungswert; bis 1.28 blieb der alte Wert stehen). Genau das zeigt die
 > „Urlaub {Jahr}: bisher/neu"-Zeile der Vorschau vor dem Speichern. Ein Kranken- oder
-> Fortbildungstag am wegfallenden Mittwoch wird dagegen auf `hours = 0` gesetzt (seit
+> Fortbildungstag am wegfallenden Mittwoch wird ebenso auf `hours = 0` gesetzt (seit
 > 1.20.0, siehe „Bewusst ausgenommen" in TZ-E): seine Stunden sind Ist-Gutschrift, und ohne
-> Soll gibt es nichts auszugleichen.
+> Soll gibt es nichts auszugleichen. Ein Schließtag am wegfallenden Mittwoch entfällt ganz
+> (TZ-E, R-RF-03).
 
 ### TZ-G: Rückwirkende Änderung der Arbeitszeit-Blöcke (ab 1.20.0)
 

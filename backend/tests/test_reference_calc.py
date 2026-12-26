@@ -241,6 +241,43 @@ def test_contract_change_books_closure_days_with_new_target(ref_app, tmp_path, f
     _check(run, 5)
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_contract_change_removes_closure_days_without_target(ref_app, tmp_path, flag):
+    """BER TZ-E (R-RF-03): verliert ein Schließtag durch die Arbeitszeit-Änderung sein Soll, entfällt die Zeile;
+    Überstundenausgleich trägt das neue Tagessoll; andere Abwesenheiten bleiben mit 0 h — unabhängig von der
+    Reihenfolge; ebenso beim Löschen der Änderung."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 64 + int(flag), dict(state="Bayern", flag314=flag))
+    W.contract_change_loses_target(run, flag)
+    _check(run, 10)
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_participation_toggle_follows_closures(ref_app, tmp_path, flag):
+    """BER §9.1 (R-RF-02): Teilnahme aus entfernt künftige Schließtage, an bucht alle Schließtage offener Jahre im
+    Fenster (auch vergangene) — gleich wie bei einer Person, die von Anfang an teilnahm; abgeschlossenes Jahr bleibt."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 66 + int(flag), dict(state="Bayern", flag314=flag))
+    W.participation_change(run, flag)
+    _check(run, 14 if flag else 11)
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_delete_carryover_restores_year_without_carry(ref_app, tmp_path, flag):
+    """BER §11 (R-RF-04): nach dem Löschen eines manuellen Übertrags rechnet das Jahr wie ohne Übertrag (Urlaub,
+    Überstundenkonto ab dem ersten Zeiteintrag, #314-Neuaufteilung)."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    run = _run(app, client, tmp_path, 68 + int(flag), dict(state="Bayern", flag314=flag))
+    W.carry_delete(run, flag)
+    _check(run, 10)
+
+
 def test_first_work_day_before_oldest_row(ref_app, tmp_path):
     """BER TZ-E (R4-B1-01): Vorverlegen vor die älteste Verlaufszeile hält den Vertrag fest."""
     import window_cases as W

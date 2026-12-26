@@ -5,6 +5,10 @@ W  Beschäftigungsfenster über eingetragene Betriebsferien verschieben (BER §9
    den Betriebsferien (Ergebnis unabhängig von der Reihenfolge).
 C  Arbeitszeit-Änderung nach eingetragenen Betriebsferien (BER TZ-E, R-RF-01): neu soll-tragende Schließtage
    nachbuchen, beim Anlegen (mit Zwilling) und beim Löschen.
+Z  ebenso, Schließtage verlieren ihr Soll (BER TZ-E, R-RF-03): Zeile entfällt, Überstundenausgleich trägt das neue
+   Tagessoll, andere Abwesenheiten bleiben mit 0 h.
+P  Teilnahme an Betriebsferien nachträglich aus/an (BER §9.1, R-RF-02), mit Zwilling und abgeschlossenem Jahr.
+D  Manuellen Übertrag löschen (BER §11, R-RF-04), mit Zwilling ohne Übertrag.
 B  Eintritt vor die älteste Verlaufszeile (BER TZ-E, R4-B1-01): Zeile ab neuem Beginn mit dem Vertrag des bisher
    frühesten gedeckten Tages.
 X  XLS-Import: Automatikpause = kleinste zulässige Pause (BER §4, R4-D-02), Spannen 5:55–11:00 je Minute, Vorschau +
@@ -173,6 +177,185 @@ def contract_change_after_closures(run, flag):
     compare(run, [pd], [(2026, 8), (2027, 2)], weeks=[date(2026, 8, 3)])
     B.finish(run, [pd])
 
+
+
+def _dumps(x):
+    return json.dumps(x, sort_keys=True)
+
+
+def ref_in_ranges(p, cls):
+    """Wie ``B.app_closure_types``: jede Abwesenheit im Zeitraum einer Schließung (auch Privaturlaub)."""
+    return {a.d.isoformat(): a.type for a in p.absences if any(cl.start <= a.d <= cl.end for cl in cls)}
+
+
+def _part_closures():
+    return _closures() + [Closure(None, "RW Winter", date(2026, 12, 21), date(2027, 1, 8), True)]
+
+
+def participation_change(run, flag):
+    """BER §9.1 „Teilnahme nachträglich umgeschaltet“ (R-RF-02): aus → gebuchte Schließtage nach heute entfallen,
+    heutige/vergangene bleiben; an → alle Schließtage offener Jahre im Fenster, auch vergangene (Zeiteintrag gewinnt,
+    vorhandene Abwesenheit bleibt) — gleich wie bei einem Zwilling, der von Anfang an teilnahm; abgeschlossenes Jahr
+    unverändert; danach #314-Neuaufteilung."""
+    t = run.t
+    f = int(flag)
+    today = B.D.TODAY.isoformat()
+    c = Contract.even(40, vacation_days=F(12))
+    months = [(2025, 4), (2026, 8), (2026, 10), (2026, 12), (2027, 1), (2027, 2)]
+    weeks = [date(2026, 8, 3), date(2026, 12, 21)]
+    # --- aus
+    cls = _part_closures()
+    po = mk(run, f"p{f}-aus", c.copy(), first=date(2025, 1, 1))
+    run.post_absence(po, date(2026, 6, 1), date(2026, 6, 3), VACATION)
+    run.post_absence(po, date(2027, 3, 1), date(2027, 3, 3), VACATION)      # künftiger Privaturlaub bleibt
+    for cl in cls:
+        run.post_closure(cl)
+    before = B.app_closure_types(run, po, cls)
+    r = run.set_participation(po, False)
+    a_po = B.app_closure_types(run, po, cls)
+    rec("P", f"aus f={f}: Schließtage App = Referenz", _dumps(a_po), _dumps(ref_types(po, cls)))
+    rec("P", f"aus f={f}: Tage bis heute bleiben", _dumps(sorted(k for k in a_po if k <= today)),
+        _dumps(sorted(k for k in before if k <= today)))
+    rec("P", f"aus f={f}: künftige entfernt", "ja" if any(k > today for k in a_po) else "nein", "nein")
+    w = B.resp_warning(r) or ""
+    rec("P", f"aus f={f}: Hinweis „entfernt“", "ja" if "Künftige Betriebsferien entfernt" in w else "nein",
+        "ja" if any(k > today for k in before) else "nein", note=w[:200])
+    compare(run, [po], months, weeks)
+    B.finish(run, [po])
+    # --- an
+    cls = _part_closures()
+    po = mk(run, f"p{f}-an", c.copy(), first=date(2025, 1, 1), closures=False)
+    pt = mk(run, f"pt{f}-an", c.copy(), first=date(2025, 1, 1))
+    for q in (po, pt):
+        run.post_absence(q, date(2026, 6, 1), date(2026, 6, 3), VACATION)
+        run.post_absence(q, date(2026, 8, 10), date(2026, 8, 11), VACATION)   # vorhandene Abwesenheit bleibt
+    work = date(2026, 10, 6)                     # Schließung ohne Urlaubsabzug: #314 unberührt
+    run.post_entry(po, work, hm("08:00"), hm("12:00"), 0)
+    for cl in cls:
+        run.post_closure(cl)
+    rec("P", f"an f={f}: vorher nur Privaturlaub", _dumps(B.app_closure_types(run, po, cls)),
+        _dumps({"2026-08-10": VACATION, "2026-08-11": VACATION}))
+    r = run.set_participation(po, True)
+    a_po, a_pt = B.app_closure_types(run, po, cls), B.app_closure_types(run, pt, cls)
+    rec("P", f"an f={f}: Schließtage App = Referenz", _dumps(a_po), _dumps(ref_in_ranges(po, cls)))
+    rec("P", f"an f={f}: Zeiteintrag gewinnt", "ja" if work.isoformat() not in a_po else "nein", "ja")
+    a_pt.pop(work.isoformat(), None)
+    rec("P", f"an f={f}: nachher = Zwilling", _dumps(a_po), _dumps(a_pt))
+    rec("P", f"an f={f}: vergangene gebucht", "ja" if any(k < "2026-01-01" for k in a_po) else "nein", "ja")
+    w = B.resp_warning(r) or ""
+    rec("P", f"an f={f}: Hinweis „nachgebucht“", "ja" if "Teilnahme eingeschaltet" in w else "nein", "ja", note=w[:200])
+    compare(run, [po, pt], months, weeks)
+    B.finish(run, [po, pt])
+    if not flag:
+        return
+    # --- an mit abgeschlossenem Jahr 2025
+    cls = [Closure(None, "RP C25", date(2025, 8, 4), date(2025, 8, 15), True),
+           Closure(None, "RP C26", date(2026, 8, 3), date(2026, 8, 7), True)]
+    pc = mk(run, "pc-an-closed", c.copy(), first=date(2025, 1, 1), closures=False)
+    for cl in cls:
+        run.post_closure(cl)
+    run.api.post("/admin/year-closing/2025")
+    t.year_closing(2025)
+    r = run.set_participation(pc, True)
+    a_pc = B.app_closure_types(run, pc, cls)
+    rec("P", "an abgeschlossen: Schließtage App = Referenz", _dumps(a_pc), _dumps(ref_types(pc, cls)))
+    rec("P", "an abgeschlossen: 2025 nicht gebucht", "ja" if any(k < "2026" for k in a_pc) else "nein", "nein")
+    w = B.resp_warning(r) or ""
+    rec("P", "an abgeschlossen: Hinweis", "ja" if "abgeschlossenen Jahren" in w else "nein", "ja", note=w[:200])
+    compare(run, [pc], [(2025, 8), (2026, 8)], weeks=[date(2026, 8, 3)])
+    B.finish(run, [pc])
+    run.api.delete("/admin/year-closing/2025")
+    t.delete_year_closing(2025)
+
+
+def carry_delete(run, flag):
+    """BER §11 „Übertrag löschen“ (R-RF-04): nach dem Löschen rechnet das Jahr wie ohne Übertrag — Urlaubsbudget
+    ohne übertragene Tage, Überstundenkonto ohne den Startpunkt 01.01. (§7.2), #314-Neuaufteilung; gleich wie bei
+    einem Zwilling, der nie einen Übertrag hatte."""
+    f = int(flag)
+    t = run.t
+    c = Contract.even(40, vacation_days=F(12))
+    cls = [Closure(None, "RD Sommer", date(2026, 8, 3), date(2026, 8, 14), True)]
+    po = mk(run, f"d{f}-del", c.copy(), first=date(2025, 1, 1))
+    pt = mk(run, f"dt{f}-del", c.copy(), first=date(2025, 1, 1))
+    for q in (po, pt):
+        run.post_absence(q, date(2026, 6, 1), date(2026, 6, 3), VACATION)
+        for d in (date(2026, 3, 2), date(2026, 3, 3), date(2026, 3, 4)):
+            run.post_entry(q, d, hm("07:00"), hm("17:00"), 45)
+    for cl in cls:
+        run.post_closure(cl)
+    run.api.put(f"/admin/users/{po.id}/carryovers/2026", {"overtime_hours": 0, "vacation_days": 4})
+    t.set_carry(po, 2026, F(0), F(4))
+    before = ref_types(po, cls)
+    r = run.delete_carry(po, 2026)
+    a_po, a_pt = B.app_closure_types(run, po, cls), B.app_closure_types(run, pt, cls)
+    rec("D", f"f={f}: Schließtage App = Referenz", _dumps(a_po), _dumps(ref_types(po, cls)))
+    rec("D", f"f={f}: nachher = Zwilling", _dumps(a_po), _dumps(a_pt))
+    rec("D", f"f={f}: Übertrag 2026 weg",
+        "ja" if any(x["year"] == 2026 for x in run.api.get(f"/admin/users/{po.id}/carryovers")) else "nein", "nein")
+    ov, ovt = B.overview(run, po, 2026), B.overview(run, pt, 2026)
+    acc = t.vacation(po, 2026)
+    for k in ("budget_days", "remaining_days"):
+        rec("D", f"f={f}: {k} 2026 App = Referenz", ov["vacation"][k], acc[k], tol=F(1, 1000))
+        rec("D", f"f={f}: {k} 2026 = Zwilling", ov["vacation"][k], ovt["vacation"][k], tol=F(1, 1000))
+    acc_po, _ = t.account(po, date(2026, 12, 31), t.cutoff(po))
+    acc_pt, _ = t.account(pt, date(2026, 12, 31), t.cutoff(pt))
+    rec("D", f"f={f}: Konto Referenz = Zwilling", acc_po, acc_pt, tol=F(1, 1000))
+    w = B.resp_warning(r) or ""
+    rec("D", f"f={f}: Hinweis „neu aufgeteilt“", "ja" if "neu aufgeteilt" in w else "nein",
+        "ja" if before != ref_types(po, cls) else "nein", note=w[:200])
+    compare(run, [po, pt], [(2026, 1), (2026, 3), (2026, 6), (2026, 8), (2026, 12)], weeks=[date(2026, 8, 3)])
+    B.finish(run, [po, pt])
+
+
+def contract_change_loses_target(run, flag):
+    """BER TZ-E „Verliert ein Schließtag durch die Änderung sein Soll“ (R-RF-03): Schließtag-Zeile entfällt
+    (Anlegen und Löschen der Änderung), Schließtage als Überstundenausgleich tragen das neue Tagessoll, andere
+    Abwesenheiten an Tagen ohne Soll behalten die Zeile mit 0 h — gleich wie bei einem Zwilling, der die Änderung
+    schon vor den Betriebsferien hatte."""
+    f = int(flag)
+    mo_fr = Contract.daily([F(8)] * 5, vacation_days=F(12))
+    mo_do = Contract.daily([F(6), F(6), F(6), F(6), F(0)], vacation_days=F(12))
+    eff = date(2026, 7, 6)
+    months = [(2026, 8), (2026, 9), (2026, 10), (2027, 2)]
+    cls = _closures()
+    po = mk(run, f"z{f}-anlegen", mo_fr.copy(), first=date(2025, 1, 1))
+    pt = mk(run, f"zt{f}-anlegen", mo_fr.copy(), first=date(2025, 1, 1))
+    run.wh_change(pt, eff, mo_do.copy())
+    for q in (po, pt):
+        run.post_absence(q, date(2026, 5, 4), date(2026, 5, 8), VACATION)
+    fri_v, fri_p = date(2026, 9, 11), date(2026, 9, 25)       # Freitage, die ihr Soll verlieren
+    run.post_absence(po, fri_v, fri_v, VACATION)
+    run.post_absence(po, fri_p, fri_p, R.PAID_LEAVE)
+    for cl in cls:
+        run.post_closure(cl)
+    ok = run.wh_change(po, eff, mo_do.copy())
+    rec("Z", f"anlegen f={f}: Änderung angenommen", "ja" if ok else "nein", "ja")
+    a_po, a_pt = B.app_closure_types(run, po, cls), B.app_closure_types(run, pt, cls)
+    rec("Z", f"anlegen f={f}: Schließtage App = Referenz", _dumps(a_po), _dumps(ref_types(po, cls)))
+    rec("Z", f"anlegen f={f}: nachher = Zwilling", _dumps(a_po), _dumps(a_pt))
+    rec("Z", f"anlegen f={f}: Freitage entfernt",
+        "ja" if any(date.fromisoformat(d).weekday() == 4 and d >= eff.isoformat() for d in a_po) else "nein", "nein")
+    for d in (fri_v, fri_p):
+        app = [(x["type"], round(float(x["hours"]), 4)) for x in run.api.get("/absences/", user_id=po.id, year=2026,
+                                                                             limit=500) if x["date"] == d.isoformat()]
+        ref = [(a.type, round(float(a.hours), 4)) for a in po.absences if a.d == d]
+        rec("Z", f"anlegen f={f}: {d} Zeile bleibt mit 0 h (App = Referenz)", _dumps(app), _dumps(ref))
+    compare(run, [po, pt], months, weeks=[date(2026, 8, 3)])
+    B.finish(run, [po, pt])
+    # Löschen: Änderung gibt dem Freitag ein Soll, Betriebsferien, dann Änderung löschen → Freitage verlieren ihr Soll
+    pd = mk(run, f"z{f}-loeschen", mo_do.copy(), first=date(2025, 1, 1))
+    run.wh_change(pd, eff, mo_fr.copy())
+    cls = _closures()
+    for cl in cls:
+        run.post_closure(cl)
+    run.wh_delete(pd)
+    a_pd = B.app_closure_types(run, pd, cls)
+    rec("Z", f"loeschen f={f}: Schließtage App = Referenz", _dumps(a_pd), _dumps(ref_types(pd, cls)))
+    rec("Z", f"loeschen f={f}: Freitage entfernt",
+        "ja" if any(date.fromisoformat(d).weekday() == 4 for d in a_pd) else "nein", "nein")
+    compare(run, [pd], months, weeks=[date(2026, 8, 3)])
+    B.finish(run, [pd])
 
 # ---------------------------------------------------------------------------------------------------------------
 def app_rows(run, p):

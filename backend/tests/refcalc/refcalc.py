@@ -1228,6 +1228,54 @@ class Tenant:
         p.carry[year] = (F(ot), F(vd), "manual")
         self.resplit_open(p, {year})
 
+    def delete_carry(self, p: Person, year: int):
+        """BER §11 „Übertrag löschen“ (R-RF-04): nur ein manueller Übertrag; danach gilt das Jahr wie ohne Übertrag —
+        Urlaubsbudget ohne übertragene Tage, Überstundenkonto ohne diesen Startpunkt (§7.2); #314-Neuaufteilung."""
+        self.thaw()
+        v = p.carry.get(year)
+        if v is None or v[2] != "manual":
+            raise Booking400("kein manueller Übertrag")
+        del p.carry[year]
+        self.resplit_open(p, {year})
+
+    def set_participation(self, p: Person, on: bool):
+        """BER §9.1 „Teilnahme nachträglich umgeschaltet“ (R-RF-02).
+        aus: gebuchte Schließtage mit Datum NACH heute entfallen (heutige/vergangene bleiben, Privaturlaub nie);
+        an: alle Schließtage offener Jahre im Beschäftigungsfenster, auch vergangene, nach den Regeln von §9.1 (ein
+        Zeiteintrag gewinnt, vorhandene Abwesenheit bleibt). Abgeschlossene Jahre unverändert. Danach #314."""
+        self.thaw()
+        was = p.receives_closures
+        p.receives_closures = on
+        added = removed = 0
+        stale = False
+        ys = set()
+        if was == on:
+            self.last_participation = (0, 0, False)
+            return
+        for cl in self.closures:
+            for d in daterange(cl.start, cl.end):
+                if self.year_closed(d.year):
+                    if on and d.weekday() < 5 and self.in_window(p, d):
+                        stale = True
+                    continue
+                if not on:
+                    if d > self.today:
+                        n0 = len(p.absences)
+                        p.absences = [a for a in p.absences if not (a.closure_id == cl.id and a.d == d)]
+                        if n0 != len(p.absences):
+                            removed += n0 - len(p.absences)
+                            ys.add(d.year)
+                    continue
+                if any(a.closure_id == cl.id and a.d == d for a in p.absences) or any(e.d == d for e in p.entries):
+                    continue
+                if d in self.closure_days_for(p, cl):
+                    p.absences.append(Absence(None, d, VACATION if cl.cav else PAID_LEAVE,
+                                              self.closure_hours(p, d), False, cl.id))
+                    added += 1
+                    ys.add(d.year)
+        self.last_participation = (added, removed, stale)
+        self.resplit_open(p, ys)
+
     def set_window(self, p: Person, first="keep", last="keep"):
         """Erster/letzter Arbeitstag verschoben: Re-Split der Jahre zwischen altem und neuem Datum
         (fehlendes Datum = offenes Ende: alle Jahre des Rechners in dieser Richtung)."""
@@ -1365,9 +1413,18 @@ class Tenant:
             new_cb = self.credit_blocks(p, e.d)
             if old_cb != new_cb:
                 self.apply_clamp(p, e)
-        # 2) Rückrechnung gebuchter Abwesenheiten (BER TZ-E „Bewusst ausgenommen")
+        def billable(c, d):
+            return (not c.track) or c.day_hours(d) > 0
+
+        # 2a) BER TZ-E „Verliert ein Schließtag durch die Änderung sein Soll" (R-RF-03): Schließtag-Zeile entfällt —
+        #     nur Tage, die vorher gebucht worden wären (Soll laut altem Snapshot), nur offene Jahre.
+        p.absences = [a for a in p.absences
+                      if not (a.closure_id and inwin(a.d) and not self.year_closed(a.d.year) and self.in_window(p, a.d)
+                              and billable(old_at(a.d), a.d) and not billable(self.contract(p, a.d), a.d))]
+        # 2) Rückrechnung gebuchter Abwesenheiten (BER TZ-E „Bewusst ausgenommen"): OVERTIME nicht — außer
+        #    Schließtagen als Überstundenausgleich (§9.4), die das Tagessoll tragen (R-RF-03)
         for a in p.absences:
-            if not inwin(a.d) or a.type == OVERTIME:
+            if not inwin(a.d) or (a.type == OVERTIME and not a.closure_id):
                 continue
             d = a.d
             if not self.in_window(p, d):
@@ -1380,7 +1437,8 @@ class Tenant:
                 continue
             t = self.t_raw(p, d)
             if t == 0:
-                if a.type in CREDITED:
+                # R-RF-03: Tag ohne Soll — Zeile bleibt als Beleg, hours = 0 (alle Typen; bei SICK/TRAINING saldowirksam)
+                if not a.closure_id:
                     a.hours = ZERO
                 continue
             if a.closure_id:
@@ -1398,8 +1456,6 @@ class Tenant:
         #    Wirkungsbereich, die VORHER laut Snapshot kein Soll hatten und jetzt eines haben,
         #    nachbuchen (Regeln der Schließung, ein Zeiteintrag gewinnt); abgeschlossene Jahre nie.
         #    Ein Tag, der schon vorher Soll hatte und leer ist, bleibt leer (#511).
-        def billable(c, d):
-            return (not c.track) or c.day_hours(d) > 0
         for cl in self.closures:
             hi = cl.end if end is None else min(cl.end, end)
             for d in daterange(max(cl.start, eff), hi):

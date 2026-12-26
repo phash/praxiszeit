@@ -443,7 +443,10 @@ def test_tz_f_fallstrick_verschiebung():
     t.add_change(p, date(2026, 3, 15), Contract.daily([8, 8, 0, 8, 0], vacation_days=F(18)))
     assert before == 1 and t.vacation(p, 2026)["used_days"] == 0
     h = {a.d: a.hours for a in p.absences}
-    assert h[date(2026, 3, 25)] == 8 and h[date(2026, 4, 1)] == 0
+    # BER TZ-E „Tage ohne Soll" (R-RF-03, seit 1.29.0): die Urlaubszeile bleibt als Beleg stehen, ihre hours gehen
+    # auf 0 (bis 1.28 blieben sie stehen; Fallstrick-Kasten TZ-F ist angepasst).
+    assert h[date(2026, 3, 25)] == 0 and h[date(2026, 4, 1)] == 0
+    assert {a.d: a.type for a in p.absences}[date(2026, 3, 25)] == VACATION
 
 
 def test_tz_g_fall1_und_fall3():
