@@ -239,3 +239,20 @@ def test_self_service_data_export_contains_carryovers_and_supplements(db, test_u
     assert subject["year_carryovers"] == art20["uebertraege"] == [
         {"year": 2026, "overtime_hours": 7.25, "vacation_days": 3.75, "source": "manual"}]
     assert subject["vacation_supplements"] == art20["urlaub_ergaenzt"]
+
+
+def test_supplement_takes_year_closing_lock_before_user_lock(db, test_user, client, monkeypatch):
+    """Release-Review 1.29.0: ein paralleler Jahresabschluss desselben Jahres darf den
+    Rest nicht ohne die Ergänzung einfrieren → erst die Jahresabschluss-Sperre des
+    Jahres, dann die Ankersperre (Reihenfolge wie ``delete_carryover``)."""
+    from app.routers import admin_carryovers
+    calls = []
+    monkeypatch.setattr(admin_carryovers, "lock_year_closing",
+                        lambda db_, tid, year: calls.append(("year", year)))
+    real_lock = admin_carryovers.lock_user_row
+    monkeypatch.setattr(admin_carryovers, "lock_user_row",
+                        lambda db_, tid, uid: (calls.append(("user", uid)), real_lock(db_, tid, uid))[1])
+    _leaver(db, test_user)
+    r = client.put(_supplement_url(test_user), json={"days": 2, "note": "Mindesturlaub"})
+    assert r.status_code == 200, r.text
+    assert calls[:2] == [("year", 2026), ("user", test_user.id)]

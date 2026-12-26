@@ -142,6 +142,13 @@ def list_absences(
     if user_id:
         if current_user.role != UserRole.ADMIN:
             raise HTTPException(status_code=403, detail="Zugriff verweigert")
+        # Release-Review 1.29.0: unbekannte Person (gelöscht, fremder Mandant) → 404,
+        # bevor die Protokollzeile unten mit ihrer user_id auf PG den FK verletzt (500).
+        if not db.query(User.id).filter(
+            User.id == user_id,
+            User.tenant_id == current_user.tenant_id,  # F-026
+        ).first():
+            raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
         query = query.filter(Absence.user_id == user_id)
     else:
         # Regular users only see their own absences
