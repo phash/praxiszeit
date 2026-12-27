@@ -325,6 +325,7 @@ cd frontend && npm test                                          # Vitest Utils-
 - Mitarbeiter: `manuel@example.de`
 
 ### Claude-Code-Bash-Gotchas
+- **Sitzungsbeginn: `git fetch && git rev-list --count HEAD..origin/master`** – ist der Checkout zurück, lädt Claude eine veraltete `CLAUDE.md` → Regeln aus `git show origin/master:CLAUDE.md` lesen und Nachziehen anbieten.
 - **`pkill -f <muster>` killt die eigene Shell** → `pgrep -f "[m]uster"` (Klammertrick) und PID gezielt killen.
 - **`npm install --package-lock-only` in `node:22-alpine` streicht die `libc`-Felder** aus `package-lock.json` → beim Versions-Bump die Version im Lock von Hand setzen.
 - **Gestapelte PRs:** `gh pr merge --delete-branch` auf den Basis-PR schließt den Folge-PR endgültig (nicht umhängbar) → vorher `gh pr edit <folge> --base master`.
