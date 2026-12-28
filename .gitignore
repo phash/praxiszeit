@@ -88,7 +88,8 @@ docs/generated/
 feedback/
 
 # Local-only tooling & test scaffolds (never commit)
-.claude/
+.claude/*
+!.claude/rules/
 .win-test/
 
 # SQLite-Testdatenbank der Backend-Suite (conftest.py), samt WAL-Dateien
