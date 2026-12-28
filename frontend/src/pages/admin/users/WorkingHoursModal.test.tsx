@@ -4,7 +4,7 @@ import { ToastProvider } from '../../../contexts/ToastContext';
 import WorkingHoursModal from './WorkingHoursModal';
 import type { WorkingHoursChangePreview } from './workingHoursTypes';
 import type { WeekBlocks } from '../../../types/workBlocks';
-import { JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGAL_HINT, suggestEntitlement, entitlementHint } from './workingHoursTexts';
+import { JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGAL_HINT, suggestEntitlement, entitlementHint, stripReasonPrefix } from './workingHoursTexts';
 
 // Same pattern as UserForm.test.tsx: mock the API client, expose the mocks so
 // each test can configure GET (list vs. preview), POST and DELETE responses.
@@ -2734,7 +2734,8 @@ describe('#629: Verlaufszeile korrigieren und Hinweis auf unveränderten Urlaub'
     await open();
     const hint = screen.getByText(/von 4 auf 5 pro Woche/);
     expect(hint).toHaveTextContent('bleibt bei 24 Tagen');
-    expect(hint).toHaveTextContent('wären es 30 Tage');
+    // Falsch kann auch die Zeile davor sein (Migration 075 schrieb überall denselben Wert).
+    expect(hint).toHaveTextContent('wären es ab hier 30 Tage oder in der Zeile davor 19,2 Tage');
   });
 
   it('kein Hinweis, wenn der Anspruch mitgeändert wurde', async () => {
@@ -2744,11 +2745,48 @@ describe('#629: Verlaufszeile korrigieren und Hinweis auf unveränderten Urlaub'
 
   it('entitlementHint: ohne Vorgänger, ohne geänderte Tage und im Wechsel kein Hinweis', () => {
     const row = (work_days_per_week: number, vacation_days = 24, rotation?: unknown) => ({ work_days_per_week, vacation_days, rotation });
-    expect(entitlementHint(null, row(5))).toBeNull();
-    expect(entitlementHint(row(4), row(4))).toBeNull();
-    expect(entitlementHint(row(0), row(5))).toBeNull();
-    expect(entitlementHint(row(4), row(5, 24, { weeks: [] }))).toBeNull();
-    expect(entitlementHint(row(4), row(5))).toMatch(/30 Tage/);
+    // Hinweis an der jüngsten Zeile eines Verlaufs (ältere zuerst angegeben).
+    const hint = (...rows: ReturnType<typeof row>[]) => {
+      const dated = rows.map((r, i) => ({ ...r, effective_from: `2026-0${i + 1}-01` }));
+      return entitlementHint(dated, dated[dated.length - 1]);
+    };
+    expect(hint(row(5))).toBeNull();
+    expect(hint(row(4), row(4))).toBeNull();
+    expect(hint(row(0), row(5))).toBeNull();
+    expect(hint(row(4), row(5, 24, { weeks: [] }))).toBeNull();
+    expect(hint(row(4), row(5))).toMatch(/30 Tage/);
+    // Schon richtig angepasst (30 bei 5 Tagen): falsch ist die Zeile davor.
+    expect(hint(row(4, 30), row(5, 30))).toMatch(/in der Zeile davor 24 Tage/);
+    // Zeile davor berichtigt, die folgende trägt noch den alten Anspruch.
+    expect(hint(row(4), row(5, 30), row(5, 24))).toMatch(/wechselt hier von 30 auf 24 Tage.*bei 4 Arbeitstagen/);
+    // Bewusst geänderter Anspruch bei gleichen Arbeitstagen: kein Hinweis.
+    expect(hint(row(4), row(5, 30), row(5, 28))).toBeNull();
+    expect(hint(row(5, 28), row(5, 30))).toBeNull();
+  });
+
+  it('Blöcke einer Zeile ohne Stundenzählung bleiben beim Korrigieren erhalten', async () => {
+    mockHistory([{ ...ANNA_ROW, ...CONTRACT_24_4, track_hours: false }], QUIET);
+    renderModal({ ...ANNA_PROPS, currentContract: { ...CONTRACT_24_4, track_hours: false } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Änderung ab 01.03.2026 korrigieren' }));
+    fireEvent.change(entitlementField(), { target: { value: '30' } });
+    await flushDebounce();
+    await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject({ vacation_days: 30, track_hours: false }));
+    const sent = previewPosts().at(-1)?.body as Record<string, unknown>;
+    expect((sent.blocks as WeekBlocks)[0].blocks[1]).toEqual({ start: '15:00', end: '18:00' });
+  });
+
+  it('sendet den geladenen Stand mit und lässt die Notiz der Ausgangszeile leer', async () => {
+    await open([{ ...ROW_24_5, revision: 'abc123', is_baseline: true, note: 'Automatisch erfasst' }, ROW_24_4]);
+    correct();
+    expect(screen.getByLabelText('Notiz (optional)')).toHaveValue('');
+    await flushDebounce();
+    await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject({ replace_change_id: 'c-5', replace_revision: 'abc123' }));
+  });
+
+  it('stripReasonPrefix: alter Grund samt Begründung fällt weg, die Notiz bleibt', () => {
+    expect(stripReasonPrefix('[Erfassungsfehler korrigiert] war falsch · Aufstockung')).toBe('Aufstockung');
+    expect(stripReasonPrefix('[Sonstiges] war falsch')).toBe('');
+    expect(stripReasonPrefix('Aufstockung · ab Mai')).toBe('Aufstockung · ab Mai');
   });
 
   it('lädt die Zeile, schlägt 30 vor und ersetzt sie beim Speichern', async () => {

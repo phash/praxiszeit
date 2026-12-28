@@ -130,3 +130,16 @@ def test_replace_change_id_keeps_the_shortening_protection(db, test_user, client
     r = client.post(url(test_user), json=body("2026-11-01", vacation_days=20, replace_change_id=str(later_id)))
     assert r.status_code == 400, r.text
     assert [float(x.vacation_days) for x in rows_of(db, test_user)] == [24.0, 30.0]
+
+
+def test_stale_dialog_cannot_undo_a_correction_made_meanwhile(db, test_user, client):
+    """Zwei offene Dialoge: der zweite trägt noch den alten Stand der Zeile → 409."""
+    _, later_id = _history(db, test_user)
+    revision = next(x["revision"] for x in client.get(url(test_user)).json() if x["id"] == str(later_id))
+    first = body("2026-11-01", vacation_days=31, replace_change_id=str(later_id), replace_revision=revision)
+    assert client.post(url(test_user), json=first).status_code == 201
+    stale = body("2026-11-01", vacation_days=32, replace_change_id=str(later_id), replace_revision=revision)
+    r = client.post(url(test_user), json=stale)
+    assert r.status_code == 409, r.text
+    assert "inzwischen geändert" in client.post(url(test_user) + "/preview", json=stale).json()["blocked_reason"]
+    assert float(rows_of(db, test_user)[1].vacation_days) == 31.0

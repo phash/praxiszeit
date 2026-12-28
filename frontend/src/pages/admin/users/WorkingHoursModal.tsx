@@ -34,7 +34,7 @@ import {
 import { firstWorkDayHint } from '../../../utils/firstWorkDayHint';
 import {
   BLOCKS_WITHOUT_EFFECT, EMPTY_REASON, JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGACY_WITHOUT_EFFECT, LEGAL_HINT,
-  NOTE_MAX_LENGTH, NOTE_TOO_LONG, closedYearMessage, composedNoteTooLong, dayBefore, entitlementHint, firstWorkDayHintButton,
+  NOTE_MAX_LENGTH, NOTE_TOO_LONG, closedYearMessage, composedNoteTooLong, stripReasonPrefix, dayBefore, entitlementHint, firstWorkDayHintButton,
   firstWorkDayHintText, formatDate, losslessLabel,
   modeSwitchHint, predecessorOf, ROTATION_ANCHOR_INVALID, ROTATION_LEGACY_WINDOW_DETAIL, ROTATION_TOGGLE_LABEL, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
   type ReasonState,
@@ -405,7 +405,9 @@ export default function WorkingHoursModal({
   // Auswahl, ihre Liste schränkt die Auswahl ein, dann folgt die mit Auswahl —
   // sonst wiese der Server eine nicht mehr betroffene ID mit 400 ab, und die
   // Liste zum Abwählen wäre weg.
-  const replaceBody: { replace_change_id?: string } = correcting ? { replace_change_id: correcting.id } : {};
+  const replaceBody: { replace_change_id?: string; replace_revision?: string } = correcting
+    ? { replace_change_id: correcting.id, ...(correcting.revision ? { replace_revision: correcting.revision } : {}) }
+    : {};
   const baseKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody, ...replaceBody });
   const candidateChanges = recognizeCandidates?.key === baseKey ? recognizeCandidates.changes : null;
   const candidateReductions = recognizeCandidates?.key === baseKey ? recognizeCandidates.reductions : [];
@@ -555,13 +557,17 @@ export default function WorkingHoursModal({
   const closedText = isShortening ? closedYearMessage(preview?.shortening_closed_years) : null;
   const useLossless = losslessDate !== null && shorteningOption === 'lossless';
   const needsReason = isShortening && !useLossless;
-  // Spec 9.5: Notiz, Grund-Präfix und Begründung landen in EINER Spalte (≤ 500).
-  const noteTooLong = needsReason && composedNoteTooLong(reason, formData.note);
   // Task 6: Option 1 gilt erst ab einem Datum, an dem nichts verliert — ohne
   // Auswahl zum Anerkennen (die IDs gehören zum eingegebenen Datum).
   // #629: ab einem anderen Datum entsteht eine neue Zeile — dann wird die
   // korrigierte Zeile nicht ersetzt.
   const sentReplaceBody = useLossless && losslessDate !== correcting?.effective_from ? {} : replaceBody;
+  // Die unverändert geladene Notiz gehört zur korrigierten Zeile: nie in eine neue
+  // Zeile, und ein alter Grund weicht dem neuen (sonst stünden beide hintereinander).
+  const noteUntouched = correcting !== null && formData.note === (correcting.note ?? '');
+  const sentNote = noteUntouched && !sentReplaceBody.replace_change_id ? ''
+    : noteUntouched && needsReason ? stripReasonPrefix(formData.note) : formData.note;
+  const noteTooLong = needsReason && composedNoteTooLong(reason, sentNote);
   const losslessKey = useLossless
     ? JSON.stringify({ effective_from: losslessDate, ...scheduleBody, ...sentReplaceBody })
     : null;
@@ -746,9 +752,15 @@ export default function WorkingHoursModal({
   // Formular; der Fokus geht nach oben an dessen Überschrift.
   const startCorrection = (row: WorkingHoursChange) => {
     setDeleting(null);
+    const snapshot = scheduleFromChange(row, propsSchedule);
     loadForm({
-      ...formFromSnapshot(scheduleFromChange(row, propsSchedule), row.effective_from),
-      note: row.note ?? '',
+      ...formFromSnapshot(snapshot, row.effective_from),
+      // Blöcke auch ohne Stundenzählung: das Speichern ersetzt die Zeile, im Modus
+      // „Nach Tagen“ wären sie danach weg (im Wechsel regelt es formFromSnapshot).
+      ...(!snapshot.rotation && snapshot.blocks && hasNewBlocks(snapshot.blocks)
+        ? { mode: 'blocks' as const, blocks: snapshot.blocks } : {}),
+      // Die Ausgangszeile wird durch die Korrektur eine echte Zeile.
+      note: row.is_baseline ? '' : row.note ?? '',
     }, row);
     formHeadingRef.current?.focus();
   };
@@ -764,7 +776,7 @@ export default function WorkingHoursModal({
     try {
       const res = await apiClient.post(`/admin/users/${userId}/working-hours-changes`, {
         effective_from: sentDate,
-        note: formData.note,
+        note: sentNote,
         ...scheduleBody,
         ...sentReplaceBody,
         ...sentRecognizeBody,
@@ -1407,7 +1419,7 @@ export default function WorkingHoursModal({
                       const rowSchedule = scheduleFromChange(change, propsSchedule);
                       const rowBlocks = blocksLine(rowSchedule.blocks, rowSchedule.contract.track_hours);
                       const rowContract = contractParts(change);
-                      const rowHint = entitlementHint(predecessorOf(hoursChanges, change), change);
+                      const rowHint = entitlementHint(hoursChanges, change);
                       return (
                         <div
                           key={change.id}

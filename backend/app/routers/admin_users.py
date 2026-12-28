@@ -2443,21 +2443,24 @@ def _row_on_date(db: Session, user: User, tenant_id, effective_from: date) -> Op
 
 
 REPLACE_CONFLICT_DETAIL = (
-    "Die zu korrigierende Änderung wurde inzwischen gelöscht oder verschoben. "
+    "Die zu korrigierende Änderung wurde inzwischen geändert oder gelöscht. "
     "Bitte den Dialog neu öffnen."
 )
 
 
-def _correction_target(db: Session, user: User, tenant_id, effective_from: date, replace_change_id=None):
+def _correction_target(db: Session, user: User, tenant_id, effective_from: date, replace_change_id=None,
+                       replace_revision=None):
     """(replace, blocked): liegt auf dem Datum eine Zeile, ist sie nur ersetzbar,
     wenn sie die früheste ist (Korrektur der Basis) oder die Verwaltung genau sie
     korrigiert (#629, ``replace_change_id`` = Knopf „Korrigieren“); sonst gilt
     „Datum schon belegt". Eine ID, die nicht zur Zeile dieses Datums passt
-    (gelöscht, fremd, anderes Datum), wird abgelehnt statt eine neue Zeile
-    anzulegen."""
+    (gelöscht, fremd, anderes Datum) oder deren Zeile seit dem Laden geändert wurde
+    (``replace_revision``), wird abgelehnt statt eine neue Zeile anzulegen."""
     existing = _row_on_date(db, user, tenant_id, effective_from)
     if replace_change_id is not None:
         if existing is None or existing.id != replace_change_id:
+            return None, REPLACE_CONFLICT_DETAIL
+        if replace_revision is not None and existing.revision != replace_revision:
             return None, REPLACE_CONFLICT_DETAIL
         return existing, None
     if existing is None:
@@ -2729,7 +2732,7 @@ def create_working_hours_change(
     _lock_and_reload(db, current_user, user)
 
     replace_row, taken = _correction_target(db, user, current_user.tenant_id, change_data.effective_from,
-                                            change_data.replace_change_id)
+                                            change_data.replace_change_id, change_data.replace_revision)
     if taken:
         raise HTTPException(status_code=409 if taken == REPLACE_CONFLICT_DETAIL else 400, detail=taken)
 
@@ -3134,7 +3137,8 @@ def preview_working_hours_change(
     if not blocked_reason:
         replace_row, blocked_reason = _correction_target(
             db, user, current_user.tenant_id, effective_from,
-            change_data.replace_change_id if change_data is not None else None)
+            change_data.replace_change_id if change_data is not None else None,
+            change_data.replace_revision if change_data is not None else None)
 
     # Kurzschluss „Snapshot unverändert" (Review-Fund 1, Fix-Runde 1) — der
     # häufigste Fall (der Dialog ist vorbefüllt) und fachlich exakt: eine Zeile

@@ -1,3 +1,7 @@
+import hashlib
+import json
+from decimal import Decimal
+
 from sqlalchemy import Column, String, Numeric, Date, DateTime, ForeignKey, Boolean, Integer, JSON
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.sql import func
@@ -67,6 +71,17 @@ class WorkingHoursChange(Base):
     use_fixed_monthly_target = Column(Boolean, nullable=False)
     note = Column(String(500), nullable=True)  # Optional note about the change
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    @property
+    def revision(self) -> str:
+        """#629: Kennung des Zeileninhalts. „Korrigieren“ schickt sie mit, damit ein
+        veralteter Dialog keine zwischenzeitliche Korrektur derselben Zeile überschreibt
+        (id und effective_from bleiben beim Ersetzen gleich)."""
+        def plain(value):
+            return format(value.normalize(), "f") if isinstance(value, Decimal) else value
+        content = {c.key: plain(getattr(self, c.key)) for c in self.__table__.columns
+                   if c.key not in ("id", "tenant_id", "user_id", "created_at")}
+        return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
     def __repr__(self):
         return f"<WorkingHoursChange(user_id={self.user_id}, effective_from={self.effective_from}, weekly_hours={self.weekly_hours})>"

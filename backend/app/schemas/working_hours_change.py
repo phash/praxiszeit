@@ -161,6 +161,8 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
     # #629: „Korrigieren“ im Verlauf — ersetzt genau diese Zeile an Ort und Stelle.
     # Ohne ID bleibt ein belegtes Datum abgelehnt (außer an der frühesten Zeile).
     replace_change_id: Optional[UUID] = None
+    # Stand der Zeile, den der Dialog geladen hat; weicht er ab → 409.
+    replace_revision: Optional[str] = Field(None, max_length=64)
     # Plan 2026-11-21 Task 4: diese Einträge werden in ``run_change`` nach der
     # Neukappung anerkannt (Vorschau und Speichern, ein Rechenpfad). Leer = wie
     # bisher. Fremde/unbekannte IDs → 404 vor jeder Sperre (Router).
@@ -400,6 +402,7 @@ class WorkingHoursChangeResponse(WorkingHoursChangeBase):
     # geben; eine von Hand wortgleich eingetippte Notiz würde ebenfalls
     # markiert (bewusst hingenommen).
     is_baseline: bool = False
+    revision: Optional[str] = None  # #629: ``WorkingHoursChange.revision``
 
     @model_validator(mode="after")
     def flag_baseline_row(self):
