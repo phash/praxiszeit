@@ -117,6 +117,40 @@ def test_deleting_wrong_closing_resplits_the_reopened_year(db, test_user, client
     assert after == _fresh(db, uid, cid)
 
 
+@pytest.mark.parametrize("old, new", [(1, 3), (3, 1)])
+def test_closing_again_equals_delete_and_close(db, test_user, client, old, new):
+    """Release-Review 1.30: Budget eines abgeschlossenen Jahres korrigiert (z. B. #629). Der
+    erneute Abschluss muss dieselben Zahlen liefern wie „löschen und neu abschließen“."""
+    _setup(db, test_user, old)
+    cid = _closure(client)
+    uid = test_user.id
+    closing = lambda: client.post("/api/admin/year-closing/2026", params={"confirm_open_year": True})
+    mine = lambda r: next(e for e in r.json()["employees"] if e["user_id"] == str(uid))
+    assert closing().status_code == 200
+    db.get(User, uid).vacation_days = Decimal(new)
+    db.commit()
+
+    again = closing()
+    assert "Betriebsferien neu aufgeteilt" in again.json()["warning"]
+    direct = (mine(again), _state(db, uid, cid))
+    assert client.delete("/api/admin/year-closing/2026").status_code == 200
+    assert (mine(closing()), _state(db, uid, cid)) == direct
+    assert direct[0]["vacation_days"] >= 0
+
+
+def test_changing_an_earlier_closing_names_the_later_ones(db, test_user, client):
+    _setup(db, test_user, 2)
+    assert client.post("/api/admin/year-closing/2024").json()["warning"] is None
+    assert client.post("/api/admin/year-closing/2025").json()["warning"] is None
+    # wertgleich → kein Hinweis
+    assert client.post("/api/admin/year-closing/2024").json()["warning"] is None
+    db.get(User, test_user.id).vacation_days = Decimal("5")
+    db.commit()
+    changed = client.post("/api/admin/year-closing/2024").json()["warning"]
+    assert "Jahresabschluss 2025 bereits erfolgt" in changed
+    assert "Jahresabschluss 2025 bereits erfolgt" in client.delete("/api/admin/year-closing/2024").json()["warning"]
+
+
 def test_contract_vacation_days_resplits(db, test_user, client):
     _setup(db, test_user, 2)
     cid = _closure(client)

@@ -278,6 +278,13 @@ export default function AdminDashboard() {
 
   const [yearClosingOpen, setYearClosingOpen] = useState(false);
 
+  // Der Übertrag ist Startwert des Überstundenkontos: auch die Monats-/Wochen-
+  // übersicht auf derselben Seite zeigt danach andere Werte.
+  const refreshAfterYearClosing = () => {
+    fetchYearlyAbsences();
+    fetchReport();
+  };
+
   const handleDeleteYearClosing = () => {
     confirm({
       title: `Jahresabschluss ${currentYear} löschen`,
@@ -290,7 +297,7 @@ export default function AdminDashboard() {
           const count = res.data.deleted_count || 0;
           toast.success(`Jahresabschluss ${currentYear} gelöscht: ${count} Übernahmen für ${currentYear + 1} entfernt`);
           showResponseWarning(toast, res?.data); // R3-B2-01
-          fetchYearlyAbsences();
+          refreshAfterYearClosing();
         } catch (error: any) {
           toast.error(getErrorMessage(error, 'Fehler beim Löschen des Jahresabschlusses'));
         }
@@ -603,7 +610,7 @@ export default function AdminDashboard() {
   return (
     <div>
       {yearClosingOpen && (
-        <YearClosingDialog onClose={() => setYearClosingOpen(false)} onCreated={fetchYearlyAbsences} />
+        <YearClosingDialog onClose={() => setYearClosingOpen(false)} onCreated={refreshAfterYearClosing} />
       )}
       <ConfirmDialog
         isOpen={confirmState.isOpen}
@@ -1079,7 +1086,11 @@ export default function AdminDashboard() {
               aria-label={`Jahresabschluss ${currentYear} löschen`}
             >
               <Trash2 size={20} aria-hidden="true" />
-              <span className="hidden sm:inline">Abschluss löschen</span>
+              <span>
+                <span className="hidden sm:inline">Abschluss </span>
+                {currentYear}
+                <span className="hidden sm:inline"> löschen</span>
+              </span>
             </button>
             <Link
               to="/admin/reports"

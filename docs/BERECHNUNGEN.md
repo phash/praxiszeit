@@ -1230,8 +1230,10 @@ Tag; §9.3).
 
 **Budget-Änderungen (R3-B2-01).** Ebenso nach jeder Änderung des Urlaubs**budgets**, weil der
 Re-Split das Jahresbudget liest: „Urlaub ergänzen“ und Entfernen (das Jahr), manueller Übertrag
-(das Jahr), Jahresabschluss anlegen und löschen (das **Folgejahr**, z. B. Betriebsferien des
-Folgejahres sind schon eingetragen), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
+(das Jahr), Jahresabschluss anlegen (das **Folgejahr**, z. B. Betriebsferien des Folgejahres sind
+schon eingetragen; beim **erneuten** Abschluss vorher auch das Jahr selbst, damit dieselben Zahlen
+entstehen wie bei „löschen und neu abschließen“) und löschen (das Folgejahr und das wieder offene
+Jahr), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
 Arbeitstage; alle offenen Jahre ab dem Wirkungsjahr) und ein verschobener erster oder letzter
 Arbeitstag (anteiliger Anspruch; die Jahre zwischen altem und neuem Datum). Helfer
 `closure_split_service.resplit_after_budget_change`; abgeschlossene Jahre bleiben unangetastet.
@@ -1537,7 +1539,9 @@ Migration 058 immer `year_closing`, auch von Hand eingetragene; sie zählen als 
 Abschlusses und werden auch bei Deaktivierten ersetzt (alter Wert im Änderungsprotokoll). **Löschen**
 eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
 `source = 'year_closing'`; von Hand gepflegte bleiben. Die #314-Aufteilung wird danach für das
-Folgejahr und das wieder offene Jahr selbst nachgezogen (§9.4). Als „abgeschlossen" für die Warnung unten
+Folgejahr und das wieder offene Jahr selbst nachgezogen (§9.4). Sind **spätere** Jahre schon
+abgeschlossen, rechnen sie auf dem geänderten Übertrag weiter: Löschen und ein erneuter Abschluss mit
+geänderten Werten nennen sie („bitte … erneut ausführen“). Als „abgeschlossen" für die Warnung unten
 gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 
 **Übertrag löschen (R-RF-04, seit 1.29.0):** Ein eingetragener Übertrag ist immer ein

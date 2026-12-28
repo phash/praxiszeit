@@ -928,11 +928,11 @@ Im Bereich **Farben** unter `Einstellungen`: je Typ eine Farbe – Arbeit/Anwese
 
 Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresübersicht** mit Urlaubs- und Krankheitstagen aller Mitarbeitenden – und den Knöpfen für den Abschluss.
 
-![Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden](/help/img/pl-jahresuebersicht.webp)
+![Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss 2026 löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden](/help/img/pl-jahresuebersicht.webp)
 
 1. Wählen Sie im Feld `Jahr` das Jahr, das Sie ansehen oder dessen Abschluss Sie löschen wollen.
 2. Der orangefarbene Knopf `Jahresabschluss` öffnet den Abschluss; das Jahr wählen Sie dort im Dialog, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).
-3. Der rote Knopf `Abschluss löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
+3. Der rote Knopf `Abschluss … löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
 4. Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.
 5. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.
 
@@ -959,7 +959,7 @@ Klicken Sie in der Jahresübersicht auf `Jahresabschluss`. Im Dialog wählen Sie
 
 > **Achtung:** **PraxisZeit lehnt den Abschluss ab, solange offene Anträge das Jahr betreffen:** noch nicht entschiedene Änderungsanträge oder offene Urlaubsanträge. Die Meldung lautet zum Beispiel „Jahresabschluss 2026 abgelehnt: es gibt noch 2 offene Änderungsanträge für dieses Jahr. Bitte erst bearbeiten, dann erneut versuchen.“ Ein später genehmigter Antrag würde sonst den eingefrorenen Saldo verschieben. Entscheiden Sie die Anträge unter `Änderungsanträge` und `Anträge` und starten Sie den Abschluss dann erneut.
 
-> **Achtung:** **Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie zuerst den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen), und schließen Sie dann das richtige Jahr ab. Übernahmen, die vor Version 1.12.3 von Hand eingetragen wurden, gelten als Abschluss-Zeilen und werden ebenfalls ersetzt, auch bei Deaktivierten.
+> **Achtung:** **Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie zuerst den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen), und schließen Sie dann das richtige Jahr ab. Sind **spätere Jahre** schon abgeschlossen und ändern sich die Übernahmen, nennt PraxisZeit diese Jahre: Schließen Sie sie danach der Reihe nach ebenfalls neu ab. Übernahmen, die vor Version 1.12.3 von Hand eingetragen wurden, gelten als Abschluss-Zeilen und werden ebenfalls ersetzt, auch bei Deaktivierten.
 
 <a id="jahresabschluss-loeschen"></a>
 ### Wie nehme ich einen Jahresabschluss zurück?
@@ -967,7 +967,7 @@ Klicken Sie in der Jahresübersicht auf `Jahresabschluss`. Im Dialog wählen Sie
 Das geht, wenn ein Abschluss versehentlich erstellt wurde. Die Löschung ist **unwiderruflich**.
 
 1. Wählen Sie in der Jahresübersicht das Jahr, dessen Abschluss Sie löschen möchten.
-2. Klicken Sie auf den roten Knopf `Abschluss löschen`.
+2. Klicken Sie auf den roten Knopf `Abschluss … löschen`. Er nennt das gewählte Jahr.
 3. Lesen Sie den Dialog „Jahresabschluss … löschen“ sorgfältig: Alle Übernahmen für das Folgejahr, die durch diesen Jahresabschluss erzeugt wurden, werden gelöscht – für alle Mitarbeitenden.
 4. Bestätigen Sie mit `Jahresabschluss löschen`. Gibt es keinen Abschluss für das Jahr, meldet PraxisZeit „Kein Jahresabschluss für … gefunden“.
 

@@ -805,7 +805,8 @@ def _closure_types(db: Session, tenant_id, years: Iterable[int], user_ids) -> Di
 
 
 def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
-                                user_ids: Optional[Iterable] = None) -> Optional[str]:
+                                user_ids: Optional[Iterable] = None,
+                                include_closed: bool = False) -> Optional[str]:
     """R3-B2-01: #314-Aufteilung nach einer Änderung des Urlaubs-BUDGETS neu rechnen.
 
     ``resplit_year_closures`` verteilt das Jahresbudget (``get_vacation_account.
@@ -821,6 +822,10 @@ def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
     Aufrufer über ``stale_year_closing_warning``). Rückgabe: Hinweistext, wenn sich
     bei ``user_ids`` (``None`` = alle) Schließtage zwischen Urlaub und
     Überstundenausgleich verschoben haben — der Saldo ändert sich dann sichtbar.
+
+    ``include_closed`` nur für den ERNEUTEN Jahresabschluss: er rechnet das Jahr
+    bewusst neu, also auch dessen Aufteilung (sonst andere Zahlen als „löschen und
+    neu abschließen“).
     """
     if not settings_service.get_bool_setting(db, "closure_overtime_after_vacation", tenant_id, False):
         return None
@@ -828,7 +833,8 @@ def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
     if not wanted:
         return None
     db.flush()  # die Budgetänderung muss für ``get_vacation_account`` sichtbar sein
-    open_years = sorted(wanted - set(calculation_service.closed_years_in_range(db, tenant_id, wanted)))
+    open_years = sorted(wanted if include_closed else
+                        wanted - set(calculation_service.closed_years_in_range(db, tenant_id, wanted)))
     if not open_years:
         return None
     ids = set(user_ids) if user_ids is not None else None

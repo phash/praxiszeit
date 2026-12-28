@@ -502,11 +502,15 @@ describe('AdminDashboard Jahresabschluss-Dialog', () => {
     await within(dialog).findByText(/2026 ist noch nicht zu Ende/);
     expect(dialog.textContent).toMatch(/6 Übernahmen\)\. Der neue ersetzt ihn vollständig/);
     expect(dialog.textContent).toMatch(/2 Übernahmen von Hand/);
+    const reports = () => getMock.mock.calls.filter(([url]) => String(url).startsWith('/admin/reports/monthly')).length;
+    const before = reports();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Jahresabschluss 2026 erstellen' }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith(
       '/admin/year-closing/2026', null, { params: { confirm_open_year: true } },
     ));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Jahresabschluss erstellen' })).not.toBeInTheDocument());
+    // Der Übertrag ist Startwert des Kontos → auch die Monatsübersicht neu laden.
+    expect(reports()).toBe(before + 1);
   });
 
   it('schließt das gewählte Vorjahr ab, auch wenn die Vorschau des zuerst gewählten Jahres später kommt', async () => {

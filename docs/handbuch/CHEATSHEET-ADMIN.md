@@ -346,7 +346,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 | Aktion | Button | Beschreibung |
 |--------|--------|--------------|
 | **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr. Jahr im Dialog wählen (nichts vorgewählt). Ein neuer Abschluss desselben Jahres ersetzt den alten vollständig |
-| **Löschen** | 🔴 Abschluss löschen | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
+| **Löschen** | 🔴 Abschluss … löschen (nennt das Jahr) | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
 | **Übertrag einer Person löschen** | Benutzerverwaltung → Vorjahresübernahme → „Übertrag ‹Jahr› löschen“ | Nur von Hand eingetragene Überträge (von vor 1.12.3: erst einmal speichern), mit Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist ein **Startpunkt** des Überstundenkontos zum 01.01. |
 
 **Wo:** Admin-Dashboard → Jahresübersicht → „Jahresabschluss“, Jahr im Dialog wählen (Löschen: Jahr in der Jahresübersicht wählen → „Abschluss löschen“)

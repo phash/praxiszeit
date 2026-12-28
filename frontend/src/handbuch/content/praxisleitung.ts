@@ -804,7 +804,7 @@ const shots: ShotDef[] = [
       { n: 3, id: 'loeschen', locator: { css: "main button[title='Jahresabschluss 2026 löschen']" }, badge: 'top' },
       { n: 4, id: 'resturlaub', locator: { css: 'main th:has-text("Resturlaub")' }, badge: 'top' },
     ],
-    alt: 'Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden',
+    alt: 'Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss 2026 löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden',
   },
   {
     id: 'pl-jahresabschluss-dialog',
@@ -2930,7 +2930,7 @@ export const praxisleitung: Handbook = {
           steps: [
             { n: 1, text: 'Wählen Sie im Feld [[Jahr]] das Jahr, das Sie ansehen oder dessen Abschluss Sie löschen wollen.' },
             { n: 2, text: 'Der orangefarbene Knopf [[Jahresabschluss]] öffnet den Abschluss; das Jahr wählen Sie dort im Dialog, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).' },
-            { n: 3, text: 'Der rote Knopf [[Abschluss löschen]] nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).' },
+            { n: 3, text: 'Der rote Knopf [[Abschluss … löschen]] nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).' },
             { n: 4, text: 'Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.' },
             { text: 'Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.' },
           ],
@@ -2984,6 +2984,7 @@ export const praxisleitung: Handbook = {
           text:
             '**Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. ' +
             'Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie zuerst den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen), und schließen Sie dann das richtige Jahr ab. ' +
+            'Sind **spätere Jahre** schon abgeschlossen und ändern sich die Übernahmen, nennt PraxisZeit diese Jahre: Schließen Sie sie danach der Reihe nach ebenfalls neu ab. ' +
             'Übernahmen, die vor Version 1.12.3 von Hand eingetragen wurden, gelten als Abschluss-Zeilen und werden ebenfalls ersetzt, auch bei Deaktivierten.',
         },
         {
@@ -2993,7 +2994,7 @@ export const praxisleitung: Handbook = {
           intro: 'Das geht, wenn ein Abschluss versehentlich erstellt wurde. Die Löschung ist **unwiderruflich**.',
           steps: [
             { n: 1, text: 'Wählen Sie in der Jahresübersicht das Jahr, dessen Abschluss Sie löschen möchten.' },
-            { n: 2, text: 'Klicken Sie auf den roten Knopf [[Abschluss löschen]].' },
+            { n: 2, text: 'Klicken Sie auf den roten Knopf [[Abschluss … löschen]]. Er nennt das gewählte Jahr.' },
             { n: 3, text: 'Lesen Sie den Dialog „Jahresabschluss … löschen“ sorgfältig: Alle Übernahmen für das Folgejahr, die durch diesen Jahresabschluss erzeugt wurden, werden gelöscht – für alle Mitarbeitenden.' },
             { n: 4, text: 'Bestätigen Sie mit [[Jahresabschluss löschen]]. Gibt es keinen Abschluss für das Jahr, meldet PraxisZeit „Kein Jahresabschluss für … gefunden“.' },
           ],
