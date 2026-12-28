@@ -188,9 +188,10 @@ const shots: ShotDef[] = [
       { n: 1, id: 'journal', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Monatsjournal anzeigen']" }, badge: 'left' },
       { n: 2, id: 'bearbeiten', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Bearbeiten']" }, badge: 'left' },
       { n: 3, id: 'arbeitszeit', locator: SARAH_HOURS, badge: 'right' },
-      { n: 4, id: 'deaktivieren', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Deaktivieren']" }, badge: 'left' },
+      { n: 4, id: 'auszahlen', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Stunden auszahlen']" }, badge: 'left' },
+      { n: 5, id: 'deaktivieren', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Deaktivieren']" }, badge: 'left' },
     ],
-    alt: 'Aktionsspalte einer Person in der Benutzerverwaltung mit den Symbolen für Monatsjournal, Bearbeiten, Arbeitszeit und Deaktivieren',
+    alt: 'Aktionsspalte einer Person in der Benutzerverwaltung mit den Symbolen für Monatsjournal, Bearbeiten, Arbeitszeit, Stunden auszahlen und Deaktivieren',
   },
   {
     id: 'pl-neu-anlegen',
@@ -1545,7 +1546,8 @@ export const praxisleitung: Handbook = {
             { n: 1, text: '**Monatsjournal anzeigen** (Buch): jeder Tag des Monats mit Zeiteinträgen und Abwesenheiten. Hier tragen Sie auch an Wochenend- und Feiertagen ein.' },
             { n: 2, text: '**Bearbeiten** (Stift): Name, Rolle, E-Mail, Abteilung, Ein- und Austritt.' },
             { n: 3, text: '**Arbeitszeit & Wochenstunden** (Uhr): Arbeitszeit und Vertragsdaten mit Wirkungsdatum ändern.' },
-            { n: 4, text: '**Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über [[Inaktive anzeigen]] holen Sie sie mit „Reaktivieren“ zurück.' },
+            { n: 4, text: '**Stunden auszahlen** (Geldschein): ausgezahlte Stunden eines Monats vom Überstundenkonto abziehen.' },
+            { n: 5, text: '**Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über [[Inaktive anzeigen]] holen Sie sie mit „Reaktivieren“ zurück.' },
           ],
         },
         {
