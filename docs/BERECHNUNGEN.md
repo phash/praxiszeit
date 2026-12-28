@@ -1520,14 +1520,19 @@ carryover.vacation_days  = get_vacation_account(user, jahr).remaining_days   # R
 ```
 
 Diese Werte gehen als Startwerte ins Folgejahr ein (Überstundenkonto-Start bzw. zusätzliche
-Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten und schließt auch
+Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten (beim erneuten
+Abschluss s. u.) und schließt auch
 Personen ohne Stundenzählung (`track_hours = false`) ein.
 
 **Quelle des Übertrags (`YearCarryover.source`, Fix #7):** Der Jahresabschluss schreibt
 `source = 'year_closing'`, ein von Hand gepflegter Übertrag (`PUT /api/admin/users/{id}/carryovers/{jahr}`)
-`source = 'manual'`. Ein **erneuter** Jahresabschluss überschreibt den Übertrag jeder Person
-— auch einen von Hand gepflegten, der danach als `year_closing` gilt; der Bestätigungsdialog
-nennt vorher die Zahl der von Hand gepflegten Überträge (`manual_carryover_count`). **Löschen**
+`source = 'manual'`. Ein **erneuter** Jahresabschluss ersetzt den alten vollständig: Er überschreibt
+den Übertrag jeder aktiven Person — auch einen von Hand gepflegten, der danach als `year_closing`
+gilt — und rechnet zusätzlich jede inzwischen deaktivierte Person neu, die im alten Abschluss stand
+(sonst bliebe deren alter Wert stehen). Das Jahr wird im Dialog ohne Vorauswahl gewählt; er nennt
+vorher die Zahl der Überträge des alten Abschlusses (`closing_carryover_count`) und der von Hand
+gepflegten (`manual_carryover_count`). Ersetzt wird nur derselbe Jahrgang: ein versehentlich
+abgeschlossenes anderes Jahr bleibt, bis es gelöscht wird. **Löschen**
 eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
 `source = 'year_closing'`; von Hand gepflegte bleiben. Als „abgeschlossen" für die Warnung unten
 gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.

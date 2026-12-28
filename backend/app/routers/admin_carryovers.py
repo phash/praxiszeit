@@ -318,6 +318,15 @@ def _manual_carryover_count(db: Session, tenant_id, next_year: int) -> int:
     ).scalar() or 0
 
 
+def _closing_carryover_count(db: Session, tenant_id, next_year: int) -> int:
+    """Überträge eines schon gemachten Abschlusses — der neue ersetzt sie."""
+    return db.query(func.count(YearCarryover.id)).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.year == next_year,
+        YearCarryover.source == "year_closing",
+    ).scalar() or 0
+
+
 def _assert_year_closable(year: int) -> bool:
     """calc-01 (R35): returns True when ``year`` is the still-running year.
 
@@ -349,6 +358,7 @@ def preview_year_closing(
         "next_year": year + 1,
         "is_open_year": is_open,
         "manual_carryover_count": _manual_carryover_count(db, current_user.tenant_id, year + 1),
+        "closing_carryover_count": _closing_carryover_count(db, current_user.tenant_id, year + 1),
     }
 
 
@@ -362,6 +372,10 @@ def create_year_closing(
     """
     Create year-end closing: calculates overtime balance and remaining vacation
     for all active users at Dec 31 and creates carryover records for year+1.
+
+    Ein neuer Abschluss ersetzt den alten vollständig: Wer im alten Abschluss
+    stand und inzwischen deaktiviert ist, wird mit neu berechnet — sonst bliebe
+    sein alter Übertrag neben den neuen Werten stehen.
     """
     if _assert_year_closable(year) and not confirm_open_year:
         raise HTTPException(
@@ -439,8 +453,13 @@ def create_year_closing(
     # tagebasiert Urlaub (Pro-rata + Vortrag). create_year_closing liefert für sie
     # Überstunden = 0 und den korrekten Resturlaub-Vortrag; ohne sie ginge ihr
     # Resturlaub beim Jahreswechsel verloren.
+    closed_before = db.query(YearCarryover.user_id).filter(
+        YearCarryover.tenant_id == current_user.tenant_id,  # F-026
+        YearCarryover.year == year + 1,
+        YearCarryover.source == "year_closing",
+    )
     users = db.query(User).filter(
-        User.is_active == True,
+        or_(User.is_active == True, User.id.in_(closed_before)),
         User.tenant_id == current_user.tenant_id,
     ).all()
 

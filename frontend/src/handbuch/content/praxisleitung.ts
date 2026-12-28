@@ -800,7 +800,7 @@ const shots: ShotDef[] = [
     crop: 'main',
     markers: [
       { n: 1, id: 'jahr', locator: { css: '#year-select' }, badge: 'left' },
-      { n: 2, id: 'abschluss', locator: { css: "main button[title='Jahresabschluss 2026 erstellen']" }, badge: 'corner' },
+      { n: 2, id: 'abschluss', locator: { css: "main button[title='Jahresabschluss erstellen']" }, badge: 'corner' },
       { n: 3, id: 'loeschen', locator: { css: "main button[title='Jahresabschluss 2026 löschen']" }, badge: 'top' },
       { n: 4, id: 'resturlaub', locator: { css: 'main th:has-text("Resturlaub")' }, badge: 'top' },
     ],
@@ -811,18 +811,20 @@ const shots: ShotDef[] = [
     persona: 'admin',
     viewport: 'desktop',
     route: '/admin',
-    // nur der Bestätigungsdialog; „Jahresabschluss erstellen“ wird nie angeklickt
+    // nur Auswahl und Vorschau; „Jahresabschluss 2025 erstellen“ wird nie angeklickt
     prepare: [
-      { click: { css: "main button[title='Jahresabschluss 2026 erstellen']" } },
-      { waitFor: { css: "[role='alertdialog']" } },
+      { click: { css: "main button[title='Jahresabschluss erstellen']" } },
+      { select: { css: '#year-closing-year' }, value: '2025' },
+      { waitFor: { css: "button:has-text('Jahresabschluss 2025 erstellen')" } },
     ],
-    crop: { around: ['text', 'bestaetigen'], pad: 90 },
+    crop: { around: ['jahr', 'text', 'bestaetigen'], pad: 90 },
     markers: [
-      { n: 1, id: 'text', locator: { css: "[role='alertdialog'] #confirm-dialog-desc" }, badge: 'left' },
-      { n: 2, id: 'abbrechen', locator: { css: "[role='alertdialog'] button:text-is('Abbrechen')" }, badge: 'top' },
-      { n: 3, id: 'bestaetigen', locator: { css: "[role='alertdialog'] button:text-is('Jahresabschluss erstellen')" }, badge: 'top' },
+      { n: 1, id: 'jahr', locator: { css: '#year-closing-year' }, badge: 'left' },
+      { n: 2, id: 'text', locator: { css: '#year-closing-text' }, badge: 'left' },
+      { n: 3, id: 'abbrechen', locator: { css: "[aria-labelledby='year-closing-title'] button:text-is('Abbrechen')" }, badge: 'top' },
+      { n: 4, id: 'bestaetigen', locator: { css: "button:has-text('Jahresabschluss 2025 erstellen')" }, badge: 'top' },
     ],
-    alt: 'Bestätigungsdialog „Jahresabschluss 2026“: Überstunden-Saldo und Resturlaub aller aktiven Mitarbeiter werden als Übernahme in 2027 gespeichert, bestehende Übernahmen werden überschrieben; Knöpfe Abbrechen und Jahresabschluss erstellen',
+    alt: 'Dialog „Jahresabschluss erstellen“: Auswahl „Welches Jahr abschließen?“ mit 2025, darunter der Text zur Übernahme nach 2026 und die Knöpfe Abbrechen und Jahresabschluss 2025 erstellen',
   },
   {
     id: 'pl-uebernahme',
@@ -2926,8 +2928,8 @@ export const praxisleitung: Handbook = {
           intro: 'Auf dem [[Admin-Dashboard]] unterhalb der Monatsübersicht steht die **Jahresübersicht** mit Urlaubs- und Krankheitstagen aller Mitarbeitenden – und den Knöpfen für den Abschluss.',
           shot: 'pl-jahresuebersicht',
           steps: [
-            { n: 1, text: 'Wählen Sie im Feld [[Jahr]] das Jahr, das Sie abschließen oder prüfen wollen.' },
-            { n: 2, text: 'Der orangefarbene Knopf [[Jahresabschluss]] startet den Abschluss, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).' },
+            { n: 1, text: 'Wählen Sie im Feld [[Jahr]] das Jahr, das Sie ansehen oder dessen Abschluss Sie löschen wollen.' },
+            { n: 2, text: 'Der orangefarbene Knopf [[Jahresabschluss]] öffnet den Abschluss; das Jahr wählen Sie dort im Dialog, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).' },
             { n: 3, text: 'Der rote Knopf [[Abschluss löschen]] nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).' },
             { n: 4, text: 'Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.' },
             { text: 'Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.' },
@@ -2945,12 +2947,13 @@ export const praxisleitung: Handbook = {
           kind: 'task',
           id: 'jahresabschluss-erstellen',
           title: 'Wie erstelle ich den Jahresabschluss?',
-          intro: 'Wählen Sie in der Jahresübersicht das Jahr und klicken Sie auf [[Jahresabschluss]]. Es öffnet sich ein Bestätigungsdialog; erst Ihre Bestätigung löst den Abschluss aus.',
+          intro: 'Klicken Sie in der Jahresübersicht auf [[Jahresabschluss]]. Im Dialog wählen Sie das Jahr; erst Ihre Bestätigung löst den Abschluss aus.',
           shot: 'pl-jahresabschluss-dialog',
           steps: [
-            { n: 1, text: 'Lesen Sie den Text: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. **Bestehende Übernahmen für das Folgejahr werden überschrieben.** Der Dialog nennt, wie viele davon von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er zusätzlich, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.' },
-            { n: 2, text: 'Mit [[Abbrechen]] geschieht nichts.' },
-            { n: 3, text: 'Mit [[Jahresabschluss erstellen]] bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.' },
+            { n: 1, text: '**Welches Jahr abschließen?** Wählen Sie das Jahr, das zu Ende gegangen ist – im Januar 2027 also 2026. Vorgewählt ist nichts, damit nicht versehentlich das laufende Jahr abgeschlossen wird. Angeboten werden das laufende Jahr und die fünf davor.' },
+            { n: 2, text: 'Lesen Sie den Text zum gewählten Jahr: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. Gibt es für das Jahr schon einen Abschluss, nennt der Dialog ihn: **Der neue ersetzt ihn vollständig.** Er nennt auch, wie viele Übernahmen von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.' },
+            { n: 3, text: 'Mit [[Abbrechen]] geschieht nichts.' },
+            { n: 4, text: 'Mit dem Knopf [[Jahresabschluss … erstellen]], der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.' },
           ],
         },
         {
@@ -2979,7 +2982,8 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'warn',
           text:
-            '**Erneut ausführen überschreibt:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile.',
+            '**Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. ' +
+            'Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).',
         },
         {
           kind: 'task',

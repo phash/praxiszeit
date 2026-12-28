@@ -930,8 +930,8 @@ Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresüber
 
 ![Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden](/help/img/pl-jahresuebersicht.webp)
 
-1. Wählen Sie im Feld `Jahr` das Jahr, das Sie abschließen oder prüfen wollen.
-2. Der orangefarbene Knopf `Jahresabschluss` startet den Abschluss, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).
+1. Wählen Sie im Feld `Jahr` das Jahr, das Sie ansehen oder dessen Abschluss Sie löschen wollen.
+2. Der orangefarbene Knopf `Jahresabschluss` öffnet den Abschluss; das Jahr wählen Sie dort im Dialog, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).
 3. Der rote Knopf `Abschluss löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
 4. Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.
 5. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.
@@ -941,13 +941,14 @@ Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresüber
 <a id="jahresabschluss-erstellen"></a>
 ### Wie erstelle ich den Jahresabschluss?
 
-Wählen Sie in der Jahresübersicht das Jahr und klicken Sie auf `Jahresabschluss`. Es öffnet sich ein Bestätigungsdialog; erst Ihre Bestätigung löst den Abschluss aus.
+Klicken Sie in der Jahresübersicht auf `Jahresabschluss`. Im Dialog wählen Sie das Jahr; erst Ihre Bestätigung löst den Abschluss aus.
 
-![Bestätigungsdialog „Jahresabschluss 2026“: Überstunden-Saldo und Resturlaub aller aktiven Mitarbeiter werden als Übernahme in 2027 gespeichert, bestehende Übernahmen werden überschrieben; Knöpfe Abbrechen und Jahresabschluss erstellen](/help/img/pl-jahresabschluss-dialog.webp)
+![Dialog „Jahresabschluss erstellen“: Auswahl „Welches Jahr abschließen?“ mit 2025, darunter der Text zur Übernahme nach 2026 und die Knöpfe Abbrechen und Jahresabschluss 2025 erstellen](/help/img/pl-jahresabschluss-dialog.webp)
 
-1. Lesen Sie den Text: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. **Bestehende Übernahmen für das Folgejahr werden überschrieben.** Der Dialog nennt, wie viele davon von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er zusätzlich, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.
-2. Mit `Abbrechen` geschieht nichts.
-3. Mit `Jahresabschluss erstellen` bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
+1. **Welches Jahr abschließen?** Wählen Sie das Jahr, das zu Ende gegangen ist – im Januar 2027 also 2026. Vorgewählt ist nichts, damit nicht versehentlich das laufende Jahr abgeschlossen wird. Angeboten werden das laufende Jahr und die fünf davor.
+2. Lesen Sie den Text zum gewählten Jahr: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. Gibt es für das Jahr schon einen Abschluss, nennt der Dialog ihn: **Der neue ersetzt ihn vollständig.** Er nennt auch, wie viele Übernahmen von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.
+3. Mit `Abbrechen` geschieht nichts.
+4. Mit dem Knopf `Jahresabschluss … erstellen`, der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
 
 | PraxisZeit berechnet | Bedeutung im Folgejahr |
 | --- | --- |
@@ -958,7 +959,7 @@ Wählen Sie in der Jahresübersicht das Jahr und klicken Sie auf `Jahresabschlus
 
 > **Achtung:** **PraxisZeit lehnt den Abschluss ab, solange offene Anträge das Jahr betreffen:** noch nicht entschiedene Änderungsanträge oder offene Urlaubsanträge. Die Meldung lautet zum Beispiel „Jahresabschluss 2026 abgelehnt: es gibt noch 2 offene Änderungsanträge für dieses Jahr. Bitte erst bearbeiten, dann erneut versuchen.“ Ein später genehmigter Antrag würde sonst den eingefrorenen Saldo verschieben. Entscheiden Sie die Anträge unter `Änderungsanträge` und `Anträge` und starten Sie den Abschluss dann erneut.
 
-> **Achtung:** **Erneut ausführen überschreibt:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile.
+> **Achtung:** **Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
 
 <a id="jahresabschluss-loeschen"></a>
 ### Wie nehme ich einen Jahresabschluss zurück?
