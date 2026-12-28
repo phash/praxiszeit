@@ -34,7 +34,8 @@ function Login($user, $pw) {
   return [pscustomobject]@{ code = $r.code; token = $t }
 }
 $adminPw = (Get-Content '\\host.lan\Data\admin-password.txt' -TotalCount 1).Trim()
-$maPw = 'Seed-Mitarb-2026-x' + $adminPw.Substring(0,4)
+# Ohne Namensteile ("Seed", "Mitarbeiterin"): die Passwortregel lehnt sie seit 1.29.0 ab (422).
+$maPw = 'Kranich-Amboss-' + $adminPw.Substring(0,4) + '-73'
 
 # Drei vergangene Werktage (ab 21 Tagen zurueck) statt fester Daten: ein Ende in
 # der Zukunft lehnt die API ab (A1-09), feste Daten veralten. Feste bundesweite
@@ -135,6 +136,12 @@ if ($Phase -eq 'seed') {
     if ($good.Count -ne 6 -or $pair[1].Count -ne 6) {
       $ok = $false; "DATA_SNAPSHOT_UNGUELTIG $($pair[0]): $($pair[1].Count) Zeilen, $($good.Count) gueltig"
     }
+  }
+  # Ohne Testdaten auf der Vorversion belegt der Vergleich nichts.
+  foreach ($need in @(@('users', 2), @('time_entries', 2), @('absences', 1))) {
+    $row = $before | Where-Object { "$_".Split('|')[0] -eq $need[0] } | Select-Object -First 1
+    $cnt = 0; if ($row) { $cnt = [int]$row.Split('|')[1] }
+    if ($cnt -lt $need[1]) { $ok = $false; "DATA_SEED_FEHLT $($need[0]): $cnt Zeilen, mindestens $($need[1]) erwartet" }
   }
   if ($s.exit -ne 0) { $ok = $false; "DATA_SNAPSHOT_UNGUELTIG VERIFY: psql exit $($s.exit)" }
   foreach ($b in $before) {
