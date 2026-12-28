@@ -48,7 +48,7 @@ export default function WeekSelector({ value, onChange, className = '' }: WeekSe
       </button>
 
       {/* Current Week Display */}
-      <div className="flex items-center space-x-2 px-4 py-2 bg-muted rounded-xl min-w-[220px] justify-center">
+      <div className="flex items-center space-x-2 px-4 py-2 bg-muted rounded-xl min-w-[220px] sm:min-w-[320px] justify-center">
         <Calendar size={18} className="text-text-secondary" />
         <span className="font-semibold text-text-primary">{weekLabel(value)}</span>
       </div>
@@ -63,16 +63,17 @@ export default function WeekSelector({ value, onChange, className = '' }: WeekSe
         <ChevronRight size={20} />
       </button>
 
-      {/* Today Button (only show if not current week) */}
-      {!isCurrentWeek && (
-        <button
-          onClick={handleToday}
-          className="px-3 py-2 text-sm font-medium text-primary hover:bg-primary-light rounded-xl transition"
-          title="Zur aktuellen Woche springen"
-        >
-          Heute
-        </button>
-      )}
+      {/* „Heute“ bleibt immer im Layout und wird nur unsichtbar: sonst verschieben
+          sich die Pfeile beim ersten Klick unter dem Mauszeiger weg. */}
+      <button
+        onClick={handleToday}
+        className={`px-3 py-2 text-sm font-medium text-primary hover:bg-primary-light rounded-xl transition-colors ${
+          isCurrentWeek ? 'invisible' : ''
+        }`}
+        title="Zur aktuellen Woche springen"
+      >
+        Heute
+      </button>
     </div>
   );
 }
