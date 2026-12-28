@@ -29,7 +29,8 @@ from app.middleware.auth import get_current_user, require_admin
 from app.models import Absence, AbsenceType, User, UserRole
 from app.models.system_setting import SystemSetting
 from app.models.tenant import Tenant
-from app.services import auth_service, holiday_service
+from app.routers import reports
+from app.services import auth_service, holiday_service, timezone_service
 from app.services.settings_service import (
     SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD,
     SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD,
@@ -37,6 +38,7 @@ from app.services.settings_service import (
 from app.services.timezone_service import today_local
 from tests.conftest import engine, TestingSessionLocal
 from tests.test_endpoints import test_app
+from tests.wh_change_helpers import freeze
 
 TENANT_ID = uuid.UUID("cccccccc-4300-4000-8000-000000000430")
 
@@ -275,3 +277,42 @@ def test_admin_switch_does_not_affect_employee_dashboard(_db_session, employee_c
     _set(_db_session, SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD, "false")
     body = employee_client.get("/api/dashboard/overtime").json()
     assert body["future_comp_hours"] == 8.0
+
+
+# ─── Woche ueber den Jahreswechsel ────────────────────────────────────────
+
+
+@pytest.fixture(scope="function")
+def _frozen_day(request, monkeypatch):
+    """Nagelt „heute“ fest; muss vor ``employee`` laufen (rechnet ab heute)."""
+    freeze(monkeypatch, request.param)
+    # reports importiert now_local namentlich, freeze erreicht es dort nicht.
+    monkeypatch.setattr(reports, "now_local", lambda: timezone_service.now_local())
+    return request.param
+
+
+@pytest.mark.parametrize(
+    "_frozen_day",
+    [
+        date(2026, 12, 28),  # Woche endet am 03.01.2027, heute liegt in 2026
+        date(2027, 1, 1),    # dieselbe Woche, heute liegt in 2027
+        date(2026, 12, 14),  # Gegenprobe: Woche ganz im laufenden Jahr
+    ],
+    indirect=True,
+)
+def test_admin_weekly_projection_in_week_across_new_year(_frozen_day, admin_client):
+    """Die laufende Woche zaehlt auch dann, wenn sie im naechsten Jahr endet."""
+    comp = [e for e in _weekly(admin_client) if e["future_comp_hours"] > 0]
+    assert len(comp) == 1
+    assert comp[0]["future_comp_hours"] == 8.0
+    assert comp[0]["projected_year_end_overtime"] == pytest.approx(
+        comp[0]["overtime_cumulative"] - 8.0
+    )
+
+
+@pytest.mark.parametrize("_frozen_day", [date(2026, 12, 28)], indirect=True)
+def test_admin_weekly_projection_only_for_current_week(_frozen_day, admin_client):
+    """Eine andere als die laufende Woche zeigt weiterhin keine Projektion."""
+    rows = admin_client.get("/api/admin/reports/weekly?week_start=2026-12-21").json()
+    assert rows
+    assert all(e["projected_year_end_overtime"] is None for e in rows)

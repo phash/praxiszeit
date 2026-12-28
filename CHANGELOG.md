@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 🐛 Behoben
+
+- **Wochenbericht: voraussichtlicher Saldo zum Jahresende fehlte in der Woche über den Jahreswechsel.** Endet die laufende Woche erst im neuen Jahr (z. B. 28.12.2026–03.01.2027), zeigte der Wochenbericht im Admin-Dashboard bis zum 31.12. den voraussichtlichen Überstundensaldo zum 31.12. nicht an, obwohl noch Freizeitausgleich geplant war. Monatsbericht und Mitarbeiter-Dashboard waren nicht betroffen; gespeicherte Daten und alle übrigen Zahlen ändern sich nicht.
+
 ## [1.29.0] - 2026-12-27
 
 > **Vor dem Update eine Datensicherung ziehen.** Drei Migrationen laufen beim ersten Start
