@@ -1230,8 +1230,10 @@ Tag; §9.3).
 
 **Budget-Änderungen (R3-B2-01).** Ebenso nach jeder Änderung des Urlaubs**budgets**, weil der
 Re-Split das Jahresbudget liest: „Urlaub ergänzen“ und Entfernen (das Jahr), manueller Übertrag
-(das Jahr), Jahresabschluss anlegen und löschen (das **Folgejahr**, z. B. Betriebsferien des
-Folgejahres sind schon eingetragen), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
+(das Jahr), Jahresabschluss anlegen (das **Folgejahr**, z. B. Betriebsferien des Folgejahres sind
+schon eingetragen; beim **erneuten** Abschluss vorher auch das Jahr selbst, damit dieselben Zahlen
+entstehen wie bei „löschen und neu abschließen“) und löschen (das Folgejahr und das wieder offene
+Jahr), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
 Arbeitstage; alle offenen Jahre ab dem Wirkungsjahr) und ein verschobener erster oder letzter
 Arbeitstag (anteiliger Anspruch; die Jahre zwischen altem und neuem Datum). Helfer
 `closure_split_service.resplit_after_budget_change`; abgeschlossene Jahre bleiben unangetastet.
@@ -1520,16 +1522,26 @@ carryover.vacation_days  = get_vacation_account(user, jahr).remaining_days   # R
 ```
 
 Diese Werte gehen als Startwerte ins Folgejahr ein (Überstundenkonto-Start bzw. zusätzliche
-Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten und schließt auch
+Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten (beim erneuten
+Abschluss s. u.) und schließt auch
 Personen ohne Stundenzählung (`track_hours = false`) ein.
 
 **Quelle des Übertrags (`YearCarryover.source`, Fix #7):** Der Jahresabschluss schreibt
 `source = 'year_closing'`, ein von Hand gepflegter Übertrag (`PUT /api/admin/users/{id}/carryovers/{jahr}`)
-`source = 'manual'`. Ein **erneuter** Jahresabschluss überschreibt den Übertrag jeder Person
-— auch einen von Hand gepflegten, der danach als `year_closing` gilt; der Bestätigungsdialog
-nennt vorher die Zahl der von Hand gepflegten Überträge (`manual_carryover_count`). **Löschen**
+`source = 'manual'`. Ein **erneuter** Jahresabschluss ersetzt den alten vollständig: Er überschreibt
+den Übertrag jeder aktiven Person — auch einen von Hand gepflegten, der danach als `year_closing`
+gilt — und rechnet zusätzlich jede inzwischen deaktivierte Person neu, die im alten Abschluss stand
+(sonst bliebe deren alter Wert stehen). Das Jahr wird im Dialog ohne Vorauswahl gewählt; er nennt
+vorher die Zahl der Überträge des alten Abschlusses (`closing_carryover_count`) und der von Hand
+gepflegten (`manual_carryover_count`). Ersetzt wird nur derselbe Jahrgang: ein versehentlich
+abgeschlossenes anderes Jahr bleibt, bis es gelöscht wird. Überträge von vor 1.12.3 tragen durch
+Migration 058 immer `year_closing`, auch von Hand eingetragene; sie zählen als Teil des alten
+Abschlusses und werden auch bei Deaktivierten ersetzt (alter Wert im Änderungsprotokoll). **Löschen**
 eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
-`source = 'year_closing'`; von Hand gepflegte bleiben. Als „abgeschlossen" für die Warnung unten
+`source = 'year_closing'`; von Hand gepflegte bleiben. Die #314-Aufteilung wird danach für das
+Folgejahr und das wieder offene Jahr selbst nachgezogen (§9.4). Sind **spätere** Jahre schon
+abgeschlossen, rechnen sie auf dem geänderten Übertrag weiter: Löschen und ein erneuter Abschluss mit
+geänderten Werten nennen sie („bitte … erneut ausführen“). Als „abgeschlossen" für die Warnung unten
 gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 
 **Übertrag löschen (R-RF-04, seit 1.29.0):** Ein eingetragener Übertrag ist immer ein

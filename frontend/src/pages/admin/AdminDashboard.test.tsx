@@ -473,26 +473,72 @@ describe('AdminDashboard Jahresübersicht: Tage mit Komma (P4.3)', () => {
   });
 });
 
-// calc-01 (R35): der Dialog holt vorab die Fakten und warnt beim laufenden Jahr.
-describe('AdminDashboard Jahresabschluss-Dialog (calc-01)', () => {
-  it('holt die Vorschau, warnt beim laufenden Jahr, nennt manuelle Übernahmen und bestätigt', async () => {
-    getMock.mockImplementation((url: string) => {
-      if (url.startsWith('/admin/year-closing/2026/preview')) {
-        return Promise.resolve({ data: { year: 2026, next_year: 2027, is_open_year: true, manual_carryover_count: 2 } });
-      }
-      if (url.startsWith('/admin/reports/yearly-absences')) return Promise.resolve({ data: [] });
-      if (url.startsWith('/admin/reports/')) return Promise.resolve({ data: [] });
-      return Promise.resolve({ data: null });
-    });
+// Jahresabschluss: das Jahr wird im Dialog gewählt, nie aus der Jahresübersicht übernommen.
+describe('AdminDashboard Jahresabschluss-Dialog', () => {
+  const preview = (year: number, over = {}) => ({
+    data: { year, next_year: year + 1, is_open_year: false, manual_carryover_count: 0, closing_carryover_count: 0, ...over },
+  });
+  const openDialog = async (previews: (url: string) => Promise<unknown> | undefined) => {
+    getMock.mockImplementation((url: string) => previews(url)
+      ?? Promise.resolve({ data: url.startsWith('/admin/reports/') ? [] : null }));
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
-    fireEvent.click(await screen.findByTitle('Jahresabschluss 2026 erstellen'));
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent).toMatch(/2026 ist noch nicht zu Ende/);
+    fireEvent.click(await screen.findByTitle('Jahresabschluss erstellen'));
+    return screen.findByRole('dialog', { name: 'Jahresabschluss erstellen' });
+  };
+  const choose = (dialog: HTMLElement, year: string) =>
+    fireEvent.change(within(dialog).getByLabelText('Welches Jahr abschließen?'), { target: { value: year } });
+
+  it('ohne gewähltes Jahr geht nichts; keine Vorauswahl', async () => {
+    const dialog = await openDialog(() => undefined);
+    expect(within(dialog).getByLabelText('Welches Jahr abschließen?')).toHaveValue('');
+    expect(within(dialog).getByRole('button', { name: 'Jahresabschluss erstellen' })).toBeDisabled();
+    expect(getMock.mock.calls.some(([url]) => String(url).includes('year-closing'))).toBe(false);
+  });
+
+  it('warnt beim laufenden Jahr, nennt den alten Abschluss und bestätigt mit confirm_open_year', async () => {
+    const dialog = await openDialog((url) => url.startsWith('/admin/year-closing/2026/preview')
+      ? Promise.resolve(preview(2026, { is_open_year: true, manual_carryover_count: 2, closing_carryover_count: 6 })) : undefined);
+    choose(dialog, '2026');
+    await within(dialog).findByText(/2026 ist noch nicht zu Ende/);
+    expect(dialog.textContent).toMatch(/6 Übernahmen\)\. Der neue ersetzt ihn vollständig/);
     expect(dialog.textContent).toMatch(/2 Übernahmen von Hand/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Jahresabschluss erstellen' }));
+    const reports = () => getMock.mock.calls.filter(([url]) => String(url).startsWith('/admin/reports/monthly')).length;
+    const before = reports();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Jahresabschluss 2026 erstellen' }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith(
       '/admin/year-closing/2026', null, { params: { confirm_open_year: true } },
     ));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Jahresabschluss erstellen' })).not.toBeInTheDocument());
+    // Der Übertrag ist Startwert des Kontos → auch die Monatsübersicht neu laden.
+    expect(reports()).toBe(before + 1);
+  });
+
+  it('schließt das gewählte Vorjahr ab, auch wenn die Vorschau des zuerst gewählten Jahres später kommt', async () => {
+    let late: (v: unknown) => void = () => {};
+    const dialog = await openDialog((url) => {
+      if (url.startsWith('/admin/year-closing/2026/')) return new Promise((r) => { late = r; });
+      if (url.startsWith('/admin/year-closing/2025/')) return Promise.resolve(preview(2025));
+      return undefined;
+    });
+    choose(dialog, '2026');
+    choose(dialog, '2025');
+    const save = await within(dialog).findByRole('button', { name: 'Jahresabschluss 2025 erstellen' });
+    late(preview(2026, { is_open_year: true }));
+    await Promise.resolve();
+    expect(dialog.textContent).not.toMatch(/noch nicht zu Ende\. Das Soll/);
+    fireEvent.click(save);
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/admin/year-closing/2025', null, undefined));
+  });
+
+  it('bleibt bei einer Ablehnung offen und zeigt den Grund', async () => {
+    // Nach Adresse, nicht „once“: das Dashboard selbst schickt beim Laden /admin/updates/check.
+    postMock.mockImplementation((url: string) => url.startsWith('/admin/year-closing/')
+      ? Promise.reject({ response: { status: 409, data: { detail: 'Jahresabschluss 2025 abgelehnt: offene Anträge.' } } })
+      : Promise.resolve({ data: {} }));
+    const dialog = await openDialog((url) => url.startsWith('/admin/year-closing/2025/') ? Promise.resolve(preview(2025)) : undefined);
+    choose(dialog, '2025');
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Jahresabschluss 2025 erstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('offene Anträge');
   });
 });
 

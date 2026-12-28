@@ -18,10 +18,10 @@ describe('Zeitraum-Auswahl: „Heute“ verschiebt die Pfeile nicht', () => {
   it('Monat: Platz bleibt reserviert, sichtbar nur außerhalb des aktuellen Monats', () => {
     const onChange = vi.fn();
     const { rerender } = render(<MonthSelector value="2026-12" onChange={onChange} />);
-    expect(screen.getByText('Heute')).toHaveClass('invisible');
+    expect(screen.getByText('Heute')).toHaveClass('hidden', 'sm:block', 'sm:invisible');
 
     rerender(<MonthSelector value="2026-11" onChange={onChange} />);
-    expect(screen.getByText('Heute')).not.toHaveClass('invisible');
+    expect(screen.getByText('Heute')).not.toHaveClass('sm:invisible');
     fireEvent.click(screen.getByText('Heute'));
     expect(onChange).toHaveBeenCalledWith('2026-12');
   });
@@ -29,10 +29,10 @@ describe('Zeitraum-Auswahl: „Heute“ verschiebt die Pfeile nicht', () => {
   it('Woche: Platz bleibt reserviert, sichtbar nur außerhalb der aktuellen Woche', () => {
     const onChange = vi.fn();
     const { rerender } = render(<WeekSelector value="2026-12-28" onChange={onChange} />);
-    expect(screen.getByText('Heute')).toHaveClass('invisible');
+    expect(screen.getByText('Heute')).toHaveClass('hidden', 'sm:block', 'sm:invisible');
 
     rerender(<WeekSelector value="2026-12-21" onChange={onChange} />);
-    expect(screen.getByText('Heute')).not.toHaveClass('invisible');
+    expect(screen.getByText('Heute')).not.toHaveClass('sm:invisible');
     fireEvent.click(screen.getByText('Heute'));
     expect(onChange).toHaveBeenCalledWith('2026-12-28');
   });
