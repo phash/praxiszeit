@@ -57,16 +57,17 @@ export default function MonthSelector({ value, onChange, className = '' }: Month
         <ChevronRight size={20} />
       </button>
 
-      {/* Today Button (only show if not current month) */}
-      {!isCurrentMonth && (
-        <button
-          onClick={handleToday}
-          className="px-3 py-2 text-sm font-medium text-primary hover:bg-primary-light rounded-xl transition"
-          title="Zum aktuellen Monat springen"
-        >
-          Heute
-        </button>
-      )}
+      {/* „Heute“ bleibt immer im Layout und wird nur unsichtbar: sonst verschieben
+          sich die Pfeile beim ersten Klick unter dem Mauszeiger weg. */}
+      <button
+        onClick={handleToday}
+        className={`px-3 py-2 text-sm font-medium text-primary hover:bg-primary-light rounded-xl transition-colors ${
+          isCurrentMonth ? 'invisible' : ''
+        }`}
+        title="Zum aktuellen Monat springen"
+      >
+        Heute
+      </button>
     </div>
   );
 }
