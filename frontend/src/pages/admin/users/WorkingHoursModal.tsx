@@ -568,6 +568,12 @@ export default function WorkingHoursModal({
   const sentNote = noteUntouched && !sentReplaceBody.replace_change_id ? ''
     : noteUntouched && needsReason ? stripReasonPrefix(formData.note) : formData.note;
   const noteTooLong = needsReason && composedNoteTooLong(reason, sentNote);
+  // Option 1 des Verkürzungs-Kastens beim Korrigieren: der Dialog darf dann nicht
+  // „wird ersetzt“ behaupten.
+  const correctionKeepsRow = correcting && !sentReplaceBody.replace_change_id && losslessDate
+    ? `So bleibt die Zeile ab ${formatDate(correcting.effective_from)} stehen, und es entsteht eine neue Zeile ab ${
+      formatDate(losslessDate)}. Um die Zeile selbst zu ersetzen, wählen Sie unten die rückwirkende Änderung.`
+    : null;
   const losslessKey = useLossless
     ? JSON.stringify({ effective_from: losslessDate, ...scheduleBody, ...sentReplaceBody })
     : null;
@@ -677,6 +683,9 @@ export default function WorkingHoursModal({
   const compareBlocks = formTrackHours || removeLegacy || formData.mode === 'blocks';
   const snapshotUnchanged =
     comparableSnapshot(inputSchedule, compareBlocks) === comparableSnapshot(baselineSchedule, compareBlocks);
+  // Beim Korrigieren zählt auch eine geänderte Notiz (die Ausgangszeile lädt sie leer).
+  const nothingToSave = snapshotUnchanged
+    && (!correcting || formData.note === (correcting.is_baseline ? '' : correcting.note ?? ''));
 
   // Rückwirkend: Vorschau muss da und bestätigt sein. Ab heute sperrt ein
   // positiver Befund — und das Laden: bis die Vorschau zur NEUEN Eingabe da
@@ -689,7 +698,7 @@ export default function WorkingHoursModal({
     !!blockedReason ||
     !!blocksError ||
     entitlementInvalid ||
-    snapshotUnchanged ||
+    nothingToSave ||
     // Option 1 erst mit ihrer eigenen Vorschau (auch wenn deren Datum heute ist).
     (useLossless && (shownLoading || !shown)) ||
     // P15/P26/11.4: Option 2 nur mit allen Pflichtangaben (abgeschlossene Jahre
@@ -956,9 +965,15 @@ export default function WorkingHoursModal({
                 {correcting && (
                   <div className="flex flex-col sm:flex-row sm:items-start gap-3 bg-white border border-amber-300 rounded-lg p-3 mb-3">
                     <p className="flex-1 text-sm text-gray-800">
-                      Sie bearbeiten eine gespeicherte Zeile des Verlaufs. Beim Speichern wird sie ersetzt; der
-                      bisherige Stand bleibt im Änderungsprotokoll. Soll die Arbeitszeit ab einem anderen Datum
-                      gelten, legen Sie stattdessen eine neue Änderung an.
+                      Sie bearbeiten eine gespeicherte Zeile des Verlaufs.{' '}
+                      {correctionKeepsRow ? (
+                        <strong>{correctionKeepsRow}</strong>
+                      ) : (
+                        <>
+                          Beim Speichern wird sie ersetzt; der bisherige Stand bleibt im Änderungsprotokoll. Soll die
+                          Arbeitszeit ab einem anderen Datum gelten, legen Sie stattdessen eine neue Änderung an.
+                        </>
+                      )}
                     </p>
                     <button
                       type="button"
@@ -1355,7 +1370,7 @@ export default function WorkingHoursModal({
 
                   {/* Ein gesperrter Knopf ohne Begründung ist genau der Fund-4-Fehler —
                       der häufigste Grund ist der frisch geöffnete, vorbefüllte Dialog. */}
-                  {snapshotUnchanged && !blockedReason && (
+                  {nothingToSave && !blockedReason && (
                     <p className="text-sm text-gray-600">
                       Noch nichts zu speichern — die Eingabe entspricht dem Stand, der
                       am {formatDate(formData.effective_from)} ohnehin gilt.

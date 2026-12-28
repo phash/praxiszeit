@@ -2812,10 +2812,27 @@ describe('#629: Verlaufszeile korrigieren und Hinweis auf unveränderten Urlaub'
   it('Verkürzung ab heute legt eine neue Zeile an, statt die korrigierte zu ersetzen', async () => {
     await open(undefined, { is_shortening: true, earliest_lossless_date: '2026-07-26' });
     correct();
+    expect(screen.getByText(/Beim Speichern wird sie ersetzt/)).toBeInTheDocument();
     fireEvent.change(entitlementField(), { target: { value: '20' } });
     await flushDebounce();
+    // Der Kasten darf dann nicht mehr „wird ersetzt“ behaupten.
+    expect(await screen.findByText(/Zeile ab 01\.06\.2026 stehen.*neue Zeile ab 26\.07\.2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/Beim Speichern wird sie ersetzt/)).not.toBeInTheDocument();
     await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject({ effective_from: '2026-07-26', vacation_days: 20 }));
     expect(previewPosts().at(-1)?.body).not.toHaveProperty('replace_change_id');
+  });
+
+  it('auch eine reine Notizkorrektur lässt sich speichern', async () => {
+    await open();
+    correct();
+    await flushDebounce();
+    expect(screen.getByText(/Noch nichts zu speichern/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Notiz (optional)'), { target: { value: 'Aufstockung auf 5 Tage' } });
+    expect(screen.queryByText(/Noch nichts zu speichern/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Auswirkung/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/ }));
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(postMock.mock.calls.at(-1)![1]).toMatchObject({ replace_change_id: 'c-5', note: 'Aufstockung auf 5 Tage' });
   });
 
   it('„Korrektur abbrechen" stellt das leere Formular wieder her', async () => {
