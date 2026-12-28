@@ -808,6 +808,17 @@ budget_hours = budget_days × Tagessoll
   Löschen oder Zurücksetzen einer früheren Erhöhung), ist das eine Verkürzung und braucht
   einen Grund.
 
+  **Arbeitstage geändert, Anspruch nicht (#629):** Vor Migration 075 (1.22.0) trugen die Zeilen
+  keinen eigenen Anspruch; das Update hat in alle Zeilen den damaligen Wert der Person geschrieben.
+  Eine frühere Änderung von 4 auf 5 Arbeitstage blieb so bei 24 Tagen, und der Jahresanspruch
+  rechnet 24 × 10/12 + 24 × 2/12 = 24,0 statt 25,0 Tage. Die Rechnung selbst ändert nichts
+  daran; der Dialog weist an der Zeile darauf hin (`workingHoursTexts.entitlementHint`, Vergleich
+  mit der Zeile davor), und „Korrigieren“ setzt den richtigen Wert an derselben Zeile. Falsch ist
+  entweder diese Zeile (24 Tage bei 5 Arbeitstagen) oder die davor (30 Tage bei 4 Arbeitstagen, wenn
+  der Anspruch schon vor dem Update angepasst war); der Hinweis nennt beide Werte. Jede Zeile trägt
+  ihren eigenen Anspruch: Folgt auf die berichtigte Zeile eine weitere mit dem alten Wert, steht der
+  Hinweis danach dort.
+
 - **Pro-rata bei Eintritt/Austritt im Jahr** (`first_work_day` / `last_work_day`):
 
   ```
@@ -1374,6 +1385,11 @@ Arbeitszeit-Änderung und gelten **ab deren Datum**:
   davor (Lücke bis zur Zeile) behalten dabei ihre bisherigen Werte: die Lücke wird vorher
   mit dem alten Vertrag als eigene Zeile festgehalten, die Korrektur reicht nicht in frühere
   Tage zurück (Protokoll: „Korrektur der frühesten Verlaufszeile“).
+- **Jede spätere Zeile** ersetzt der Knopf „Korrigieren“ im Verlauf ebenso (#629,
+  `replace_change_id`; Protokoll: „Korrektur einer Verlaufszeile“). Hat sich die Zeile seit dem
+  Öffnen des Dialogs geändert (`replace_revision`), wird das Speichern mit 409 abgelehnt. Ohne diese Angabe wird ein
+  schon belegtes Datum abgelehnt. Gerechnet wird wie bei jeder Änderung ab dem Datum der Zeile
+  bis zur nächsten, mit Vorschau und denselben Regeln für eine Verkürzung.
 - **Minijob-Wechsel durch eine spätere Zeile mitten im Monat:** Würde das Anlegen oder
   Löschen einer Zeile bewirken, dass die nächste Zeile mitten im Monat andere
   Minijob-Werte erbt, wird das mit 422 abgelehnt; die spätere Zeile ist vorher

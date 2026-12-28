@@ -1920,6 +1920,30 @@ export const praxisleitung: Handbook = {
         },
         {
           kind: 'task',
+          id: 'vertragszeile-korrigieren',
+          title: 'Wie korrigiere ich eine falsche Zeile im Verlauf?',
+          intro:
+            'Jede Zeile im **Verlauf** hat den Knopf [[Korrigieren]]. Er ändert genau diese Zeile; ihr Datum bleibt. ' +
+            'Typischer Fall: Eine Person arbeitet seit dem 01.11. an 5 statt 4 Tagen, der Urlaubsanspruch steht aber noch auf 24 Tagen.',
+          steps: [
+            { text: '**Hinweis beachten:** Ändern sich in einer Zeile die Arbeitstage, der Urlaubsanspruch aber nicht, steht dort „Bitte prüfen: Die Arbeitstage ändern sich hier von 4 auf 5 pro Woche, der Urlaubsanspruch bleibt bei 24 Tagen. Im gleichen Verhältnis wären es ab hier 30 Tage oder in der Zeile davor 19,2 Tage.“ Falsch ist nur eine der beiden Zeilen – im Beispiel diese, denn vorher galten 24 Tage bei 4 Arbeitstagen. Stand der Anspruch dagegen schon richtig auf 30, korrigieren Sie die Zeile davor. Das betrifft vor allem Änderungen, die vor Version 1.22.0 eingetragen wurden: Damals gab es das Feld im Dialog noch nicht. Ist der Anspruch so vereinbart, müssen Sie nichts tun.' },
+            { text: 'Klicken Sie an der Zeile auf [[Korrigieren]]. Das Formular oben zeigt jetzt die Werte dieser Zeile, „Gültig ab“ ist gesperrt.' },
+            { text: 'Ändern Sie den falschen Wert. Beim Urlaubsanspruch trägt [[Vorschlag übernehmen (30)]] den Wert im gleichen Verhältnis ein.' },
+            { text: 'Prüfen Sie die Auswirkung, setzen Sie den Haken und klicken Sie auf [[Speichern]]. Im Beispiel steigt der Anspruch 2026 von 24 auf 25 Tage (10 Monate mit 24, 2 Monate mit 30), ab 2027 sind es 30.' },
+            { text: 'Sehen Sie danach die **jüngeren Zeilen** an: Jede trägt ihren eigenen Anspruch. Steht dort noch der alte Wert, erscheint der Hinweis jetzt an dieser Zeile – korrigieren Sie sie ebenso.' },
+            { text: '[[Korrektur abbrechen]] leert das Formular wieder, ohne etwas zu ändern.' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Korrigieren oder neue Änderung?** Korrigieren Sie, wenn eine Zeile von Anfang an falsch war. Gilt ab einem anderen Datum etwas Neues, legen Sie eine neue Änderung an. ' +
+            'Der frühere Stand der Zeile bleibt im Änderungsprotokoll. Sinken durch die Korrektur Urlaubsanspruch oder Überstunden, gelten dieselben Regeln wie bei jeder rückwirkenden Verkürzung; ' +
+            'wählen Sie dabei „Ab heute … wirksam“, bleibt die alte Zeile stehen und es entsteht eine neue.',
+        },
+        {
+          kind: 'task',
           id: 'auswirkung-pruefen',
           title: 'Was zeigt mir die Auswirkung vor dem Speichern?',
           intro:

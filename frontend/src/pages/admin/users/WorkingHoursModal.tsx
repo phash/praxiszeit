@@ -34,9 +34,9 @@ import {
 import { firstWorkDayHint } from '../../../utils/firstWorkDayHint';
 import {
   BLOCKS_WITHOUT_EFFECT, EMPTY_REASON, JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGACY_WITHOUT_EFFECT, LEGAL_HINT,
-  NOTE_MAX_LENGTH, NOTE_TOO_LONG, closedYearMessage, composedNoteTooLong, dayBefore, firstWorkDayHintButton,
+  NOTE_MAX_LENGTH, NOTE_TOO_LONG, closedYearMessage, composedNoteTooLong, stripReasonPrefix, dayBefore, entitlementHint, firstWorkDayHintButton,
   firstWorkDayHintText, formatDate, losslessLabel,
-  modeSwitchHint, ROTATION_ANCHOR_INVALID, ROTATION_LEGACY_WINDOW_DETAIL, ROTATION_TOGGLE_LABEL, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
+  modeSwitchHint, predecessorOf, ROTATION_ANCHOR_INVALID, ROTATION_LEGACY_WINDOW_DETAIL, ROTATION_TOGGLE_LABEL, reasonComplete, reasonPayload, retroLabel, saveButtonLabel, savedMessage, suggestEntitlement,
   type ReasonState,
   type ShorteningOption,
 } from './workingHoursTexts';
@@ -206,6 +206,10 @@ export default function WorkingHoursModal({
   const trashRef = useRef<HTMLButtonElement>(null);
   const historyHeadingRef = useRef<HTMLHeadingElement>(null);
   const [hoursChanges, setHoursChanges] = useState<WorkingHoursChange[]>([]);
+  // #629: Verlaufszeile, die „Korrigieren" ins Formular geladen hat — Speichern
+  // ersetzt sie an Ort und Stelle (`replace_change_id`), das Datum steht fest.
+  const [correcting, setCorrecting] = useState<WorkingHoursChange | null>(null);
+  const formHeadingRef = useRef<HTMLHeadingElement>(null);
   // Task 5: der Hinweis „ab erstem Arbeitstag" erst, wenn der Verlauf geladen
   // ist — vorher sähe jede Person wie „noch nichts gespeichert" aus (Fall A).
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -320,14 +324,20 @@ export default function WorkingHoursModal({
     : formData.mode === 'days' ? plannedDays : formData.work_days_per_week;
   // #613: im Wechsel kein still übernommener Vorschlag — nur der Knopf
   // „Vorschlag übernehmen" (30 × mittlere Zyklustage ÷ 5).
-  const entitlementSuggestion = inputRotation ? null : suggestEntitlement(
-    baselineSchedule.contract.vacation_days, baselineSchedule.work_days_per_week, newWorkDays,
+  // #629: beim Korrigieren ist die Vergleichszeile die davor (der Stand am
+  // Datum ist die Zeile selbst) — und nur als Knopf, nie still übernommen.
+  const correctingPrev = correcting ? predecessorOf(hoursChanges, correcting) : null;
+  const suggestionBase = correcting
+    ? (correctingPrev ? scheduleFromChange(correctingPrev, propsSchedule) : null)
+    : baselineSchedule;
+  const entitlementSuggestion = inputRotation || !suggestionBase ? null : suggestEntitlement(
+    suggestionBase.contract.vacation_days, suggestionBase.work_days_per_week, newWorkDays,
   );
   const shownSuggestion = inputRotation ? rotationEntitlementSuggestion(inputRotation) : entitlementSuggestion;
   const entitlementTouched = formData.contract_edits.vacation_days !== undefined;
   const contract: ContractTerms = {
     ...baselineSchedule.contract,
-    ...(entitlementTouched || entitlementSuggestion === null ? {} : { vacation_days: entitlementSuggestion }),
+    ...(entitlementTouched || correcting || entitlementSuggestion === null ? {} : { vacation_days: entitlementSuggestion }),
     ...formData.contract_edits,
   };
   // Stundenzählung des FORMULARS (nicht mehr die Prop) steuert Block-Modus und Texte.
@@ -395,12 +405,15 @@ export default function WorkingHoursModal({
   // Auswahl, ihre Liste schränkt die Auswahl ein, dann folgt die mit Auswahl —
   // sonst wiese der Server eine nicht mehr betroffene ID mit 400 ab, und die
   // Liste zum Abwählen wäre weg.
-  const baseKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody });
+  const replaceBody: { replace_change_id?: string; replace_revision?: string } = correcting
+    ? { replace_change_id: correcting.id, ...(correcting.revision ? { replace_revision: correcting.revision } : {}) }
+    : {};
+  const baseKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody, ...replaceBody });
   const candidateChanges = recognizeCandidates?.key === baseKey ? recognizeCandidates.changes : null;
   const candidateReductions = recognizeCandidates?.key === baseKey ? recognizeCandidates.reductions : [];
   const recognizeIds = candidateChanges ? pruneSelection(recognizeSelected, candidateChanges) : [];
   const recognizeBody: RecognizeEntriesBody = recognizeIds.length ? { recognize_entry_ids: recognizeIds } : {};
-  const previewKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody, ...recognizeBody });
+  const previewKey = JSON.stringify({ effective_from: formData.effective_from, ...scheduleBody, ...replaceBody, ...recognizeBody });
   // #580: auch ohne verlierenden Eintrag, wenn ein Misch-Tag zu erklären ist.
   const showRecognizeList = !!candidateChanges
     && (losingEntries(candidateChanges).length > 0 || candidateReductions.length > 0);
@@ -544,12 +557,25 @@ export default function WorkingHoursModal({
   const closedText = isShortening ? closedYearMessage(preview?.shortening_closed_years) : null;
   const useLossless = losslessDate !== null && shorteningOption === 'lossless';
   const needsReason = isShortening && !useLossless;
-  // Spec 9.5: Notiz, Grund-Präfix und Begründung landen in EINER Spalte (≤ 500).
-  const noteTooLong = needsReason && composedNoteTooLong(reason, formData.note);
   // Task 6: Option 1 gilt erst ab einem Datum, an dem nichts verliert — ohne
   // Auswahl zum Anerkennen (die IDs gehören zum eingegebenen Datum).
+  // #629: ab einem anderen Datum entsteht eine neue Zeile — dann wird die
+  // korrigierte Zeile nicht ersetzt.
+  const sentReplaceBody = useLossless && losslessDate !== correcting?.effective_from ? {} : replaceBody;
+  // Die unverändert geladene Notiz gehört zur korrigierten Zeile: nie in eine neue
+  // Zeile, und ein alter Grund weicht dem neuen (sonst stünden beide hintereinander).
+  const noteUntouched = correcting !== null && formData.note === (correcting.note ?? '');
+  const sentNote = noteUntouched && !sentReplaceBody.replace_change_id ? ''
+    : noteUntouched && needsReason ? stripReasonPrefix(formData.note) : formData.note;
+  const noteTooLong = needsReason && composedNoteTooLong(reason, sentNote);
+  // Option 1 des Verkürzungs-Kastens beim Korrigieren: der Dialog darf dann nicht
+  // „wird ersetzt“ behaupten.
+  const correctionKeepsRow = correcting && !sentReplaceBody.replace_change_id && losslessDate
+    ? `So bleibt die Zeile ab ${formatDate(correcting.effective_from)} stehen, und es entsteht eine neue Zeile ab ${
+      formatDate(losslessDate)}. Um die Zeile selbst zu ersetzen, wählen Sie unten die rückwirkende Änderung.`
+    : null;
   const losslessKey = useLossless
-    ? JSON.stringify({ ...JSON.parse(baseKey), effective_from: losslessDate })
+    ? JSON.stringify({ effective_from: losslessDate, ...scheduleBody, ...sentReplaceBody })
     : null;
 
   // Option 1: zweite Vorschau für `earliest_lossless_date` (ohne Debounce — der
@@ -657,6 +683,9 @@ export default function WorkingHoursModal({
   const compareBlocks = formTrackHours || removeLegacy || formData.mode === 'blocks';
   const snapshotUnchanged =
     comparableSnapshot(inputSchedule, compareBlocks) === comparableSnapshot(baselineSchedule, compareBlocks);
+  // Beim Korrigieren zählt auch eine geänderte Notiz (die Ausgangszeile lädt sie leer).
+  const nothingToSave = snapshotUnchanged
+    && (!correcting || formData.note === (correcting.is_baseline ? '' : correcting.note ?? ''));
 
   // Rückwirkend: Vorschau muss da und bestätigt sein. Ab heute sperrt ein
   // positiver Befund — und das Laden: bis die Vorschau zur NEUEN Eingabe da
@@ -669,7 +698,7 @@ export default function WorkingHoursModal({
     !!blockedReason ||
     !!blocksError ||
     entitlementInvalid ||
-    snapshotUnchanged ||
+    nothingToSave ||
     // Option 1 erst mit ihrer eigenen Vorschau (auch wenn deren Datum heute ist).
     (useLossless && (shownLoading || !shown)) ||
     // P15/P26/11.4: Option 2 nur mit allen Pflichtangaben (abgeschlossene Jahre
@@ -682,7 +711,7 @@ export default function WorkingHoursModal({
   // Plan 2026-11-21 (Task 5, Spec Teil 1): gilt die heutige Arbeitszeit erst
   // nach dem ersten Arbeitstag, ohne dass es dazwischen eine echte Änderung
   // gibt, bietet der Dialog an, sie ab dem ersten Arbeitstag gelten zu lassen.
-  const rawStartHint = historyLoaded
+  const rawStartHint = historyLoaded && !correcting
     ? firstWorkDayHint(firstWorkDay, hoursChanges, formData.effective_from, propsSchedule, todayIso())
     : null;
   // Fall B ersetzt das Formular durch den gespeicherten Vertrag. Steht im
@@ -714,8 +743,9 @@ export default function WorkingHoursModal({
   // Fund 3: Formular aus dem frisch geladenen Verlauf, nicht aus den Props —
   // sonst spränge es auf den ALTEN Stand zurück, obwohl der Verlauf darunter
   // schon den neuen zeigt. Nach dem Speichern UND nach dem Löschen.
-  const resetFormTo = (freshChanges: WorkingHoursChange[]) => {
-    setFormData(formFromSnapshot(scheduleAt(freshChanges, todayIso(), propsSchedule), todayIso()));
+  const loadForm = (form: FormState, row: WorkingHoursChange | null) => {
+    setCorrecting(row);
+    setFormData(form);
     setPreview(null);
     setConfirmedRetroactive(false);
     setReason(EMPTY_REASON);
@@ -723,6 +753,29 @@ export default function WorkingHoursModal({
     setRecognizeCandidates(null);
     setRecognizeSelected([]);
     setRecognizeTouched(false);
+  };
+  const resetFormTo = (freshChanges: WorkingHoursChange[]) => {
+    loadForm(formFromSnapshot(scheduleAt(freshChanges, todayIso(), propsSchedule), todayIso()), null);
+  };
+  // #629: „Korrigieren" an einer Verlaufszeile — ihr Vertrag samt Notiz ins
+  // Formular; der Fokus geht nach oben an dessen Überschrift.
+  const startCorrection = (row: WorkingHoursChange) => {
+    setDeleting(null);
+    const snapshot = scheduleFromChange(row, propsSchedule);
+    loadForm({
+      ...formFromSnapshot(snapshot, row.effective_from),
+      // Blöcke auch ohne Stundenzählung: das Speichern ersetzt die Zeile, im Modus
+      // „Nach Tagen“ wären sie danach weg (im Wechsel regelt es formFromSnapshot).
+      ...(!snapshot.rotation && snapshot.blocks && hasNewBlocks(snapshot.blocks)
+        ? { mode: 'blocks' as const, blocks: snapshot.blocks } : {}),
+      // Die Ausgangszeile wird durch die Korrektur eine echte Zeile.
+      note: row.is_baseline ? '' : row.note ?? '',
+    }, row);
+    formHeadingRef.current?.focus();
+  };
+  const cancelCorrection = () => {
+    resetFormTo(hoursChanges);
+    formHeadingRef.current?.focus();
   };
 
   const handleAddHoursChange = async (e: React.FormEvent) => {
@@ -732,8 +785,9 @@ export default function WorkingHoursModal({
     try {
       const res = await apiClient.post(`/admin/users/${userId}/working-hours-changes`, {
         effective_from: sentDate,
-        note: formData.note,
+        note: sentNote,
         ...scheduleBody,
+        ...sentReplaceBody,
         ...sentRecognizeBody,
         ...(needsReason ? reasonPayload(reason) : {}),
       });
@@ -901,7 +955,35 @@ export default function WorkingHoursModal({
 
             <div className="p-4 sm:p-6">
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4 mb-6">
-                <h3 className="font-semibold text-blue-900 mb-3">Neue Änderung</h3>
+                <h3
+                  ref={formHeadingRef}
+                  tabIndex={-1}
+                  className="font-semibold text-blue-900 mb-3 focus:outline-none"
+                >
+                  {correcting ? `Änderung ab ${formatDate(correcting.effective_from)} korrigieren` : 'Neue Änderung'}
+                </h3>
+                {correcting && (
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-3 bg-white border border-amber-300 rounded-lg p-3 mb-3">
+                    <p className="flex-1 text-sm text-gray-800">
+                      Sie bearbeiten eine gespeicherte Zeile des Verlaufs.{' '}
+                      {correctionKeepsRow ? (
+                        <strong>{correctionKeepsRow}</strong>
+                      ) : (
+                        <>
+                          Beim Speichern wird sie ersetzt; der bisherige Stand bleibt im Änderungsprotokoll. Soll die
+                          Arbeitszeit ab einem anderen Datum gelten, legen Sie stattdessen eine neue Änderung an.
+                        </>
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={cancelCorrection}
+                      className="shrink-0 px-3 py-2 text-sm font-medium border border-primary text-primary rounded-lg hover:bg-blue-50"
+                    >
+                      Korrektur abbrechen
+                    </button>
+                  </div>
+                )}
                 <form onSubmit={handleAddHoursChange} className="space-y-3">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
@@ -917,7 +999,8 @@ export default function WorkingHoursModal({
                         value={formData.effective_from}
                         onChange={(e) => setFormData({ ...formData, effective_from: e.target.value })}
                         required
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
+                        disabled={!!correcting}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary disabled:bg-gray-100"
                       />
                     </div>
                     <div className="md:col-span-2">
@@ -1287,7 +1370,7 @@ export default function WorkingHoursModal({
 
                   {/* Ein gesperrter Knopf ohne Begründung ist genau der Fund-4-Fehler —
                       der häufigste Grund ist der frisch geöffnete, vorbefüllte Dialog. */}
-                  {snapshotUnchanged && !blockedReason && (
+                  {nothingToSave && !blockedReason && (
                     <p className="text-sm text-gray-600">
                       Noch nichts zu speichern — die Eingabe entspricht dem Stand, der
                       am {formatDate(formData.effective_from)} ohnehin gilt.
@@ -1351,6 +1434,7 @@ export default function WorkingHoursModal({
                       const rowSchedule = scheduleFromChange(change, propsSchedule);
                       const rowBlocks = blocksLine(rowSchedule.blocks, rowSchedule.contract.track_hours);
                       const rowContract = contractParts(change);
+                      const rowHint = entitlementHint(hoursChanges, change);
                       return (
                         <div
                           key={change.id}
@@ -1381,6 +1465,11 @@ export default function WorkingHoursModal({
                                 ))}
                               </p>
                             )}
+                            {rowHint && (
+                              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-300 rounded-sm px-2 py-1 mt-2">
+                                {rowHint}
+                              </p>
+                            )}
                             {change.note && <p className="text-sm text-gray-600 mt-1">{change.note}</p>}
                             <p className="text-xs text-gray-500 mt-1">
                               Erstellt: {new Date(change.created_at).toLocaleDateString('de-DE', {
@@ -1392,17 +1481,27 @@ export default function WorkingHoursModal({
                               })}
                             </p>
                           </div>
-                          {change.id === youngestId && (
+                          <div className="shrink-0 flex items-start gap-3">
                             <button
-                              ref={trashRef}
                               type="button"
-                              onClick={() => setDeleting(change)}
-                              className="shrink-0 text-red-600 hover:text-red-800"
-                              title="Löschen"
+                              onClick={() => startCorrection(change)}
+                              aria-label={`Änderung ab ${formatDate(change.effective_from)} korrigieren`}
+                              className="min-h-6 text-sm font-medium text-blue-700 underline hover:no-underline"
                             >
-                              <Trash2 size={18} />
+                              Korrigieren
                             </button>
-                          )}
+                            {change.id === youngestId && (
+                              <button
+                                ref={trashRef}
+                                type="button"
+                                onClick={() => setDeleting(change)}
+                                className="text-red-600 hover:text-red-800"
+                                title="Löschen"
+                              >
+                                <Trash2 size={18} />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
