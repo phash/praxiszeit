@@ -1,7 +1,7 @@
 # Verarbeitungsverzeichnis nach Art. 30 DSGVO
 
 **Verantwortlicher:** [Name der Praxis / des Unternehmens]
-**Stand:** 2026-12 (PraxisZeit 1.29.0)
+**Stand:** 2026-12 (PraxisZeit 1.30.0)
 **Erstellt mit:** PraxisZeit-Zeiterfassungssystem
 
 ---
@@ -217,7 +217,7 @@ Wahrnehmung der Rechte").
 | 2026-05-26 | 1.3 | H2-Fix: `LicenseReadOnlyMiddleware` exempted DSGVO-Betroffenenrechts-Endpoints (Art. 16 PUT /api/auth/profile; Art. 17 anonymize/purge/request-deletion/cancel-deletion) via Method+Pattern-Allowlist — Lizenz ist kein Druckmittel gegen Art. 12 Abs. 2 mehr | Claude Opus 4.7 |
 | 2026-10 | 1.4 | PraxisZeit 1.20.0: Arbeitszeit-Blöcke als Vertragsdaten und im Verlauf; neue Kategorie „Anrechnung der Arbeitszeit" (`uncredited_minutes`, `credit_override`, `auto_closed`, `clamp_grace_minutes`); Rechtsgrundlage nach EuGH C-34/21 (§ 26 BDSG nur ergänzend); Hinweis zur automatisierten Anrechnung (Art. 22, Art. 13 Abs. 2 lit. f DSGVO) | Claude Opus 5.5 |
 | 2026-12 | 1.5 | PraxisZeit 1.29.0: Kategorie ergänzter Urlaub (`vacation_supplements`); Datenauszug mit ergänztem Urlaub und Jahresüberträgen; Passwortregel 10–128 Zeichen mit Liste gängiger Passwörter; Sitzung endet nach 12 h ohne Nutzung; `Cache-Control: no-store` für API-Antworten | Claude Opus 5.5 |
-| 2026-12 | 1.6 | Kategorie ausgezahlte Stunden (`overtime_payouts`: Monat, Minuten, Grund, Notiz), auch im Datenauszug | Claude Opus 5.6 |
+| 2026-12 | 1.6 | PraxisZeit 1.30.0: Kategorie ausgezahlte Stunden (`overtime_payouts`: Monat, Minuten, Grund, Notiz), auch im Datenauszug | Claude Opus 5.6 |
 
 ---
 

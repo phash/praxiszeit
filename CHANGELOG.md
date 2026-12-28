@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
-> Eine Migration läuft beim ersten Start (`083_overtime_payouts`, neue, leere Tabelle). Ein
-> Schema-Downgrade bricht ab, sobald ausgezahlte Stunden eingetragen sind.
+## [1.30.0] - 2026-12-29
+
+> **Vor dem Update eine Datensicherung ziehen.** Eine Migration läuft beim ersten Start
+> (`083_overtime_payouts`, neue, leere Tabelle). Zurück auf 1.29.0 geht nur über diese Sicherung:
+> ein Schema-Downgrade bricht ab, sobald ausgezahlte Stunden eingetragen sind. Nach dem Update
+> bitte zwei Dinge prüfen: Urlaubsanspruch nach einer früheren Änderung der Arbeitstage (#629) und
+> einen versehentlich für das laufende Jahr erstellten Jahresabschluss (beides unten).
 
 ### ✨ Neu
 
@@ -20,7 +25,7 @@
 
 ### 🔧 Geändert
 
-- **Jahresabschluss: Jahr im Dialog wählen, neuer Abschluss ersetzt den alten.** „Jahresabschluss“ im Admin-Dashboard fragt jetzt, welches Jahr abgeschlossen werden soll (laufendes Jahr und fünf davor, nichts vorgewählt). Bisher galt das Jahr der Jahresübersicht, anfangs also das laufende; so konnte im Frühjahr versehentlich das laufende statt des vergangenen Jahres abgeschlossen werden. Gibt es für das gewählte Jahr schon einen Abschluss, nennt der Dialog ihn; der neue ersetzt ihn vollständig, auch die Übernahmen inzwischen deaktivierter Mitarbeitender. **Bitte prüfen:** Wurde ein noch laufendes Jahr abgeschlossen, bleibt dieser Abschluss bestehen, bis Sie ihn löschen („Abschluss löschen“) oder dasselbe Jahr nach seinem Ende neu abschließen.
+- **Jahresabschluss: Jahr im Dialog wählen, neuer Abschluss ersetzt den alten.** „Jahresabschluss“ im Admin-Dashboard fragt jetzt, welches Jahr abgeschlossen werden soll (laufendes Jahr und fünf davor, nichts vorgewählt). Bisher galt das Jahr der Jahresübersicht, anfangs also das laufende; so konnte im Frühjahr versehentlich das laufende statt des vergangenen Jahres abgeschlossen werden. Gibt es für das gewählte Jahr schon einen Abschluss, nennt der Dialog ihn; der neue ersetzt ihn vollständig, auch die Übernahmen inzwischen deaktivierter Mitarbeitender. **Bitte prüfen:** Wurde ein noch laufendes Jahr abgeschlossen, bleibt dieser Abschluss bestehen, bis Sie ihn löschen („Abschluss {Jahr} löschen“) oder dasselbe Jahr nach seinem Ende neu abschließen.
 
 ## [1.29.0] - 2026-12-27
 

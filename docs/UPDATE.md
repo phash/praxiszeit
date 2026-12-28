@@ -30,6 +30,27 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.30.0
+>
+> Eine Migration läuft beim ersten Start automatisch: `083_overtime_payouts` (neue,
+> leere Tabelle für „Stunden auszahlen“). Das Update geht aus 1.29.0 oder älter ohne
+> Zwischenschritte. **Zurück auf 1.29.0 nur über das Backup** von vor dem Update: ein
+> Schema-Downgrade bricht ab, sobald ausgezahlte Stunden eingetragen sind.
+>
+> **Nach dem Update bitte prüfen:**
+> - **Urlaubsanspruch nach geänderten Arbeitstagen (#629).** Hat jemand seine
+>   Arbeitstage pro Woche geändert, bevor Ihre Praxis auf 1.22.0 oder neuer
+>   aktualisiert hat, kann im Verlauf noch der alte Anspruch stehen (z. B. 24 statt
+>   30 Tage nach dem Wechsel von 4 auf 5 Tage). Benutzerverwaltung → „Arbeitszeit
+>   anpassen…“ öffnen: Der Verlauf weist an solchen Zeilen darauf hin, „Korrigieren“
+>   berichtigt sie. PraxisZeit ändert keinen Anspruch von selbst.
+> - **Jahresabschluss für das laufende Jahr.** Bisher nahm „Jahresabschluss“ das
+>   Jahr der Jahresübersicht. Wurde so ein noch laufendes Jahr abgeschlossen, diesen
+>   Abschluss löschen („Abschluss {Jahr} löschen“) oder dasselbe Jahr nach seinem Ende
+>   neu abschließen: Der neue Abschluss ersetzt den alten vollständig.
+>
+> Geänderte Zahlen: [Was sich bei Ihren Zahlen ändern kann](#was-sich-bei-ihren-zahlen-ändern-kann).
+
 > ### Update auf 1.29.0
 >
 > Drei Migrationen laufen beim ersten Start automatisch: `080_wh_change_rotation`
@@ -98,6 +119,14 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 ---
 
 ## Was sich bei Ihren Zahlen ändern kann
+
+**Mit 1.30.0** ändern sich nur Anzeigen in Sonderfällen, gespeicherte Daten nicht:
+In der Woche über den Jahreswechsel und am 1. Januar zeigt PraxisZeit das richtige
+Überstundenkonto, auch wenn der Übertrag fürs neue Jahr schon eingetragen ist. Der
+Jahresreport „Classic“ nennt als „Vorjahr“ den gespeicherten Übertrag. Führen Sie einen
+Jahresabschluss erneut aus, teilt PraxisZeit dabei auch die Betriebsferien des Jahres
+neu auf (nur mit dem Schalter „Überzählige Betriebsferien als Überstundenabbau“).
+Ausgezahlte Stunden senken das Konto erst, wenn Sie welche eintragen.
 
 Mit 1.29.0 korrigiert PraxisZeit einige Rechenfälle. Die meisten Praxen merken
 davon nichts: betroffen sind nur bestimmte Konstellationen, und vieles ändert
