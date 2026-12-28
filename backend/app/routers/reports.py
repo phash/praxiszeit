@@ -331,7 +331,7 @@ def get_weekly_report(
         # Boundary = ot_cutoff (Wochenende bzw. bis_heute-Cutoff), damit künftige
         # Freizeitausgleich-Tage nicht doppelt zählen.
         _future_comp = Decimal('0'); _projected = None
-        if show_year_end_projection and wk_end.year == _now.year and wk_start <= _now.date() <= wk_end and tracks:
+        if show_year_end_projection and wk_start <= _now.date() <= wk_end and tracks:
             _future_comp = calculation_service.future_freizeitausgleich_impact(db, user, cutoff_date=ot_cutoff)
             if _future_comp > 0:
                 _projected = float(overtime) - float(_future_comp)
