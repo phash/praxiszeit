@@ -810,6 +810,19 @@ Für Minijobber:innen auf **Arbeitszeitkonto** (§ 2 Abs. 2 MiLoG, „sonstige f
 
 > **Achtung:** **Alle Hinweise sind weich, nichts wird blockiert.** Die 50-%-Grenze bindet nur die mindestlohnwirksamen Stunden; wird über dem Mindestlohn vergütet, sind mehr Stunden möglich. PraxisZeit speichert **keine Lohndaten** und prüft die Verdienstgrenze von 603 € nicht – das bleibt der Lohnbuchhaltung.
 
+<a id="stunden-auszahlen"></a>
+### Wie trage ich ausgezahlte Stunden ein?
+
+Werden Mehrstunden direkt bezahlt, sollen sie nicht auf dem Überstundenkonto bleiben. Das geht bei allen Mitarbeitenden mit Stundenzählung, nicht nur bei Minijobs.
+
+1. Klicken Sie in der `Benutzerverwaltung` in der Zeile der Person auf `Stunden auszahlen` (Symbol Geldschein).
+2. Wählen Sie den **Monat** und tragen Sie die ausgezahlten Stunden und Minuten ein. `Plus des Monats übernehmen` setzt genau die Mehrstunden dieses Monats ein. Darunter steht, wie viel höchstens auszahlbar ist.
+3. Wählen Sie den **Grund** und klicken Sie auf `Auszahlung eintragen`. Eine spätere Änderung ersetzt den Wert des Monats; mit `Entfernen` zählen die Stunden wieder zum Konto.
+
+> **Gut zu wissen:** **Was sich ändert:** Nur das Überstundenkonto sinkt. Ist, Soll und Monatssaldo bleiben stehen, denn die Stunden wurden gearbeitet und gehören in den Nachweis. Beispiel: Vereinbart sind 40 Stunden, gearbeitet wurden 52:05. Nach der Auszahlung von 12:05 steht der Monat weiter bei +12:05, das Überstundenkonto bleibt auf dem Stand des Vormonats. Die Hinweise zu 50 %, Monatszeit und 12-Monats-Frist rechnen ohne die ausgezahlten Stunden.
+
+> **Achtung:** **Verdienstgrenze im Minijob überschritten:** Das ist nur gelegentlich und unvorhersehbar erlaubt, etwa bei einer Krankheitsvertretung, in höchstens zwei Kalendermonaten innerhalb eines Zeitjahres und höchstens bis zum Doppelten der Grenze. Wählen Sie dafür den Grund **Verdienstgrenze überschritten (Minijob)**: PraxisZeit warnt dann ab dem dritten Monat innerhalb von zwölf Monaten. Den Verdienst prüft PraxisZeit nicht. Klären Sie den Fall mit Ihrer Lohnabrechnung.
+
 > **Gut zu wissen:** **Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, damit Urlaub und Feiertage das Konto nicht belasten.
 
 > **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).

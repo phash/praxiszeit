@@ -34,6 +34,7 @@ class OvertimeHistory(BaseModel):
     actual: float
     balance: float
     cumulative: float
+    paid_out_hours: float = 0.0  # „Stunden auszahlen“: in cumulative abgezogen, nicht im Saldo
 
 
 class OvertimeAccount(BaseModel):
@@ -73,6 +74,7 @@ class YtdOvertime(BaseModel):
     actual_hours: float
     overtime: float
     carryover_hours: float = 0.0
+    paid_out_hours: float = 0.0  # in overtime abgezogen
 
 
 class AbsenceYearSummary(BaseModel):
@@ -222,6 +224,7 @@ class EmployeeMonthlyReport(BaseModel):
     # Freizeitausgleich existiert (Admin-Spalte zeigt dann „—").
     future_comp_hours: float = 0.0
     projected_year_end_overtime: Optional[float] = None
+    paid_out_hours: float = 0.0  # ausgezahlte Stunden des Monats (in overtime_cumulative abgezogen)
     vacation_used_hours: float
     vacation_used_days: float   # Tagesprinzip: Stunden ÷ Tagessoll (für die Anzeige)
     sick_hours: float

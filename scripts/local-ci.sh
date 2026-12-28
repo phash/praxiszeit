@@ -86,7 +86,7 @@ if docker compose exec -T -e TZ=Europe/Berlin backend pytest tests/ -q --tb=shor
        --ignore=tests/test_076_audit_chain_pg.py \
        --ignore=tests/test_077_legacy_half_day_pg.py \
        --ignore=tests/test_078_exact_soll_pg.py \
-       --ignore=tests/test_shift_rotation_pg.py --ignore=tests/test_080_rotation_pg.py --ignore=tests/test_081_vacation_supplements_pg.py --ignore=tests/test_082_last_seen_notice_pg.py \
+       --ignore=tests/test_shift_rotation_pg.py --ignore=tests/test_080_rotation_pg.py --ignore=tests/test_081_vacation_supplements_pg.py --ignore=tests/test_082_last_seen_notice_pg.py --ignore=tests/test_083_overtime_payouts_pg.py \
        --ignore=tests/test_holiday_sync_data_years_pg.py \
        --ignore=tests/test_net_hours_parity_pg.py \
        --ignore=tests/test_reclamp_concurrency.py \
@@ -141,7 +141,7 @@ if docker compose exec -T -e TZ=Europe/Berlin backend pytest \
        tests/test_075_contract_history_pg.py tests/test_076_audit_chain_pg.py \
        tests/test_077_legacy_half_day_pg.py tests/test_078_exact_soll_pg.py tests/test_pg_log_privacy_pg.py \
        tests/test_generator_overtime_savepoint_pg.py tests/test_credit_override_bulk_pg.py \
-       tests/test_shift_rotation_pg.py tests/test_080_rotation_pg.py tests/test_081_vacation_supplements_pg.py tests/test_082_last_seen_notice_pg.py tests/test_holiday_sync_data_years_pg.py \
+       tests/test_shift_rotation_pg.py tests/test_080_rotation_pg.py tests/test_081_vacation_supplements_pg.py tests/test_082_last_seen_notice_pg.py tests/test_083_overtime_payouts_pg.py tests/test_holiday_sync_data_years_pg.py \
        -q --tb=short </dev/null 2>&1 | tail -5; then
     ok "Postgres integration verified"
 else

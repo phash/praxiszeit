@@ -67,6 +67,7 @@
 |----------------|--------|-----------------|---------------------|
 | Urlaub | Datum, Zeitraum | Art. 6 Abs. 1 lit. b DSGVO | Nein |
 | Ergänzter Urlaub (seit 1.29.0, `vacation_supplements`) | Jahr, Tage, Notiz (Freitext, keine Gesundheitsangaben; bei Anonymisierung geleert), wer/wann geändert | Art. 6 Abs. 1 lit. b DSGVO (Gewährung von Urlaub, u. a. Mindesturlaub nach BUrlG); § 26 BDSG nur ergänzend | Nein |
+| Ausgezahlte Stunden (`overtime_payouts`) | Monat, Minuten, Grund, Notiz (Freitext, keine Gesundheitsangaben; bei Anonymisierung geleert), wer/wann geändert; keine Lohnbeträge | Art. 6 Abs. 1 lit. b DSGVO (Führung des Arbeitszeitkontos); § 26 BDSG nur ergänzend | Nein |
 | Fortbildung | Datum, Zeitraum | Art. 6 Abs. 1 lit. b DSGVO | Nein |
 | Sonstige Abwesenheit | Datum, Zeitraum | Art. 6 Abs. 1 lit. b DSGVO | Nein |
 | **Krankmeldung** | Datum, Zeitraum | Art. 9 Abs. 2 lit. b DSGVO i.V.m. §26 Abs. 3 BDSG | **Ja (Art. 9)** |

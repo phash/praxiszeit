@@ -204,6 +204,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der rund 215 Endpoints einze
 | Auswertung | Fehlende Buchungen (eigen / Team) | 🟢/🔵 | `GET /api/dashboard/missing-bookings`, `…/team` |
 | Benutzer | MA CRUD + Passwort + Übersicht + Löschkandidaten | 🔵 | `…/api/admin/users`, `/users-overview`, `/deletion-candidates`, `/set-password` |
 | Benutzer | Arbeitszeit-Änderung (historisch, Arbeitszeit-Blöcke, Wechsel alle N Wochen, mit Vorschau/Löschen) | 🔵 | `…/api/admin/users/{id}/working-hours-changes`, `/preview`, `/{change_id}/delete-preview`, `DELETE …/{change_id}` |
+| Benutzer | Stunden auszahlen (senkt nur das Überstundenkonto) | 🔵 | `GET …/api/admin/users/{id}/overtime-payouts`, `PUT`/`DELETE …/overtime-payouts/{year}/{month}`, `GET …/limit` |
 | Benutzer | Urlaub ergänzen (nach Hinweis „Mindesturlaub“) | 🔵 | `GET …/api/admin/users/{id}/vacation-supplements`, `PUT …/vacation-supplements/{year}`; Hinweise in `/users-overview` (`vacation_minimum_warnings`) |
 | Benutzer | Teamübersicht der Arbeitszeiten (lesend) | 🔵 | `GET /api/admin/team-schedule?date=` |
 | Organisation | Betriebsferien CRUD | 🔵 | `POST/PUT/DELETE /api/company-closures/...` (Ansicht 🟢) |
@@ -334,7 +335,7 @@ middleware/    # auth.py (get_current_user / require_admin / require_superadmin,
                # csrf.py · license.py (LicenseReadOnlyMiddleware) · static_serving.py (SecurityHeaders, SPA-Fallback, RequestSizeLimit)
 
 models/        # User · TimeEntry · Absence · ChangeRequest · VacationRequest · CompanyClosure
-               # WorkingHoursChange (Vertrags-Snapshot inkl. Blöcke + Wechsel) · YearCarryover · VacationSupplement
+               # WorkingHoursChange (Vertrags-Snapshot inkl. Blöcke + Wechsel) · YearCarryover · VacationSupplement · OvertimePayout
                # PublicHoliday · ReducedDay · AbsenceReason · TimeEntryAuditLog · SecurityEvent · ImpersonationSession
                # Location · Workstation · ShiftPlan · ShiftSlot · ShiftAssignment · WorkstationQualification
                # Tenant (+Billing/Lifecycle) · SystemSetting · ErrorLog · SignupToken · SignupAuditLog · StripeEvent · TenantInvoice

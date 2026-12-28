@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+> Eine Migration läuft beim ersten Start (`083_overtime_payouts`, neue, leere Tabelle). Ein
+> Schema-Downgrade bricht ab, sobald ausgezahlte Stunden eingetragen sind.
+
+### ✨ Neu
+
+- **„Stunden auszahlen“.** In der Benutzerverwaltung lässt sich je Person und Monat eintragen, wie viele Stunden ausgezahlt wurden. Sie werden vom Überstundenkonto abgezogen; Ist, Soll und Monatssaldo bleiben unverändert, weil die Stunden gearbeitet wurden. Gedacht vor allem für Minijobs mit Arbeitszeitkonto: Mehrstunden aus einem unvorhersehbaren Bedarf, die direkt bezahlt werden, landen so nicht auf dem Konto. Der Dialog schlägt das Plus des Monats vor, nennt die Obergrenze und warnt, wenn der Grund „Verdienstgrenze überschritten (Minijob)“ in mehr als zwei Monaten innerhalb von zwölf Monaten eingetragen ist. Die MiLoG-Hinweise (50 %, Monatszeit, 12-Monats-Frist) rechnen ohne die ausgezahlten Stunden. Dashboard, Monatsjournal, Admin-Dashboard und die Exporte (XLSX, ODS, PDF) nennen die ausgezahlten Stunden, sobald welche eingetragen sind; jede Änderung steht im Änderungsprotokoll. Ohne Eintrag ändert sich keine Zahl.
+
 ### 🐛 Behoben
 
 - **Wochenbericht: voraussichtlicher Saldo zum Jahresende fehlte in der Woche über den Jahreswechsel.** Endet die laufende Woche erst im neuen Jahr (z. B. 28.12.2026–03.01.2027), zeigte der Wochenbericht im Admin-Dashboard bis zum 31.12. den voraussichtlichen Überstundensaldo zum 31.12. nicht an, obwohl noch Freizeitausgleich geplant war. Monatsbericht und Mitarbeiter-Dashboard waren nicht betroffen; gespeicherte Daten und alle übrigen Zahlen ändern sich nicht.

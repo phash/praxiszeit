@@ -36,6 +36,7 @@ interface EmployeeReport {
   actual_hours: number;
   balance: number;
   overtime_cumulative: number;
+  paid_out_hours?: number; // „Stunden auszahlen“: in overtime_cumulative abgezogen
   future_comp_hours?: number; // #402
   projected_year_end_overtime?: number | null; // #402: proj. Saldo 31.12. (null = kein künftiger Ausgleich)
   vacation_used_hours: number;
@@ -954,6 +955,9 @@ export default function AdminDashboard() {
                         <span className={emp.overtime_cumulative >= 0 ? 'text-green-700' : 'text-red-600'}>
                           {emp.overtime_cumulative >= 0 ? '+' : ''}
                           {formatHoursHM(emp.overtime_cumulative)}
+                          {!!emp.paid_out_hours && (
+                            <span className="block text-xs text-gray-500">{formatHoursHM(emp.paid_out_hours)} ausgezahlt</span>
+                          )}
                         </span>
                       )}
                     </td>

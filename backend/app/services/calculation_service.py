@@ -7,7 +7,7 @@ from calendar import monthrange
 from typing import Any, Dict, List, NamedTuple, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, extract, or_
-from app.models import User, TimeEntry, Absence, AbsenceReason, PublicHoliday, AbsenceType, WorkingHoursChange, YearCarryover
+from app.models import User, TimeEntry, Absence, AbsenceReason, PublicHoliday, AbsenceType, WorkingHoursChange, YearCarryover, OvertimePayout
 from app.services import special_days_service, settings_service, work_blocks_service
 from app.services.work_blocks_service import SOLL_SCALE
 
@@ -2650,6 +2650,36 @@ def get_monthly_worked_hours(db: Session, user: User, year: int, month: int) -> 
     return Decimal(str(total)).quantize(Decimal('0.01'))
 
 
+def month_end(year: int, month: int) -> date:
+    return date(year, month, monthrange(year, month)[1])
+
+
+def payout_hours_by_month(db: Session, user: User, cutoff_date: date = None) -> Dict[tuple, Decimal]:
+    """Ausgezahlte Stunden je Monat (``OvertimePayout``, ungerundet). Mit Stichtag
+    zählen nur Auszahlungen mit ``booked_on`` ≤ Stichtag.
+
+    EINZIGE Quelle für die Wirkung auf das Überstundenkonto: Konto, Verlauf und
+    Jahressaldo ziehen sie ab; Ist, Soll und Monatssaldo kennen sie nie."""
+    return {
+        (p.year, p.month): Decimal(p.minutes) / 60
+        for p in _payout_rows(db, user)
+        if cutoff_date is None or p.booked_on <= cutoff_date
+    }
+
+
+def _payout_rows(db: Session, user: User) -> list:
+    return db.query(OvertimePayout).filter(
+        OvertimePayout.tenant_id == user.tenant_id,  # F-026
+        OvertimePayout.user_id == user.id,
+    ).all()
+
+
+def payout_hours(db: Session, user: User, year: int, month: int = None, cutoff_date: date = None) -> Decimal:
+    """Ausgezahlte Stunden eines Monats bzw. (``month=None``) eines Jahres."""
+    return sum((h for (y, m), h in payout_hours_by_month(db, user, cutoff_date).items()
+                if y == year and (month is None or m == month)), start=Decimal('0'))
+
+
 def get_monthly_balance(
     db: Session, user: User, year: int, month: int, up_to_date: date = None
 ) -> Decimal:
@@ -2929,6 +2959,8 @@ def get_overtime_accounts(
         month_deltas[cache_key] = delta
         return delta
 
+    payouts = _payout_rows(db, user)
+
     # --- iterate months per point and compute balance in memory ---
     results: List[Decimal] = []
     for (up_to_year, up_to_month, cutoff_date), start in zip(points, starts):
@@ -2936,8 +2968,11 @@ def get_overtime_accounts(
             results.append(Decimal('0.00'))
             continue
         current_year, current_month, total_balance = start
+        paid = {(p.year, p.month): Decimal(p.minutes) / 60 for p in payouts
+                if cutoff_date is None or p.booked_on <= cutoff_date}
         while (current_year < up_to_year) or (current_year == up_to_year and current_month <= up_to_month):
             total_balance += _month_delta(current_year, current_month, cutoff_date)
+            total_balance -= paid.get((current_year, current_month), Decimal('0'))
             if current_month == 12:
                 current_month = 1
                 current_year += 1
@@ -3025,11 +3060,14 @@ class MonthlyOvertime(NamedTuple):
 
     ``target``/``actual`` sind auf 0.01 quantisiert und damit bitgleich zu
     :func:`get_monthly_target` / :func:`get_monthly_actual` (gleicher cutoff);
-    ``cumulative`` ist bitgleich zu :func:`get_overtime_account`.
+    ``cumulative`` ist bitgleich zu :func:`get_overtime_account`. ``paid_out`` =
+    ausgezahlte Stunden des Monats (ungerundet): in ``cumulative`` abgezogen, nie
+    in ``actual``/``target``.
     """
     target: Decimal
     actual: Decimal
     cumulative: Decimal
+    paid_out: Decimal = Decimal('0')
 
 
 def get_overtime_history_detailed(
@@ -3173,11 +3211,13 @@ def get_overtime_history_detailed(
     history: Dict[tuple, MonthlyOvertime] = {}
     total_balance = initial_balance
     cy, cm = start_year, start_month
+    payouts = payout_hours_by_month(db, user, cutoff_date)
 
     while (cy < up_to_year) or (cy == up_to_year and cm <= up_to_month):
         # Reset im Januar eines Jahres mit eigenem Carryover (ausser dem Start).
         if cm == 1 and cy in carryovers and (cy, cm) != (start_year, start_month):
             total_balance = carryovers[cy]
+        paid_out = payouts.get((cy, cm), Decimal('0'))
 
         # #377 Baustein 2b (Task 8): fest-Monats-Soll-Modus — wie im Task-5-Branch
         # von get_overtime_account an die bereits modus-korrekten Wrapper
@@ -3197,10 +3237,12 @@ def get_overtime_history_detailed(
             # gespeicherten Monatswerte sind gerundet = get_monthly_target/actual.
             monthly_target, monthly_actual = _monthly_exact(db, user, cy, cm, cutoff_date, wh_changes)
             total_balance += (monthly_actual - monthly_target)
+            total_balance -= paid_out
             history[(cy, cm)] = MonthlyOvertime(
                 target=monthly_target.quantize(Decimal('0.01')),
                 actual=monthly_actual.quantize(Decimal('0.01')),
                 cumulative=total_balance.quantize(Decimal('0.01')),
+                paid_out=paid_out,
             )
             if cm == 12:
                 cm = 1
@@ -3233,6 +3275,7 @@ def get_overtime_history_detailed(
 
         monthly_actual = actual_by_month.get((cy, cm), Decimal('0'))
         total_balance += (monthly_actual - monthly_target)
+        total_balance -= paid_out
         # cumulative wird (wie zuvor) aus den UNquantisierten Monatswerten
         # akkumuliert und erst beim Speichern quantisiert -> bitgleich zu
         # get_overtime_account. target/actual zusätzlich auf 0.01 quantisiert,
@@ -3241,6 +3284,7 @@ def get_overtime_history_detailed(
             target=monthly_target.quantize(Decimal('0.01')),
             actual=monthly_actual.quantize(Decimal('0.01')),
             cumulative=total_balance.quantize(Decimal('0.01')),
+            paid_out=paid_out,
         )
 
         if cm == 12:
@@ -3448,14 +3492,16 @@ def get_ytd_summary(
         YearCarryover.year == year,
     ).first()
     carryover_hours = Decimal(str(carryover.overtime_hours)) if carryover else Decimal('0')
+    paid_out = payout_hours(db, user, year, cutoff_date=end)
 
-    overtime = total_actual - total_target + carryover_hours
+    overtime = total_actual - total_target + carryover_hours - paid_out
 
     return {
         "target_hours": float(total_target.quantize(Decimal('0.01'))),
         "actual_hours": float(total_actual.quantize(Decimal('0.01'))),
         "overtime": float(overtime.quantize(Decimal('0.01'))),
         "carryover_hours": float(carryover_hours.quantize(Decimal('0.01'))),
+        "paid_out_hours": float(paid_out.quantize(Decimal('0.01'))),
     }
 
 

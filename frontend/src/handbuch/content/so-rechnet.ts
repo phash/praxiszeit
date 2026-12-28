@@ -584,6 +584,8 @@ export const soRechnet: Handbook = {
           ],
         },
         { kind: 'prose', text:
+            '**Ausgezahlte Stunden:** Trägt die Praxisleitung für einen Monat ausgezahlte Stunden ein, sinkt nur das Überstundenkonto um diese Stunden. Ist, Soll und Monatssaldo bleiben, wie sie sind. Beispiel: Soll 40:00 h, Ist 52:05 h, ausgezahlt 12:05 h. Der Monatssaldo bleibt +12:05 h, das Überstundenkonto steht wie am Ende des Vormonats. Die drei Warnungen rechnen ohne die ausgezahlten Stunden. Das gilt für alle Mitarbeitenden mit Stundenzählung.' },
+        { kind: 'prose', text:
             '[Technische Details](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#10-minijob--milog-arbeitszeitkonto): die genauen Formeln und weitere Fälle.' },
         { kind: 'prose', text:
             '[Technische Details zum festen Monats-Soll](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#105-baustein-2b--festes-monats-soll-use_fixed_monthly_target): Monat, Wochen und Fehltage.' },

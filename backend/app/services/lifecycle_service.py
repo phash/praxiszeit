@@ -339,6 +339,12 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
         VacationSupplement.tenant_id == tenant.id,  # F-026
         VacationSupplement.note.isnot(None),
     ).update({VacationSupplement.note: None}, synchronize_session=False)
+    # „Stunden auszahlen“: ebenso nur die Notiz, die Stunden bleiben (Konto).
+    from app.models import OvertimePayout
+    db.query(OvertimePayout).filter(
+        OvertimePayout.tenant_id == tenant.id,  # F-026
+        OvertimePayout.note.isnot(None),
+    ).update({OvertimePayout.note: None}, synchronize_session=False)
 
     # Release-Review 1.19.0: ``security_events.detail`` nennt das betroffene Konto
     # im Klartext ("... (Konto admin)"). Die ZEILE muss bleiben — sie ist der
@@ -660,6 +666,7 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
         # Quelle wie der Art.-20-Export (``auth.export_my_data``).
         "vacation_supplements": vacation_supplement_export_rows(db, u),
         "year_carryovers": year_carryover_export_rows(db, u),
+        "overtime_payouts": overtime_payout_export_rows(db, u),
     }
 
 
@@ -685,6 +692,31 @@ def vacation_supplement_export_rows(db: Session, u: User) -> list[dict[str, Any]
             "updated_at": v.updated_at.isoformat() if v.updated_at else None,
         }
         for v in rows
+    ]
+
+
+def overtime_payout_export_rows(db: Session, u: User) -> list[dict[str, Any]]:
+    """Ausgezahlte Stunden der Person je Monat für die Datenauszüge (Art. 15/20). F-026."""
+    from app.models import OvertimePayout
+    rows = (
+        db.query(OvertimePayout)
+        .filter(
+            OvertimePayout.user_id == u.id,
+            OvertimePayout.tenant_id == u.tenant_id,  # F-026
+        )
+        .order_by(OvertimePayout.year.asc(), OvertimePayout.month.asc())
+        .all()
+    )
+    return [
+        {
+            "year": p.year,
+            "month": p.month,
+            "minutes": p.minutes,
+            "reason": p.reason,
+            "note": p.note,
+            "updated_at": p.updated_at.isoformat() if p.updated_at else None,
+        }
+        for p in rows
     ]
 
 

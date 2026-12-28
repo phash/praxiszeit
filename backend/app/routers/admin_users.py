@@ -1210,6 +1210,12 @@ def anonymize_user(
         VacationSupplement.user_id == user.id,
         VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
     ).update({VacationSupplement.note: None}, synchronize_session=False)
+    # „Stunden auszahlen“: ebenso — Stunden und Grund bleiben (Überstundenkonto).
+    from app.models import OvertimePayout
+    db.query(OvertimePayout).filter(
+        OvertimePayout.user_id == user.id,
+        OvertimePayout.tenant_id == current_user.tenant_id,  # F-026
+    ).update({OvertimePayout.note: None}, synchronize_session=False)
 
     # Fund F (Abschluss-Review #431): die #415/#431-Vertragshistorie
     # (``working_hours_changes``) bleibt bewusst stehen — sie traegt das
@@ -1489,6 +1495,16 @@ def purge_user(
         VacationSupplement.updated_by == user.id,
         VacationSupplement.tenant_id == current_user.tenant_id,
     ).update({VacationSupplement.updated_by: None}, synchronize_session=False)
+    # overtime_payouts: gleiche Löschregeln (user_id CASCADE, updated_by SET NULL).
+    from app.models import OvertimePayout
+    db.query(OvertimePayout).filter(
+        OvertimePayout.user_id == user.id,
+        OvertimePayout.tenant_id == current_user.tenant_id,
+    ).delete(synchronize_session=False)
+    db.query(OvertimePayout).filter(
+        OvertimePayout.updated_by == user.id,
+        OvertimePayout.tenant_id == current_user.tenant_id,
+    ).update({OvertimePayout.updated_by: None}, synchronize_session=False)
     db.delete(user)
     db.commit()
 

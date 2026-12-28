@@ -56,6 +56,8 @@ class JournalMonthlySummary(BaseModel):
     # Spec 13.2: Σ not_credited_minutes (Lücke + Hülle) — Zeile
     # „Anwesenheit nicht angerechnet" im Journal.
     not_credited_minutes_total: int = 0
+    # „Stunden auszahlen“: in yearly_overtime abgezogen, nicht im Monatssaldo.
+    paid_out_hours: float = 0.0
 
 
 class JournalUser(BaseModel):

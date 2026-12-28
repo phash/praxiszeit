@@ -75,6 +75,7 @@ from app.models import (
     ImpersonationSession,
     ReducedDay,
     SignupToken,
+    OvertimePayout,
     VacationSupplement,
     TimeEntry,
     TimeEntryAuditLog,
@@ -132,6 +133,8 @@ SEEDED_USER_FK_COLUMNS = frozenset({
     ("time_entries", "user_id"),
     ("time_entry_audit_logs", "changed_by"),
     ("time_entry_audit_logs", "user_id"),
+    ("overtime_payouts", "updated_by"),
+    ("overtime_payouts", "user_id"),
     ("vacation_supplements", "updated_by"),
     ("vacation_supplements", "user_id"),
     ("vacation_requests", "last_modified_by"),
@@ -189,7 +192,7 @@ def _wipe(engine):
         "time_entry_audit_logs", "change_requests", "vacation_requests",
         "absences", "time_entries", "working_hours_changes", "year_carryovers",
         "company_closures", "signup_tokens", "impersonation_sessions",
-        "security_events", "reduced_days", "vacation_supplements",
+        "security_events", "reduced_days", "vacation_supplements", "overtime_payouts",
         "system_settings",  # #537: gesiegeltes Kettenende (audit_chain_head)
     ]
     with engine.connect() as conn:
@@ -324,6 +327,12 @@ def welt(pg_engine):
                               days=Decimal("2"), updated_by=ADMIN_ID))
     db.add(VacationSupplement(tenant_id=TENANT_ID, user_id=ADMIN_ID, year=LONG_AGO.year,
                               days=Decimal("1"), updated_by=VICTIM_ID))
+
+    # ── Ausgezahlte Stunden: gleiche Loeschregeln ──
+    db.add(OvertimePayout(tenant_id=TENANT_ID, user_id=VICTIM_ID, year=LONG_AGO.year, month=1,
+                          minutes=60, booked_on=LONG_AGO, reason="overtime", updated_by=ADMIN_ID))
+    db.add(OvertimePayout(tenant_id=TENANT_ID, user_id=ADMIN_ID, year=LONG_AGO.year, month=1,
+                          minutes=30, booked_on=LONG_AGO, reason="overtime", updated_by=VICTIM_ID))
 
     # ── Fehlerprotokoll: haengt allein an der Loeschregel SET NULL ──
     db.add(ErrorLog(tenant_id=TENANT_ID, level="ERROR", logger="test",
@@ -462,6 +471,12 @@ class TestEndloeschung:
         db, victim, admin = welt
         admin_users.purge_user(str(VICTIM_ID), db=db, current_user=admin)
         rows = db.query(VacationSupplement).filter(VacationSupplement.tenant_id == TENANT_ID).all()
+        assert [(r.user_id, r.updated_by) for r in rows] == [(ADMIN_ID, None)]
+
+    def test_ausgezahlte_stunden_gehen_mit_und_bleiben_ohne_bearbeiter(self, welt):
+        db, victim, admin = welt
+        admin_users.purge_user(str(VICTIM_ID), db=db, current_user=admin)
+        rows = db.query(OvertimePayout).filter(OvertimePayout.tenant_id == TENANT_ID).all()
         assert [(r.user_id, r.updated_by) for r in rows] == [(ADMIN_ID, None)]
 
     def test_verkuerzter_tag_bleibt_ohne_ersteller(self, welt):

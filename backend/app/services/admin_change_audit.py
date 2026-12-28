@@ -36,6 +36,14 @@ SOURCE_USER_ADMIN = "user_admin"        # Benutzerverwaltung (PUT /admin/users)
 ACTION_SUPPLEMENT_SET = "vacation_supplement_set"
 ACTION_SUPPLEMENT_DELETE = "vacation_supplement_delete"
 SOURCE_VACATION_SUPPLEMENT = "vacation_supplement"
+# „Stunden auszahlen“ (``OvertimePayout``)
+ACTION_PAYOUT_SET = "overtime_payout_set"
+ACTION_PAYOUT_DELETE = "overtime_payout_delete"
+SOURCE_OVERTIME_PAYOUT = "overtime_payout"
+PAYOUT_REASON_LABELS = {
+    "minijob_exceedance": "Verdienstgrenze überschritten (Minijob)",
+    "overtime": "Überstunden",
+}
 
 # A1-17: Felder der Benutzerverwaltung, die ArbZG-Auswertungen oder das
 # Beschaeftigungsfenster steuern. § 18 nimmt eine Person aus allen
@@ -124,6 +132,30 @@ def log_supplement(db: Session, *, user_id, tenant_id, changed_by, year: int, be
         source=SOURCE_VACATION_SUPPLEMENT,
         old_text=supplement_text(year, *before) if before is not None else None,
         new_text=supplement_text(year, *after) if after is not None else None,
+    )
+
+
+def payout_state(row):
+    """(Minuten, Grund, Notiz) einer ``OvertimePayout``-Zeile oder None."""
+    return None if row is None else (row.minutes, row.reason, row.note)
+
+
+def payout_text(year: int, month: int, minutes: int, reason: str, note: Optional[str]) -> str:
+    text = (f"Stunden ausgezahlt {month:02d}/{year}: {minutes // 60}:{minutes % 60:02d} h "
+            f"({PAYOUT_REASON_LABELS.get(reason, reason)})")
+    return f"{text} – {note}" if note else text
+
+
+def log_payout(db: Session, *, user_id, tenant_id, changed_by, year: int, month: int, before, after) -> None:
+    """``before``/``after`` = ``payout_state`` — Zeile über die Person."""
+    if before == after:
+        return
+    log_change(
+        db, tenant_id=tenant_id, user_id=user_id, changed_by=changed_by,
+        action=ACTION_PAYOUT_SET if after is not None else ACTION_PAYOUT_DELETE,
+        source=SOURCE_OVERTIME_PAYOUT,
+        old_text=payout_text(year, month, *before) if before is not None else None,
+        new_text=payout_text(year, month, *after) if after is not None else None,
     )
 
 

@@ -2522,6 +2522,20 @@
     "rules": "Tabelle vacation_supplements (Migration 081, RLS, F-026, purge_user); keine Gesundheitsangaben in der Notiz; Downgrade 081 bricht bei Daten ab"
    },
    {
+    "id": "ABV-26",
+    "title": "Stunden auszahlen / Auszahlung ändern oder entfernen",
+    "actor": "Admin",
+    "area": "Admin-Benutzerverwaltung",
+    "documented": true,
+    "implemented_correctly": true,
+    "trigger": "Symbol „Stunden auszahlen“ in der Zeile der Person",
+    "main_flow": "PUT …/overtime-payouts/{year}/{month} setzt den Gesamtwert des Monats in ganzen Minuten (Grund, Notiz), DELETE entfernt ihn nach Rückfrage; nur laufender oder vergangener Monat mit Stundenzählung, Obergrenze = Monatsplus oder Kontostand nach dem Monat. Senkt nur das Überstundenkonto; Ist, Soll und Monatssaldo bleiben. Weiche Warnung ab dem dritten Monat „Verdienstgrenze überschritten (Minijob)“ in zwölf Monaten; Protokoll „Stunden ausgezahlt“.",
+    "endpoints": "GET /api/admin/users/{user_id}/overtime-payouts, GET …/{year}/{month}/limit, PUT/DELETE /api/admin/users/{user_id}/overtime-payouts/{year}/{month}",
+    "ui": "frontend/src/pages/admin/users/OvertimePayoutModal.tsx",
+    "doc_location": "HANDBUCH-ADMIN (FAQ „Wie trage ich ausgezahlte Stunden ein?“); docs/BERECHNUNGEN.md §7.6; GLOSSAR „Ausgezahlte Stunden“",
+    "rules": "Tabelle overtime_payouts (Migration 083, RLS, F-026, purge_user); keine Gesundheitsangaben in der Notiz; keine Lohndaten; Downgrade 083 bricht bei Daten ab"
+   },
+   {
     "id": "AC-20",
     "title": "Verkürzte Tage (z. B. Rosenmontag) anlegen/ändern/löschen",
     "actor": "Admin",
@@ -2553,8 +2567,8 @@
   "findingsActionable": [],
   "findingsLow": [],
   "counts": {
-   "ucs": 182,
-   "documented": 143,
+   "ucs": 183,
+   "documented": 144,
    "undocumented": 39,
    "impl_issues": 7
   }

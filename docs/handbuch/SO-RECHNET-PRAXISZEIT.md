@@ -405,6 +405,8 @@ Die vereinbarte Monatszeit ist, wenn nichts anderes hinterlegt ist, die Wochenst
 | Woche 4 (22.–28.02.) | 40 h × 7 ÷ 28 Tage | 10,00 h |
 | Monat Februar, gleich der Summe der Wochen | 40,00 h − 9,00 h | 31,00 h |
 
+**Ausgezahlte Stunden:** Trägt die Praxisleitung für einen Monat ausgezahlte Stunden ein, sinkt nur das Überstundenkonto um diese Stunden. Ist, Soll und Monatssaldo bleiben, wie sie sind. Beispiel: Soll 40:00 h, Ist 52:05 h, ausgezahlt 12:05 h. Der Monatssaldo bleibt +12:05 h, das Überstundenkonto steht wie am Ende des Vormonats. Die drei Warnungen rechnen ohne die ausgezahlten Stunden. Das gilt für alle Mitarbeitenden mit Stundenzählung.
+
 [Technische Details](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#10-minijob--milog-arbeitszeitkonto): die genauen Formeln und weitere Fälle.
 
 [Technische Details zum festen Monats-Soll](https://github.com/phash/praxiszeit/blob/master/docs/BERECHNUNGEN.md#105-baustein-2b--festes-monats-soll-use_fixed_monthly_target): Monat, Wochen und Fehltage.

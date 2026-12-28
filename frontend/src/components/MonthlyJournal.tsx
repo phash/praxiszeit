@@ -78,7 +78,7 @@ interface JournalData {
   days: JournalDay[];
   // Spec 2026-10-08 (13.2): Σ not_credited_minutes des Monats (Lücke UND Hülle,
   // P19). Optional, weil ältere Antworten das Feld nicht führen.
-  monthly_summary: { actual_hours: number; target_hours: number; balance: number; not_credited_minutes_total?: number };
+  monthly_summary: { actual_hours: number; target_hours: number; balance: number; not_credited_minutes_total?: number; paid_out_hours?: number };
   yearly_overtime: number;
   // #463: Im festen Monats-Soll (#377 Baustein 2b) gibt es kein Tages-Soll.
   // `target_hours` der Tageszeilen trägt dort die GEPLANTE Anwesenheit, und ein
@@ -1483,6 +1483,12 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
               </p>
             </div>
           </div>
+          {/* „Stunden auszahlen“: erklärt, warum das Konto nicht um den Monatssaldo steigt. */}
+          {(data.monthly_summary.paid_out_hours ?? 0) > 0 && (
+            <p className="text-sm text-gray-600 mt-3">
+              {`Ausgezahlte Stunden: ${formatHoursHM(data.monthly_summary.paid_out_hours ?? 0)} h (vom Überstundenkonto abgezogen)`}
+            </p>
+          )}
           {/* Spec 13.2: gestempelte, aber nicht angerechnete Zeit des Monats — nur wenn > 0. */}
           {(data.monthly_summary.not_credited_minutes_total ?? 0) > 0 && (
             <div className="flex items-center gap-1 mt-3">

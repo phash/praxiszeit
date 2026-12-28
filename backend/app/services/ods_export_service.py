@@ -484,6 +484,9 @@ def _monthly_sheet(doc, db, user, year, month, bold, normal, include_health_data
     table.addElement(summary_row("Saldo Monat:", float(summary_actual - summary_target)))
 
     overtime = calculation_service.get_overtime_account(db, user, year, month)
+    paid_out = calculation_service.payout_hours(db, user, year, month)
+    if paid_out:  # „Stunden auszahlen“, Parität zu XLSX/PDF
+        table.addElement(summary_row("Ausgezahlte Stunden Monat:", round(float(paid_out), 2)))
     table.addElement(summary_row("Überstunden kumuliert:", float(overtime)))
 
     vac = calculation_service.get_vacation_account(db, user, year, wh_changes=wh_changes)
@@ -993,6 +996,9 @@ def _classic_sheet(doc, db, user, year, bold, include_health_data: bool = False)
         tr2.addElement(_float_cell(value))
         return tr2
 
+    paid_out = calculation_service.payout_hours(db, user, year)
+    if paid_out:  # „Stunden auszahlen“, Parität zu XLSX
+        table.addElement(summary_row("Ausgezahlte Stunden Jahr:", round(float(paid_out), 2)))
     table.addElement(summary_row("Überstunden kumuliert (Jahresende):", overtime))
     table.addElement(summary_row("Urlaub Budget (Std):", float(vac_acc["budget_hours"])))
     table.addElement(summary_row("Urlaub genommen (Std):", float(vac_acc["used_hours"])))

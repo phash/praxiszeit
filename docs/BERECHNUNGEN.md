@@ -669,8 +669,10 @@ Monatssaldo = Monats-Ist − Monats-Soll
   eingetragener Überstunden-Übertrag zählt dann nicht (§12.1).
 
 ```
-Konto = Startwert + Σ (Monats-Ist − Monats-Soll)   über alle Monate bis (jahr, monat)
+Konto = Startwert + Σ (Monats-Ist − Monats-Soll − ausgezahlte Stunden)   über alle Monate bis (jahr, monat)
 ```
+
+Ausgezahlte Stunden („Stunden auszahlen“): §7.6.
 
 Der optionale `cutoff_date`-Parameter ist der **Saldo-Stichtag** (§7.4, #313) — Live-Anzeigen
 übergeben ihn, damit der laufende Monat nicht mit einem vollen Monats-Soll gegen ein
@@ -685,7 +687,7 @@ dieselbe Kette **je Monat** (Soll/Ist/Konto in einem Pass) und sind bitgleich zu
 — und addiert den Carryover des Jahres:
 
 ```
-JTD-Überstunden = JTD-Ist − JTD-Soll + carryover_hours(Jahr)
+JTD-Überstunden = JTD-Ist − JTD-Soll + carryover_hours(Jahr) − ausgezahlte Stunden(Jahr)
 ```
 
 Der Stichtag wirkt nur im **laufenden** Jahr. Für ein vergangenes **und** ein künftiges Jahr
@@ -763,6 +765,29 @@ die die Projektion nicht führt.
   `track_hours=True`-MA; die Spalte „Überstd. Jahresende" im Admin-Dashboard blendet sich
   außerdem komplett aus, sobald für keine/n MA ein Wert zurückkommt. Reine Anzeige-Gates —
   das Überstundenkonto selbst rechnet in beiden Fällen unverändert weiter.
+
+### 7.6 Ausgezahlte Stunden („Stunden auszahlen“)
+
+Die Verwaltung trägt je Person und Monat ein, wie viele Stunden ausgezahlt wurden (Tabelle
+`overtime_payouts`, Migration 083, ganze Minuten, Gesamtwert des Monats). Die Auszahlung senkt **nur**
+das Überstundenkonto (§7.2) und den Jahressaldo (§7.3). Monats-Ist, Monats-Soll und Monatssaldo
+bleiben unverändert, weil die Stunden gearbeitet wurden. Einzige Quelle:
+`calculation_service.payout_hours_by_month`.
+
+**Beispiel (Minijob, festes Monats-Soll 40 h):** November-Ist 52:05 h, Monatssaldo +12:05 h. Die
+12:05 h werden ausgezahlt → Monatssaldo weiter +12:05 h, Überstundenkonto unverändert gegenüber Oktober.
+
+- **Zeitpunkt:** Die Auszahlung zählt ab dem Monatsende (`booked_on`), im laufenden Monat ab dem
+  Vortag der Eingabe. Wochenstände mitten in einem vergangenen Monat bleiben dadurch unverändert.
+- **Obergrenze:** das Plus des Monats oder der Kontostand nach dem Monat, je nachdem, was größer ist,
+  jeweils ohne die schon eingetragene Auszahlung des Monats. Mehr lehnt PraxisZeit ab (400).
+- **Nur** laufender oder vergangener Monat und nur, wenn im Monat Stundenzählung galt.
+- **Abgeschlossenes Jahr:** Eintragen geht, der Übertrag wird nicht neu gerechnet (Hinweis).
+- **MiLoG (§10):** 50-%-Prüfung und „Monatszeit überschritten“ ziehen die Auszahlung des Monats vom
+  Plus ab; im 12-Monats-FIFO ist das Delta `Ist − Soll − ausgezahlt`.
+- **Grund „Verdienstgrenze überschritten (Minijob)“:** weiche Warnung, sobald ein
+  Zwölfmonatszeitraum mehr als zwei solche Monate enthält (§ 8 Abs. 1b SGB IV). Die Verdienstgrenze
+  selbst prüft PraxisZeit nicht (keine Lohndaten).
 
 ---
 

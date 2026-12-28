@@ -264,6 +264,8 @@ docker compose exec backend alembic revision --autogenerate -m "description"
 - `079` - Schichtpläne im Wechsel alle N Wochen (#607)
 - `080` - working_hours_changes.rotation: Arbeitszeit im Wechsel alle N Wochen (#613; Downgrade bricht ab, solange ein Wechsel eingetragen ist)
 - `081` - vacation_supplements („Urlaub ergänzen“; Downgrade bricht ab, solange ergänzter Urlaub eingetragen ist)
+- `082` - users.last_seen_notice (einmaliger Hinweis für die Verwaltung)
+- `083` - overtime_payouts („Stunden auszahlen“; Downgrade bricht ab, solange Auszahlungen eingetragen sind)
 
 ## Entwicklung
 

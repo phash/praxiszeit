@@ -468,6 +468,19 @@ describe('Dashboard Übersicht Monat/Woche (#500)', () => {
     expect(getMock).not.toHaveBeenCalledWith('/dashboard/weekly-overview');
   });
 
+  it('nennt ausgezahlte Stunden nur in der Zeile des Monats', async () => {
+    withOverview();
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => (url === '/dashboard/overtime'
+      ? Promise.resolve({ data: { current_balance: 0, history: [HISTORY[0], { ...HISTORY[1], paid_out_hours: 9.92, cumulative: 0 }] } })
+      : base(url)));
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByRole('heading', { name: 'Monatsübersicht' });
+    const [october, september] = rowsText(overviewTable());
+    expect(october[4]).toBe('+0:00h 9:55h ausgezahlt');
+    expect(september[4]).toBe('+7:16h');
+  });
+
   it('schaltet auf die Wochenübersicht um, neueste Woche zuerst', async () => {
     withOverview();
     render(<MemoryRouter><Dashboard /></MemoryRouter>);

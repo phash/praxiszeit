@@ -241,6 +241,7 @@ class _MO:
         self.target = Decimal(str(target))
         self.actual = Decimal(str(actual))
         self.cumulative = Decimal("0")
+        self.paid_out = Decimal("0")
 
 
 def test_settlement_aging_fifo_and_overdue(db, employee, monkeypatch):

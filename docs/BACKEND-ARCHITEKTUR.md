@@ -14,7 +14,7 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 | Admin Time Entries | `admin_time_entries.py` | Zeit-Einträge verwalten, Audit-Log |
 | Admin Change Requests | `admin_change_requests.py` | Korrekturanträge prüfen/genehmigen |
 | Admin Vacations | `admin_vacations.py` | Urlaubsanträge genehmigen |
-| Admin Carryovers | `admin_carryovers.py` | Jahresabschluss + Vorjahresübernahmen; ergänzter Urlaub (`GET/PUT /api/admin/users/{id}/vacation-supplements[/{year}]`, Migration 081) |
+| Admin Carryovers | `admin_carryovers.py` | Jahresabschluss + Vorjahresübernahmen; ergänzter Urlaub (`GET/PUT /api/admin/users/{id}/vacation-supplements[/{year}]`, Migration 081); ausgezahlte Stunden (`GET /api/admin/users/{id}/overtime-payouts`, `PUT/DELETE …/{year}/{month}`, `GET …/limit`, Migration 083, Regeln in `overtime_payout_service`) |
 | Admin Settings | `admin_settings.py` | System-Einstellungen (Key-Value) |
 | Admin Backups | `admin_backups.py` | (nur on-prem, direkt in `main.py` eingebunden) Sicherungen (Liste, Erstellen, Herunterladen mit Passwort-Rückfrage, Löschen, Zeitplan) |
 | Admin Updates | `admin_updates.py` | Update-Prüfung und -Status (nur nativ) |

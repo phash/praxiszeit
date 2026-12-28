@@ -2718,6 +2718,33 @@ export const praxisleitung: Handbook = {
             'PraxisZeit speichert **keine Lohndaten** und prüft die Verdienstgrenze von 603 € nicht – das bleibt der Lohnbuchhaltung.',
         },
         {
+          kind: 'task',
+          id: 'stunden-auszahlen',
+          title: 'Wie trage ich ausgezahlte Stunden ein?',
+          intro:
+            'Werden Mehrstunden direkt bezahlt, sollen sie nicht auf dem Überstundenkonto bleiben. Das geht bei allen Mitarbeitenden mit Stundenzählung, nicht nur bei Minijobs.',
+          steps: [
+            { text: 'Klicken Sie in der [[Benutzerverwaltung]] in der Zeile der Person auf [[Stunden auszahlen]] (Symbol Geldschein).' },
+            { text: 'Wählen Sie den **Monat** und tragen Sie die ausgezahlten Stunden und Minuten ein. [[Plus des Monats übernehmen]] setzt genau die Mehrstunden dieses Monats ein. Darunter steht, wie viel höchstens auszahlbar ist.' },
+            { text: 'Wählen Sie den **Grund** und klicken Sie auf [[Auszahlung eintragen]]. Eine spätere Änderung ersetzt den Wert des Monats; mit [[Entfernen]] zählen die Stunden wieder zum Konto.' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Was sich ändert:** Nur das Überstundenkonto sinkt. Ist, Soll und Monatssaldo bleiben stehen, denn die Stunden wurden gearbeitet und gehören in den Nachweis. ' +
+            'Beispiel: Vereinbart sind 40 Stunden, gearbeitet wurden 52:05. Nach der Auszahlung von 12:05 steht der Monat weiter bei +12:05, das Überstundenkonto bleibt auf dem Stand des Vormonats. ' +
+            'Die Hinweise zu 50 %, Monatszeit und 12-Monats-Frist rechnen ohne die ausgezahlten Stunden.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Verdienstgrenze im Minijob überschritten:** Das ist nur gelegentlich und unvorhersehbar erlaubt, etwa bei einer Krankheitsvertretung, in höchstens zwei Kalendermonaten innerhalb eines Zeitjahres und höchstens bis zum Doppelten der Grenze. ' +
+            'Wählen Sie dafür den Grund **Verdienstgrenze überschritten (Minijob)**: PraxisZeit warnt dann ab dem dritten Monat innerhalb von zwölf Monaten. Den Verdienst prüft PraxisZeit nicht. Klären Sie den Fall mit Ihrer Lohnabrechnung.',
+        },
+        {
           kind: 'tip',
           tone: 'info',
           text:

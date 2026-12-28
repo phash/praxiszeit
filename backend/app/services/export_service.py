@@ -1237,6 +1237,16 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
     elif monthly_balance < 0:
         sheet.cell(row=row, column=2).font = Font(bold=True, color="8B0000")
 
+    # „Stunden auszahlen“: Zeile nur, wenn etwas ausgezahlt wurde — sie erklärt,
+    # warum das Konto nicht um den Saldo steigt.
+    paid_out = calculation_service.payout_hours(db, user, year, month)
+    if paid_out:
+        row += 1
+        sheet.cell(row=row, column=1).value = "Ausgezahlte Stunden Monat:"
+        sheet.cell(row=row, column=2).value = round(float(paid_out), 2)
+        sheet.cell(row=row, column=2).number_format = '0.00'
+        sheet.cell(row=row, column=1).font = Font(bold=True)
+
     row += 1
     overtime_account = calculation_service.get_overtime_account(db, user, year, month)
     sheet.cell(row=row, column=1).value = "Überstunden kumuliert:"
@@ -1853,6 +1863,16 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
     elif yearly_balance < 0:
         sheet.cell(row=row, column=2).font = Font(bold=True, color="8B0000")
 
+    # „Stunden auszahlen“: Zeile nur, wenn etwas ausgezahlt wurde — sie erklärt,
+    # warum das Konto nicht um den Saldo steigt.
+    paid_out = calculation_service.payout_hours(db, user, year)
+    if paid_out:
+        row += 1
+        sheet.cell(row=row, column=1).value = "Ausgezahlte Stunden Jahr:"
+        sheet.cell(row=row, column=2).value = round(float(paid_out), 2)
+        sheet.cell(row=row, column=2).number_format = '0.00'
+        sheet.cell(row=row, column=1).font = Font(bold=True)
+
     row += 1
     overtime_account = calculation_service.get_overtime_account(db, user, year, 12)
     sheet.cell(row=row, column=1).value = "Überstunden kumuliert:"
@@ -2040,6 +2060,17 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     # #449: kein wh_changes-Preload — dieses Blatt ist die bewusst unangetastete
     # Legacy-Ausnahme (siehe _create_employee_classic_sheet-Docstring/CLAUDE.md).
     vacation_account = calculation_service.get_vacation_account(db, user, year)
+
+    # „Stunden auszahlen“: erklärt Zeile 14 (Konto); nur, wenn etwas ausgezahlt wurde.
+    payouts = calculation_service.payout_hours_by_month(db, user)
+    if any(y == year for (y, _m) in payouts):
+        sheet.cell(row=17, column=1).value = "Ausgezahlte Stunden"
+        sheet.cell(row=17, column=1).font = normal_font
+        for m in range(1, 13):
+            cell = sheet.cell(row=17, column=m + 2)
+            cell.value = round(float(payouts.get((year, m), 0)), 2)
+            cell.number_format = '0.0'
+            cell.alignment = right_align
 
     # Calculate data for each month
     for month in range(1, 13):
@@ -2665,6 +2696,7 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
         summary_actual = calculation_service.get_monthly_actual(db, user, year, month)
         monthly_balance = summary_actual - summary_target
         overtime_account = calculation_service.get_overtime_account(db, user, year, month)
+        paid_out = calculation_service.payout_hours(db, user, year, month)
         vacation_account = calculation_service.get_vacation_account(db, user, year, wh_changes=wh_changes)
 
         bal_color = '#006400' if monthly_balance > 0 else ('#8B0000' if monthly_balance < 0 else '#1e293b')
@@ -2680,6 +2712,8 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
              Paragraph(f"{float(monthly_balance):+.2f} h",
                        ParagraphStyle('sb', fontName='Helvetica-Bold', fontSize=7.5, leading=10,
                                       textColor=colors.HexColor(bal_color)))],
+            *([[Paragraph('Ausgezahlte Stunden:', s_sum_lbl),
+                Paragraph(f"{float(paid_out):.2f} h", s_sum_val)]] if paid_out else []),
             [Paragraph('\u00dcberstunden kumuliert:', s_sum_lbl),
              Paragraph(f"{float(overtime_account):+.2f} h",
                        ParagraphStyle('so', fontName='Helvetica-Bold', fontSize=7.5, leading=10,

@@ -230,6 +230,8 @@ def get_monthly_report(
             overtime_cumulative=float(overtime),
             future_comp_hours=float(_future_comp),
             projected_year_end_overtime=_projected,
+            paid_out_hours=float(calculation_service.payout_hours(
+                db, user, year, month_num, cutoff).quantize(Decimal('0.01'))),
             vacation_used_hours=vacation_hours,
             vacation_used_days=vacation_days,
             sick_hours=sick_hours,

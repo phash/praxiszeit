@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../../api/client';
 import { stripWarningCode } from '../../utils/arbzgWarnings';
-import { Plus, Edit2, Key, UserX, UserCheck, X, Clock, Trash2, ArrowUp, ArrowDown, Search, Eye, EyeOff, UserMinus, BookOpen, ArrowLeftRight, LogIn, ShieldOff } from 'lucide-react';
+import { Plus, Edit2, Key, UserX, UserCheck, X, Clock, Trash2, ArrowUp, ArrowDown, Search, Eye, EyeOff, UserMinus, BookOpen, ArrowLeftRight, LogIn, ShieldOff, Banknote } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -14,6 +14,7 @@ import { deHoursExact, formatHoursHM, formatFixedDe, formatDecimalDe } from '../
 import SetPasswordModal from './users/SetPasswordModal';
 import PasswordConfirmDialog from '../../components/PasswordConfirmDialog';
 import CarryoverModal from './users/CarryoverModal';
+import OvertimePayoutModal from './users/OvertimePayoutModal';
 import WorkingHoursModal from './users/WorkingHoursModal';
 import { contractToday } from './users/workingHoursTexts';
 import { todayBerlin, graceRemainingDays } from '../../utils/absenceRules';
@@ -99,6 +100,7 @@ export default function Users() {
 
   const [setPasswordModal, setSetPasswordModal] = useState<{ userId: string; userName: string } | null>(null);
   const [carryoverUser, setCarryoverUser] = useState<User | null>(null);
+  const [payoutUser, setPayoutUser] = useState<User | null>(null);
   const [hoursModalUser, setHoursModalUser] = useState<User | null>(null);
 
   const { confirmState, confirm, handleConfirm, handleCancel } = useConfirm();
@@ -922,6 +924,14 @@ export default function Users() {
                       >
                         <ArrowLeftRight size={16} />
                       </button>
+                      <button
+                        onClick={() => setPayoutUser(user)}
+                        className="text-green-700 hover:text-green-800 inline-flex items-center justify-center min-w-6 min-h-6 align-middle"
+                        title="Stunden auszahlen"
+                        aria-label={`Stunden auszahlen für ${user.first_name} ${user.last_name}`}
+                      >
+                        <Banknote size={16} />
+                      </button>
 {user.id !== currentUserId && (
                       <button
                         onClick={() => handleSetPassword(user.id, `${user.first_name} ${user.last_name}`)}
@@ -1125,6 +1135,14 @@ user.id !== currentUserId ? (
                     >
                       <ArrowLeftRight size={16} />
                     </button>
+                    <button
+                      onClick={() => setPayoutUser(user)}
+                      className="p-2 bg-green-50 text-green-700 rounded-lg hover:bg-green-100 transition"
+                      aria-label="Stunden auszahlen"
+                      title="Stunden auszahlen"
+                    >
+                      <Banknote size={16} />
+                    </button>
 {user.id !== currentUserId && (
                     <button
                       onClick={() => handleSetPassword(user.id, `${user.first_name} ${user.last_name}`)}
@@ -1298,6 +1316,16 @@ user.id !== currentUserId ? (
             setCarryoverUser(null);
           }}
           onSupplementChanged={(ws) => applySupplementWarnings(carryoverUser.id, ws)}
+        />
+      )}
+
+      {payoutUser && (
+        <OvertimePayoutModal
+          userId={payoutUser.id}
+          userName={`${payoutUser.first_name} ${payoutUser.last_name}`}
+          minijob={!!payoutUser.milog_working_time_account}
+          onClose={() => setPayoutUser(null)}
+          onSaved={fetchUsers}
         />
       )}
     </div>

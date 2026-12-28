@@ -79,6 +79,8 @@ def account_hours_in_month(db, user, year: int, month: int, up_to_date: date = N
                                                                 wh_changes=wh_changes)
     agreed = agreed_monthly_hours(db, user, date(year, month, 1), wh_changes)
     surplus = Decimal(str(monthly_actual)) - agreed
+    if surplus > 0:  # direkt ausgezahlte Stunden werden nicht auf das Konto eingestellt
+        surplus -= calculation_service.payout_hours(db, user, year, month)
     return surplus if surplus > 0 else Decimal("0")
 
 
@@ -146,7 +148,12 @@ def monthly_exceeded_check(db, user, year: int, month: int, up_to_date: date = N
     actual = calculation_service.get_monthly_actual(db, user, year, month, up_to_date=up_to_date,
                                                     wh_changes=wh_changes)
     if actual > agreed:
-        return {"month_actual": float(actual), "agreed": float(agreed), "year": year, "month": month}
+        # „Stunden auszahlen“: ausgezahlte Mehrstunden sind geklärt.
+        paid_out = calculation_service.payout_hours(db, user, year, month)
+        if actual - paid_out <= agreed + Decimal("0.005"):  # Ist ist auf 0,01 h gerundet
+            return None
+        return {"month_actual": float(actual), "agreed": float(agreed), "year": year, "month": month,
+                "paid_out": float(paid_out)}
     return None
 
 
@@ -154,7 +161,9 @@ def monthly_exceeded_warning_text(chk: dict) -> str:
     """Stabiler Warncode + Detailtext (wie milog_50_warning_text)."""
     return (f"MILOG_MONTHLY_EXCEEDED: Erfasste Stunden {format_hours_hm_over(chk['month_actual'], chk['agreed'])} h im "
             f"{chk['month']:02d}/{chk['year']} übersteigen die vereinbarte Monatsarbeitszeit "
-            f"({format_hours_hm(chk['agreed'])} h). Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).")
+            f"({format_hours_hm(chk['agreed'])} h). "
+            + (f"Davon ausgezahlt: {format_hours_hm(chk['paid_out'])} h. " if chk.get("paid_out") else "")
+            + "Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).")
 
 
 def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
@@ -235,7 +244,9 @@ def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
         # #592: Ist/Soll sind minutengenau; das Monats-Delta auf 0,01 h, damit
         # keine Rest-Töpfe im 10⁻⁶-Bereich als „fällig" altern (die Historie
         # liefert heute schon 2 Stellen — hier ausdrücklich, falls sich das ändert).
-        delta = (Decimal(str(mo.actual)) - Decimal(str(mo.target))).quantize(Decimal("0.01"))
+        # Ausgezahlte Stunden: im selben Monat gar nicht erst eingestellt, darüber
+        # hinaus Ausgleich der ältesten Posten.
+        delta = (Decimal(str(mo.actual)) - Decimal(str(mo.target)) - mo.paid_out).quantize(Decimal("0.01"))
         if delta > 0:
             # zuerst ein mitgeführtes Defizit auffüllen (Konto klettert erst auf 0)
             if carried_deficit > 0:
