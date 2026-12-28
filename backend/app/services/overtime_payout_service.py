@@ -49,22 +49,39 @@ def payout_limit(db: Session, user: User, year: int, month: int, today: date) ->
 def next_carryover(db: Session, user: User, year: int) -> Optional[YearCarryover]:
     """Der erste Übertrag nach ``year``: ab dessen Januar beginnt das Konto neu, eine
     Auszahlung davor wirkt dort nicht mehr (gleich welcher Herkunft)."""
+    return next(iter(_later_carryovers(db, user, year)), None)
+
+
+def _later_carryovers(db: Session, user: User, year: int) -> list:
     return db.query(YearCarryover).filter(
         YearCarryover.tenant_id == user.tenant_id,  # F-026
         YearCarryover.user_id == user.id,
         YearCarryover.year > year,
-    ).order_by(YearCarryover.year).first()
+    ).order_by(YearCarryover.year).all()
 
 
-def manual_carryover_warning(db: Session, user: User, year: int) -> Optional[str]:
-    """Wie ``stale_year_closing_warning``, für einen von Hand eingetragenen Übertrag
-    (ohne Jahresabschluss gilt das Jahr nicht als abgeschlossen)."""
-    carryover = next_carryover(db, user, year)
-    if carryover is None or carryover.source != "manual":
+def carryover_warning(db: Session, user: User, year: int) -> Optional[str]:
+    """Hinweis, wenn die Auszahlung das heutige Konto (noch) nicht ändert, weil die
+    Person einen späteren Übertrag hat.
+
+    Aus Abschlüssen: ALLE folgenden nennen, sie rechnen aufeinander auf — auch wenn
+    ``year`` selbst nie abgeschlossen wurde (der spätere Abschluss enthält es). Bis zum
+    ersten Übertrag von Hand: dahinter wirkt die Auszahlung nicht weiter, und ein
+    erneuter Abschluss würde den Handeintrag überschreiben.
+    """
+    closed, manual = [], None
+    for carryover in _later_carryovers(db, user, year):
+        if carryover.source == "manual":
+            manual = carryover.year
+            break
+        closed.append(carryover.year - 1)
+    if closed:
+        return calculation_service.closed_year_warning_text(closed)
+    if manual is None:
         return None
     return (
-        f"Für {carryover.year} ist ein Übertrag von Hand eingetragen. Das Überstundenkonto ab "
-        f"{carryover.year} ändert sich erst, wenn Sie diesen Übertrag anpassen."
+        f"Für {manual} ist ein Übertrag von Hand eingetragen. Das Überstundenkonto ab "
+        f"{manual} ändert sich erst, wenn Sie diesen Übertrag anpassen."
     )
 
 

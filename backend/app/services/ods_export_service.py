@@ -525,6 +525,7 @@ def _yearly_overview_sheet(doc, db, users, year, bold, include_health_data: bool
         "Soll (Std)", "Ist (Std)", "Saldo (Std)",
         "Überstunden kum.", "Urlaub (Tage)", "Krank (Tage)",
         "Stundenänderungen",  # #415 — angehängt, keine Spaltenverschiebung
+        "Ausgezahlte Stunden",  # Parität zu XLSX
     ]
     table.addElement(_header_row(headers, bold))
 
@@ -571,6 +572,8 @@ def _yearly_overview_sheet(doc, db, users, year, bold, include_health_data: bool
         # DSGVO F-003: mask sick days unless health data explicitly requested (Art. 9)
         tr.addElement(_float_cell(sick_days) if include_health_data else _str_cell("–"))
         tr.addElement(_str_cell(format_weekly_hours_history(wh_segments)))
+        paid_out = float(calculation_service.payout_hours(db, user, year))
+        tr.addElement(_float_cell(paid_out) if paid_out else _str_cell(""))
         table.addElement(tr)
 
 

@@ -445,8 +445,7 @@ def set_overtime_payout(
         year=year, month=month, before=before, after=admin_change_audit.payout_state(row),
     )
     warnings = [
-        calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
-        or overtime_payout_service.manual_carryover_warning(db, user, year),
+        overtime_payout_service.carryover_warning(db, user, year),
         overtime_payout_service.exceedance_warning(db, user, year, month)
         if data.reason == "minijob_exceedance" else None,
         overtime_payout_service.negative_account_warning(db, user, today),
@@ -476,8 +475,7 @@ def delete_overtime_payout(
         year=year, month=month, before=admin_change_audit.payout_state(row), after=None,
     )
     db.delete(row)
-    warning = (calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
-               or overtime_payout_service.manual_carryover_warning(db, user, year))
+    warning = overtime_payout_service.carryover_warning(db, user, year)
     db.commit()
     return {"year": year, "month": month, "deleted": True, "warning": warning}
 

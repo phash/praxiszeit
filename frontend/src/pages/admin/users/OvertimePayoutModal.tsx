@@ -110,6 +110,7 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
     }
   }, [url]);
   const filled = useRef(false);
+  const hoursRef = useRef<HTMLInputElement>(null);
   const initialLoad = useCallback(async () => {
     const list = await load();
     if (!list || filled.current) return;
@@ -225,7 +226,7 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
               Ausgezahlte Stunden des Monats insgesamt
             </legend>
             <div className="flex flex-wrap items-center gap-2">
-              <input type="text" inputMode="numeric" aria-label="Stunden" value={hours} disabled={locked}
+              <input type="text" inputMode="numeric" aria-label="Stunden" ref={hoursRef} value={hours} disabled={locked}
                 onChange={(e) => setHours(e.target.value)} aria-invalid={problem !== null || undefined}
                 aria-describedby={`${id}-hint`} className={`w-20 ${INPUT}`} />
               <span className="text-sm text-gray-600">Std.</span>
@@ -318,7 +319,7 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
                         <div role="group" aria-label={`Entfernen ${label} bestätigen`} className="mt-1 p-2 bg-red-50 rounded">
                           <p className="text-red-800">
                             {r.carried_over
-                              ? `Auszahlung entfernen? Das heutige Überstundenkonto ändert sich nicht: Der Übertrag nach ${r.year} steht schon fest. Bitte danach den Jahresabschluss erneut ausführen bzw. den Übertrag anpassen.`
+                              ? `Auszahlung entfernen? Das heutige Überstundenkonto ändert sich nicht: Ein späterer Übertrag (für ${r.year + 1} oder danach) steht schon fest. Bitte danach den Jahresabschluss erneut ausführen bzw. den Übertrag anpassen.`
                               : `Auszahlung entfernen? Die ${hm(r.minutes)} zählen dann wieder zum Überstundenkonto.`}
                           </p>
                           <div className="flex gap-2 mt-1">
@@ -334,7 +335,10 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
                         </div>
                       ) : (
                         <div className="flex gap-2 mt-1">
-                          <button type="button" disabled={locked} onClick={() => fill(rows, key)} aria-label={`Auszahlung ${label} ändern`}
+                          <button type="button" disabled={locked} onClick={() => {
+                              fill(rows, key);
+                              hoursRef.current?.focus(); // Formular steht über der Liste, auf dem Handy außer Sicht
+                            }} aria-label={`Auszahlung ${label} ändern`}
                             className="px-2 py-1 border border-gray-300 rounded text-gray-700 hover:bg-gray-50">
                             Ändern
                           </button>

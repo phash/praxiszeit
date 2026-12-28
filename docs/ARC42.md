@@ -506,8 +506,8 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - `BETA_MODE=True` (Default) gated den kompletten Lizenz-Block; Frontend zeigt BETA-Badge. Fehler → Read-Only, nie Crash.
 
 ### 8.4 Datenbankmigrationen
-- **Alembic**, aktuell **81 Migrationen** (`001`…`081`, `version_num varchar(32)`-Limit beachten).
-- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren).
+- **Alembic**, aktuell **83 Migrationen** (`001`…`083`, `version_num varchar(32)`-Limit beachten).
+- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren) · `082` einmalige Hinweise (`users.last_seen_notice`) · `083` ausgezahlte Stunden (`overtime_payouts`; Downgrade bricht bei Einträgen ab)
 - Migrationen auf Host erstellen + committen **vor** Container-Rebuild; gegen Prod-DB-Kopie testen.
 
 ### 8.5 ArbZG-Compliance

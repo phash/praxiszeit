@@ -162,12 +162,13 @@ Klicken Sie in der Navigation auf `Benutzerverwaltung`.
 
 Die Symbole stehen rechts in der Spalte **Aktionen**; ist das Fenster schmal, scrollen Sie die Tabelle nach rechts.
 
-![Aktionsspalte einer Person in der Benutzerverwaltung mit den Symbolen für Monatsjournal, Bearbeiten, Arbeitszeit und Deaktivieren](img/pl-benutzer-aktionen.webp)
+![Aktionsspalte einer Person in der Benutzerverwaltung mit den Symbolen für Monatsjournal, Bearbeiten, Arbeitszeit, Stunden auszahlen und Deaktivieren](img/pl-benutzer-aktionen.webp)
 
 1. **Monatsjournal anzeigen** (Buch): jeder Tag des Monats mit Zeiteinträgen und Abwesenheiten. Hier tragen Sie auch an Wochenend- und Feiertagen ein.
 2. **Bearbeiten** (Stift): Name, Rolle, E-Mail, Abteilung, Ein- und Austritt.
 3. **Arbeitszeit \& Wochenstunden** (Uhr): Arbeitszeit und Vertragsdaten mit Wirkungsdatum ändern.
-4. **Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über `Inaktive anzeigen` holen Sie sie mit „Reaktivieren“ zurück.
+4. **Stunden auszahlen** (Geldschein): ausgezahlte Stunden eines Monats vom Überstundenkonto abziehen.
+5. **Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über `Inaktive anzeigen` holen Sie sie mit „Reaktivieren“ zurück.
 
 <a id="mindesturlaub"></a>
 ### Was bedeutet der Hinweis „Mindesturlaub“?
@@ -637,7 +638,7 @@ Klicken Sie in der Navigation auf `Berichte`. Die Seite heißt „Berichte \& Ex
 | Nicht angerechnet (Min) | gestempelte, aber nicht angerechnete Zeit vor, nach und zwischen den Arbeitszeit-Blöcken |
 | Gestempelt (Von–Bis), Anwesenheit laut Stempel (Std), Pausenausnahme (§4 ArbZG) | die tatsächlichen Stempel, die Anwesenheit abzüglich Pausen (über 10 h hervorgehoben) und die Begründung einer Pausenausnahme; im PDF als Spalte „Gestempelt (Anwesenheit)“ und in der Bemerkung |
 
-> **Gut zu wissen:** Neue Spalten hängt PraxisZeit immer hinten an – bestehende Auswertungen funktionieren weiter. Die **Zusammenfassung** je Person nennt Soll- und Ist-Stunden, Saldo Monat, Überstunden kumuliert, Urlaub und Nachtarbeitstage. Bei fester Monatsarbeitszeit (Minijob-Modus) ist nur die Zusammenfassung verbindlich, denn das Monats-Soll ist dort nicht die Summe der Tage.
+> **Gut zu wissen:** Neue Spalten hängt PraxisZeit immer hinten an – bestehende Auswertungen funktionieren weiter. Die **Zusammenfassung** je Person nennt Soll- und Ist-Stunden, Saldo Monat, Überstunden kumuliert, Urlaub und Nachtarbeitstage; wurden im Monat Stunden ausgezahlt, steht dort auch die Zeile „Ausgezahlte Stunden“. Bei fester Monatsarbeitszeit (Minijob-Modus) ist nur die Zusammenfassung verbindlich, denn das Monats-Soll ist dort nicht die Summe der Tage.
 
 <a id="jahresreport-exportieren"></a>
 ### Wie exportiere ich einen Jahresbericht?
@@ -647,7 +648,7 @@ Weiter unten auf derselben Seite: **Jahresreport exportieren**. Krankheitsdaten 
 ![Berichte & Export, Jahresreport: Jahr auswählen und die beiden Formate „Classic“ und „Detailliert“ mit je einem Knopf für Excel und ODS](img/pl-jahresreport.webp)
 
 1. Tragen Sie unter **Jahr auswählen** das Jahr ein.
-2. **Classic Format** (`Excel` oder `ODS`): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert und Resturlaub.
+2. **Classic Format** (`Excel` oder `ODS`): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert, Resturlaub und, falls eingetragen, ausgezahlte Stunden.
 3. **Detailliertes Format** (`Excel` oder `ODS`): jeder Tag des Jahres je Person, mit denselben Tagesspalten wie der Monatsreport. Die Erstellung dauert einige Sekunden.
 
 > **Achtung:** **Aufbewahrung (§ 16 ArbZG):** Exportieren Sie regelmäßig, mindestens jährlich, und bewahren Sie die Dateien **2 Jahre** sicher auf. Das PDF-Format gibt es nur für den Monatsreport.
@@ -810,6 +811,12 @@ Für Minijobber:innen auf **Arbeitszeitkonto** (§ 2 Abs. 2 MiLoG, „sonstige f
 
 > **Achtung:** **Alle Hinweise sind weich, nichts wird blockiert.** Die 50-%-Grenze bindet nur die mindestlohnwirksamen Stunden; wird über dem Mindestlohn vergütet, sind mehr Stunden möglich. PraxisZeit speichert **keine Lohndaten** und prüft die Verdienstgrenze von 603 € nicht – das bleibt der Lohnbuchhaltung.
 
+> **Gut zu wissen:** **Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, damit Urlaub und Feiertage das Konto nicht belasten.
+
+> **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
+
+> **Achtung:** **Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.
+
 <a id="stunden-auszahlen"></a>
 ### Wie trage ich ausgezahlte Stunden ein?
 
@@ -822,12 +829,6 @@ Werden Mehrstunden direkt bezahlt, sollen sie nicht auf dem Überstundenkonto bl
 > **Gut zu wissen:** **Was sich ändert:** Nur das Überstundenkonto sinkt. Ist, Soll und Monatssaldo bleiben stehen, denn die Stunden wurden gearbeitet und gehören in den Nachweis. Beispiel: Vereinbart sind 40 Stunden, gearbeitet wurden 52:05. Nach der Auszahlung von 12:05 steht der Monat weiter bei +12:05, das Überstundenkonto bleibt auf dem Stand des Vormonats. Die Hinweise zu 50 %, Monatszeit und 12-Monats-Frist rechnen ohne die ausgezahlten Stunden. **Abgeschlossenes Jahr:** Liegt der Monat vor einem Übertrag (aus dem [Jahresabschluss](#jahresabschluss-erstellen) oder von Hand eingetragen), bleibt das heutige Konto zunächst gleich. Führen Sie danach den Jahresabschluss erneut aus oder passen Sie den Übertrag an. Bei Ausgeschiedenen ist der Austrittsmonat vorgewählt.
 
 > **Achtung:** **Verdienstgrenze im Minijob überschritten:** Das ist nur gelegentlich und unvorhersehbar erlaubt, etwa bei einer Krankheitsvertretung, in höchstens zwei Kalendermonaten innerhalb eines Zeitjahres und höchstens bis zum Doppelten der Grenze. Wählen Sie dafür den Grund **Verdienstgrenze überschritten (Minijob)**: PraxisZeit warnt dann ab dem dritten Monat innerhalb von zwölf Monaten. Den Verdienst prüft PraxisZeit nicht. Klären Sie den Fall mit Ihrer Lohnabrechnung.
-
-> **Gut zu wissen:** **Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, damit Urlaub und Feiertage das Konto nicht belasten.
-
-> **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
-
-> **Achtung:** **Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.
 
 <a id="einstellungen"></a>
 ## Einstellungen
@@ -1088,6 +1089,7 @@ Klicken Sie in der Navigation auf `Änderungsprotokoll`. Die Tabelle zeigt die �
 | Arbeitszeit-Änderungen und Anerkennungen | je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“ |
 | Pflicht-Pause-Ausnahmen | die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“) |
 | Überträge und Jahresabschluss | manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses |
+| Ausgezahlte Stunden | „Stunden ausgezahlt“ und „Auszahlung entfernt“ mit Monat, Stunden, Grund und Notiz (Quelle „Stunden ausgezahlt“) |
 | Ergänzter Urlaub | „Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“) |
 | Einstellungen, Feiertage, verkürzte Tage | jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“) |
 | Benutzerangaben mit Wirkung auf Auswertungen | „Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“) |

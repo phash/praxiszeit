@@ -2422,7 +2422,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Neue Spalten hängt PraxisZeit immer hinten an – bestehende Auswertungen funktionieren weiter. Die **Zusammenfassung** je Person nennt Soll- und Ist-Stunden, Saldo Monat, Überstunden kumuliert, Urlaub und Nachtarbeitstage. ' +
+            'Neue Spalten hängt PraxisZeit immer hinten an – bestehende Auswertungen funktionieren weiter. Die **Zusammenfassung** je Person nennt Soll- und Ist-Stunden, Saldo Monat, Überstunden kumuliert, Urlaub und Nachtarbeitstage; wurden im Monat Stunden ausgezahlt, steht dort auch die Zeile „Ausgezahlte Stunden“. ' +
             'Bei fester Monatsarbeitszeit (Minijob-Modus) ist nur die Zusammenfassung verbindlich, denn das Monats-Soll ist dort nicht die Summe der Tage.',
         },
         {
@@ -2433,7 +2433,7 @@ export const praxisleitung: Handbook = {
           shot: 'pl-jahresreport',
           steps: [
             { n: 1, text: 'Tragen Sie unter **Jahr auswählen** das Jahr ein.' },
-            { n: 2, text: '**Classic Format** ([[Excel]] oder [[ODS]]): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert und Resturlaub.' },
+            { n: 2, text: '**Classic Format** ([[Excel]] oder [[ODS]]): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert, Resturlaub und, falls eingetragen, ausgezahlte Stunden.' },
             { n: 3, text: '**Detailliertes Format** ([[Excel]] oder [[ODS]]): jeder Tag des Jahres je Person, mit denselben Tagesspalten wie der Monatsreport. Die Erstellung dauert einige Sekunden.' },
           ],
         },
@@ -2720,6 +2720,31 @@ export const praxisleitung: Handbook = {
             'PraxisZeit speichert **keine Lohndaten** und prüft die Verdienstgrenze von 603 € nicht – das bleibt der Lohnbuchhaltung.',
         },
         {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, ' +
+            'damit Urlaub und Feiertage das Konto nicht belasten.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. ' +
+            'Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. ' +
+            'Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. ' +
+            'Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. ' +
+            'In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). ' +
+            'Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](handbuch:so-rechnet#minijob).',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; ' +
+            'dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.',
+        },
+        {
           kind: 'task',
           id: 'stunden-auszahlen',
           title: 'Wie trage ich ausgezahlte Stunden ein?',
@@ -2747,31 +2772,6 @@ export const praxisleitung: Handbook = {
           text:
             '**Verdienstgrenze im Minijob überschritten:** Das ist nur gelegentlich und unvorhersehbar erlaubt, etwa bei einer Krankheitsvertretung, in höchstens zwei Kalendermonaten innerhalb eines Zeitjahres und höchstens bis zum Doppelten der Grenze. ' +
             'Wählen Sie dafür den Grund **Verdienstgrenze überschritten (Minijob)**: PraxisZeit warnt dann ab dem dritten Monat innerhalb von zwölf Monaten. Den Verdienst prüft PraxisZeit nicht. Klären Sie den Fall mit Ihrer Lohnabrechnung.',
-        },
-        {
-          kind: 'tip',
-          tone: 'info',
-          text:
-            '**Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, ' +
-            'damit Urlaub und Feiertage das Konto nicht belasten.',
-        },
-        {
-          kind: 'tip',
-          tone: 'info',
-          text:
-            '**Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. ' +
-            'Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. ' +
-            'Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. ' +
-            'Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. ' +
-            'In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). ' +
-            'Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](handbuch:so-rechnet#minijob).',
-        },
-        {
-          kind: 'tip',
-          tone: 'warn',
-          text:
-            '**Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; ' +
-            'dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.',
         },
       ],
     },
@@ -3187,6 +3187,7 @@ export const praxisleitung: Handbook = {
             ['Arbeitszeit-Änderungen und Anerkennungen', 'je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“'],
             ['Pflicht-Pause-Ausnahmen', 'die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“)'],
             ['Überträge und Jahresabschluss', 'manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses'],
+            ['Ausgezahlte Stunden', '„Stunden ausgezahlt“ und „Auszahlung entfernt“ mit Monat, Stunden, Grund und Notiz (Quelle „Stunden ausgezahlt“)'],
             ['Ergänzter Urlaub', '„Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“)'],
             ['Einstellungen, Feiertage, verkürzte Tage', 'jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“)'],
             ['Benutzerangaben mit Wirkung auf Auswertungen', '„Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“)'],

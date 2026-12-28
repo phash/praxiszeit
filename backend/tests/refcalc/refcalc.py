@@ -833,6 +833,14 @@ class Tenant:
         s, i, pf = self.range_values(p, start, b, bound=cutoff if lookahead else b)
         return val + i - s, pf
 
+    def week_account(self, p: Person, monday: date, cutoff: Optional[date] = None, lookahead: bool = True):
+        """BER §7.2 „Wochen": Konto zum Sonntag; bis heute gerechnet und die Woche reicht über den
+        Jahreswechsel, zählt im alten Jahr noch der Stand des Dezembers (nicht der neue Übertrag)."""
+        upto = monday + timedelta(6)
+        if cutoff is not None and monday.year <= self.today.year < upto.year:
+            upto = date(self.today.year, 12, 31)
+        return self.account(p, upto, cutoff, lookahead)
+
     def history(self, p: Person, cutoff: date):
         """Dashboard-Verlauf: je Monat bis zum laufenden Monat; Konto je Monat nach BER §7.2
         (Übertrag des Monatsjahres). Beginn der Liste: Monat des ersten Zeiteintrags (beobachtet)."""

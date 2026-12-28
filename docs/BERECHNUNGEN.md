@@ -680,6 +680,11 @@ unvollständiges Ist rechnet. `get_overtime_history_detailed`/`get_overtime_hist
 dieselbe Kette **je Monat** (Soll/Ist/Konto in einem Pass) und sind bitgleich zu
 `get_monthly_target`/`get_monthly_actual`/`get_overtime_account` bei gleichem Stichtag.
 
+**Wochen** (`get_week_summaries`) nennen das Konto am Sonntag bzw. am Saldo-Stichtag. Reicht die Woche
+über den Jahreswechsel und liegt heute noch im alten Jahr, gilt bei Anzeige „bis heute“ der Stand des
+**Dezembers**: Ein schon vorhandener Übertrag fürs neue Jahr (früher Abschluss, Resturlaub von Hand)
+zählt erst ab dem 1. Januar.
+
 ### 7.3 Year-to-Date (JTD)
 
 `get_ytd_summary` summiert Tagessoll und Ist vom **1. Januar** bis **heute** — bzw. bis zum
@@ -692,6 +697,7 @@ JTD-Überstunden = JTD-Ist − JTD-Soll + carryover_hours(Jahr) − ausgezahlte 
 
 Der Stichtag wirkt nur im **laufenden** Jahr. Für ein vergangenes **und** ein künftiges Jahr
 rechnet `get_ytd_summary` bis zum 31.12. (ein künftiges Jahr enthält damit dessen ganzes Soll).
+Liegt der Stichtag am 1. Januar noch im Vorjahr, ist das JTD-Konto der Übertrag des Jahres.
 
 ### 7.4 Saldo-Stichtag „bis heute" (#313)
 
@@ -771,8 +777,8 @@ die die Projektion nicht führt.
 Die Verwaltung trägt je Person und Monat ein, wie viele Stunden ausgezahlt wurden (Tabelle
 `overtime_payouts`, Migration 083, ganze Minuten, Gesamtwert des Monats). Die Auszahlung senkt **nur**
 das Überstundenkonto (§7.2) und den Jahressaldo (§7.3). Monats-Ist, Monats-Soll und Monatssaldo
-bleiben unverändert, weil die Stunden gearbeitet wurden. Einzige Quelle:
-`calculation_service.payout_hours_by_month`.
+bleiben unverändert, weil die Stunden gearbeitet wurden. Einzige Regel für Auswahl und Umrechnung:
+`calculation_service._payouts_by_month` (Aufruf meist über `payout_hours_by_month`).
 
 **Beispiel (Minijob, festes Monats-Soll 40 h):** November-Ist 52:05 h, Monatssaldo +12:05 h. Die
 12:05 h werden ausgezahlt → Monatssaldo weiter +12:05 h, Überstundenkonto unverändert gegenüber Oktober.

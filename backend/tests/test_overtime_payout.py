@@ -323,3 +323,69 @@ def test_full_payout_leaves_no_ageing_rest(db, test_user):
     test_user.milog_working_time_account = True
     db.commit()
     assert milog_service.settlement_aging(db, test_user, date(2027, 10, 31), detailed={(2026, 11): month}) is None
+
+
+@pytest.mark.parametrize("sources, expected", [
+    ({2028: "year_closing"}, ["2027"]),                              # 2026 selbst nie abgeschlossen
+    ({2027: "year_closing", 2028: "year_closing"}, ["2026, 2027"]),  # ganze Kette
+    ({2027: "year_closing", 2028: "manual"}, ["Jahresabschluss 2026"]),
+])
+def test_warning_names_every_closing_that_must_be_repeated(db, minijob, client, sources, expected):
+    for year, source in sources.items():
+        db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=year,
+                             overtime_hours=Decimal("5"), vacation_days=0, source=source))
+    db.commit()
+    for warning in (_put(client, minijob).json()["warning"], client.delete(_url(minijob)).json()["warning"]):
+        assert all(text in warning for text in expected)
+        assert ("2028" in warning) == (sources.get(2028) == "year_closing")
+
+
+@pytest.mark.parametrize("source, hours", [("manual", "0"), ("year_closing", "-3.5")])
+def test_week_across_the_year_keeps_the_december_account(db, minijob, client, monkeypatch, source, hours):
+    """Release-Review 1.30: Mo 28.12., Übertrag 2027 schon da → Konto = Stand Dezember."""
+    freeze(monkeypatch, date(2026, 12, 28), time(9, 0))
+    cutoff = cs.get_soll_cutoff_date(db, minijob)
+    before = cs.get_week_summary(db, minijob, date(2026, 12, 28), cutoff).cumulative
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2027,
+                         overtime_hours=Decimal(hours), vacation_days=3, source=source))
+    db.commit()
+    assert before != Decimal(hours)
+    assert cs.get_week_summary(db, minijob, date(2026, 12, 28), cutoff).cumulative == before
+    assert before == cs.get_overtime_account(db, minijob, 2026, 12, cutoff_date=cutoff)
+
+
+def test_january_first_shows_the_carryover(db, minijob, monkeypatch):
+    freeze(monkeypatch, date(2027, 1, 1), time(9, 0))
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2027,
+                         overtime_hours=Decimal("35"), vacation_days=0, source="manual"))
+    db.commit()
+    ytd = cs.get_ytd_summary(db, minijob, 2027, cutoff_date=cs.get_soll_cutoff_date(db, minijob))
+    assert (ytd["overtime"], ytd["carryover_hours"], ytd["paid_out_hours"]) == (35.0, 35.0, 0.0)
+
+
+def test_yearly_overview_sheets_name_the_payout(db, minijob, client):
+    from openpyxl import load_workbook
+    from odf.opendocument import load as load_ods
+    from odf.table import Table, TableCell, TableRow
+    from odf.teletype import extractText
+    from app.services import export_service, ods_export_service
+    _put(client, minijob)
+    sheet = load_workbook(export_service.generate_yearly_report(db, 2026, tenant_id=DEFAULT_TENANT_ID))["Jahresübersicht"]
+    row = next(r for r in sheet.iter_rows(min_row=4, values_only=True) if r[0] == f"{minijob.last_name}, {minijob.first_name}")
+    assert (sheet["L3"].value, row[11]) == ("Ausgezahlte Stunden", 12.08)
+    ods = load_ods(ods_export_service.generate_yearly_report(db, 2026, tenant_id=DEFAULT_TENANT_ID))
+    overview = next(t for t in ods.spreadsheet.getElementsByType(Table) if t.getAttribute("name") == "Jahresübersicht")
+    header, *rows = [[extractText(c) for c in r.getElementsByType(TableCell)] for r in overview.getElementsByType(TableRow)]
+    mine = next(r for r in rows if r[0] == f"{minijob.last_name}, {minijob.first_name}")
+    assert (header[9], mine[9]) == ("Ausgezahlte Stunden", "12.08")
+
+
+def test_classic_report_starts_with_the_stored_carryover(db, minijob, client):
+    from openpyxl import load_workbook
+    from app.services import export_service
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2026,
+                         overtime_hours=Decimal("20"), vacation_days=0, source="manual"))
+    db.commit()
+    wb = load_workbook(export_service.generate_yearly_report_classic(db, 2026, tenant_id=DEFAULT_TENANT_ID))
+    # Nur diese Person hat einen Übertrag; Blattnamen sind bei gleichem Nachnamen nummeriert.
+    assert [ws.cell(row=5, column=3).value for ws in wb if ws.cell(row=5, column=3).value] == [20]

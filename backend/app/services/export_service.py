@@ -11,7 +11,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.comments import Comment
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from app.models import User, TimeEntry, Absence, PublicHoliday, AbsenceType, AbsenceReason, WorkingHoursChange, Tenant
+from app.models import User, TimeEntry, Absence, PublicHoliday, AbsenceType, AbsenceReason, WorkingHoursChange, Tenant, YearCarryover
 from app.services import (
     calculation_service, practice_name_service, special_days_service, timezone_service, work_blocks_service,
     work_window_service,
@@ -1342,7 +1342,7 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
     # Title
     sheet.cell(row=1, column=1).value = f"Jahresübersicht {year}"
     sheet.cell(row=1, column=1).font = Font(bold=True, size=14)
-    sheet.merge_cells('A1:K1')  # #415: inkl. der angehängten Spalte "Stundenänderungen"
+    sheet.merge_cells('A1:L1')  # inkl. der angehängten Spalten
 
     # Headers
     headers = [
@@ -1353,6 +1353,8 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
         # #415: ANGEHAENGT, nicht eingeschoben — bestehende Spaltenpositionen
         # (und damit Kundenauswertungen auf dieser Datei) bleiben unveraendert.
         "Stundenänderungen",
+        # „Stunden auszahlen“: erklärt, warum das Konto nicht um den Saldo steigt.
+        "Ausgezahlte Stunden",
     ]
     for col_num, header in enumerate(headers, 1):
         cell = sheet.cell(row=3, column=col_num)
@@ -1405,6 +1407,9 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
         sheet.cell(row=row, column=1).value = neutralize_spreadsheet_formula(f"{user.last_name}, {user.first_name}")
         sheet.cell(row=row, column=2).value = round(float(wh_segments[0].weekly_hours if wh_segments else user.weekly_hours), 2)  # #592
         sheet.cell(row=row, column=11).value = format_weekly_hours_history(wh_segments) or None
+        paid_out = calculation_service.payout_hours(db, user, year)
+        sheet.cell(row=row, column=12).value = round(float(paid_out), 2) or None
+        sheet.cell(row=row, column=12).number_format = '0.00'
         sheet.cell(row=row, column=3).value = float(yearly_target)
         sheet.cell(row=row, column=3).number_format = '0.00'
         sheet.cell(row=row, column=4).value = float(yearly_actual)
@@ -2026,8 +2031,18 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     sheet.cell(row=5, column=2).value = "Vorjahr"
     sheet.cell(row=5, column=2).font = normal_font
 
-    # Get previous year overtime
+    # Übertrag des Jahres, wenn es einen gibt — mit ihm beginnt auch die Kontozeile
+    # (Zeile 14) im Januar. Neu gerechnet widerspräche ihr nach einer Änderung im
+    # abgeschlossenen Vorjahr oder bei einem Übertrag von Hand.
+    carryover = db.query(YearCarryover).filter(
+        YearCarryover.tenant_id == user.tenant_id,  # F-026
+        YearCarryover.user_id == user.id,
+        YearCarryover.year == year,
+    ).first()
     prev_year_overtime = calculation_service.get_overtime_account(db, user, year - 1, 12)
+    if carryover is not None and calculation_service.tracks_hours_in_range(
+            db, user, date(year, 1, 1), date(year, 12, 31)):
+        prev_year_overtime = carryover.overtime_hours
     sheet.cell(row=5, column=3).value = float(prev_year_overtime)
     sheet.cell(row=5, column=3).number_format = '0.0'
 

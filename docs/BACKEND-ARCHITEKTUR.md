@@ -66,7 +66,7 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 | `milog_service.py` | Minijob | 50-%-Prüfung, Ausgleichsfrist (`settlement_aging`), Monatsgrenze |
 | `audit_chain_service.py` / `admin_change_audit.py` | Protokoll | Kette des Änderungsprotokolls (#537) bzw. Protokollzeilen der Verwaltungsvorgänge (u. a. „Urlaub ergänzt“) |
 | `export_service.py` / `ods_export_service.py` | Exporte | XLSX/PDF bzw. ODS (§16-Belege) |
-| `lifecycle_service.py` | DSGVO | Anonymisierung, Datenauszüge (eine Quelle für ergänzten Urlaub und Überträge) |
+| `lifecycle_service.py` | DSGVO | Anonymisierung, Datenauszüge (eine Quelle für ergänzten Urlaub, Überträge und ausgezahlte Stunden) |
 | `scheduler_service.py` | Zeitplan | 03:00 Aufräumen, 03:05 Feiertage nachziehen (on-prem), 03:15 Prüfung des Änderungsprotokolls, :30 geplantes Backup; SaaS-Jobs |
 
 ## Berechnungsmodell (calculation_service.py)
@@ -132,7 +132,7 @@ Wenn an einem Tag sowohl TimeEntries als auch Absences existieren:
 
 1. Sucht neuesten `YearCarryover` ≤ Berechnungsjahr als Startbilanz; ohne Übertrag Start im Monat des ersten Zeiteintrags (ohne Zeiteintrag 0); wer nie Stunden zählt, hat 0
 2. Iteriert alle Monate vom Start bis zum Zielmonat
-3. Pro Monat: `cumulative += monthly_actual - monthly_target`
+3. Pro Monat: `cumulative += monthly_actual - monthly_target - ausgezahlte Stunden` (`_payouts_by_month`)
 4. Carryover wird nur als Startpunkt verwendet, nicht doppelt addiert
 
 ### Urlaubskonto (get_vacation_account)

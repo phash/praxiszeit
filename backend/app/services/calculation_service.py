@@ -2658,11 +2658,17 @@ def payout_hours_by_month(db: Session, user: User, cutoff_date: date = None) -> 
     """Ausgezahlte Stunden je Monat (``OvertimePayout``, ungerundet). Mit Stichtag
     zählen nur Auszahlungen mit ``booked_on`` ≤ Stichtag.
 
-    EINZIGE Quelle für die Wirkung auf das Überstundenkonto: Konto, Verlauf und
-    Jahressaldo ziehen sie ab; Ist, Soll und Monatssaldo kennen sie nie."""
+    Konto, Verlauf und Jahressaldo ziehen sie ab; Ist, Soll und Monatssaldo kennen
+    sie nie. Auswahl und Umrechnung stehen allein in :func:`_payouts_by_month`."""
+    return _payouts_by_month(_payout_rows(db, user), cutoff_date)
+
+
+def _payouts_by_month(rows: list, cutoff_date: date = None) -> Dict[tuple, Decimal]:
+    """EINZIGE Regel, welche Auszahlung wann mit wie vielen Stunden zählt (für
+    Aufrufer mit geladenen Zeilen und mehreren Stichtagen)."""
     return {
         (p.year, p.month): Decimal(p.minutes) / 60
-        for p in _payout_rows(db, user)
+        for p in rows
         if cutoff_date is None or p.booked_on <= cutoff_date
     }
 
@@ -2968,8 +2974,7 @@ def get_overtime_accounts(
             results.append(Decimal('0.00'))
             continue
         current_year, current_month, total_balance = start
-        paid = {(p.year, p.month): Decimal(p.minutes) / 60 for p in payouts
-                if cutoff_date is None or p.booked_on <= cutoff_date}
+        paid = _payouts_by_month(payouts, cutoff_date)
         while (current_year < up_to_year) or (current_year == up_to_year and current_month <= up_to_month):
             total_balance += _month_delta(current_year, current_month, cutoff_date)
             total_balance -= paid.get((current_year, current_month), Decimal('0'))
@@ -3027,6 +3032,7 @@ def get_week_summaries(
     (Ultrareview: bis zu 53 volle Kontoberechnungen je Aufruf der
     Wochenübersicht). Werte byte-identisch zur Einzelrechnung.
     """
+    today = today_local()
     partial = []
     for any_day in days:
         wk_start = any_day - timedelta(days=any_day.weekday())  # Monday
@@ -3037,23 +3043,28 @@ def get_week_summaries(
         # Konto = kumulativer laufender Saldo zum Wochenende (in der laufenden
         # Woche am bis_heute-Stichtag gekappt).
         ot_cutoff = wk_end if cutoff is None else min(wk_end, cutoff)
-        partial.append((wk_start, wk_end, target, actual, balance, ot_cutoff))
+        # Laufende Woche über den Jahreswechsel, heute noch im alten Jahr: der Stand
+        # gehört zum Dezember. Ein schon vorhandener Übertrag fürs neue Jahr wäre sonst
+        # der Startwert, und die Jahresende-Projektion zöge Freizeitausgleich doppelt ab.
+        in_old_year = cutoff is not None and wk_start.year <= today.year < wk_end.year
+        point = (today.year, 12) if in_old_year else (wk_end.year, wk_end.month)
+        partial.append((wk_start, wk_end, target, actual, balance, ot_cutoff, point))
 
     cumulatives = get_overtime_accounts(
-        db, user, [(wk_end.year, wk_end.month, ot_cutoff) for (_, wk_end, _, _, _, ot_cutoff) in partial]
+        db, user, [(*point, ot_cutoff) for (*_, ot_cutoff, point) in partial]
     )
     payouts = _payout_rows(db, user)
 
-    def _paid_out_until(end: date, booked_until: date) -> Decimal:
+    def _paid_out_until(month: tuple, booked_until: date) -> Decimal:
         # Gleiche Auswahl wie das Konto: Monat der Zeile UND Buchungstag. Am
         # Monatsersten eingetragen, liegt ``booked_on`` noch im Vormonat.
-        return sum((Decimal(p.minutes) / 60 for p in payouts
-                    if (p.year, p.month) <= (end.year, end.month) and p.booked_on <= booked_until),
+        return sum((h for m, h in _payouts_by_month(payouts, booked_until).items() if m <= month),
                    start=Decimal('0'))
 
-    def _paid_out_in_week(wk_start: date, wk_end: date, ot_cutoff: date) -> Decimal:
+    def _paid_out_in_week(wk_start: date, ot_cutoff: date, point: tuple) -> Decimal:
         before = wk_start - timedelta(days=1)
-        return _paid_out_until(wk_end, ot_cutoff) - _paid_out_until(before, min(before, ot_cutoff))
+        return (_paid_out_until(point, ot_cutoff)
+                - _paid_out_until((before.year, before.month), min(before, ot_cutoff)))
 
     return [
         WeekSummary(
@@ -3064,9 +3075,9 @@ def get_week_summaries(
             balance=balance,
             cumulative=cumulative,
             ot_cutoff=ot_cutoff,
-            paid_out=_paid_out_in_week(wk_start, wk_end, ot_cutoff),
+            paid_out=_paid_out_in_week(wk_start, ot_cutoff, point),
         )
-        for (wk_start, wk_end, target, actual, balance, ot_cutoff), cumulative in zip(partial, cumulatives)
+        for (wk_start, wk_end, target, actual, balance, ot_cutoff, point), cumulative in zip(partial, cumulatives)
     ]
 
 
@@ -3389,8 +3400,27 @@ def get_ytd_summary(
         end = date(year, 12, 31)
     start = date(year, 1, 1)
 
-    if start > end:
-        return {"target_hours": 0.0, "actual_hours": 0.0, "overtime": 0.0}
+    # Include overtime carryover for this year
+    carryover = db.query(YearCarryover).filter(
+        YearCarryover.tenant_id == user.tenant_id,  # F-026
+        YearCarryover.user_id == user.id,
+        YearCarryover.year == year,
+    ).first()
+    carryover_hours = Decimal(str(carryover.overtime_hours)) if carryover else Decimal('0')
+    paid_out = payout_hours(db, user, year, cutoff_date=end)
+
+    def _summary(target: Decimal, actual: Decimal) -> Dict:
+        overtime = actual - target + carryover_hours - paid_out
+        return {
+            "target_hours": float(target.quantize(Decimal('0.01'))),
+            "actual_hours": float(actual.quantize(Decimal('0.01'))),
+            "overtime": float(overtime.quantize(Decimal('0.01'))),
+            "carryover_hours": float(carryover_hours.quantize(Decimal('0.01'))),
+            "paid_out_hours": float(paid_out.quantize(Decimal('0.01'))),
+        }
+
+    if start > end:  # 1. Januar: Stichtag noch im Vorjahr → nur der Übertrag (wie das Konto)
+        return _summary(Decimal('0'), Decimal('0'))
 
     # #377 Baustein 2b: fest-Monats-Soll-Modus — analog Task 5 (get_overtime_
     # account) an die bereits modus-korrekten Wrapper (Tasks 3+4) delegieren,
@@ -3503,24 +3533,7 @@ def get_ytd_summary(
     total_target += fixed_target
     total_actual += fixed_actual
 
-    # Include overtime carryover for this year
-    carryover = db.query(YearCarryover).filter(
-        YearCarryover.tenant_id == user.tenant_id,  # F-026
-        YearCarryover.user_id == user.id,
-        YearCarryover.year == year,
-    ).first()
-    carryover_hours = Decimal(str(carryover.overtime_hours)) if carryover else Decimal('0')
-    paid_out = payout_hours(db, user, year, cutoff_date=end)
-
-    overtime = total_actual - total_target + carryover_hours - paid_out
-
-    return {
-        "target_hours": float(total_target.quantize(Decimal('0.01'))),
-        "actual_hours": float(total_actual.quantize(Decimal('0.01'))),
-        "overtime": float(overtime.quantize(Decimal('0.01'))),
-        "carryover_hours": float(carryover_hours.quantize(Decimal('0.01'))),
-        "paid_out_hours": float(paid_out.quantize(Decimal('0.01'))),
-    }
+    return _summary(total_target, total_actual)
 
 
 def half_special_day_weight(d: date, special_cfg: dict) -> Decimal:

@@ -86,7 +86,7 @@ export const soRechnet: Handbook = {
             ['**Soll**', 'Die Stunden, die Sie an einem Tag oder in einem Monat laut Vertrag arbeiten müssten.'],
             ['**Ist**', 'Die angerechnete Arbeitszeit der Zeiteinträge nach Pause und nicht angerechneter Lücke, plus gutgeschriebene Abwesenheiten (Krank, Fortbildung).'],
             ['**Saldo**', 'Ist minus Soll. Positiv heißt Mehrarbeit, negativ Minusstunden.'],
-            ['**Überstundenkonto**', 'Der jüngste Überstunden-Übertrag (aus dem Jahresabschluss oder von der Praxisleitung eingetragen) plus die Monatssalden ab Januar des Jahres, für das dieser Übertrag gilt, zusammengezählt. Gibt es für die Person gar keinen Übertrag, beginnt es mit dem Monat des ersten Zeiteintrags, auch wenn ein Erster Arbeitstag eingetragen ist (siehe [Monatssoll und Saldo](#monatssaldo)). Das Konto darf negativ sein.'],
+            ['**Überstundenkonto**', 'Der jüngste Überstunden-Übertrag (aus dem Jahresabschluss oder von der Praxisleitung eingetragen) plus die Monatssalden ab Januar des Jahres, für das dieser Übertrag gilt, zusammengezählt, abzüglich ausgezahlter Stunden. Gibt es für die Person gar keinen Übertrag, beginnt es mit dem Monat des ersten Zeiteintrags, auch wenn ein Erster Arbeitstag eingetragen ist (siehe [Monatssoll und Saldo](#monatssaldo)). Das Konto darf negativ sein.'],
             ['**Tagessoll**', 'Das Soll eines einzelnen Arbeitstags in Stunden. Es ist die Brücke zwischen Stunden und Urlaubstagen.'],
             ['**Tagesprinzip**', 'Urlaub zählt in Tagen: Ein freier Arbeitstag ist ein Urlaubstag, ein halber Tag 0,5.'],
             ['**Übertrag**', 'Überstundensaldo und Resturlaub, die zum Jahreswechsel ins Folgejahr gehen.'],
@@ -239,7 +239,7 @@ export const soRechnet: Handbook = {
       title: 'Monatssoll und Saldo „bis heute“',
       blocks: [
         { kind: 'prose', text:
-            'Der Monatssaldo ist Ist minus Soll; das Überstundenkonto addiert die Monatssalden, und die Anzeige rechnet bis heute, wenn heute schon ausgestempelt wurde, sonst bis gestern.' },
+            'Der Monatssaldo ist Ist minus Soll; das Überstundenkonto addiert die Monatssalden und zieht ausgezahlte Stunden ab, und die Anzeige rechnet bis heute, wenn heute schon ausgestempelt wurde, sonst bis gestern.' },
         { kind: 'diagram', diagram: 'saldo-monat', caption:
             'Beispiel: Januar und Februar entsprechen den Rechenbeispielen unten, März und April sind frei gewählte Beispielwerte. Die Linie ist das Überstundenkonto.' },
         {
@@ -285,7 +285,7 @@ export const soRechnet: Handbook = {
           shot: 'sr-dashboard',
           steps: [
             { n: 1, text: '[[Monatssaldo]]: Ist minus Soll des laufenden Monats.' },
-            { n: 2, text: '[[Überstundenkonto]]: Ihr Konto, also der jüngste Überstunden-Übertrag plus die Monatssalden seither zusammengezählt; ohne Übertrag ab dem Monat Ihres ersten Zeiteintrags.' },
+            { n: 2, text: '[[Überstundenkonto]]: Ihr Konto, also der jüngste Überstunden-Übertrag plus die Monatssalden seither, abzüglich ausgezahlter Stunden; ohne Übertrag ab dem Monat Ihres ersten Zeiteintrags.' },
           ],
         },
         {

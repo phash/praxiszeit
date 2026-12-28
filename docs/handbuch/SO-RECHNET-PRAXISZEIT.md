@@ -18,7 +18,7 @@ Arbeitszeit rechnet PraxisZeit in Stunden, Urlaub in Tagen: Das Soll ist, was la
 | **Soll** | Die Stunden, die Sie an einem Tag oder in einem Monat laut Vertrag arbeiten müssten. |
 | **Ist** | Die angerechnete Arbeitszeit der Zeiteinträge nach Pause und nicht angerechneter Lücke, plus gutgeschriebene Abwesenheiten (Krank, Fortbildung). |
 | **Saldo** | Ist minus Soll. Positiv heißt Mehrarbeit, negativ Minusstunden. |
-| **Überstundenkonto** | Der jüngste Überstunden-Übertrag (aus dem Jahresabschluss oder von der Praxisleitung eingetragen) plus die Monatssalden ab Januar des Jahres, für das dieser Übertrag gilt, zusammengezählt. Gibt es für die Person gar keinen Übertrag, beginnt es mit dem Monat des ersten Zeiteintrags, auch wenn ein Erster Arbeitstag eingetragen ist (siehe [Monatssoll und Saldo](#monatssaldo)). Das Konto darf negativ sein. |
+| **Überstundenkonto** | Der jüngste Überstunden-Übertrag (aus dem Jahresabschluss oder von der Praxisleitung eingetragen) plus die Monatssalden ab Januar des Jahres, für das dieser Übertrag gilt, zusammengezählt, abzüglich ausgezahlter Stunden. Gibt es für die Person gar keinen Übertrag, beginnt es mit dem Monat des ersten Zeiteintrags, auch wenn ein Erster Arbeitstag eingetragen ist (siehe [Monatssoll und Saldo](#monatssaldo)). Das Konto darf negativ sein. |
 | **Tagessoll** | Das Soll eines einzelnen Arbeitstags in Stunden. Es ist die Brücke zwischen Stunden und Urlaubstagen. |
 | **Tagesprinzip** | Urlaub zählt in Tagen: Ein freier Arbeitstag ist ein Urlaubstag, ein halber Tag 0,5. |
 | **Übertrag** | Überstundensaldo und Resturlaub, die zum Jahreswechsel ins Folgejahr gehen. |
@@ -138,7 +138,7 @@ Die Tabelle rechnet mit den Blöcken Montag 08:00–12:00 und 15:00–18:00 (and
 <a id="monatssaldo"></a>
 ## Monatssoll und Saldo „bis heute“
 
-Der Monatssaldo ist Ist minus Soll; das Überstundenkonto addiert die Monatssalden, und die Anzeige rechnet bis heute, wenn heute schon ausgestempelt wurde, sonst bis gestern.
+Der Monatssaldo ist Ist minus Soll; das Überstundenkonto addiert die Monatssalden und zieht ausgezahlte Stunden ab, und die Anzeige rechnet bis heute, wenn heute schon ausgestempelt wurde, sonst bis gestern.
 
 *Beispiel: Januar und Februar entsprechen den Rechenbeispielen unten, März und April sind frei gewählte Beispielwerte. Die Linie ist das Überstundenkonto.*
 
@@ -176,7 +176,7 @@ Das `Dashboard` zeigt Ihre Zahlen bis zum Stichtag.
 ![Dashboard mit den Kacheln Monatssaldo und Überstundenkonto, die Ist minus Soll des Monats und den Stand des Kontos zeigen](img/sr-dashboard.webp)
 
 1. `Monatssaldo`: Ist minus Soll des laufenden Monats.
-2. `Überstundenkonto`: Ihr Konto, also der jüngste Überstunden-Übertrag plus die Monatssalden seither zusammengezählt; ohne Übertrag ab dem Monat Ihres ersten Zeiteintrags.
+2. `Überstundenkonto`: Ihr Konto, also der jüngste Überstunden-Übertrag plus die Monatssalden seither, abzüglich ausgezahlter Stunden; ohne Übertrag ab dem Monat Ihres ersten Zeiteintrags.
 
 <a id="saldo-admin"></a>
 ### Wo stelle ich als Praxisleitung den Stichtag um?

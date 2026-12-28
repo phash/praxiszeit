@@ -210,7 +210,7 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Sicherheit und Daten</h3>
-          <p className="text-sm text-gray-600">Unter „Zwei-Faktor-Authentifizierung (2FA)" richten Sie einen zweiten Faktor per Authenticator-App ein (dafür fragt PraxisZeit Ihr Passwort ab). Beim Einschalten werden Ihre anderen Sitzungen abgemeldet. „Meine Daten exportieren" lädt Ihre gespeicherten Daten herunter (DSGVO Art. 15/20), auch Jahresüberträge und ergänzten Urlaub.</p>
+          <p className="text-sm text-gray-600">Unter „Zwei-Faktor-Authentifizierung (2FA)" richten Sie einen zweiten Faktor per Authenticator-App ein (dafür fragt PraxisZeit Ihr Passwort ab). Beim Einschalten werden Ihre anderen Sitzungen abgemeldet. „Meine Daten exportieren" lädt Ihre gespeicherten Daten herunter (DSGVO Art. 15/20), auch Jahresüberträge, ergänzten Urlaub und ausgezahlte Stunden.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Automatische Abmeldung</h3>
