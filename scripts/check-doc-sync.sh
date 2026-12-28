@@ -25,14 +25,19 @@ cd "$(dirname "$0")/.."
 FAIL=0
 CODE_DIRS=(frontend/src backend/app)
 
-# need DATEI TEXT — TEXT muss wörtlich in DATEI stehen.
+# need DATEI TEXT — TEXT muss wörtlich in DATEI stehen. CLAUDE.md steht für
+# CLAUDE.md samt den ausgelagerten Fachregeln in .claude/rules/.
 need() {
-  grep -qF -e "$2" "$1" || { echo "FEHLT     $1: $2"; FAIL=1; }
+  local files=("$1")
+  [ "$1" = CLAUDE.md ] && files+=(.claude/rules/*.md)
+  grep -qF -e "$2" "${files[@]}" || { echo "FEHLT     $1: $2"; FAIL=1; }
 }
 
 # forbid DATEI TEXT — TEXT darf in DATEI nicht (mehr) stehen.
 forbid() {
-  if grep -qF -e "$2" "$1"; then echo "VERALTET  $1: $2"; FAIL=1; fi
+  local files=("$1")
+  [ "$1" = CLAUDE.md ] && files+=(.claude/rules/*.md)
+  if grep -qF -e "$2" "${files[@]}"; then echo "VERALTET  $1: $2"; FAIL=1; fi
 }
 
 # need_code TEXT [VARIANTE…] — mindestens eine Variante steht im App-Code.
