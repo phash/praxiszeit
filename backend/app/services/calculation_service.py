@@ -2997,6 +2997,7 @@ class WeekSummary(NamedTuple):
     balance: Decimal
     cumulative: Decimal
     ot_cutoff: date
+    paid_out: Decimal = Decimal('0')  # in DIESER Woche vom Konto abgezogene Auszahlungen
 
 
 def get_week_summary(
@@ -3041,6 +3042,19 @@ def get_week_summaries(
     cumulatives = get_overtime_accounts(
         db, user, [(wk_end.year, wk_end.month, ot_cutoff) for (_, wk_end, _, _, _, ot_cutoff) in partial]
     )
+    payouts = _payout_rows(db, user)
+
+    def _paid_out_until(end: date, booked_until: date) -> Decimal:
+        # Gleiche Auswahl wie das Konto: Monat der Zeile UND Buchungstag. Am
+        # Monatsersten eingetragen, liegt ``booked_on`` noch im Vormonat.
+        return sum((Decimal(p.minutes) / 60 for p in payouts
+                    if (p.year, p.month) <= (end.year, end.month) and p.booked_on <= booked_until),
+                   start=Decimal('0'))
+
+    def _paid_out_in_week(wk_start: date, wk_end: date, ot_cutoff: date) -> Decimal:
+        before = wk_start - timedelta(days=1)
+        return _paid_out_until(wk_end, ot_cutoff) - _paid_out_until(before, min(before, ot_cutoff))
+
     return [
         WeekSummary(
             week_start=wk_start,
@@ -3050,6 +3064,7 @@ def get_week_summaries(
             balance=balance,
             cumulative=cumulative,
             ot_cutoff=ot_cutoff,
+            paid_out=_paid_out_in_week(wk_start, wk_end, ot_cutoff),
         )
         for (wk_start, wk_end, target, actual, balance, ot_cutoff), cumulative in zip(partial, cumulatives)
     ]
@@ -3062,12 +3077,13 @@ class MonthlyOvertime(NamedTuple):
     :func:`get_monthly_target` / :func:`get_monthly_actual` (gleicher cutoff);
     ``cumulative`` ist bitgleich zu :func:`get_overtime_account`. ``paid_out`` =
     ausgezahlte Stunden des Monats (ungerundet): in ``cumulative`` abgezogen, nie
-    in ``actual``/``target``.
+    in ``actual``/``target``. ``exact_balance`` = ungerundetes Ist − Soll.
     """
     target: Decimal
     actual: Decimal
     cumulative: Decimal
     paid_out: Decimal = Decimal('0')
+    exact_balance: Optional[Decimal] = None
 
 
 def get_overtime_history_detailed(
@@ -3243,6 +3259,7 @@ def get_overtime_history_detailed(
                 actual=monthly_actual.quantize(Decimal('0.01')),
                 cumulative=total_balance.quantize(Decimal('0.01')),
                 paid_out=paid_out,
+                exact_balance=monthly_actual - monthly_target,
             )
             if cm == 12:
                 cm = 1
@@ -3285,6 +3302,7 @@ def get_overtime_history_detailed(
             actual=monthly_actual.quantize(Decimal('0.01')),
             cumulative=total_balance.quantize(Decimal('0.01')),
             paid_out=paid_out,
+            exact_balance=monthly_actual - monthly_target,
         )
 
         if cm == 12:

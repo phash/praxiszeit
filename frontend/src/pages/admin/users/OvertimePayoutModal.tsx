@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import DialogFocusTrap from '../../../components/DialogFocusTrap';
 import apiClient from '../../../api/client';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
-import { formatHoursHM, formatIsoDateDe, formatMonthYearDe } from '../../../utils/formatters';
+import { formatHoursHM, formatMonthYearDe, formatStampDe } from '../../../utils/formatters';
 
 export type PayoutReason = 'minijob_exceedance' | 'overtime';
 
@@ -25,6 +25,8 @@ interface PayoutRow {
   updated_at: string | null;
   updated_by_name: string | null;
   closed: boolean;
+  /** Späterer Übertrag vorhanden: das heutige Konto beginnt dort neu. */
+  carried_over?: boolean;
 }
 
 interface PayoutLimit {
@@ -37,6 +39,8 @@ interface Props {
   userName: string;
   /** Vorauswahl des Grundes (Minijob mit Arbeitszeitkonto). */
   minijob?: boolean;
+  /** Ausgeschiedene: der Austrittsmonat ist vorgewählt (danach lehnt der Server ab). */
+  lastWorkDay?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -59,13 +63,16 @@ function recentMonths(now: Date): string[] {
  * das Überstundenkonto; Ist, Soll und Monatssaldo bleiben. Vorschlag und Obergrenze
  * kommen vom Server.
  */
-export default function OvertimePayoutModal({ userId, userName, minijob = false, onClose, onSaved }: Props) {
+export default function OvertimePayoutModal({ userId, userName, minijob = false, lastWorkDay, onClose, onSaved }: Props) {
   const id = useId();
   const toast = useToast();
   const [months] = useState(() => recentMonths(new Date()));
   const [rows, setRows] = useState<PayoutRow[] | null>(null);
-  const [month, setMonth] = useState(months[0]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const lastMonth = lastWorkDay?.slice(0, 7);
+  const [month, setMonth] = useState(() => (lastMonth && lastMonth < months[0] ? lastMonth : months[0]));
   const [limit, setLimit] = useState<PayoutLimit | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [hours, setHours] = useState('');
   const [minutes, setMinutes] = useState('');
   const [reason, setReason] = useState<PayoutReason>(minijob ? 'minijob_exceedance' : 'overtime');
@@ -76,35 +83,56 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
   const url = `/admin/users/${userId}/overtime-payouts`;
   const existing = rows?.find((r) => keyOf(r) === month);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await apiClient.get(url);
-      setRows(Array.isArray(res?.data) ? res.data : []);
-    } catch (error: unknown) {
-      setRows([]);
-      toast.error(getErrorMessage(error, 'Auszahlungen konnten nicht geladen werden'));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- useToast ist keine stabile Referenz
-  }, [url]);
-  useEffect(() => { load(); }, [load]);
-
-  // Formular auf den gewählten Monat stellen (vorhandene Auszahlung = Gesamtwert).
-  useEffect(() => {
-    if (rows === null) return;
-    const row = rows.find((r) => keyOf(r) === month);
+  // Formular auf einen Monat stellen (vorhandene Auszahlung = Gesamtwert). Nur beim
+  // ersten Laden, beim Monatswechsel und nach dem Speichern/Entfernen dieses Monats —
+  // sonst ginge eine laufende Eingabe verloren.
+  const fill = useCallback((list: PayoutRow[], key: string) => {
+    const row = list.find((r) => keyOf(r) === key);
+    setMonth(key);
     setHours(row ? String(Math.floor(row.minutes / 60)) : '');
     setMinutes(row ? String(row.minutes % 60) : '');
     setReason(row?.reason ?? (minijob ? 'minijob_exceedance' : 'overtime'));
     setNote(row?.note ?? '');
-  }, [rows, month, minijob]);
+  }, [minijob]);
+
+  // Ladefehler ist NICHT „keine Auszahlung": Speichern ersetzt den Gesamtwert, ohne
+  // den vorhandenen zu kennen. Bis zum nächsten erfolgreichen Laden bleibt es gesperrt.
+  const load = useCallback(async (): Promise<PayoutRow[] | null> => {
+    try {
+      const res = await apiClient.get(url);
+      const list: PayoutRow[] = Array.isArray(res?.data) ? res.data : [];
+      setRows(list);
+      setLoadError(null);
+      return list;
+    } catch (error: unknown) {
+      setLoadError(getErrorMessage(error, 'Auszahlungen konnten nicht geladen werden'));
+      return null;
+    }
+  }, [url]);
+  const filled = useRef(false);
+  const initialLoad = useCallback(async () => {
+    const list = await load();
+    if (!list || filled.current) return;
+    filled.current = true;
+    fill(list, month);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `month` ist hier die Vorauswahl
+  }, [load, fill]);
+  useEffect(() => { initialLoad(); }, [initialLoad]);
 
   useEffect(() => {
     let stale = false;
     setLimit(null);
+    setRefusal(null);
     const [y, m] = month.split('-').map(Number);
     apiClient.get(`${url}/${y}/${m}/limit`)
       .then((res) => { if (!stale && typeof res?.data?.max_minutes === 'number') setLimit(res.data); })
-      .catch(() => { /* ohne Vorschlag: der Server prüft beim Speichern */ });
+      .catch((error: unknown) => {
+        // 400 = dieser Monat ist nicht auszahlbar (nach dem Austritt, ohne Stundenzählung).
+        // Alles andere: ohne Vorschlag weiter, der Server prüft beim Speichern.
+        if (!stale && (error as { response?: { status?: number } })?.response?.status === 400) {
+          setRefusal(getErrorMessage(error, 'Für diesen Monat ist keine Auszahlung möglich.'));
+        }
+      });
     return () => { stale = true; };
   }, [url, month, rows]);
 
@@ -115,7 +143,8 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
   const problem = !wellFormed
     ? 'Bitte ganze Stunden und 0 bis 59 Minuten eintragen.'
     : overLimit ? `Höchstens ${hm(limit.max_minutes)} auszahlbar.` : null;
-  const valid = problem === null && total > 0;
+  const locked = rows === null || loadError !== null || busy;
+  const valid = problem === null && total > 0 && refusal === null && !locked;
 
   const applySuggestion = () => {
     if (!limit) return;
@@ -124,7 +153,7 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
   };
 
   const save = async () => {
-    if (busy || !valid) return;
+    if (!valid) return;
     setBusy(true);
     const [y, m] = month.split('-').map(Number);
     try {
@@ -132,7 +161,8 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
       toast.success(`${formatMonthYearDe(month)}: ${hm(total)} als ausgezahlt eingetragen`);
       showResponseWarning(toast, res?.data);
       onSaved();
-      await load();
+      const fresh = await load();
+      if (fresh) fill(fresh, month);
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Auszahlung konnte nicht gespeichert werden'));
     } finally {
@@ -149,7 +179,8 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
       showResponseWarning(toast, res?.data);
       setConfirmKey(null);
       onSaved();
-      await load();
+      const fresh = await load();
+      if (fresh && keyOf(row) === month) fill(fresh, month);
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Auszahlung konnte nicht entfernt werden'));
     } finally {
@@ -157,7 +188,7 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
     }
   };
 
-  const monthOptions = [...new Set([...months, ...(rows ?? []).map(keyOf)])].sort().reverse();
+  const monthOptions = [...new Set([...months, month, ...(rows ?? []).map(keyOf)])].sort().reverse();
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -176,12 +207,14 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
 
           <p className="text-sm text-gray-600 mb-4">
             Ausgezahlte Stunden werden vom Überstundenkonto abgezogen. Ist, Soll und Monatssaldo bleiben
-            unverändert, weil die Stunden gearbeitet wurden.
+            unverändert, weil die Stunden gearbeitet wurden. Liegt der Monat vor einem Übertrag (z. B. aus dem
+            Jahresabschluss), ändert sich das heutige Konto erst, wenn der Übertrag erneuert wird.
           </p>
 
           <div className="mb-4">
             <label htmlFor={`${id}-month`} className="block text-sm font-medium text-gray-700 mb-1">Monat</label>
-            <select id={`${id}-month`} value={month} onChange={(e) => setMonth(e.target.value)}
+            <select id={`${id}-month`} value={month} disabled={locked}
+              onChange={(e) => fill(rows ?? [], e.target.value)}
               className={`w-full ${INPUT}`}>
               {monthOptions.map((k) => <option key={k} value={k}>{formatMonthYearDe(k)}</option>)}
             </select>
@@ -192,16 +225,16 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
               Ausgezahlte Stunden des Monats insgesamt
             </legend>
             <div className="flex flex-wrap items-center gap-2">
-              <input type="text" inputMode="numeric" aria-label="Stunden" value={hours}
+              <input type="text" inputMode="numeric" aria-label="Stunden" value={hours} disabled={locked}
                 onChange={(e) => setHours(e.target.value)} aria-invalid={problem !== null || undefined}
                 aria-describedby={`${id}-hint`} className={`w-20 ${INPUT}`} />
               <span className="text-sm text-gray-600">Std.</span>
-              <input type="text" inputMode="numeric" aria-label="Minuten" value={minutes}
+              <input type="text" inputMode="numeric" aria-label="Minuten" value={minutes} disabled={locked}
                 onChange={(e) => setMinutes(e.target.value)} aria-invalid={problem !== null || undefined}
                 aria-describedby={`${id}-hint`} className={`w-20 ${INPUT}`} />
               <span className="text-sm text-gray-600">Min.</span>
               {limit !== null && limit.month_surplus_minutes > 0 && (
-                <button type="button" onClick={applySuggestion}
+                <button type="button" onClick={applySuggestion} disabled={locked}
                   className="px-2 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50">
                   Plus des Monats übernehmen ({hm(limit.month_surplus_minutes)})
                 </button>
@@ -209,13 +242,13 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
             </div>
             {problem && <p className="text-xs text-red-700 mt-1" role="alert">{problem}</p>}
             <p id={`${id}-hint`} className="text-xs text-gray-500 mt-1">
-              {limit === null ? 'Der Höchstwert wird beim Speichern geprüft.' : `Höchstens auszahlbar: ${hm(limit.max_minutes)}.`}
+              {refusal ?? (limit === null ? 'Der Höchstwert wird beim Speichern geprüft.' : `Höchstens auszahlbar: ${hm(limit.max_minutes)}.`)}
             </p>
           </fieldset>
 
           <div className="mb-4">
             <label htmlFor={`${id}-reason`} className="block text-sm font-medium text-gray-700 mb-1">Grund</label>
-            <select id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value as PayoutReason)}
+            <select id={`${id}-reason`} value={reason} disabled={locked} onChange={(e) => setReason(e.target.value as PayoutReason)}
               className={`w-full ${INPUT}`}>
               {(Object.keys(PAYOUT_REASON_LABELS) as PayoutReason[]).map((r) => (
                 <option key={r} value={r}>{PAYOUT_REASON_LABELS[r]}</option>
@@ -233,14 +266,14 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
 
           <div className="mb-6">
             <label htmlFor={`${id}-note`} className="block text-sm font-medium text-gray-700 mb-1">Notiz (Protokoll)</label>
-            <input id={`${id}-note`} type="text" maxLength={400} value={note} onChange={(e) => setNote(e.target.value)}
+            <input id={`${id}-note`} type="text" maxLength={400} value={note} disabled={locked} onChange={(e) => setNote(e.target.value)}
               aria-describedby={`${id}-note-hint`} className={`w-full ${INPUT}`} />
             <p id={`${id}-note-hint`} className="text-xs text-gray-500 mt-1">
               Die Notiz steht im Änderungsprotokoll. Bitte keine Gesundheitsangaben eintragen.
             </p>
           </div>
 
-          <button type="button" onClick={save} disabled={busy || !valid}
+          <button type="button" onClick={save} disabled={!valid}
             className="w-full bg-primary hover:bg-primary-dark text-white px-4 py-3 rounded-lg flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
             <Save size={18} />
             <span>{existing ? 'Auszahlung ändern' : 'Auszahlung eintragen'}</span>
@@ -248,9 +281,18 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
 
           <div className="mt-4 border-t border-gray-200 pt-4">
             <h4 className="text-sm font-medium text-gray-700 mb-2">Eingetragene Auszahlungen</h4>
-            {rows === null ? (
+            {loadError !== null && (
+              <div role="alert" className="mb-2 p-2 bg-red-50 rounded text-sm text-red-800">
+                <p>{loadError} Eintragen ist gesperrt, bis die Liste geladen ist.</p>
+                <button type="button" onClick={initialLoad}
+                  className="mt-1 px-2 py-1 border border-gray-300 rounded text-gray-700 bg-white hover:bg-gray-50">
+                  Erneut laden
+                </button>
+              </div>
+            )}
+            {rows === null ? (loadError === null && (
               <p className="text-sm text-gray-500">Lädt …</p>
-            ) : rows.length === 0 ? (
+            )) : rows.length === 0 ? (
               <p className="text-sm text-gray-500">Keine Auszahlung eingetragen.</p>
             ) : (
               <ul className="space-y-2">
@@ -268,14 +310,16 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
                       {r.note && <p className="text-gray-600">{r.note}</p>}
                       {r.updated_at && (
                         <p className="text-xs text-gray-500">
-                          Zuletzt geändert am {formatIsoDateDe(r.updated_at.slice(0, 10))}
+                          Zuletzt geändert am {formatStampDe(r.updated_at)}
                           {r.updated_by_name ? ` von ${r.updated_by_name}` : ''}
                         </p>
                       )}
                       {confirmKey === key ? (
                         <div role="group" aria-label={`Entfernen ${label} bestätigen`} className="mt-1 p-2 bg-red-50 rounded">
                           <p className="text-red-800">
-                            Auszahlung entfernen? Die {hm(r.minutes)} zählen dann wieder zum Überstundenkonto.
+                            {r.carried_over
+                              ? `Auszahlung entfernen? Das heutige Überstundenkonto ändert sich nicht: Der Übertrag nach ${r.year} steht schon fest. Bitte danach den Jahresabschluss erneut ausführen bzw. den Übertrag anpassen.`
+                              : `Auszahlung entfernen? Die ${hm(r.minutes)} zählen dann wieder zum Überstundenkonto.`}
                           </p>
                           <div className="flex gap-2 mt-1">
                             <button type="button" disabled={busy} onClick={() => remove(r)}
@@ -290,7 +334,7 @@ export default function OvertimePayoutModal({ userId, userName, minijob = false,
                         </div>
                       ) : (
                         <div className="flex gap-2 mt-1">
-                          <button type="button" onClick={() => setMonth(key)} aria-label={`Auszahlung ${label} ändern`}
+                          <button type="button" disabled={locked} onClick={() => fill(rows, key)} aria-label={`Auszahlung ${label} ändern`}
                             className="px-2 py-1 border border-gray-300 rounded text-gray-700 hover:bg-gray-50">
                             Ändern
                           </button>

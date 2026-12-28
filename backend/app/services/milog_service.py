@@ -246,7 +246,14 @@ def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
         # liefert heute schon 2 Stellen — hier ausdrücklich, falls sich das ändert).
         # Ausgezahlte Stunden: im selben Monat gar nicht erst eingestellt, darüber
         # hinaus Ausgleich der ältesten Posten.
-        delta = (Decimal(str(mo.actual)) - Decimal(str(mo.target)) - mo.paid_out).quantize(Decimal("0.01"))
+        balance = Decimal(str(mo.actual)) - Decimal(str(mo.target))
+        if mo.paid_out:
+            # Die Auszahlung ist minutengenau → gegen die ungerundete Differenz rechnen;
+            # unter einer Minute Rest gilt der Monat als ausgeglichen.
+            balance = (balance if mo.exact_balance is None else mo.exact_balance) - mo.paid_out
+            if abs(balance) < Decimal(1) / 60:
+                balance = Decimal("0")
+        delta = balance.quantize(Decimal("0.01"))
         if delta > 0:
             # zuerst ein mitgeführtes Defizit auffüllen (Konto klettert erst auf 0)
             if carried_deficit > 0:

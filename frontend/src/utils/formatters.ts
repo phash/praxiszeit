@@ -69,6 +69,14 @@ export function formatIsoDateDe(iso: string): string {
   return `${d}.${m}.${y}`;
 }
 
+/** Zeitstempel (ISO, UTC) → Datum in Ortszeit 'DD.MM.YYYY'; leer/ungültig → ''. */
+export function formatStampDe(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
 const MONTHS_DE = [
   'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',

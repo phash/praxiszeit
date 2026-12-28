@@ -31,9 +31,9 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
-function open(minijob = false) {
+function open(minijob = false, lastWorkDay?: string) {
   const onSaved = vi.fn();
-  render(<OvertimePayoutModal userId="u1" userName="Petra Schulz" minijob={minijob} onClose={vi.fn()} onSaved={onSaved} />);
+  render(<OvertimePayoutModal userId="u1" userName="Petra Schulz" minijob={minijob} lastWorkDay={lastWorkDay} onClose={vi.fn()} onSaved={onSaved} />);
   return onSaved;
 }
 const type = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
@@ -82,6 +82,56 @@ describe('OvertimePayoutModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Auszahlung ändern' }));
     await waitFor(() => expect(put).toHaveBeenCalledWith('/admin/users/u1/overtime-payouts/2026/11',
       { minutes: 630, reason: 'minijob_exceedance', note: 'Vertretung' }));
+  });
+
+  it('Ladefehler: kein „Keine Auszahlung“, Speichern gesperrt, erneutes Laden füllt das Formular', async () => {
+    let fail = true;
+    list = [{ ...NOV, month: 12 }];
+    get.mockImplementation((url: string) => url.endsWith('/limit')
+      ? Promise.resolve({ data: { month_surplus_minutes: 725, max_minutes: 725 } })
+      : fail ? Promise.reject({ response: { status: 500 } }) : Promise.resolve({ data: list }));
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Eintragen ist gesperrt');
+    expect(screen.queryByText('Keine Auszahlung eingetragen.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Stunden')).toBeDisabled();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+    await waitFor(() => expect(screen.getByLabelText('Stunden')).toHaveValue('10'));
+    expect(screen.getByRole('button', { name: 'Auszahlung ändern' })).toBeEnabled();
+  });
+
+  it('Entfernen eines anderen Monats lässt die laufende Eingabe stehen', async () => {
+    list = [NOV];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Auszahlung November 2026 entfernen' }));
+    type('Stunden', '3');
+    list = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, entfernen' }));
+    await screen.findByText('Keine Auszahlung eingetragen.');
+    expect(screen.getByLabelText('Stunden')).toHaveValue('3');
+  });
+
+  it('Ausgeschiedene: Austrittsmonat vorgewählt; abgelehnter Monat nennt den Grund', async () => {
+    get.mockImplementation((url: string) => url.endsWith('/2026/12/limit')
+      ? Promise.reject({ response: { status: 400, data: { detail: 'Für 12/2026 zählt PraxisZeit bei dieser Person keine Stunden.' } } })
+      : Promise.resolve({ data: url.endsWith('/limit') ? { month_surplus_minutes: 0, max_minutes: 1200 } : [] }));
+    open(false, '2026-10-31');
+    expect(screen.getByLabelText('Monat')).toHaveValue('2026-10');
+    await screen.findByText('Höchstens auszahlbar: 20:00 h.');
+    fireEvent.change(screen.getByLabelText('Monat'), { target: { value: '2026-12' } });
+    expect(await screen.findByText(/zählt PraxisZeit bei dieser Person keine Stunden/)).toBeInTheDocument();
+    type('Stunden', '1');
+    expect(screen.getByRole('button', { name: 'Auszahlung eintragen' })).toBeDisabled();
+  });
+
+  it('mit späterem Übertrag sagt die Rückfrage, dass das heutige Konto gleich bleibt', async () => {
+    list = [{ ...NOV, closed: true, carried_over: true, updated_at: '2026-06-30T22:30:00Z' }];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Auszahlung November 2026 entfernen' }));
+    expect(screen.getByText(/heutige Überstundenkonto ändert sich nicht/)).toBeInTheDocument();
+    expect(screen.queryByText(/zählen dann wieder/)).not.toBeInTheDocument();
+    // Ortszeit, nicht das UTC-Datum.
+    expect(screen.getByText(/Zuletzt geändert am 01\.07\.2026/)).toBeInTheDocument();
   });
 
   it('entfernt erst nach Rückfrage', async () => {

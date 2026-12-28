@@ -30,6 +30,9 @@ class OvertimePayoutResponse(BaseModel):
     updated_at: Optional[datetime] = None
     updated_by_name: Optional[str] = None
     closed: bool = False  # Jahr mit Jahresabschluss: wirkt nicht in den Übertrag
+    # Die Person hat einen späteren Übertrag (Abschluss oder von Hand): das heutige
+    # Konto beginnt dort, die Zeile ändert es nicht.
+    carried_over: bool = False
 
 
 class OvertimePayoutSetResponse(OvertimePayoutResponse):

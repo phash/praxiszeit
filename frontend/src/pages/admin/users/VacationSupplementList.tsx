@@ -3,7 +3,7 @@ import apiClient from '../../../api/client';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
-import { formatFixedDe } from '../../../utils/formatters';
+import { formatFixedDe, formatStampDe } from '../../../utils/formatters';
 import { vacationMinimumToastText, type StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 import type { SupplementCurrent } from './VacationSupplementModal';
 
@@ -23,13 +23,6 @@ interface Props {
   onEdit: (current: SupplementCurrent) => void;
   /** Nach dem Entfernen: Warnungen der Person laut Server. */
   onChanged: (warnings: StatutoryVacationWarning[]) => void;
-}
-
-function formatStamp(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 /**
@@ -100,7 +93,7 @@ export default function VacationSupplementList({ userId, onEdit, onChanged }: Pr
               {r.note && <p className="text-gray-600">{r.note}</p>}
               {(r.updated_by_name || r.updated_at) && (
                 <p className="text-xs text-gray-500">
-                  Zuletzt geändert{r.updated_at ? ` am ${formatStamp(r.updated_at)}` : ''}
+                  Zuletzt geändert{r.updated_at ? ` am ${formatStampDe(r.updated_at)}` : ''}
                   {r.updated_by_name ? ` von ${r.updated_by_name}` : ''}
                 </p>
               )}

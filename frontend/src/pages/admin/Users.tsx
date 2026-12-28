@@ -1324,6 +1324,7 @@ user.id !== currentUserId ? (
           userId={payoutUser.id}
           userName={`${payoutUser.first_name} ${payoutUser.last_name}`}
           minijob={!!payoutUser.milog_working_time_account}
+          lastWorkDay={payoutUser.last_work_day}
           onClose={() => setPayoutUser(null)}
           onSaved={fetchUsers}
         />

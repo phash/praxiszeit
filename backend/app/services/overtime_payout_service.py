@@ -9,7 +9,7 @@ from typing import NamedTuple, Optional
 from sqlalchemy.orm import Session
 
 from app.core.hours_format import format_hours_hm
-from app.models import OvertimePayout, User
+from app.models import OvertimePayout, User, YearCarryover
 from app.models.overtime_payout import REASON_MINIJOB_EXCEEDANCE
 from app.services import calculation_service
 
@@ -44,6 +44,28 @@ def payout_limit(db: Session, user: User, year: int, month: int, today: date) ->
     account = calculation_service.get_overtime_account(db, user, year, month, cutoff_date=cutoff)
     account += calculation_service.payout_hours(db, user, year, month, cutoff)
     return PayoutLimit(_minutes(surplus), max(_minutes(surplus), _minutes(account)))
+
+
+def next_carryover(db: Session, user: User, year: int) -> Optional[YearCarryover]:
+    """Der erste Übertrag nach ``year``: ab dessen Januar beginnt das Konto neu, eine
+    Auszahlung davor wirkt dort nicht mehr (gleich welcher Herkunft)."""
+    return db.query(YearCarryover).filter(
+        YearCarryover.tenant_id == user.tenant_id,  # F-026
+        YearCarryover.user_id == user.id,
+        YearCarryover.year > year,
+    ).order_by(YearCarryover.year).first()
+
+
+def manual_carryover_warning(db: Session, user: User, year: int) -> Optional[str]:
+    """Wie ``stale_year_closing_warning``, für einen von Hand eingetragenen Übertrag
+    (ohne Jahresabschluss gilt das Jahr nicht als abgeschlossen)."""
+    carryover = next_carryover(db, user, year)
+    if carryover is None or carryover.source != "manual":
+        return None
+    return (
+        f"Für {carryover.year} ist ein Übertrag von Hand eingetragen. Das Überstundenkonto ab "
+        f"{carryover.year} ändert sich erst, wenn Sie diesen Übertrag anpassen."
+    )
 
 
 def exceedance_warning(db: Session, user: User, year: int, month: int) -> Optional[str]:

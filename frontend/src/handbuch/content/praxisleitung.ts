@@ -2735,7 +2735,9 @@ export const praxisleitung: Handbook = {
           text:
             '**Was sich ändert:** Nur das Überstundenkonto sinkt. Ist, Soll und Monatssaldo bleiben stehen, denn die Stunden wurden gearbeitet und gehören in den Nachweis. ' +
             'Beispiel: Vereinbart sind 40 Stunden, gearbeitet wurden 52:05. Nach der Auszahlung von 12:05 steht der Monat weiter bei +12:05, das Überstundenkonto bleibt auf dem Stand des Vormonats. ' +
-            'Die Hinweise zu 50 %, Monatszeit und 12-Monats-Frist rechnen ohne die ausgezahlten Stunden.',
+            'Die Hinweise zu 50 %, Monatszeit und 12-Monats-Frist rechnen ohne die ausgezahlten Stunden. ' +
+            '**Abgeschlossenes Jahr:** Liegt der Monat vor einem Übertrag (aus dem [Jahresabschluss](#jahresabschluss-erstellen) oder von Hand eingetragen), bleibt das heutige Konto zunächst gleich. Führen Sie danach den Jahresabschluss erneut aus oder passen Sie den Übertrag an. ' +
+            'Bei Ausgeschiedenen ist der Austrittsmonat vorgewählt.',
         },
         {
           kind: 'tip',

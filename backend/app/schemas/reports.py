@@ -65,6 +65,7 @@ class WeeklyOverviewRow(BaseModel):
     actual: float
     balance: float
     cumulative: float
+    paid_out_hours: float = 0.0  # „Stunden auszahlen“: in dieser Woche vom Konto abgezogen
 
 
 class YtdOvertime(BaseModel):

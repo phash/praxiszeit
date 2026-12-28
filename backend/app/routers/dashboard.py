@@ -344,6 +344,7 @@ def get_weekly_overview(
             actual=float(week.actual),
             balance=float(week.balance),
             cumulative=float(week.cumulative),
+            paid_out_hours=float(week.paid_out.quantize(Decimal('0.01'))),
         ))
     return rows
 

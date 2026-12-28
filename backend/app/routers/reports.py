@@ -371,6 +371,7 @@ def get_weekly_report(
             actual_hours=float(actual),
             balance=float(balance),
             overtime_cumulative=float(overtime),
+            paid_out_hours=float(week.paid_out.quantize(Decimal('0.01'))),
             future_comp_hours=float(_future_comp),
             projected_year_end_overtime=_projected,
             vacation_used_hours=vacation_hours,

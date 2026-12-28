@@ -1031,6 +1031,9 @@ export default function AdminDashboard() {
                         }`}>
                           {emp.overtime_cumulative >= 0 ? '+' : ''}
                           {formatHoursHM(emp.overtime_cumulative)}
+                          {!!emp.paid_out_hours && (
+                            <span className="block text-xs font-normal text-gray-500">{formatHoursHM(emp.paid_out_hours)} ausgezahlt</span>
+                          )}
                         </span>
                       )}
                       <ChevronRight size={20} className="text-gray-400" />
@@ -1519,6 +1522,9 @@ export default function AdminDashboard() {
                       >
                         {withoutHours(summary) ? <NoHours /> : <>{summary.overtime_cumulative >= 0 ? '+' : ''}{formatHoursHM(summary.overtime_cumulative)}</>}
                       </p>
+                      {!withoutHours(summary) && !!summary.paid_out_hours && (
+                        <p className="text-xs text-gray-500">{formatHoursHM(summary.paid_out_hours)} ausgezahlt</p>
+                      )}
                     </div>
                   </div>
                     );

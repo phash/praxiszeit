@@ -375,9 +375,19 @@ def list_overtime_payouts(
         db, current_user.tenant_id, {r.year for r in rows}))
     return [
         OvertimePayoutResponse(**_payout_fields(r), updated_by_name=editors.get(r.updated_by),
-                               closed=r.year in closed)
+                               closed=r.year in closed,
+                               carried_over=overtime_payout_service.next_carryover(db, user, r.year) is not None)
         for r in rows
     ]
+
+
+def _assert_payout_trackable(db: Session, user: User, year: int, month: int) -> None:
+    first, last = date(year, month, 1), calculation_service.month_end(year, month)
+    outside = ((user.first_work_day and last < user.first_work_day)
+               or (user.last_work_day and first > user.last_work_day))
+    if outside or not calculation_service.tracks_hours_in_range(db, user, first, last):
+        raise HTTPException(status_code=400,
+                            detail=PAYOUT_NO_TRACKING_DETAIL.format(year=year, month=month))
 
 
 @router.get("/users/{user_id}/overtime-payouts/{year}/{month}/limit", response_model=OvertimePayoutLimit)
@@ -391,6 +401,7 @@ def get_overtime_payout_limit(
     """Plus des Monats (Vorschlag) und Obergrenze für den Dialog."""
     user = _user_in_tenant(db, user_id, current_user)
     today = _assert_payout_month(year, month)
+    _assert_payout_trackable(db, user, year, month)  # sonst nennte der Dialog einen Betrag, den PUT ablehnt
     limit = overtime_payout_service.payout_limit(db, user, year, month, today)
     return OvertimePayoutLimit(year=year, month=month, **limit._asdict())
 
@@ -414,12 +425,7 @@ def set_overtime_payout(
     lock_year_closing(db, current_user.tenant_id, year)
     lock_user_row(db, current_user.tenant_id, user.id)
     db.refresh(user)
-    first, last = date(year, month, 1), calculation_service.month_end(year, month)
-    outside = ((user.first_work_day and last < user.first_work_day)
-               or (user.last_work_day and first > user.last_work_day))
-    if outside or not calculation_service.tracks_hours_in_range(db, user, first, last):
-        raise HTTPException(status_code=400,
-                            detail=PAYOUT_NO_TRACKING_DETAIL.format(year=year, month=month))
+    _assert_payout_trackable(db, user, year, month)
     limit = overtime_payout_service.payout_limit(db, user, year, month, today)
     if data.minutes > limit.max_minutes:
         raise HTTPException(status_code=400, detail=PAYOUT_LIMIT_DETAIL.format(
@@ -439,7 +445,8 @@ def set_overtime_payout(
         year=year, month=month, before=before, after=admin_change_audit.payout_state(row),
     )
     warnings = [
-        calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year]),
+        calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
+        or overtime_payout_service.manual_carryover_warning(db, user, year),
         overtime_payout_service.exceedance_warning(db, user, year, month)
         if data.reason == "minijob_exceedance" else None,
         overtime_payout_service.negative_account_warning(db, user, today),
@@ -469,7 +476,8 @@ def delete_overtime_payout(
         year=year, month=month, before=admin_change_audit.payout_state(row), after=None,
     )
     db.delete(row)
-    warning = calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
+    warning = (calculation_service.stale_year_closing_warning(db, current_user.tenant_id, [year])
+               or overtime_payout_service.manual_carryover_warning(db, user, year))
     db.commit()
     return {"year": year, "month": month, "deleted": True, "warning": warning}
 

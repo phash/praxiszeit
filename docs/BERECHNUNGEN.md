@@ -782,9 +782,13 @@ bleiben unverändert, weil die Stunden gearbeitet wurden. Einzige Quelle:
 - **Obergrenze:** das Plus des Monats oder der Kontostand nach dem Monat, je nachdem, was größer ist,
   jeweils ohne die schon eingetragene Auszahlung des Monats. Mehr lehnt PraxisZeit ab (400).
 - **Nur** laufender oder vergangener Monat und nur, wenn im Monat Stundenzählung galt.
-- **Abgeschlossenes Jahr:** Eintragen geht, der Übertrag wird nicht neu gerechnet (Hinweis).
+- **Abgeschlossenes Jahr oder Übertrag von Hand:** Eintragen geht, der Übertrag wird nicht neu
+  gerechnet (Hinweis). Das Konto beginnt beim jüngsten Übertrag (§7.2); eine Auszahlung für einen Monat
+  davor ändert es erst, wenn der Übertrag erneuert wird.
+- **Wochenansichten** nennen die Auszahlung in der Woche, in der das Konto sinkt.
 - **MiLoG (§10):** 50-%-Prüfung und „Monatszeit überschritten“ ziehen die Auszahlung des Monats vom
-  Plus ab; im 12-Monats-FIFO ist das Delta `Ist − Soll − ausgezahlt`.
+  Plus ab; im 12-Monats-FIFO ist das Delta `Ist − Soll − ausgezahlt` (aus ungerundeten Monatswerten;
+  ein Rest unter einer Minute zählt als ausgeglichen).
 - **Grund „Verdienstgrenze überschritten (Minijob)“:** weiche Warnung, sobald ein
   Zwölfmonatszeitraum mehr als zwei solche Monate enthält (§ 8 Abs. 1b SGB IV). Die Verdienstgrenze
   selbst prüft PraxisZeit nicht (keine Lohndaten).
@@ -1330,7 +1334,7 @@ Opt-in je MA und Monat: `milog_working_time_account = true` im Vertrags-Snapshot
 agreed_monthly = agreed_monthly_hours des Monats laut Snapshot (Baustein 2a, §10.4, falls gesetzt)
                  sonst  get_weekly_hours_for_date(...) × 13/3   (52 Wochen / 12 Monate)
 
-Konto-Plusstunden = max(0, Monats-Ist − agreed_monthly)
+Konto-Plusstunden = max(0, Monats-Ist − agreed_monthly − ausgezahlte Stunden des Monats)   (§7.6)
 Warnung MILOG_ACCOUNT_50, wenn Konto-Plusstunden > agreed_monthly / 2
 ```
 
@@ -1351,7 +1355,7 @@ gefüttert):
 
 ```
 für jeden Monat (chronologisch):
-    Delta = Monats-Ist − Monats-Soll
+    Delta = Monats-Ist − Monats-Soll − ausgezahlte Stunden des Monats   (§7.6)
     Delta > 0 → neue „Einlage" (Alterung ab diesem Monat)
     Delta < 0 → verbraucht die ÄLTESTEN offenen Einlagen zuerst (FIFO)
 
@@ -1504,7 +1508,8 @@ Konto, Verlauf und Jahressaldo summieren die **ungerundeten** Monatswerte (bis 1
 gerundeten; Abweichung bis 0,005 h je Monat).
 
 **Weiche Warnung `MILOG_MONTHLY_EXCEEDED`**, wenn das Monats-Ist die vereinbarte Monatszeit
-übersteigt (reine Fix-Soll-Plausibilität, unabhängig von §10.2/§10.3).
+übersteigt, abzüglich der ausgezahlten Stunden des Monats (§7.6; reine Fix-Soll-Plausibilität,
+unabhängig von §10.2/§10.3).
 
 **Bekannte Grenze:** Fällt ein **ganzer Monat** aus (z. B. Urlaub/Krankheit über den ganzen
 Monat) und liegen die geplanten Tagesstunden deutlich unter der vereinbarten Monatszeit

@@ -4,7 +4,7 @@ Kundenfall: Minijob mit Arbeitszeitkonto, unvorhergesehener Mehrbedarf, die
 Mehrstunden werden direkt bezahlt und dürfen nicht aufs Konto.
 """
 import json
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 import pytest
@@ -259,3 +259,67 @@ def test_ods_and_pdf_name_the_payout(db, minijob, client):
     assert "Ausgezahlte Stunden Jahr:" in ods(
         ods_export_service.generate_yearly_report_classic(db, 2026, tenant_id=DEFAULT_TENANT_ID))
     assert pdf_size() > before
+
+
+def test_manual_carryover_after_the_month_is_reported(db, minijob, client):
+    """Gegenprüfung BE-1: ohne Jahresabschluss, aber mit Übertrag von Hand, startet das
+    Konto 2027 neu — die Auszahlung 11/2026 wirkt dort nicht und muss das sagen."""
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2027,
+                         overtime_hours=Decimal("12.08"), vacation_days=0, source="manual"))
+    db.commit()
+    assert "Für 2027 ist ein Übertrag von Hand eingetragen" in _put(client, minijob).json()["warning"]
+    (row,) = client.get(f"/api/admin/users/{minijob.id}/overtime-payouts").json()
+    assert (row["closed"], row["carried_over"]) == (False, True)
+    assert "von Hand" in client.delete(_url(minijob)).json()["warning"]
+
+
+def test_limit_refuses_the_same_months_as_saving(db, minijob, client):
+    minijob.last_work_day = date(2026, 11, 30)
+    db.commit()
+    assert client.get(_url(minijob, month=11, tail="/limit")).status_code == 200
+    r = client.get(_url(minijob, month=12, tail="/limit"))
+    assert r.status_code == 400 and "keine Stunden" in r.json()["detail"]
+
+
+def test_week_views_name_the_payout_in_the_week_the_account_drops(db, minijob, client):
+    _put(client, minijob)  # booked_on = Mo 30.11.2026
+    days = [date(2026, 11, 23) + timedelta(weeks=k) for k in range(3)]
+    weeks = cs.get_week_summaries(db, minijob, days)
+    assert [w.paid_out.quantize(Decimal("0.01")) for w in weeks] == [Decimal("0.00"), Decimal("12.08"), Decimal("0.00")]
+    for prev, week in zip(weeks, weeks[1:]):
+        # Kontosprung ohne Auszahlung = Kontosprung laut Konto + ausgezahlt.
+        with_payout = week.cumulative - prev.cumulative + week.paid_out
+        plain = _account_without_payouts(db, minijob, week) - _account_without_payouts(db, minijob, prev)
+        assert abs(with_payout - plain) <= Decimal("0.02")
+    report = client.get("/api/admin/reports/weekly", params={"week_start": "2026-12-01", "soll_basis": "monatsende"})
+    assert report.status_code == 200, report.text
+    mine = next(x for x in report.json() if x["user_id"] == str(minijob.id))
+    assert mine["paid_out_hours"] == 12.08
+
+
+def _account_without_payouts(db, user, week):
+    account = cs.get_overtime_account(db, user, week.week_end.year, week.week_end.month, cutoff_date=week.ot_cutoff)
+    return account + sum((h for (y, m), h in cs.payout_hours_by_month(db, user, week.ot_cutoff).items()
+                          if (y, m) <= (week.week_end.year, week.week_end.month)), start=Decimal("0"))
+
+
+def test_payout_entered_on_the_first_belongs_to_the_week_of_the_month(db, minijob, client, monkeypatch):
+    """Am 01.12. eingetragen liegt der Buchungstag im November; das Konto sinkt erst mit Dezember."""
+    freeze(monkeypatch, date(2026, 12, 1), time(18, 0))
+    _entry(db, minijob, date(2026, 12, 1), end=time(18))
+    db.commit()
+    db.add(OvertimePayout(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2026, month=12, minutes=60,
+                          booked_on=date(2026, 11, 30), reason="overtime"))
+    db.commit()
+    weeks = cs.get_week_summaries(db, minijob, [date(2026, 11, 23), date(2026, 11, 30), date(2026, 12, 7)])
+    assert [w.paid_out for w in weeks] == [Decimal("0"), Decimal("1"), Decimal("0")]
+
+
+def test_full_payout_leaves_no_ageing_rest(db, test_user):
+    """Gegenprüfung BE-3: Drittelstunden (Soll 43:20, Ist 53:40, ausgezahlt 10:20)."""
+    exact = Decimal(620) / 60
+    month = cs.MonthlyOvertime(target=Decimal("43.33"), actual=Decimal("53.67"), cumulative=Decimal("0.00"),
+                               paid_out=exact, exact_balance=exact)
+    test_user.milog_working_time_account = True
+    db.commit()
+    assert milog_service.settlement_aging(db, test_user, date(2027, 10, 31), detailed={(2026, 11): month}) is None

@@ -71,6 +71,7 @@ interface WeeklyOverviewRow {
   actual: number;
   balance: number;
   cumulative: number;
+  paid_out_hours?: number; // „Stunden auszahlen“: in dieser Woche abgezogen
 }
 
 type OverviewMode = 'month' | 'week';
@@ -901,6 +902,7 @@ export default function Dashboard() {
               actual: w.actual,
               balance: w.balance,
               cumulative: w.cumulative,
+              paidOut: w.paid_out_hours,
             }))
           : overtimeAccount.history.slice().reverse().map((m) => ({
               key: `${m.year}-${m.month}`,
