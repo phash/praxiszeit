@@ -52,7 +52,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
 <body>
 <header>
   <h1>PraxisZeit — Use-Case-Verzeichnis</h1>
-  <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-12-25</div>
+  <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-12-28</div>
   <div class="stats">
     <div class="stat"><b>182</b><span>Use-Cases</span></div>
     <div class="stat"><b>10</b><span>Bereiche</span></div>
@@ -1140,7 +1140,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.189 + DocViewer Z.404</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Urlaub tagebasiert; #313 Stichtag; &#x27;—&#x27; bei track_hours=False</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-12 arbeitszeit-änderung (vertragsverlauf anzeigen/anlegen/löschen, mit vorschau) dialog „arbeitszeit anpassen…“: post …/working-hours-changes (+ /preview, /{id}/delete-preview, delete) über wh_change_service.run_change unter ankersperre: offene alteinträge schließen, neukappung, retarget_absence_hours, nachbuchen von schließtagen mit neuem soll (r-rf-01), #314-neuaufteilung ab wirkungsjahr, klassifikation verkürzung (schutzpaket), protokoll; hinweis „mindesturlaub“ in der antwort. vollständiger vertrags-snapshot je zeile (stunden, modus, tageswerte, blöcke, wechsel, urlaubsanspruch, stundenzählung, minijob-felder). get/post/delete /api/admin/users/{user_id}/working-hours-changes[/{change_id}], post …/preview, get …/{change_id}/delete-preview">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-12 arbeitszeit-änderung (vertragsverlauf anzeigen/anlegen/löschen, mit vorschau) dialog „arbeitszeit anpassen…“: post …/working-hours-changes (+ /preview, /{id}/delete-preview, delete) über wh_change_service.run_change unter ankersperre: offene alteinträge schließen, neukappung, retarget_absence_hours, nachbuchen von schließtagen mit neuem soll (r-rf-01), #314-neuaufteilung ab wirkungsjahr, klassifikation verkürzung (schutzpaket), protokoll; hinweis „mindesturlaub“ in der antwort. „korrigieren“ an einer verlaufszeile ersetzt sie an ort und stelle (replace_change_id, #629); hinweis an zeilen mit geänderten arbeitstagen und gleichem urlaubsanspruch. vollständiger vertrags-snapshot je zeile (stunden, modus, tageswerte, blöcke, wechsel, urlaubsanspruch, stundenzählung, minijob-felder). get/post/delete /api/admin/users/{user_id}/working-hours-changes[/{change_id}], post …/preview, get …/{change_id}/delete-preview">
           <div class="uc-head">
             <code class="uc-id">ABV-12</code>
             <span class="uc-title">Arbeitszeit-Änderung (Vertragsverlauf anzeigen/anlegen/löschen, mit Vorschau)</span>
@@ -1149,7 +1149,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin oeffnet Stundenverlauf-Modal</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. „Korrigieren“ an einer Verlaufszeile ersetzt sie an Ort und Stelle (replace_change_id, #629); Hinweis an Zeilen mit geänderten Arbeitstagen und gleichem Urlaubsanspruch. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET/POST/DELETE /api/admin/users/{user_id}/working-hours-changes[/{change_id}], POST …/preview, GET …/{change_id}/delete-preview</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">WorkingHoursModal.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-bearbeiten, pl-vertragsverlauf, pl-rueckwirkend, pl-auswirkung); docs/BERECHNUNGEN.md TZ-E/TZ-F/TZ-G</span></div>

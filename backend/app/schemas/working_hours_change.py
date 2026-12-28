@@ -158,6 +158,9 @@ class WorkingHoursChangeCreate(WorkingHoursChangeBase, RetroReasonFields):
     blocks: Optional[List[DayBlocksIn]] = None
     remove_legacy_window: bool = False   # P2: Altfenster ausdrücklich entfernen
     reset_of_change_id: Optional[UUID] = None  # P13: „auf vorherigen Stand zurücksetzen"
+    # #629: „Korrigieren“ im Verlauf — ersetzt genau diese Zeile an Ort und Stelle.
+    # Ohne ID bleibt ein belegtes Datum abgelehnt (außer an der frühesten Zeile).
+    replace_change_id: Optional[UUID] = None
     # Plan 2026-11-21 Task 4: diese Einträge werden in ``run_change`` nach der
     # Neukappung anerkannt (Vorschau und Speichern, ein Rechenpfad). Leer = wie
     # bisher. Fremde/unbekannte IDs → 404 vor jeder Sperre (Router).

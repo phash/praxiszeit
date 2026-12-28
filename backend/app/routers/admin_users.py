@@ -2442,17 +2442,31 @@ def _row_on_date(db: Session, user: User, tenant_id, effective_from: date) -> Op
     ).first()
 
 
-def _correction_target(db: Session, user: User, tenant_id, effective_from: date):
-    """(replace, blocked): liegt auf dem Datum eine Zeile, ist sie nur dann
-    ersetzbar, wenn sie die früheste ist (Korrektur der Basis); sonst gilt
-    „Datum schon belegt"."""
+REPLACE_CONFLICT_DETAIL = (
+    "Die zu korrigierende Änderung wurde inzwischen gelöscht oder verschoben. "
+    "Bitte den Dialog neu öffnen."
+)
+
+
+def _correction_target(db: Session, user: User, tenant_id, effective_from: date, replace_change_id=None):
+    """(replace, blocked): liegt auf dem Datum eine Zeile, ist sie nur ersetzbar,
+    wenn sie die früheste ist (Korrektur der Basis) oder die Verwaltung genau sie
+    korrigiert (#629, ``replace_change_id`` = Knopf „Korrigieren“); sonst gilt
+    „Datum schon belegt". Eine ID, die nicht zur Zeile dieses Datums passt
+    (gelöscht, fremd, anderes Datum), wird abgelehnt statt eine neue Zeile
+    anzulegen."""
     existing = _row_on_date(db, user, tenant_id, effective_from)
+    if replace_change_id is not None:
+        if existing is None or existing.id != replace_change_id:
+            return None, REPLACE_CONFLICT_DETAIL
+        return existing, None
     if existing is None:
         return None, None
     earliest = _earliest_row(db, user, tenant_id)
     if earliest is not None and earliest.id == existing.id:
         return existing, None
-    return None, f"Eine Stundenänderung für den {effective_from.strftime('%d.%m.%Y')} existiert bereits"
+    return None, (f"Eine Stundenänderung für den {effective_from.strftime('%d.%m.%Y')} existiert bereits. "
+                  "Zum Ändern im Verlauf „Korrigieren“ wählen.")
 
 
 def _insert_change_rows(db: Session, user: User, current_user: User, change_data: WorkingHoursChangeCreate,
@@ -2489,14 +2503,15 @@ def _insert_change_rows(db: Session, user: User, current_user: User, change_data
       bereits gültigen Snapshot ändert keine Rechnung."""
     tenant_id = current_user.tenant_id
     if replace is not None:
-        # Korrektur der frühesten Zeile: ZUERST die Lücke davor einfrieren — mit
+        # Korrektur einer Zeile (früheste oder #629 eine spätere): ZUERST die Lücke
+        # vor der ÄLTESTEN Zeile einfrieren (wie beim Einfügen) — mit
         # dem bisher aufgelösten Vertrag (F004: Tage vor der ersten Zeile lösen
         # ihre Vertragsfelder über die erste Zeile auf; nach dem Überschreiben
         # froren sie die NEUEN Werte ein, ohne Neukappung, Rückrechnung und
         # Klassifikation — wie der Einfüge-Pfad, der vor dem Anlegen einfriert).
         # Dann den Snapshot an Ort und Stelle überschreiben (id und
         # effective_from bleiben).
-        _freeze_gap_before(db, user, tenant_id, replace.effective_from,
+        _freeze_gap_before(db, user, tenant_id, _earliest_row(db, user, tenant_id).effective_from,
                            _soll_coverage_start(db, user, tenant_id))
         replace.weekly_hours = norm.weekly_hours
         replace.use_daily_schedule = norm.use_daily_schedule
@@ -2593,7 +2608,7 @@ def _assert_entries_of_user(db: Session, user: User, tenant_id, ids) -> None:
 
 def _log_reclamp(db: Session, *, user: User, admin: User, impact, effective_from: date, deleted: bool,
                  reason_type: Optional[str], reason_text: Optional[str], reset_of: Optional[date],
-                 replaced_note: Optional[str] = None) -> None:
+                 replaced_note: Optional[str] = None, replaced_earliest: bool = True) -> None:
     """Spec 10.1/10.2 — je neu gekapptem Eintrag eine Zeile und IMMER genau eine
     Sammelzeile (P20: auch ohne Einträge, auch zukunftsdatiert). Per ``db.add``
     (row_hash, #121), kein Bulk-UPDATE; die Vorschau ruft das nie (10.3).
@@ -2632,7 +2647,7 @@ def _log_reclamp(db: Session, *, user: User, admin: User, impact, effective_from
     db.add(TimeEntryAuditLog(
         time_entry_id=None, user_id=user.id, changed_by=admin.id, action="update",
         source=reclamp_audit.AUDIT_SOURCE,
-        # F022/F105: ersetzte früheste Zeile → ihr vollständiger vorheriger Stand.
+        # F022/F105, #629: ersetzte Zeile → ihr vollständiger vorheriger Stand.
         old_note=replaced_note,
         new_note=reclamp_audit.summary_note(
             effective_from=effective_from, deleted=deleted, count=len(changed),
@@ -2642,7 +2657,7 @@ def _log_reclamp(db: Session, *, user: User, admin: User, impact, effective_from
             grace=impact.grace, credit_reductions=len(impact.credit_reductions), reset_of=reset_of,
             shortening=shortening, reason_type=reason_type, reason_text_value=reason_text,
             contract_before=contract_before, contract_after=contract_after,
-            replaced=replaced_note is not None,
+            replaced=replaced_note is not None, replaced_earliest=replaced_earliest,
         ),
         tenant_id=user.tenant_id,
     ))
@@ -2713,9 +2728,10 @@ def create_working_hours_change(
     # gerade committeten Gegenseite (E9: User-Zeile ≠ jüngste Zeile ≤ heute).
     _lock_and_reload(db, current_user, user)
 
-    replace_row, taken = _correction_target(db, user, current_user.tenant_id, change_data.effective_from)
+    replace_row, taken = _correction_target(db, user, current_user.tenant_id, change_data.effective_from,
+                                            change_data.replace_change_id)
     if taken:
-        raise HTTPException(status_code=400, detail=taken)
+        raise HTTPException(status_code=409 if taken == REPLACE_CONFLICT_DETAIL else 400, detail=taken)
 
     reset = _reset_target(db, user, current_user, change_data)
     reset_row, reset_schedule = reset if reset else (None, None)
@@ -2740,6 +2756,9 @@ def create_working_hours_change(
         reclamp_audit.replaced_row_text(replace_row.effective_from, current, replace_row.note)
         if replace_row is not None else None
     )
+    # Vor ``_apply`` lesen: die Lückenzeile davor macht die Zeile sonst zur zweiten.
+    replaced_earliest = (replace_row is not None
+                         and _earliest_row(db, user, current_user.tenant_id).id == replace_row.id)
 
     created = {}
 
@@ -2768,7 +2787,8 @@ def create_working_hours_change(
         change_data.note, reason_type, change_data.retroactive_reason_text)
     _log_reclamp(db, user=user, admin=current_user, impact=impact, effective_from=change_data.effective_from,
                  deleted=False, reason_type=reason_type, reason_text=change_data.retroactive_reason_text,
-                 reset_of=reset_row.effective_from if reset_row else None, replaced_note=replaced_note)
+                 reset_of=reset_row.effective_from if reset_row else None, replaced_note=replaced_note,
+                 replaced_earliest=replaced_earliest)
     _log_wh_change_retarget(
         db, user=user, admin=current_user, tenant_id=current_user.tenant_id,
         effective_from=impact.window.start, period_end=impact.window.end, adjusted=impact.absences,
@@ -3112,7 +3132,9 @@ def preview_working_hours_change(
     blocked_reason = input_error
     replace_row = None
     if not blocked_reason:
-        replace_row, blocked_reason = _correction_target(db, user, current_user.tenant_id, effective_from)
+        replace_row, blocked_reason = _correction_target(
+            db, user, current_user.tenant_id, effective_from,
+            change_data.replace_change_id if change_data is not None else None)
 
     # Kurzschluss „Snapshot unverändert" (Review-Fund 1, Fix-Runde 1) — der
     # häufigste Fall (der Dialog ist vorbefüllt) und fachlich exakt: eine Zeile

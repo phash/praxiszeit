@@ -67,6 +67,8 @@ _HEAD = re.compile(
 )
 _RESET = re.compile(r" · Rücksetzung der Änderung ab (\d{2}\.\d{2}\.\d{4}) · ")
 REPLACED_MARK = "Korrektur der frühesten Verlaufszeile"
+# #629: dasselbe an einer späteren Zeile (Knopf „Korrigieren“ im Verlauf).
+REPLACED_LATER_MARK = "Korrektur einer Verlaufszeile"
 _GRUND = " · Grund: "
 _VERTRAG = " · Vertrag: "
 
@@ -207,11 +209,12 @@ def summary_note(*, effective_from: date, deleted: bool, count: int, delta_minut
                  saldo_delta_minutes: int, skipped: dict, grace: int, credit_reductions: int,
                  reset_of: Optional[date], shortening: bool, reason_type: Optional[str],
                  reason_text_value: Optional[str], contract_before: str, contract_after: str,
-                 replaced: bool = False) -> str:
+                 replaced: bool = False, replaced_earliest: bool = True) -> str:
     """Spec 10.2 — die Sammelzeile (genau eine je Anlegen/Löschen, P20).
 
-    ``replaced``: die Änderung hat die früheste Verlaufszeile an Ort und Stelle
-    ersetzt (Spec A4) — fester Baustein :data:`REPLACED_MARK`; der vollständige
+    ``replaced``: die Änderung hat eine Verlaufszeile an Ort und Stelle ersetzt
+    (Spec A4, #629) — fester Baustein :data:`REPLACED_MARK` bzw. an einer späteren
+    Zeile (``replaced_earliest=False``) :data:`REPLACED_LATER_MARK`; der vollständige
     vorherige Stand steht in ``old_note`` der Sammelzeile
     (:func:`replaced_row_text`).
 
@@ -237,7 +240,7 @@ def summary_note(*, effective_from: date, deleted: bool, count: int, delta_minut
     if reset_of is not None:
         parts.append(f"Rücksetzung der Änderung ab {reset_of:%d.%m.%Y}")
     if replaced:
-        parts.append(REPLACED_MARK)
+        parts.append(REPLACED_MARK if replaced_earliest else REPLACED_LATER_MARK)
     if shortening:
         parts.append("Verkürzung")
     if shortening and reason_type:

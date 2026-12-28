@@ -174,7 +174,8 @@ const HINTS = {
     title: 'Vertragsverlauf',
     text:
       'Jede Änderung wird zu einer Zeile im Verlauf, mit „Ab … bis …“; die jüngste läuft „bis heute“. ' +
-      'So stimmen auch frühere Monate, wenn sich Arbeitszeit oder Urlaubsanspruch ab einem Datum ändern.',
+      'So stimmen auch frühere Monate, wenn sich Arbeitszeit oder Urlaubsanspruch ab einem Datum ändern. ' +
+      '„Korrigieren“ ändert eine falsch eingetragene Zeile, ihr Datum bleibt.',
   },
 
   // ── Monatsjournal ────────────────────────────────────────────────────────

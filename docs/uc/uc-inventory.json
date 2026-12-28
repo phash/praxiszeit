@@ -989,7 +989,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin oeffnet Stundenverlauf-Modal",
-    "main_flow": "Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).",
+    "main_flow": "Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. „Korrigieren“ an einer Verlaufszeile ersetzt sie an Ort und Stelle (replace_change_id, #629); Hinweis an Zeilen mit geänderten Arbeitstagen und gleichem Urlaubsanspruch. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).",
     "endpoints": "GET/POST/DELETE /api/admin/users/{user_id}/working-hours-changes[/{change_id}], POST …/preview, GET …/{change_id}/delete-preview",
     "ui": "WorkingHoursModal.tsx",
     "doc_location": "HANDBUCH-ADMIN (pl-bearbeiten, pl-vertragsverlauf, pl-rueckwirkend, pl-auswirkung); docs/BERECHNUNGEN.md TZ-E/TZ-F/TZ-G",

@@ -336,6 +336,32 @@ export function suggestEntitlement(oldDays: number, oldWd: number, newWd: number
   return Math.min(MAX_VACATION_DAYS, Math.round(oldDays * newWd / oldWd * 10) / 10);
 }
 
+/** #629: die Verlaufszeile, die vor `change` galt (`null` bei der frühesten). */
+export function predecessorOf<T extends { effective_from: string }>(rows: T[], change: T): T | null {
+  return rows.reduce<T | null>((best, r) => (
+    r.effective_from < change.effective_from && (!best || r.effective_from > best.effective_from) ? r : best
+  ), null);
+}
+
+/** #629: Hinweis an einer Verlaufszeile, deren Arbeitstage sich gegenüber der
+ * Zeile davor geändert haben, der Urlaubsanspruch aber nicht (vor 1.22.0 kannte
+ * der Dialog keinen Anspruch je Zeile). `null` = nichts zu prüfen. Im Wechsel
+ * (#613) kein Hinweis: dort sind die Arbeitstage ein Mittel. */
+export function entitlementHint(
+  prev: { vacation_days?: number | null; work_days_per_week?: number | null; rotation?: unknown } | null,
+  row: { vacation_days?: number | null; work_days_per_week?: number | null; rotation?: unknown },
+): string | null {
+  if (!prev || prev.rotation || row.rotation) return null;
+  if (prev.vacation_days == null || prev.vacation_days !== row.vacation_days) return null;
+  const oldWd = prev.work_days_per_week ?? 0;
+  const newWd = row.work_days_per_week ?? 0;
+  const proportional = suggestEntitlement(prev.vacation_days, oldWd, newWd);
+  if (proportional === null || proportional === prev.vacation_days) return null;
+  return `Bitte prüfen: Die Arbeitstage ändern sich hier von ${oldWd} auf ${newWd} pro Woche, der Urlaubsanspruch `
+    + `bleibt bei ${formatDayNumber(prev.vacation_days)} Tagen. Im gleichen Verhältnis wären es `
+    + `${formatDayNumber(proportional)} Tage. Zum Ändern „Korrigieren“ wählen.`;
+}
+
 /** Teil A: die fünf Vertragsfelder aus einem Snapshot (`schedule_today`, User-Zeile)
  * — `undefined`, wenn Anspruch oder Stundenzählung fehlen (ältere Antwort). */
 export function contractTermsOf(source: {

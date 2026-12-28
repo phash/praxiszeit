@@ -1,8 +1,9 @@
 """Teil A, Task 6: eine Änderung auf dem Datum der FRÜHESTEN Verlaufszeile
 ersetzt diese an Ort und Stelle (id und effective_from bleiben); auf späteren
-Zeilen bleibt „existiert bereits"."""
+Zeilen bleibt „existiert bereits", außer mit ``replace_change_id`` (#629)."""
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -83,3 +84,49 @@ def test_correction_writes_summary_row_and_requires_reason_when_shortening(db, t
     assert "Urlaubsanspruch 2020 24 → 20 Tage" in no_reason.json()["detail"]
     parsed = reclamp_audit.parse_summary_note(reclamp_logs(db, test_user, summary=True)[-1].new_note)
     assert parsed.effective_from == BASE and parsed.shortening and parsed.reason_type == "erfassungsfehler"
+
+
+# ---- #629: eine spätere Verlaufszeile gezielt korrigieren ---------------------------
+
+
+def test_replace_change_id_corrects_a_later_row_in_place(db, test_user, client):
+    """Kundenfall #629: 4 → 5 Arbeitstage mit unverändertem Urlaubsanspruch. Vorschau
+    und Speichern ersetzen genau diese Zeile; Notiz und Protokoll zeigen den alten Stand."""
+    add_row(db, test_user, BASE, weekly_hours=30, **explicit_contract(vacation_days=Decimal("24")))
+    later = add_row(db, test_user, LATER, weekly_hours=30, **explicit_contract(vacation_days=Decimal("24")))
+    later_id = later.id
+    assert cs.vacation_entitlement_days(db, test_user, 2026) == Decimal("24.0")
+    payload = body("2026-11-01", weekly_hours=30, vacation_days=30, replace_change_id=str(later_id))
+    seen = client.post(url(test_user) + "/preview", json=payload).json()
+    assert seen["blocked_reason"] is None
+    assert {(e["year"], e["before"], e["after"]) for e in seen["vacation_entitlement"]} >= {(2026, 24.0, 25.0)}
+    r = client.post(url(test_user), json=payload)
+    assert r.status_code == 201, r.text
+    rows = rows_of(db, test_user)
+    assert [(x.effective_from, float(x.vacation_days)) for x in rows] == [(BASE, 24.0), (LATER, 30.0)]
+    assert rows[1].id == later_id
+    assert cs.vacation_entitlement_days(db, test_user, 2026) == Decimal("25.0")
+    assert cs.vacation_entitlement_days(db, test_user, 2027) == Decimal("30.0")
+    log = reclamp_logs(db, test_user, summary=True)[-1]
+    assert reclamp_audit.REPLACED_LATER_MARK in log.new_note
+    assert "Ersetzte Verlaufszeile ab 01.11.2026" in log.old_note
+
+
+def test_replace_change_id_must_match_the_row_on_that_date(db, test_user, client):
+    """Zeile gelöscht, anderes Datum oder fremde ID → 409, nie eine neue Zeile."""
+    base_id, later_id = _history(db, test_user)
+    cases = [("2026-11-01", base_id), ("2026-12-01", later_id), ("2026-11-01", uuid4())]
+    for eff, row_id in cases:
+        payload = body(eff, vacation_days=28, replace_change_id=str(row_id))
+        r = client.post(url(test_user), json=payload)
+        assert r.status_code == 409, (eff, r.text)
+        assert "neu öffnen" in client.post(url(test_user) + "/preview", json=payload).json()["blocked_reason"]
+    assert [float(x.vacation_days) for x in rows_of(db, test_user)] == [24.0, 30.0]
+
+
+def test_replace_change_id_keeps_the_shortening_protection(db, test_user, client):
+    """Weniger Urlaub rückwirkend bleibt auch an der späteren Zeile begründungspflichtig."""
+    _, later_id = _history(db, test_user)
+    r = client.post(url(test_user), json=body("2026-11-01", vacation_days=20, replace_change_id=str(later_id)))
+    assert r.status_code == 400, r.text
+    assert [float(x.vacation_days) for x in rows_of(db, test_user)] == [24.0, 30.0]
