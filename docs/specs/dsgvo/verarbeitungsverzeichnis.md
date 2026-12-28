@@ -106,6 +106,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
 |----------------|-------------------|-----------------|------------------|
 | Zeiterfassungsdaten | **2 Jahre** | §16 Abs. 2 ArbZG | Anonymisierung nach Deaktivierung; Purge nach Ablauf der Frist |
 | Urlaubsdaten | 3 Jahre (steuerlich relevant) | §147 AO | Anonymisierung / Löschung nach Fristablauf |
+| Ausgezahlte Stunden, ergänzter Urlaub | wie Zeiterfassungs- bzw. Urlaubsdaten | §16 Abs. 2 ArbZG / §147 AO | Notiz bei Anonymisierung geleert; Zeilen mit der Endlöschung der Person |
 | Krankmeldungen | 2 Jahre (ArbZG) | §16 ArbZG | Anonymisierung nach Deaktivierung |
 | Audit-Log-Einträge | 2 Jahre | interne Policy | Manuelle Bereinigung nach Fristablauf |
 | Stammdaten (aktiver MA) | Für Dauer des Beschäftigungsverhältnisses | §26 BDSG | Deaktivierung bei Austritt |
@@ -123,6 +124,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
    - Abwesenheitsdaten bleiben (Typ, Stunden — sie tragen Saldo und Urlaubskonto der Aufbewahrungsjahre); Notiz und eigener Abwesenheitsgrund werden geleert (Sicherheitsaudit 2026-11-28, B-2)
    - Freitexte von Änderungs-/Urlaubsanträgen, Vertragshistorie und Änderungsprotokoll werden geleert, die Zeilen bleiben
    - Notiz des ergänzten Urlaubs wird geleert, Jahr und Tage bleiben (Urlaubskonto)
+   - Notiz der ausgezahlten Stunden wird geleert; Monat, Minuten und Grund bleiben (Überstundenkonto)
    - Zeiterfassungsdaten bleiben (ArbZG-Pflicht), aber ohne Personenbezug
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht

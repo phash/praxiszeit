@@ -34,7 +34,8 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >
 > Eine Migration läuft beim ersten Start automatisch: `083_overtime_payouts` (neue,
 > leere Tabelle für „Stunden auszahlen“). Das Update geht aus 1.29.0 oder älter ohne
-> Zwischenschritte. **Zurück auf 1.29.0 nur über das Backup** von vor dem Update: ein
+> Zwischenschritte (Docker mit 1.9.x oder älter: zuerst das PostgreSQL-Upgrade, siehe
+> unten). **Zurück auf 1.29.0 nur über das Backup** von vor dem Update: ein
 > Schema-Downgrade bricht ab, sobald ausgezahlte Stunden eingetragen sind.
 >
 > **Nach dem Update bitte prüfen:**
@@ -124,7 +125,7 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 In der Woche über den Jahreswechsel und am 1. Januar zeigt PraxisZeit das richtige
 Überstundenkonto, auch wenn der Übertrag fürs neue Jahr schon eingetragen ist. Der
 Jahresreport „Classic“ nennt als „Vorjahr“ den gespeicherten Übertrag. Führen Sie einen
-Jahresabschluss erneut aus, teilt PraxisZeit dabei auch die Betriebsferien des Jahres
+Jahresabschluss erneut aus oder löschen Sie ihn, teilt PraxisZeit dabei auch die Betriebsferien des Jahres
 neu auf (nur mit dem Schalter „Überzählige Betriebsferien als Überstundenabbau“).
 Ausgezahlte Stunden senken das Konto erst, wenn Sie welche eintragen.
 
