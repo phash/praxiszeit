@@ -125,8 +125,8 @@ Wenn an einem Tag sowohl TimeEntries als auch Absences existieren:
 1. Berechnet Überstundenkonto zum 31.12. via `get_overtime_account(year, 12)`
 2. Berechnet Resturlaub via `get_vacation_account(year)['remaining_days']`
 3. Erstellt/überschreibt `YearCarryover(year=year+1, source='year_closing')` als Startbilanz fürs Folgejahr (`delete_year_closing` löscht nur diese Quelle, manuelle Überträge bleiben)
-4. Idempotent — mehrmaliges Ausführen liefert gleiche Ergebnisse
-5. Anlegen und Löschen teilen die Betriebsferien des Folgejahres neu auf, wenn #314 an ist (`resplit_after_budget_change`)
+4. Idempotent — mehrmaliges Ausführen liefert gleiche Ergebnisse. Der Router nimmt neben den Aktiven auch Deaktivierte mit einer `year_closing`-Zeile des Folgejahres auf, damit ein neuer Abschluss den alten vollständig ersetzt; `GET /year-closing/{year}/preview` nennt `closing_carryover_count` und `manual_carryover_count` für `YearClosingDialog.tsx` (Jahr ohne Vorauswahl)
+5. Wenn #314 an ist (`resplit_after_budget_change`), teilt das Anlegen die Betriebsferien des Folgejahres neu auf (beim erneuten Abschluss vorher auch die des Jahres selbst, `include_closed`), das Löschen die des Folgejahres und des wieder offenen Jahres. Ändert sich der Übertrag, nennt `warning` später abgeschlossene Jahre
 
 ### Überstundenkonto (get_overtime_account)
 
