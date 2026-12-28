@@ -7,7 +7,7 @@ import { trackHoursToday, vacationDaysToday } from '../../utils/contractToday';
 import { Users, Clock, TrendingUp, X, Calendar, FileText, ChevronRight, Mail, Briefcase, ArrowUp, ArrowDown, Search, Plus, Trash2, Save, ScrollText, BookCheck } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirm } from '../../hooks/useConfirm';
-import { yearClosingMessage } from '../../utils/yearClosingTexts';
+import YearClosingDialog from './YearClosingDialog';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import HandbookHint from '../../components/HandbookHint';
 import MonthSelector from '../../components/MonthSelector';
@@ -277,40 +277,13 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleYearClosing = async () => {
-    const year = currentYear;
-    let isOpenYear = false;
-    let manualCount: number;
-    try {
-      // calc-01: Vorab-Fakten (laufendes Jahr, manuelle Übernahmen) für den Dialog.
-      const pre = await apiClient.get(`/admin/year-closing/${year}/preview`);
-      isOpenYear = pre.data?.is_open_year === true;
-      manualCount = Number(pre.data?.manual_carryover_count) || 0;
-    } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Jahresabschluss nicht möglich'));
-      return;
-    }
-    confirm({
-      title: `Jahresabschluss ${year}`,
-      message: yearClosingMessage(year, isOpenYear, manualCount),
-      confirmLabel: 'Jahresabschluss erstellen',
-      variant: 'warning',
-      onConfirm: async () => {
-        try {
-          const res = await apiClient.post(
-            `/admin/year-closing/${year}`,
-            null,
-            isOpenYear ? { params: { confirm_open_year: true } } : undefined,
-          );
-          const count = res.data.employees?.length || 0;
-          toast.success(`Jahresabschluss ${year} erstellt: ${count} Mitarbeiter übernommen nach ${year + 1}`);
-          showResponseWarning(toast, res?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
-          fetchYearlyAbsences();
-        } catch (error: any) {
-          toast.error(getErrorMessage(error, 'Fehler beim Jahresabschluss'));
-        }
-      },
-    });
+  const [yearClosingOpen, setYearClosingOpen] = useState(false);
+
+  // Der Übertrag ist Startwert des Überstundenkontos: auch die Monats-/Wochen-
+  // übersicht auf derselben Seite zeigt danach andere Werte.
+  const refreshAfterYearClosing = () => {
+    fetchYearlyAbsences();
+    fetchReport();
   };
 
   const handleDeleteYearClosing = () => {
@@ -325,7 +298,7 @@ export default function AdminDashboard() {
           const count = res.data.deleted_count || 0;
           toast.success(`Jahresabschluss ${currentYear} gelöscht: ${count} Übernahmen für ${currentYear + 1} entfernt`);
           showResponseWarning(toast, res?.data); // R3-B2-01
-          fetchYearlyAbsences();
+          refreshAfterYearClosing();
         } catch (error: any) {
           toast.error(getErrorMessage(error, 'Fehler beim Löschen des Jahresabschlusses'));
         }
@@ -637,6 +610,9 @@ export default function AdminDashboard() {
 
   return (
     <div>
+      {yearClosingOpen && (
+        <YearClosingDialog onClose={() => setYearClosingOpen(false)} onCreated={refreshAfterYearClosing} />
+      )}
       <ConfirmDialog
         isOpen={confirmState.isOpen}
         title={confirmState.title}
@@ -1102,10 +1078,10 @@ export default function AdminDashboard() {
               className="px-4 py-2 border border-gray-300 rounded-lg"
             />
             <button
-              onClick={handleYearClosing}
+              onClick={() => setYearClosingOpen(true)}
               className="bg-amber-500 hover:bg-amber-400 text-gray-900 px-4 py-2 rounded-lg flex items-center space-x-2 transition"
-              title={`Jahresabschluss ${currentYear} erstellen`}
-              aria-label={`Jahresabschluss ${currentYear} erstellen`}
+              title="Jahresabschluss erstellen"
+              aria-label="Jahresabschluss erstellen"
             >
               <BookCheck size={20} aria-hidden="true" />
               <span className="hidden sm:inline">Jahresabschluss</span>
@@ -1117,7 +1093,11 @@ export default function AdminDashboard() {
               aria-label={`Jahresabschluss ${currentYear} löschen`}
             >
               <Trash2 size={20} aria-hidden="true" />
-              <span className="hidden sm:inline">Abschluss löschen</span>
+              <span>
+                <span className="hidden sm:inline">Abschluss </span>
+                {currentYear}
+                <span className="hidden sm:inline"> löschen</span>
+              </span>
             </button>
             <Link
               to="/admin/reports"

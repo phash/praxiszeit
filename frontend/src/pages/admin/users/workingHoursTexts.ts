@@ -91,6 +91,14 @@ export function composedNoteTooLong(r: ReasonState, note: string): boolean {
   return [...composed].length > NOTE_MAX_LENGTH;
 }
 
+/** #629: eine geladene Notiz ohne vorangestellten Grund samt Begründung
+ * („[Grund] Begründung · Notiz“ → „Notiz“) — sonst stapelten sich die Gründe. */
+export function stripReasonPrefix(note: string): string {
+  if (!Object.values(REASON_PREFIXES).some((p) => note.startsWith(p))) return note;
+  const cut = note.indexOf(' · ');
+  return cut < 0 ? '' : note.slice(cut + 3);
+}
+
 /** Body-Felder des Schutzpakets (Anlegen und DELETE, Spec 11.2). */
 export function reasonPayload(r: ReasonState): Record<string, unknown> {
   return {
@@ -334,6 +342,51 @@ export function suggestEntitlement(oldDays: number, oldWd: number, newWd: number
   // F129: nie über die Schema-Grenze — sonst übernähme das Feld automatisch einen
   // Wert, den der Dialog selbst als ungültig sperrt (24 Tage bei 2 → 5 = 60).
   return Math.min(MAX_VACATION_DAYS, Math.round(oldDays * newWd / oldWd * 10) / 10);
+}
+
+/** #629: die Verlaufszeile, die vor `change` galt (`null` bei der frühesten). */
+export function predecessorOf<T extends { effective_from: string }>(rows: T[], change: T): T | null {
+  return rows.reduce<T | null>((best, r) => (
+    r.effective_from < change.effective_from && (!best || r.effective_from > best.effective_from) ? r : best
+  ), null);
+}
+
+interface EntitlementRow {
+  effective_from: string;
+  vacation_days?: number | null;
+  work_days_per_week?: number | null;
+  rotation?: unknown;
+}
+
+/** #629: Hinweis an einer Verlaufszeile, deren Urlaubsanspruch nicht zu den
+ * Arbeitstagen passt. Migration 075 (1.22.0) hat in ALLE Zeilen den damaligen
+ * Wert der Person geschrieben — falsch ist also entweder diese Zeile oder die
+ * davor, deshalb nennt der Text beide Werte. `null` = nichts zu prüfen. Im
+ * Wechsel (#613) kein Hinweis: dort sind die Arbeitstage ein Mittel. */
+export function entitlementHint(rows: EntitlementRow[], row: EntitlementRow): string | null {
+  const prev = predecessorOf(rows, row);
+  if (!prev || prev.rotation || row.rotation) return null;
+  if (prev.vacation_days == null || row.vacation_days == null) return null;
+  const oldWd = prev.work_days_per_week ?? 0;
+  const newWd = row.work_days_per_week ?? 0;
+  if (prev.vacation_days !== row.vacation_days) {
+    // Die Zeile davor ist schon berichtigt, diese trägt noch den Anspruch von
+    // früher, als andere Arbeitstage galten.
+    const origin = oldWd === newWd ? rows.find((r) => r.effective_from < prev.effective_from && !r.rotation
+      && r.vacation_days === row.vacation_days && (r.work_days_per_week ?? 0) > 0 && r.work_days_per_week !== newWd) : undefined;
+    if (!origin) return null;
+    return `Bitte prüfen: Der Urlaubsanspruch wechselt hier von ${formatDayNumber(prev.vacation_days)} auf `
+      + `${formatDayNumber(row.vacation_days)} Tage, obwohl die Arbeitstage gleich bleiben (${newWd} pro Woche). `
+      + `${formatDayNumber(row.vacation_days)} Tage galten schon bei ${origin.work_days_per_week} Arbeitstagen. `
+      + 'Zum Ändern „Korrigieren“ wählen.';
+  }
+  const proportional = suggestEntitlement(prev.vacation_days, oldWd, newWd);
+  if (proportional === null || proportional === prev.vacation_days) return null;
+  const before = suggestEntitlement(prev.vacation_days, newWd, oldWd);
+  return `Bitte prüfen: Die Arbeitstage ändern sich hier von ${oldWd} auf ${newWd} pro Woche, der Urlaubsanspruch `
+    + `bleibt bei ${formatDayNumber(prev.vacation_days)} Tagen. Im gleichen Verhältnis wären es ab hier `
+    + `${formatDayNumber(proportional)} Tage oder in der Zeile davor ${formatDayNumber(before ?? 0)} Tage. `
+    + 'Zum Ändern an der falschen Zeile „Korrigieren“ wählen.';
 }
 
 /** Teil A: die fünf Vertragsfelder aus einem Snapshot (`schedule_today`, User-Zeile)

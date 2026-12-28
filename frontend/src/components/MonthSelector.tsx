@@ -58,11 +58,12 @@ export default function MonthSelector({ value, onChange, className = '' }: Month
       </button>
 
       {/* „Heute“ bleibt immer im Layout und wird nur unsichtbar: sonst verschieben
-          sich die Pfeile beim ersten Klick unter dem Mauszeiger weg. */}
+          sich die Pfeile beim ersten Klick unter dem Mauszeiger weg. Auf dem Handy
+          fehlt der Platz dafür (die Zeile liefe über), dort entfällt der Knopf. */}
       <button
         onClick={handleToday}
         className={`px-3 py-2 text-sm font-medium text-primary hover:bg-primary-light rounded-xl transition-colors ${
-          isCurrentMonth ? 'invisible' : ''
+          isCurrentMonth ? 'hidden sm:block sm:invisible' : ''
         }`}
         title="Zum aktuellen Monat springen"
       >

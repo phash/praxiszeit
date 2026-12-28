@@ -6,7 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from app.database import get_db
 from app.models import OvertimePayout, User, VacationSupplement, YearCarryover
 from app.middleware.auth import require_admin
@@ -488,6 +488,35 @@ def _manual_carryover_count(db: Session, tenant_id, next_year: int) -> int:
     ).scalar() or 0
 
 
+def _closing_carryover_count(db: Session, tenant_id, next_year: int) -> int:
+    """Überträge eines schon gemachten Abschlusses — der neue ersetzt sie."""
+    return db.query(func.count(YearCarryover.id)).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.year == next_year,
+        YearCarryover.source == "year_closing",
+    ).scalar() or 0
+
+
+def _closing_values(db: Session, tenant_id, next_year: int) -> dict:
+    """Übertragswerte je Person — vorher/nachher-Vergleich beim erneuten Abschluss."""
+    rows = db.query(YearCarryover).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.year == next_year,
+    ).all()
+    return {r.user_id: (round(float(r.overtime_hours), 2), round(float(r.vacation_days), 2)) for r in rows}
+
+
+def _later_closings_warning(db: Session, tenant_id, year: int) -> Optional[str]:
+    """Abschlüsse nach ``year`` rechnen auf dem Übertrag aus ``year`` weiter — ändert
+    er sich, sind sie veraltet (wie bei einem Übertrag von Hand, ``upsert_carryover``)."""
+    later = [y for y in calculation_service.all_closed_years(db, tenant_id) if y > year]
+    return calculation_service.closed_year_warning_text(later)
+
+
+def _join_hints(*hints: Optional[str]) -> Optional[str]:
+    return " ".join(h for h in hints if h) or None
+
+
 def _assert_year_closable(year: int) -> bool:
     """calc-01 (R35): returns True when ``year`` is the still-running year.
 
@@ -519,6 +548,7 @@ def preview_year_closing(
         "next_year": year + 1,
         "is_open_year": is_open,
         "manual_carryover_count": _manual_carryover_count(db, current_user.tenant_id, year + 1),
+        "closing_carryover_count": _closing_carryover_count(db, current_user.tenant_id, year + 1),
     }
 
 
@@ -532,6 +562,10 @@ def create_year_closing(
     """
     Create year-end closing: calculates overtime balance and remaining vacation
     for all active users at Dec 31 and creates carryover records for year+1.
+
+    Ein neuer Abschluss ersetzt den alten vollständig: Wer im alten Abschluss
+    stand und inzwischen deaktiviert ist, wird mit neu berechnet — sonst bliebe
+    sein alter Übertrag neben den neuen Werten stehen.
     """
     if _assert_year_closable(year) and not confirm_open_year:
         raise HTTPException(
@@ -609,10 +643,23 @@ def create_year_closing(
     # tagebasiert Urlaub (Pro-rata + Vortrag). create_year_closing liefert für sie
     # Überstunden = 0 und den korrekten Resturlaub-Vortrag; ohne sie ginge ihr
     # Resturlaub beim Jahreswechsel verloren.
+    closed_before = db.query(YearCarryover.user_id).filter(
+        YearCarryover.tenant_id == current_user.tenant_id,  # F-026
+        YearCarryover.year == year + 1,
+        YearCarryover.source == "year_closing",
+    )
     users = db.query(User).filter(
-        User.is_active == True,
+        or_(User.is_active == True, User.id.in_(closed_before)),
         User.tenant_id == current_user.tenant_id,
     ).all()
+
+    # Erneuter Abschluss: Solange das Jahr als abgeschlossen galt, blieb seine #314-
+    # Aufteilung bei Budgetänderungen liegen (z. B. korrigierter Urlaubsanspruch, #629).
+    # Vor dem Rechnen nachziehen — sonst andere Zahlen als „löschen und neu abschließen“.
+    own_hint = None
+    if closed_before.first() is not None:
+        own_hint = resplit_after_budget_change(db, current_user.tenant_id, {year}, include_closed=True)
+    values_before = _closing_values(db, current_user.tenant_id, year + 1)
 
     # #537 (A2-5): je Person eine Protokollzeile (Uebertrag vorher/nachher).
     results = calculation_service.create_year_closing(
@@ -621,13 +668,17 @@ def create_year_closing(
     # R3-B2-01: der Übertrag ist Budget des Folgejahres → dessen #314-Aufteilung
     # in derselben Transaktion nachziehen (z. B. Betriebsferien schon eingetragen).
     hint = resplit_after_budget_change(db, current_user.tenant_id, {year + 1})
+    # Nur bei geänderten Werten: ein wertgleicher erneuter Abschluss veraltet nichts.
+    later = None
+    if _closing_values(db, current_user.tenant_id, year + 1) != values_before:
+        later = _later_closings_warning(db, current_user.tenant_id, year)
     db.commit()
 
     return {
         "year": year,
         "next_year": year + 1,
         "employees": results,
-        "warning": hint,
+        "warning": _join_hints(own_hint, hint, later),
     }
 
 
@@ -667,13 +718,16 @@ def delete_year_closing(
         raise HTTPException(status_code=404, detail=f"Kein Jahresabschluss für {year} gefunden")
 
     # R3-B2-01: ohne Übertrag sinkt das Budget des Folgejahres → Aufteilung nachziehen
-    # (nie Urlaub ins Minus).
-    hint = resplit_after_budget_change(db, current_user.tenant_id, {next_year})
+    # (nie Urlaub ins Minus). ``year`` ist durch das Löschen wieder offen: solange es als
+    # abgeschlossen galt, blieb eine Budgetänderung dort liegen (z. B. der nachgeholte
+    # Abschluss des Vorjahres) → mit neu aufteilen, sonst hängt sie an der Reihenfolge.
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {year, next_year})
+    later = _later_closings_warning(db, current_user.tenant_id, year)
     db.commit()
 
     return {
         "year": year,
         "next_year": next_year,
         "deleted_count": deleted,
-        "warning": hint,
+        "warning": _join_hints(hint, later),
     }

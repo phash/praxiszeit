@@ -103,3 +103,6 @@ e2e/handbuch/.state
 e2e/handbuch/.faketime.env
 e2e/handbuch/contact-sheet.html
 e2e/handbuch/contact-sheet.png
+
+# Kundenunterlagen zu Tickets (Klarnamen, nie committen)
+tickets/

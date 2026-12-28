@@ -843,6 +843,17 @@ budget_hours = budget_days × Tagessoll
   Löschen oder Zurücksetzen einer früheren Erhöhung), ist das eine Verkürzung und braucht
   einen Grund.
 
+  **Arbeitstage geändert, Anspruch nicht (#629):** Vor Migration 075 (1.22.0) trugen die Zeilen
+  keinen eigenen Anspruch; das Update hat in alle Zeilen den damaligen Wert der Person geschrieben.
+  Eine frühere Änderung von 4 auf 5 Arbeitstage blieb so bei 24 Tagen, und der Jahresanspruch
+  rechnet 24 × 10/12 + 24 × 2/12 = 24,0 statt 25,0 Tage. Die Rechnung selbst ändert nichts
+  daran; der Dialog weist an der Zeile darauf hin (`workingHoursTexts.entitlementHint`, Vergleich
+  mit der Zeile davor), und „Korrigieren“ setzt den richtigen Wert an derselben Zeile. Falsch ist
+  entweder diese Zeile (24 Tage bei 5 Arbeitstagen) oder die davor (30 Tage bei 4 Arbeitstagen, wenn
+  der Anspruch schon vor dem Update angepasst war); der Hinweis nennt beide Werte. Jede Zeile trägt
+  ihren eigenen Anspruch: Folgt auf die berichtigte Zeile eine weitere mit dem alten Wert, steht der
+  Hinweis danach dort.
+
 - **Pro-rata bei Eintritt/Austritt im Jahr** (`first_work_day` / `last_work_day`):
 
   ```
@@ -1265,8 +1276,10 @@ Tag; §9.3).
 
 **Budget-Änderungen (R3-B2-01).** Ebenso nach jeder Änderung des Urlaubs**budgets**, weil der
 Re-Split das Jahresbudget liest: „Urlaub ergänzen“ und Entfernen (das Jahr), manueller Übertrag
-(das Jahr), Jahresabschluss anlegen und löschen (das **Folgejahr**, z. B. Betriebsferien des
-Folgejahres sind schon eingetragen), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
+(das Jahr), Jahresabschluss anlegen (das **Folgejahr**, z. B. Betriebsferien des Folgejahres sind
+schon eingetragen; beim **erneuten** Abschluss vorher auch das Jahr selbst, damit dieselben Zahlen
+entstehen wie bei „löschen und neu abschließen“) und löschen (das Folgejahr und das wieder offene
+Jahr), Arbeitszeit-Änderung anlegen und löschen (`vacation_days`,
 Arbeitstage; alle offenen Jahre ab dem Wirkungsjahr) und ein verschobener erster oder letzter
 Arbeitstag (anteiliger Anspruch; die Jahre zwischen altem und neuem Datum). Helfer
 `closure_split_service.resplit_after_budget_change`; abgeschlossene Jahre bleiben unangetastet.
@@ -1407,6 +1420,11 @@ Arbeitszeit-Änderung und gelten **ab deren Datum**:
   davor (Lücke bis zur Zeile) behalten dabei ihre bisherigen Werte: die Lücke wird vorher
   mit dem alten Vertrag als eigene Zeile festgehalten, die Korrektur reicht nicht in frühere
   Tage zurück (Protokoll: „Korrektur der frühesten Verlaufszeile“).
+- **Jede spätere Zeile** ersetzt der Knopf „Korrigieren“ im Verlauf ebenso (#629,
+  `replace_change_id`; Protokoll: „Korrektur einer Verlaufszeile“). Hat sich die Zeile seit dem
+  Öffnen des Dialogs geändert (`replace_revision`), wird das Speichern mit 409 abgelehnt. Ohne diese Angabe wird ein
+  schon belegtes Datum abgelehnt. Gerechnet wird wie bei jeder Änderung ab dem Datum der Zeile
+  bis zur nächsten, mit Vorschau und denselben Regeln für eine Verkürzung.
 - **Minijob-Wechsel durch eine spätere Zeile mitten im Monat:** Würde das Anlegen oder
   Löschen einer Zeile bewirken, dass die nächste Zeile mitten im Monat andere
   Minijob-Werte erbt, wird das mit 422 abgelehnt; die spätere Zeile ist vorher
@@ -1556,16 +1574,26 @@ carryover.vacation_days  = get_vacation_account(user, jahr).remaining_days   # R
 ```
 
 Diese Werte gehen als Startwerte ins Folgejahr ein (Überstundenkonto-Start bzw. zusätzliche
-Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten und schließt auch
+Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten (beim erneuten
+Abschluss s. u.) und schließt auch
 Personen ohne Stundenzählung (`track_hours = false`) ein.
 
 **Quelle des Übertrags (`YearCarryover.source`, Fix #7):** Der Jahresabschluss schreibt
 `source = 'year_closing'`, ein von Hand gepflegter Übertrag (`PUT /api/admin/users/{id}/carryovers/{jahr}`)
-`source = 'manual'`. Ein **erneuter** Jahresabschluss überschreibt den Übertrag jeder Person
-— auch einen von Hand gepflegten, der danach als `year_closing` gilt; der Bestätigungsdialog
-nennt vorher die Zahl der von Hand gepflegten Überträge (`manual_carryover_count`). **Löschen**
+`source = 'manual'`. Ein **erneuter** Jahresabschluss ersetzt den alten vollständig: Er überschreibt
+den Übertrag jeder aktiven Person — auch einen von Hand gepflegten, der danach als `year_closing`
+gilt — und rechnet zusätzlich jede inzwischen deaktivierte Person neu, die im alten Abschluss stand
+(sonst bliebe deren alter Wert stehen). Das Jahr wird im Dialog ohne Vorauswahl gewählt; er nennt
+vorher die Zahl der Überträge des alten Abschlusses (`closing_carryover_count`) und der von Hand
+gepflegten (`manual_carryover_count`). Ersetzt wird nur derselbe Jahrgang: ein versehentlich
+abgeschlossenes anderes Jahr bleibt, bis es gelöscht wird. Überträge von vor 1.12.3 tragen durch
+Migration 058 immer `year_closing`, auch von Hand eingetragene; sie zählen als Teil des alten
+Abschlusses und werden auch bei Deaktivierten ersetzt (alter Wert im Änderungsprotokoll). **Löschen**
 eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
-`source = 'year_closing'`; von Hand gepflegte bleiben. Als „abgeschlossen" für die Warnung unten
+`source = 'year_closing'`; von Hand gepflegte bleiben. Die #314-Aufteilung wird danach für das
+Folgejahr und das wieder offene Jahr selbst nachgezogen (§9.4). Sind **spätere** Jahre schon
+abgeschlossen, rechnen sie auf dem geänderten Übertrag weiter: Löschen und ein erneuter Abschluss mit
+geänderten Werten nennen sie („bitte … erneut ausführen“). Als „abgeschlossen" für die Warnung unten
 gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 
 **Übertrag löschen (R-RF-04, seit 1.29.0):** Ein eingetragener Übertrag ist immer ein

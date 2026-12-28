@@ -4,7 +4,7 @@ import { ToastProvider } from '../../../contexts/ToastContext';
 import WorkingHoursModal from './WorkingHoursModal';
 import type { WorkingHoursChangePreview } from './workingHoursTypes';
 import type { WeekBlocks } from '../../../types/workBlocks';
-import { JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGAL_HINT, suggestEntitlement } from './workingHoursTexts';
+import { JARBSCHG_HINT, LEGACY_BOX_TITLE, LEGAL_HINT, suggestEntitlement, entitlementHint, stripReasonPrefix } from './workingHoursTexts';
 
 // Same pattern as UserForm.test.tsx: mock the API client, expose the mocks so
 // each test can configure GET (list vs. preview), POST and DELETE responses.
@@ -1764,8 +1764,8 @@ describe('Löschen einer Arbeitszeit-Änderung (Spec 9.7/P13)', () => {
     const trash = screen.getAllByRole('button', { name: 'Löschen' });
     expect(trash).toHaveLength(1);
     expect(within(historyRow(/^Ab 01\.07\.2026 bis heute/)).getByRole('button', { name: 'Löschen' })).toBe(trash[0]);
-    expect(within(historyRow(/^Ab 01\.06\.2026 bis 30\.06\.2026/)).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(historyRow(/^Ab 01\.01\.2026 bis 31\.05\.2026/)).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(historyRow(/^Ab 01\.06\.2026 bis 30\.06\.2026/)).queryByRole('button', { name: 'Löschen' })).not.toBeInTheDocument();
+    expect(within(historyRow(/^Ab 01\.01\.2026 bis 31\.05\.2026/)).queryByRole('button', { name: 'Löschen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Löschen nicht möglich/ })).not.toBeInTheDocument();
   });
 
@@ -2715,5 +2715,134 @@ describe('Plan 2026-11-21 Task 6: Anerkennen-Liste im Dialog', () => {
     expect(await screen.findByText('Mo 01.06.: Gutschrift der Abwesenheit 4:00 h → 2:00 h. '
       + 'Kein Eintrag dieses Tages lässt sich hier anerkennen – die Senkung zählt als Verkürzung.', {}, { timeout: 3000 }))
       .toBeInTheDocument();
+  });
+});
+
+describe('#629: Verlaufszeile korrigieren und Hinweis auf unveränderten Urlaub', () => {
+  // Kundenfall: 4 → 5 Arbeitstage, der Anspruch blieb bei 24 Tagen.
+  const ROW_24_5 = {
+    ...ROW_24_4, id: 'c-5', effective_from: '2026-06-01', work_days_per_week: 5, note: 'Aufstockung',
+  };
+  const open = async (rows: HistoryRow[] = [ROW_24_5, ROW_24_4], overrides: PreviewOverrides = {}) => {
+    mockHistory(rows, { ...QUIET, is_retroactive: true, ...overrides });
+    renderModal({ ...PROPS_24_4, currentWorkDays: 5 });
+    await screen.findByText(/Ab 01\.06\.2026 bis heute/);
+  };
+  const correct = () => fireEvent.click(screen.getByRole('button', { name: 'Änderung ab 01.06.2026 korrigieren' }));
+
+  it('zeigt den Hinweis nur an der Zeile mit geänderten Arbeitstagen und gleichem Anspruch', async () => {
+    await open();
+    const hint = screen.getByText(/von 4 auf 5 pro Woche/);
+    expect(hint).toHaveTextContent('bleibt bei 24 Tagen');
+    // Falsch kann auch die Zeile davor sein (Migration 075 schrieb überall denselben Wert).
+    expect(hint).toHaveTextContent('wären es ab hier 30 Tage oder in der Zeile davor 19,2 Tage');
+  });
+
+  it('kein Hinweis, wenn der Anspruch mitgeändert wurde', async () => {
+    await open([{ ...ROW_24_5, vacation_days: 30 }, ROW_24_4]);
+    expect(screen.queryByText(/Bitte prüfen: Die Arbeitstage/)).not.toBeInTheDocument();
+  });
+
+  it('entitlementHint: ohne Vorgänger, ohne geänderte Tage und im Wechsel kein Hinweis', () => {
+    const row = (work_days_per_week: number, vacation_days = 24, rotation?: unknown) => ({ work_days_per_week, vacation_days, rotation });
+    // Hinweis an der jüngsten Zeile eines Verlaufs (ältere zuerst angegeben).
+    const hint = (...rows: ReturnType<typeof row>[]) => {
+      const dated = rows.map((r, i) => ({ ...r, effective_from: `2026-0${i + 1}-01` }));
+      return entitlementHint(dated, dated[dated.length - 1]);
+    };
+    expect(hint(row(5))).toBeNull();
+    expect(hint(row(4), row(4))).toBeNull();
+    expect(hint(row(0), row(5))).toBeNull();
+    expect(hint(row(4), row(5, 24, { weeks: [] }))).toBeNull();
+    expect(hint(row(4), row(5))).toMatch(/30 Tage/);
+    // Schon richtig angepasst (30 bei 5 Tagen): falsch ist die Zeile davor.
+    expect(hint(row(4, 30), row(5, 30))).toMatch(/in der Zeile davor 24 Tage/);
+    // Zeile davor berichtigt, die folgende trägt noch den alten Anspruch.
+    expect(hint(row(4), row(5, 30), row(5, 24))).toMatch(/wechselt hier von 30 auf 24 Tage.*bei 4 Arbeitstagen/);
+    // Bewusst geänderter Anspruch bei gleichen Arbeitstagen: kein Hinweis.
+    expect(hint(row(4), row(5, 30), row(5, 28))).toBeNull();
+    expect(hint(row(5, 28), row(5, 30))).toBeNull();
+  });
+
+  it('Blöcke einer Zeile ohne Stundenzählung bleiben beim Korrigieren erhalten', async () => {
+    mockHistory([{ ...ANNA_ROW, ...CONTRACT_24_4, track_hours: false }], QUIET);
+    renderModal({ ...ANNA_PROPS, currentContract: { ...CONTRACT_24_4, track_hours: false } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Änderung ab 01.03.2026 korrigieren' }));
+    fireEvent.change(entitlementField(), { target: { value: '30' } });
+    await flushDebounce();
+    await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject({ vacation_days: 30, track_hours: false }));
+    const sent = previewPosts().at(-1)?.body as Record<string, unknown>;
+    expect((sent.blocks as WeekBlocks)[0].blocks[1]).toEqual({ start: '15:00', end: '18:00' });
+  });
+
+  it('sendet den geladenen Stand mit und lässt die Notiz der Ausgangszeile leer', async () => {
+    await open([{ ...ROW_24_5, revision: 'abc123', is_baseline: true, note: 'Automatisch erfasst' }, ROW_24_4]);
+    correct();
+    expect(screen.getByLabelText('Notiz (optional)')).toHaveValue('');
+    await flushDebounce();
+    await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject({ replace_change_id: 'c-5', replace_revision: 'abc123' }));
+  });
+
+  it('stripReasonPrefix: alter Grund samt Begründung fällt weg, die Notiz bleibt', () => {
+    expect(stripReasonPrefix('[Erfassungsfehler korrigiert] war falsch · Aufstockung')).toBe('Aufstockung');
+    expect(stripReasonPrefix('[Sonstiges] war falsch')).toBe('');
+    expect(stripReasonPrefix('Aufstockung · ab Mai')).toBe('Aufstockung · ab Mai');
+  });
+
+  it('lädt die Zeile, schlägt 30 vor und ersetzt sie beim Speichern', async () => {
+    await open();
+    correct();
+    expect(screen.getByRole('heading', { name: 'Änderung ab 01.06.2026 korrigieren' })).toHaveFocus();
+    expect(screen.getByLabelText('Gültig ab')).toHaveValue('2026-06-01');
+    expect(screen.getByLabelText('Gültig ab')).toBeDisabled();
+    expect(screen.getByLabelText('Notiz (optional)')).toHaveValue('Aufstockung');
+    // Nie still übernommen: erst der Knopf setzt 30.
+    expect(entitlementField()).toHaveValue(24);
+    fireEvent.click(screen.getByRole('button', { name: 'Vorschlag übernehmen (30)' }));
+    await flushDebounce();
+    const expected = { effective_from: '2026-06-01', replace_change_id: 'c-5', vacation_days: 30, work_days_per_week: 5 };
+    await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject(expected));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Auswirkung/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/ }));
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(postMock.mock.calls.at(-1)![1]).toMatchObject({ ...expected, note: 'Aufstockung' });
+    expect(await screen.findByRole('heading', { name: 'Neue Änderung' })).toBeInTheDocument();
+  });
+
+  it('Verkürzung ab heute legt eine neue Zeile an, statt die korrigierte zu ersetzen', async () => {
+    await open(undefined, { is_shortening: true, earliest_lossless_date: '2026-07-26' });
+    correct();
+    expect(screen.getByText(/Beim Speichern wird sie ersetzt/)).toBeInTheDocument();
+    fireEvent.change(entitlementField(), { target: { value: '20' } });
+    await flushDebounce();
+    // Der Kasten darf dann nicht mehr „wird ersetzt“ behaupten.
+    expect(await screen.findByText(/Zeile ab 01\.06\.2026 stehen.*neue Zeile ab 26\.07\.2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/Beim Speichern wird sie ersetzt/)).not.toBeInTheDocument();
+    await waitFor(() => expect(previewPosts().at(-1)?.body).toMatchObject({ effective_from: '2026-07-26', vacation_days: 20 }));
+    expect(previewPosts().at(-1)?.body).not.toHaveProperty('replace_change_id');
+  });
+
+  it('auch eine reine Notizkorrektur lässt sich speichern', async () => {
+    await open();
+    correct();
+    await flushDebounce();
+    expect(screen.getByText(/Noch nichts zu speichern/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Notiz (optional)'), { target: { value: 'Aufstockung auf 5 Tage' } });
+    expect(screen.queryByText(/Noch nichts zu speichern/)).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Auswirkung/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Speichern/ }));
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(postMock.mock.calls.at(-1)![1]).toMatchObject({ replace_change_id: 'c-5', note: 'Aufstockung auf 5 Tage' });
+  });
+
+  it('„Korrektur abbrechen" stellt das leere Formular wieder her', async () => {
+    await open();
+    correct();
+    fireEvent.click(screen.getByRole('button', { name: 'Korrektur abbrechen' }));
+    expect(screen.getByRole('heading', { name: 'Neue Änderung' })).toHaveFocus();
+    expect(screen.getByLabelText('Gültig ab')).toHaveValue('2026-07-26');
+    expect(screen.getByLabelText('Gültig ab')).toBeEnabled();
+    await flushDebounce();
+    expect(previewPosts().at(-1)?.body).not.toHaveProperty('replace_change_id');
   });
 });

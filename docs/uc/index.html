@@ -1140,7 +1140,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.189 + DocViewer Z.404</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Urlaub tagebasiert; #313 Stichtag; &#x27;—&#x27; bei track_hours=False</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-12 arbeitszeit-änderung (vertragsverlauf anzeigen/anlegen/löschen, mit vorschau) dialog „arbeitszeit anpassen…“: post …/working-hours-changes (+ /preview, /{id}/delete-preview, delete) über wh_change_service.run_change unter ankersperre: offene alteinträge schließen, neukappung, retarget_absence_hours, nachbuchen von schließtagen mit neuem soll (r-rf-01), #314-neuaufteilung ab wirkungsjahr, klassifikation verkürzung (schutzpaket), protokoll; hinweis „mindesturlaub“ in der antwort. vollständiger vertrags-snapshot je zeile (stunden, modus, tageswerte, blöcke, wechsel, urlaubsanspruch, stundenzählung, minijob-felder). get/post/delete /api/admin/users/{user_id}/working-hours-changes[/{change_id}], post …/preview, get …/{change_id}/delete-preview">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-12 arbeitszeit-änderung (vertragsverlauf anzeigen/anlegen/löschen, mit vorschau) dialog „arbeitszeit anpassen…“: post …/working-hours-changes (+ /preview, /{id}/delete-preview, delete) über wh_change_service.run_change unter ankersperre: offene alteinträge schließen, neukappung, retarget_absence_hours, nachbuchen von schließtagen mit neuem soll (r-rf-01), #314-neuaufteilung ab wirkungsjahr, klassifikation verkürzung (schutzpaket), protokoll; hinweis „mindesturlaub“ in der antwort. „korrigieren“ an einer verlaufszeile ersetzt sie an ort und stelle (replace_change_id, #629); hinweis an zeilen mit geänderten arbeitstagen und gleichem urlaubsanspruch. vollständiger vertrags-snapshot je zeile (stunden, modus, tageswerte, blöcke, wechsel, urlaubsanspruch, stundenzählung, minijob-felder). get/post/delete /api/admin/users/{user_id}/working-hours-changes[/{change_id}], post …/preview, get …/{change_id}/delete-preview">
           <div class="uc-head">
             <code class="uc-id">ABV-12</code>
             <span class="uc-title">Arbeitszeit-Änderung (Vertragsverlauf anzeigen/anlegen/löschen, mit Vorschau)</span>
@@ -1149,7 +1149,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin oeffnet Stundenverlauf-Modal</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. „Korrigieren“ an einer Verlaufszeile ersetzt sie an Ort und Stelle (replace_change_id, #629); Hinweis an Zeilen mit geänderten Arbeitstagen und gleichem Urlaubsanspruch. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET/POST/DELETE /api/admin/users/{user_id}/working-hours-changes[/{change_id}], POST …/preview, GET …/{change_id}/delete-preview</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">WorkingHoursModal.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-bearbeiten, pl-vertragsverlauf, pl-rueckwirkend, pl-auswirkung); docs/BERECHNUNGEN.md TZ-E/TZ-F/TZ-G</span></div>
@@ -1170,7 +1170,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-uebernahme); docs/BERECHNUNGEN.md §11</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Ueberstunden in Stunden, Urlaub in Tagen</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-14 jahresabschluss erstellen post /api/admin/year-closing/{year}; pg_advisory_xact_lock pro (tenant,year); 409 bei offenen changerequests des jahres; berechnet ueberstundensaldo + resturlaub per 31.12. fuer aktive user mit track_hours==true; upsert yearcarryover fuer year+1. post /api/admin/year-closing/{year}">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-14 jahresabschluss erstellen post /api/admin/year-closing/{year}; jahr im yearclosingdialog ohne vorauswahl gewählt (vorschau: laufendes jahr, vorhandener abschluss, handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen änderungs- oder urlaubsanträgen des jahres und beim laufenden jahr ohne confirm_open_year; berechnet überstundensaldo + resturlaub per 31.12. für alle aktiven und für deaktivierte des alten abschlusses, der so vollständig ersetzt wird; upsert yearcarryover für year+1. get /api/admin/year-closing/{year}/preview, post /api/admin/year-closing/{year}">
           <div class="uc-head">
             <code class="uc-id">ABV-14</code>
             <span class="uc-title">Jahresabschluss erstellen</span>
@@ -1179,13 +1179,13 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin klickt &#x27;Jahresabschluss&#x27; im Admin-Dashboard</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/admin/year-closing/{year}; pg_advisory_xact_lock pro (tenant,year); 409 bei offenen ChangeRequests des Jahres; berechnet Ueberstundensaldo + Resturlaub per 31.12. fuer aktive User mit track_hours==True; Upsert YearCarryover fuer year+1.</span></div>
-            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/admin/year-closing/{year}</code></span></div>
-            <div class="row"><span class="k">UI</span><span class="v">AdminDashboard.tsx</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/admin/year-closing/{year}; Jahr im YearClosingDialog ohne Vorauswahl gewählt (Vorschau: laufendes Jahr, vorhandener Abschluss, Handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen Änderungs- oder Urlaubsanträgen des Jahres und beim laufenden Jahr ohne confirm_open_year; berechnet Überstundensaldo + Resturlaub per 31.12. für alle Aktiven und für Deaktivierte des alten Abschlusses, der so vollständig ersetzt wird; Upsert YearCarryover für year+1.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/year-closing/{year}/preview, POST /api/admin/year-closing/{year}</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">AdminDashboard.tsx, YearClosingDialog.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.104-119 + CHEATSHEET Z.249-257</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">F-029 Serialisierung; 409 bei Pending-CRs; Carryover Stunden+Tage; #191: untracked MA ausgenommen</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">F-029 Serialisierung; 409 bei offenen Anträgen; Carryover Stunden+Tage; #191: ohne Stundenzählung Überstunden 0, Resturlaub wird übernommen</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-15 jahresabschluss loeschen delete /api/admin/year-closing/{year}; loescht alle yearcarryover fuer year+1 (auch manuelle); 404 wenn keine. delete /api/admin/year-closing/{year}">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-15 jahresabschluss loeschen delete /api/admin/year-closing/{year}; löscht die vom abschluss erzeugten yearcarryover (source=&#x27;year_closing&#x27;) für year+1, manuelle bleiben; 404 wenn keine. delete /api/admin/year-closing/{year}">
           <div class="uc-head">
             <code class="uc-id">ABV-15</code>
             <span class="uc-title">Jahresabschluss loeschen</span>
@@ -1194,11 +1194,11 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin klickt &#x27;Abschluss loeschen&#x27;</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">DELETE /api/admin/year-closing/{year}; loescht ALLE YearCarryover fuer year+1 (auch manuelle); 404 wenn keine.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">DELETE /api/admin/year-closing/{year}; löscht die vom Abschluss erzeugten YearCarryover (source=&#x27;year_closing&#x27;) für year+1, manuelle bleiben; 404 wenn keine.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>DELETE /api/admin/year-closing/{year}</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">AdminDashboard.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.121-130 + CHEATSHEET Z.254</span></div>
-            <div class="row"><span class="k">Regeln</span><span class="v">F-026; loescht auch manuelle Uebernahmen (dokumentierte Warnung)</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">F-026; von Hand eingetragene Übernahmen bleiben (Fix #7)</span></div>
           </div>
         </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-16 stundenzaehlung-flag (track_hours) #191 track_hours steuert soll/ist/ueberstunden; bei false kein tagessoll, aber urlaub/krank tagebasiert gefuehrt; getrennt von §18 exempt_from_arbzg. post/put /api/admin/users">
           <div class="uc-head">

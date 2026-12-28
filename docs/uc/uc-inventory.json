@@ -989,7 +989,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin oeffnet Stundenverlauf-Modal",
-    "main_flow": "Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).",
+    "main_flow": "Dialog „Arbeitszeit anpassen…“: POST …/working-hours-changes (+ /preview, /{id}/delete-preview, DELETE) über wh_change_service.run_change unter Ankersperre: offene Alteinträge schließen, Neukappung, retarget_absence_hours, Nachbuchen von Schließtagen mit neuem Soll (R-RF-01), #314-Neuaufteilung ab Wirkungsjahr, Klassifikation Verkürzung (Schutzpaket), Protokoll; Hinweis „Mindesturlaub“ in der Antwort. „Korrigieren“ an einer Verlaufszeile ersetzt sie an Ort und Stelle (replace_change_id, #629); Hinweis an Zeilen mit geänderten Arbeitstagen und gleichem Urlaubsanspruch. Vollständiger Vertrags-Snapshot je Zeile (Stunden, Modus, Tageswerte, Blöcke, Wechsel, Urlaubsanspruch, Stundenzählung, Minijob-Felder).",
     "endpoints": "GET/POST/DELETE /api/admin/users/{user_id}/working-hours-changes[/{change_id}], POST …/preview, GET …/{change_id}/delete-preview",
     "ui": "WorkingHoursModal.tsx",
     "doc_location": "HANDBUCH-ADMIN (pl-bearbeiten, pl-vertragsverlauf, pl-rueckwirkend, pl-auswirkung); docs/BERECHNUNGEN.md TZ-E/TZ-F/TZ-G",
@@ -1017,11 +1017,11 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin klickt 'Jahresabschluss' im Admin-Dashboard",
-    "main_flow": "POST /api/admin/year-closing/{year}; pg_advisory_xact_lock pro (tenant,year); 409 bei offenen ChangeRequests des Jahres; berechnet Ueberstundensaldo + Resturlaub per 31.12. fuer aktive User mit track_hours==True; Upsert YearCarryover fuer year+1.",
-    "endpoints": "POST /api/admin/year-closing/{year}",
-    "ui": "AdminDashboard.tsx",
+    "main_flow": "POST /api/admin/year-closing/{year}; Jahr im YearClosingDialog ohne Vorauswahl gewählt (Vorschau: laufendes Jahr, vorhandener Abschluss, Handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen Änderungs- oder Urlaubsanträgen des Jahres und beim laufenden Jahr ohne confirm_open_year; berechnet Überstundensaldo + Resturlaub per 31.12. für alle Aktiven und für Deaktivierte des alten Abschlusses, der so vollständig ersetzt wird; Upsert YearCarryover für year+1.",
+    "endpoints": "GET /api/admin/year-closing/{year}/preview, POST /api/admin/year-closing/{year}",
+    "ui": "AdminDashboard.tsx, YearClosingDialog.tsx",
     "doc_location": "HANDBUCH-ADMIN.md Z.104-119 + CHEATSHEET Z.249-257",
-    "rules": "F-029 Serialisierung; 409 bei Pending-CRs; Carryover Stunden+Tage; #191: untracked MA ausgenommen"
+    "rules": "F-029 Serialisierung; 409 bei offenen Anträgen; Carryover Stunden+Tage; #191: ohne Stundenzählung Überstunden 0, Resturlaub wird übernommen"
    },
    {
     "id": "ABV-15",
@@ -1031,11 +1031,11 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin klickt 'Abschluss loeschen'",
-    "main_flow": "DELETE /api/admin/year-closing/{year}; loescht ALLE YearCarryover fuer year+1 (auch manuelle); 404 wenn keine.",
+    "main_flow": "DELETE /api/admin/year-closing/{year}; löscht die vom Abschluss erzeugten YearCarryover (source='year_closing') für year+1, manuelle bleiben; 404 wenn keine.",
     "endpoints": "DELETE /api/admin/year-closing/{year}",
     "ui": "AdminDashboard.tsx",
     "doc_location": "HANDBUCH-ADMIN.md Z.121-130 + CHEATSHEET Z.254",
-    "rules": "F-026; loescht auch manuelle Uebernahmen (dokumentierte Warnung)"
+    "rules": "F-026; von Hand eingetragene Übernahmen bleiben (Fix #7)"
    },
    {
     "id": "ABV-16",

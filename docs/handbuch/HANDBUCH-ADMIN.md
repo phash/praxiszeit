@@ -367,6 +367,20 @@ Der Dialog „Arbeitszeit \& Wochenstunden“ schlägt als „Gültig ab“ den 
 
 > **Achtung:** **Anerkennen lässt sich nicht zurücknehmen** – auch nicht, wenn Sie die Arbeitszeit-Änderung später löschen. Entfernen Sie den Haken bei Einträgen, an denen nicht gearbeitet wurde; für sie gilt dann die Verkürzung wie bei jeder rückwirkenden Änderung. Vorgewählt ist dabei „Ab heute … wirksam“ – damit wird kein Eintrag anerkannt. Damit die übrigen Haken gelten, wählen Sie „Rückwirkend ab … mit Neuberechnung“ und geben Grund und Begründung an.
 
+<a id="vertragszeile-korrigieren"></a>
+### Wie korrigiere ich eine falsche Zeile im Verlauf?
+
+Jede Zeile im **Verlauf** hat den Knopf `Korrigieren`. Er ändert genau diese Zeile; ihr Datum bleibt. Typischer Fall: Eine Person arbeitet seit dem 01.11. an 5 statt 4 Tagen, der Urlaubsanspruch steht aber noch auf 24 Tagen.
+
+1. **Hinweis beachten:** Ändern sich in einer Zeile die Arbeitstage, der Urlaubsanspruch aber nicht, steht dort „Bitte prüfen: Die Arbeitstage ändern sich hier von 4 auf 5 pro Woche, der Urlaubsanspruch bleibt bei 24 Tagen. Im gleichen Verhältnis wären es ab hier 30 Tage oder in der Zeile davor 19,2 Tage.“ Falsch ist nur eine der beiden Zeilen – im Beispiel diese, denn vorher galten 24 Tage bei 4 Arbeitstagen. Stand der Anspruch dagegen schon richtig auf 30, korrigieren Sie die Zeile davor. Das betrifft vor allem Änderungen, die vor Version 1.22.0 eingetragen wurden: Damals gab es das Feld im Dialog noch nicht. Ist der Anspruch so vereinbart, müssen Sie nichts tun.
+2. Klicken Sie an der Zeile auf `Korrigieren`. Das Formular oben zeigt jetzt die Werte dieser Zeile, „Gültig ab“ ist gesperrt.
+3. Ändern Sie den falschen Wert. Beim Urlaubsanspruch trägt `Vorschlag übernehmen (30)` den Wert im gleichen Verhältnis ein.
+4. Prüfen Sie die Auswirkung, setzen Sie den Haken und klicken Sie auf `Speichern`. Im Beispiel steigt der Anspruch 2026 von 24 auf 25 Tage (10 Monate mit 24, 2 Monate mit 30), ab 2027 sind es 30.
+5. Sehen Sie danach die **jüngeren Zeilen** an: Jede trägt ihren eigenen Anspruch. Steht dort noch der alte Wert, erscheint der Hinweis jetzt an dieser Zeile – korrigieren Sie sie ebenso.
+6. `Korrektur abbrechen` leert das Formular wieder, ohne etwas zu ändern.
+
+> **Gut zu wissen:** **Korrigieren oder neue Änderung?** Korrigieren Sie, wenn eine Zeile von Anfang an falsch war. Gilt ab einem anderen Datum etwas Neues, legen Sie eine neue Änderung an. Der frühere Stand der Zeile bleibt im Änderungsprotokoll. Sinken durch die Korrektur Urlaubsanspruch oder Überstunden, gelten dieselben Regeln wie bei jeder rückwirkenden Verkürzung; wählen Sie dabei „Ab heute … wirksam“, bleibt die alte Zeile stehen und es entsteht eine neue.
+
 <a id="auswirkung-pruefen"></a>
 ### Was zeigt mir die Auswirkung vor dem Speichern?
 
@@ -942,11 +956,11 @@ Im Bereich **Farben** unter `Einstellungen`: je Typ eine Farbe – Arbeit/Anwese
 
 Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresübersicht** mit Urlaubs- und Krankheitstagen aller Mitarbeitenden – und den Knöpfen für den Abschluss.
 
-![Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden](img/pl-jahresuebersicht.webp)
+![Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss 2026 löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden](img/pl-jahresuebersicht.webp)
 
-1. Wählen Sie im Feld `Jahr` das Jahr, das Sie abschließen oder prüfen wollen.
-2. Der orangefarbene Knopf `Jahresabschluss` startet den Abschluss, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).
-3. Der rote Knopf `Abschluss löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
+1. Wählen Sie im Feld `Jahr` das Jahr, das Sie ansehen oder dessen Abschluss Sie löschen wollen.
+2. Der orangefarbene Knopf `Jahresabschluss` öffnet den Abschluss; das Jahr wählen Sie dort im Dialog, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).
+3. Der rote Knopf `Abschluss … löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
 4. Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.
 5. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.
 
@@ -955,13 +969,14 @@ Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresüber
 <a id="jahresabschluss-erstellen"></a>
 ### Wie erstelle ich den Jahresabschluss?
 
-Wählen Sie in der Jahresübersicht das Jahr und klicken Sie auf `Jahresabschluss`. Es öffnet sich ein Bestätigungsdialog; erst Ihre Bestätigung löst den Abschluss aus.
+Klicken Sie in der Jahresübersicht auf `Jahresabschluss`. Im Dialog wählen Sie das Jahr; erst Ihre Bestätigung löst den Abschluss aus.
 
-![Bestätigungsdialog „Jahresabschluss 2026“: Überstunden-Saldo und Resturlaub aller aktiven Mitarbeiter werden als Übernahme in 2027 gespeichert, bestehende Übernahmen werden überschrieben; Knöpfe Abbrechen und Jahresabschluss erstellen](img/pl-jahresabschluss-dialog.webp)
+![Dialog „Jahresabschluss erstellen“: Auswahl „Welches Jahr abschließen?“ mit 2025, darunter der Text zur Übernahme nach 2026 und die Knöpfe Abbrechen und Jahresabschluss 2025 erstellen](img/pl-jahresabschluss-dialog.webp)
 
-1. Lesen Sie den Text: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. **Bestehende Übernahmen für das Folgejahr werden überschrieben.** Der Dialog nennt, wie viele davon von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er zusätzlich, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.
-2. Mit `Abbrechen` geschieht nichts.
-3. Mit `Jahresabschluss erstellen` bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
+1. **Welches Jahr abschließen?** Wählen Sie das Jahr, das zu Ende gegangen ist – im Januar 2027 also 2026. Vorgewählt ist nichts, damit nicht versehentlich das laufende Jahr abgeschlossen wird. Angeboten werden das laufende Jahr und die fünf davor.
+2. Lesen Sie den Text zum gewählten Jahr: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. Gibt es für das Jahr schon einen Abschluss, nennt der Dialog ihn: **Der neue ersetzt ihn vollständig.** Er nennt auch, wie viele Übernahmen von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.
+3. Mit `Abbrechen` geschieht nichts.
+4. Mit dem Knopf `Jahresabschluss … erstellen`, der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
 
 | PraxisZeit berechnet | Bedeutung im Folgejahr |
 | --- | --- |
@@ -972,7 +987,7 @@ Wählen Sie in der Jahresübersicht das Jahr und klicken Sie auf `Jahresabschlus
 
 > **Achtung:** **PraxisZeit lehnt den Abschluss ab, solange offene Anträge das Jahr betreffen:** noch nicht entschiedene Änderungsanträge oder offene Urlaubsanträge. Die Meldung lautet zum Beispiel „Jahresabschluss 2026 abgelehnt: es gibt noch 2 offene Änderungsanträge für dieses Jahr. Bitte erst bearbeiten, dann erneut versuchen.“ Ein später genehmigter Antrag würde sonst den eingefrorenen Saldo verschieben. Entscheiden Sie die Anträge unter `Änderungsanträge` und `Anträge` und starten Sie den Abschluss dann erneut.
 
-> **Achtung:** **Erneut ausführen überschreibt:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile.
+> **Achtung:** **Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie zuerst den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen), und schließen Sie dann das richtige Jahr ab. Sind **spätere Jahre** schon abgeschlossen und ändern sich die Übernahmen, nennt PraxisZeit diese Jahre: Schließen Sie sie danach der Reihe nach ebenfalls neu ab. Übernahmen, die vor Version 1.12.3 von Hand eingetragen wurden, gelten als Abschluss-Zeilen und werden ebenfalls ersetzt, auch bei Deaktivierten.
 
 <a id="jahresabschluss-loeschen"></a>
 ### Wie nehme ich einen Jahresabschluss zurück?
@@ -980,7 +995,7 @@ Wählen Sie in der Jahresübersicht das Jahr und klicken Sie auf `Jahresabschlus
 Das geht, wenn ein Abschluss versehentlich erstellt wurde. Die Löschung ist **unwiderruflich**.
 
 1. Wählen Sie in der Jahresübersicht das Jahr, dessen Abschluss Sie löschen möchten.
-2. Klicken Sie auf den roten Knopf `Abschluss löschen`.
+2. Klicken Sie auf den roten Knopf `Abschluss … löschen`. Er nennt das gewählte Jahr.
 3. Lesen Sie den Dialog „Jahresabschluss … löschen“ sorgfältig: Alle Übernahmen für das Folgejahr, die durch diesen Jahresabschluss erzeugt wurden, werden gelöscht – für alle Mitarbeitenden.
 4. Bestätigen Sie mit `Jahresabschluss löschen`. Gibt es keinen Abschluss für das Jahr, meldet PraxisZeit „Kein Jahresabschluss für … gefunden“.
 

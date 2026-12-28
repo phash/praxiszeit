@@ -24,6 +24,8 @@ export interface WorkingHoursChange {
   blocks?: WeekBlocks | null;
   /** Plan 2026-11-21: automatisch erfasste Ausgangszeile vor der ersten Stundenänderung. */
   is_baseline?: boolean;
+  /** #629: Stand der Zeile — geht beim Korrigieren mit (sonst 409 bei fremder Änderung). */
+  revision?: string | null;
   // Teil A (075): die fünf Vertragsfelder der Zeile. Optional nur für ältere
   // Antworten/Testdoubles — der Server liefert sie immer.
   vacation_days?: number | null;
