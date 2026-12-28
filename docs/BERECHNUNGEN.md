@@ -1532,9 +1532,12 @@ gilt — und rechnet zusätzlich jede inzwischen deaktivierte Person neu, die im
 (sonst bliebe deren alter Wert stehen). Das Jahr wird im Dialog ohne Vorauswahl gewählt; er nennt
 vorher die Zahl der Überträge des alten Abschlusses (`closing_carryover_count`) und der von Hand
 gepflegten (`manual_carryover_count`). Ersetzt wird nur derselbe Jahrgang: ein versehentlich
-abgeschlossenes anderes Jahr bleibt, bis es gelöscht wird. **Löschen**
+abgeschlossenes anderes Jahr bleibt, bis es gelöscht wird. Überträge von vor 1.12.3 tragen durch
+Migration 058 immer `year_closing`, auch von Hand eingetragene; sie zählen als Teil des alten
+Abschlusses und werden auch bei Deaktivierten ersetzt (alter Wert im Änderungsprotokoll). **Löschen**
 eines Jahresabschlusses (`DELETE /api/admin/year-closing/{jahr}`) entfernt nur Zeilen mit
-`source = 'year_closing'`; von Hand gepflegte bleiben. Als „abgeschlossen" für die Warnung unten
+`source = 'year_closing'`; von Hand gepflegte bleiben. Die #314-Aufteilung wird danach für das
+Folgejahr und das wieder offene Jahr selbst nachgezogen (§9.4). Als „abgeschlossen" für die Warnung unten
 gilt ein Jahr nur mit einem Übertrag `source = 'year_closing'` im Folgejahr.
 
 **Übertrag löschen (R-RF-04, seit 1.29.0):** Ein eingetragener Übertrag ist immer ein

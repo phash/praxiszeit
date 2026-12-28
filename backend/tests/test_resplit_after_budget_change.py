@@ -97,6 +97,26 @@ def test_year_closing_delete_resplits_next_year(db, test_user, client):
     assert after[1] >= 0, "Resturlaub darf durch die Aufteilung nie negativ werden"
 
 
+def test_deleting_wrong_closing_resplits_the_reopened_year(db, test_user, client):
+    """Versehentlich 2026 abgeschlossen, dann 2025 nachgeholt: der Übertrag 2026 ändert das
+    Budget 2026, das als abgeschlossen übersprungen wird. Löschen des falschen Abschlusses
+    öffnet 2026 wieder und muss die Aufteilung nachziehen."""
+    _setup(db, test_user, 2)
+    cid = _closure(client)
+    uid = test_user.id
+    r = client.post("/api/admin/year-closing/2026", params={"confirm_open_year": True})
+    assert r.status_code == 200, r.text
+    r = client.post("/api/admin/year-closing/2025")
+    assert r.status_code == 200, r.text
+    assert _state(db, uid, cid)[0] == "VVOO", "2026 gilt als abgeschlossen und bleibt unangetastet"
+    r = client.delete("/api/admin/year-closing/2026")
+    assert r.status_code == 200, r.text
+    after = _state(db, uid, cid)
+    assert after[2] > 2, "Übertrag aus 2025 zählt zum Budget 2026"
+    assert after[0] != "VVOO"
+    assert after == _fresh(db, uid, cid)
+
+
 def test_contract_vacation_days_resplits(db, test_user, client):
     _setup(db, test_user, 2)
     cid = _closure(client)

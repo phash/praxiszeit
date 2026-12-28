@@ -516,8 +516,10 @@ def delete_year_closing(
         raise HTTPException(status_code=404, detail=f"Kein Jahresabschluss für {year} gefunden")
 
     # R3-B2-01: ohne Übertrag sinkt das Budget des Folgejahres → Aufteilung nachziehen
-    # (nie Urlaub ins Minus).
-    hint = resplit_after_budget_change(db, current_user.tenant_id, {next_year})
+    # (nie Urlaub ins Minus). ``year`` ist durch das Löschen wieder offen: solange es als
+    # abgeschlossen galt, blieb eine Budgetänderung dort liegen (z. B. der nachgeholte
+    # Abschluss des Vorjahres) → mit neu aufteilen, sonst hängt sie an der Reihenfolge.
+    hint = resplit_after_budget_change(db, current_user.tenant_id, {year, next_year})
     db.commit()
 
     return {

@@ -2983,7 +2983,8 @@ export const praxisleitung: Handbook = {
           tone: 'warn',
           text:
             '**Ein neuer Abschluss ersetzt den alten:** Ein zweiter Abschluss für dasselbe Jahr ersetzt die Übernahmen **aller** aktiven Mitarbeitenden für das Folgejahr – auch von Hand eingetragene. Die Zeile gilt danach wieder als Abschluss-Zeile. Wer im alten Abschluss stand und inzwischen deaktiviert ist, wird mit neu berechnet. Vorher löschen müssen Sie den alten nicht. ' +
-            'Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).',
+            'Wurde das **falsche Jahr** abgeschlossen, ersetzt der Abschluss des richtigen Jahres es nicht: Löschen Sie zuerst den falschen, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen), und schließen Sie dann das richtige Jahr ab. ' +
+            'Übernahmen, die vor Version 1.12.3 von Hand eingetragen wurden, gelten als Abschluss-Zeilen und werden ebenfalls ersetzt, auch bei Deaktivierten.',
         },
         {
           kind: 'task',

@@ -28,7 +28,7 @@ export function yearClosingMessage({
   );
   if (closingCount > 0) {
     parts.push(
-      `Für ${year} gibt es schon einen Jahresabschluss (${closingCount} ${closingCount === 1 ? 'Übernahme' : 'Übernahmen'}). Der neue ersetzt ihn vollständig.`,
+      `Für ${year} gibt es schon einen Jahresabschluss (${closingCount} ${closingCount === 1 ? 'Übernahme' : 'Übernahmen'}). Der neue ersetzt ihn vollständig. Übernahmen, die vor Version 1.12.3 von Hand eingetragen wurden, zählen hier mit.`,
     );
   }
   if (manualCount > 0) {
