@@ -1037,7 +1037,42 @@ group_technik() {
 # echtes Ende (P18, 2026-10-11), 404 vor jeder Sperre (16.2 Nr. 8), sofortiger
 # Flush in der Neukappung, 409 bei der Rücksetzung, Notizlänge — sowie die
 # E2E-/Vitest-Hinweise aus PR3 und die überholte #394-Restschuld.
+# Module ohne Bezug zu Soll/Ist, Vertrag, Abwesenheiten oder ArbZG: beim Lesen
+# dieser Dateien lädt Claude Code die neun Rechenregeln (77 KB) NICHT. Ausnahmen
+# mit „!" versteht `paths:` nicht, deshalb stehen in den Regeldateien Positivlisten.
+OHNE_RECHENREGELN=(
+  routers/admin_backups routers/admin_updates routers/billing routers/error_logs routers/feedback routers/impersonation routers/public_signup routers/shift_planning routers/tenant_billing
+  services/alerting services/auth_service services/avv_generator services/backup_service services/error_log_service services/mail_service services/metrics_refresh services/plan_enforcement services/practice_name_service services/report_client services/report_install_id services/report_log_extract services/report_payload services/rotation_service services/shift_plan_export_service services/shift_planning_service services/signup_service services/stripe_service services/tenant_metrics services/type_colors_service
+  models/error_log models/impersonation_session models/security_event models/shift_planning models/signup_token models/stripe_event models/system_setting models/tenant
+  schemas/security_event schemas/signup schemas/tenant
+)
+RECHENREGELN=(aenderungsantraege arbzg berechnung betriebsferien exporte-journal
+              milog urlaub-abwesenheiten vertrag zeiteintraege)
+
+# Jedes Backend-Modul ist entweder in den Positivlisten der Rechenregeln oder
+# bewusst in OHNE_RECHENREGELN; alle neun Regeldateien tragen dieselbe Liste.
+pruefe_rechenregel_pfade() {
+  local d f m liste r soll ohne=" ${OHNE_RECHENREGELN[*]} "
+  soll="$(grep -E '^  - "backend/app/' .claude/rules/berechnung.md)"
+  for r in "${RECHENREGELN[@]}"; do
+    [ "$(grep -E '^  - "backend/app/' ".claude/rules/$r.md")" = "$soll" ] ||
+      { echo "ABWEICHUNG .claude/rules/$r.md: paths: für backend/app anders als in berechnung.md"; FAIL=1; }
+  done
+  for d in routers services models schemas; do
+    liste="$(sed -n "s|^  - \"backend/app/$d/{\(.*\)}\.py\"\$|,\1,|p" .claude/rules/berechnung.md)"
+    for f in "backend/app/$d"/*.py; do
+      m="$(basename "$f" .py)"; [ "$m" = __init__ ] && continue
+      if [[ "$liste" == *",$m,"* ]]; then
+        [[ "$ohne" == *" $d/$m "* ]] && { echo "DOPPELT   $f: in den Rechenregeln und in OHNE_RECHENREGELN"; FAIL=1; }
+      elif [[ "$ohne" != *" $d/$m "* ]]; then
+        echo "NICHT ZUGEORDNET: $f — in paths: der neun Rechenregeln oder in OHNE_RECHENREGELN eintragen"; FAIL=1
+      fi
+    done
+  done
+}
+
 group_claude() {
+  pruefe_rechenregel_pfade
   local f=CLAUDE.md
   need "$f" '**Arbeitszeit-Blöcke (1.20.0, ersetzt das #201-Fenster):**'
   need "$f" '**`clamp` liefert `ClampResult(eff_start, eff_end, raw_start, raw_end, uncredited_minutes, grace_minutes)`'
@@ -1119,7 +1154,7 @@ group_claude() {
   # Review Task 13: local-ci fährt den Doku-Abgleich als Schritt 0, die
   # GitHub-Actions-Pipeline nicht — beide Aufzählungen müssen ihn nennen
   need "$f" 'All-in-one: `bash scripts/local-ci.sh` (Doku-Abgleich `scripts/check-doc-sync.sh all`,'
-  need "$f" 'Frontend, E2E, den Doku-Abgleich und die nativen Tests fährt der Workflow NICHT'
+  need "$f" 'Frontend, E2E und den Doku-Abgleich fährt der Workflow NICHT'
 }
 
 group_changelog() {

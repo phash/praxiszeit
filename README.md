@@ -120,8 +120,7 @@ Die Datenbank wird automatisch initialisiert und Migrationen ausgeführt.
 4. **Anwendung öffnen:**
 ```
 Frontend: http://localhost
-Backend API: http://localhost:8000
-API Docs: http://localhost:8000/docs   (nur mit ENVIRONMENT=development)
+Backend API: http://localhost/api   (über den Frontend-Container, Port 8000 ist nicht veröffentlicht)
 ```
 
 ### PWA-Installation
@@ -298,8 +297,8 @@ docker compose logs -f frontend
 ## API Dokumentation
 
 Die vollständige API-Dokumentation ist verfügbar unter (nur mit `ENVIRONMENT=development` — mit `ENVIRONMENT=production`, der Vorgabe aus `.env.example`, sind `/docs` und `/redoc` abgeschaltet):
-- **Swagger UI:** http://localhost:8000/docs
-- **ReDoc:** http://localhost:8000/redoc
+- **Swagger UI:** `/docs` am Backend (nur mit `ENVIRONMENT=development`; `docker compose` veröffentlicht den Port 8000 nicht)
+- **ReDoc:** `/redoc`, ebenso
 
 ### Wichtige Endpoints
 
@@ -425,7 +424,7 @@ Jeder Ordner enthält eine `HOWTO.md` mit dem Audit-Prozess, dem Claude-Prompt z
 - **docs/UPDATE.md** - Bestehende Docker-/Native-Installation aktualisieren
 - **docs/BACKUP.md** - Datensicherung: Auto-Backup je Variante, manuelles Backup, Restore
 - **docs/specs/** - Audit-Berichte (Security, DSGVO, ArbZG)
-- **API Docs** - http://localhost:8000/docs (nur mit `ENVIRONMENT=development`)
+- **API Docs** - `/docs` am Backend (nur mit `ENVIRONMENT=development`, Port 8000 ist nicht veröffentlicht)
 - **GitHub Issues** - https://github.com/phash/praxiszeit/issues
 
 ## Lizenz
