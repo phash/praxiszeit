@@ -17,7 +17,9 @@ Regel, ``raw_hours`` bleibt stehen. Je angepasster Abwesenheit eine
 Protokollzeile (``absence_retarget_audit``), unter der Quelle des Schreibwegs.
 
 Die Ankersperre der Person hält der Aufrufer (P5); hier wird nur gelesen und
-``Absence.hours`` geschrieben. Nie aus einer Vorschau aufrufen.
+``Absence.hours`` geschrieben. Aus einer Vorschau nur aufrufen, wenn der ganze
+Lauf zurückgerollt wird (``change_request_preview_service``, #628) — hier
+entstehen Protokollzeilen.
 """
 from datetime import date
 from typing import Iterable, List, Optional
@@ -79,13 +81,22 @@ def reclamp_days(
     return adjusted
 
 
-def closed_year_warning(db: Session, tenant_id, days: Iterable[date]) -> Optional[str]:
+def closed_year_warning(db: Session, tenant_id, days: Iterable[date], *,
+                        for_employee: bool = False) -> Optional[str]:
     """R2-F-04: ein Zeiteintrags-Schreibweg an einem Tag eines abgeschlossenen
     Jahres ändert Ist (und über ``reclamp_days`` die Gutschrift einer
     Abwesenheit am Misch-Tag) — der eingefrorene Übertrag ist dann veraltet.
     Ebenso die Genehmigung eines Abwesenheits-Änderungsantrags.
-    Nur melden, nie neu rechnen (Fix #5); ``None`` ohne abgeschlossenes Jahr."""
+    Nur melden, nie neu rechnen (Fix #5); ``None`` ohne abgeschlossenes Jahr.
+    ``for_employee``: Satz für die antragstellende Person (Vorschau, #628) — neu
+    abschließen kann nur die Verwaltung."""
     years = {d.year for d in days if d is not None}
     if not years:
         return None
+    if for_employee:
+        closed = calculation_service.closed_years_in_range(db, tenant_id, sorted(years))
+        return " ".join(
+            f"{year} ist bereits abgeschlossen. Nach der Genehmigung muss die Verwaltung "
+            "den Jahresabschluss erneut ausführen." for year in closed
+        ) or None
     return calculation_service.stale_year_closing_warning(db, tenant_id, years)

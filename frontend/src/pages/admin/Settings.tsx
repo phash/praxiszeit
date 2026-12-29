@@ -16,6 +16,7 @@ import {
 } from '../../utils/specialDays';
 import ReducedDaysCard from '../../components/ReducedDaysCard';
 import HandbookHint from '../../components/HandbookHint';
+import CarryoverDeadlineCard, { CARRYOVER_DEADLINE_KEY } from '../../components/CarryoverDeadlineCard';
 
 // #371: Wochentag-Labels (Index 0=Mo … 6=So) für den Schichtplaner-Wochentag-Picker.
 const SHIFT_WEEKDAY_LABELS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -156,6 +157,9 @@ export default function Settings() {
   const [originalGraceMinutes, setOriginalGraceMinutes] = useState('15');
   const [savingGrace, setSavingGrace] = useState(false);
 
+  // #627 Frist für Resturlaub ('' = keine, sonst 'MM-TT')
+  const [carryoverDeadline, setCarryoverDeadline] = useState('');
+
   // #376 Kind-krank-Standardanspruch (child_sick_days_default)
   const [childSickDefault, setChildSickDefault] = useState('15');
   const [originalChildSickDefault, setOriginalChildSickDefault] = useState('15');
@@ -284,6 +288,9 @@ export default function Settings() {
       const graceVal = graceSetting?.value ?? '15';
       setGraceMinutes(graceVal);
       setOriginalGraceMinutes(graceVal);
+
+      // #627 Frist für Resturlaub (Default leer = keine Frist)
+      setCarryoverDeadline(settingsRes.data.find((s) => s.key === CARRYOVER_DEADLINE_KEY)?.value ?? '');
 
       // #376 Kind-krank-Standardanspruch
       const childSickSetting = settingsRes.data.find((s) => s.key === 'child_sick_days_default');
@@ -1383,6 +1390,9 @@ const saveYearEndProjection = async () => {
           </button>
         </div>
       </div>
+
+      {/* Frist für Resturlaub aus dem Vorjahr (#627) — nur Hinweis, kein Verfall */}
+      <CarryoverDeadlineCard initialValue={carryoverDeadline} />
 
       {/* Voraussichtlicher Überstundensaldo zum Jahresende */}
 <div className="bg-white rounded-xl shadow-sm p-6">

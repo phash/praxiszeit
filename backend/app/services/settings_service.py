@@ -5,7 +5,9 @@ Vorher lag dieselbe Query 3× vor (``vacation_requests.get_setting``,
 diverse Inline-Reads. Diese Helfer bündeln die Lese-Logik; Schreiber bleiben
 bei den jeweiligen Routern/Services.
 """
-from typing import Optional
+import re
+from datetime import date
+from typing import Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -44,6 +46,38 @@ def get_int_setting(db: Session, key: str, tenant_id=None, default: int = 0) -> 
         return int(raw)
     except (TypeError, ValueError):
         return default
+
+
+# #627: Frist der Praxis für Urlaub aus dem Vorjahr, "MM-TT" im Folgejahr; leer = keine Frist.
+VACATION_CARRYOVER_DEADLINE_DEFAULT = "vacation_carryover_deadline_default"
+CARRYOVER_DEADLINE_ERROR = (
+    "Die Frist für Urlaub aus dem Vorjahr muss ein Tag vom 31.03. bis 31.12. sein "
+    "(leer = keine Frist)."
+)
+
+
+def parse_carryover_deadline(value: Optional[str]) -> Optional[Tuple[int, int]]:
+    """``"MM-TT"`` → (Monat, Tag), leer → None. ``ValueError`` bei ungültigem Datum
+    oder einer Frist vor dem 31.03. (kürzer als § 7 Abs. 3 BUrlG)."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    if not re.fullmatch(r"\d{2}-\d{2}", text, re.ASCII):
+        raise ValueError(text)
+    # Nicht-Schaltjahr: die Frist muss es in jedem Jahr geben.
+    d = date.fromisoformat(f"2001-{text}")
+    if (d.month, d.day) < (3, 31):
+        raise ValueError(text)
+    return d.month, d.day
+
+
+def get_carryover_deadline_default(db: Session, tenant_id) -> Optional[Tuple[int, int]]:
+    """Frist der Praxis als (Monat, Tag), None = keine Frist (Vorgabe)."""
+    try:
+        return parse_carryover_deadline(
+            get_setting(db, VACATION_CARRYOVER_DEADLINE_DEFAULT, tenant_id=tenant_id))
+    except ValueError:
+        return None
 
 
 SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD = (

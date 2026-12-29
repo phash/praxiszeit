@@ -91,10 +91,10 @@ const HINTS = {
   'user-carryover-deadline': {
     book: 'praxisleitung',
     anchor: 'mitarbeiter-bearbeiten',
-    title: 'Eigene Verfallsfrist',
+    title: 'Eigene Frist für alten Urlaub',
     text:
-      'Eine eigene Verfallsfrist für den Resturlaub dieser Person, als festes Datum für alle Jahre; leer gilt der 31.03. des Folgejahres. ' +
-      'Nach Ablauf passen Sie das Datum an oder leeren es.',
+      'Bis zu diesem Tag soll die Person ihren Resturlaub aus dem Vorjahr nehmen. Leer gilt die Frist der Praxis aus den Einstellungen. ' +
+      'PraxisZeit weist nur darauf hin und streicht keine Tage.',
   },
   'minijob-account': {
     book: 'praxisleitung',

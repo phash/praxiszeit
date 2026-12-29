@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import apiClient from '../api/client';
 import { formatDayCount } from '../utils/formatters';
+import { carryoverPendingText, previousYearOpenText, type OpenVacationFields } from '../utils/openVacationTexts';
 
 /** #585: Antwort von `GET /dashboard/vacation?year=` (nur die gelesenen Felder). */
-export interface VacationPlanning {
-  year: number;
+export interface VacationPlanning extends OpenVacationFields {
   budget_days: number;
   used_days: number;
   remaining_days: number;
@@ -13,6 +13,12 @@ export interface VacationPlanning {
   closure_days?: number | null;
   pending_days?: number | null;
   plannable_days?: number | null;
+  /** #627: voraussichtlicher Übertrag aus dem offenen Vorjahr (auch negativ); in `plannable_days` enthalten. */
+  provisional_carryover_days?: number | null;
+  /** #627: Tage dieses Jahres, die das Folgejahr schon verplant hat. */
+  reserved_for_next_year_days?: number | null;
+  /** Vor dem Start von PraxisZeit genommen, in `used_days` enthalten. */
+  taken_before_days?: number | null;
 }
 
 interface Props {
@@ -47,7 +53,16 @@ export default function VacationPlanningCard({ year, absences, requests }: Props
   const pending = data.pending_days ?? 0;
   const plannable = data.plannable_days ?? data.remaining_days;
   const entitlement = data.entitlement_days ?? data.budget_days - carryover;
-  const futureYearWithoutCarryover = year > new Date().getFullYear() && carryover === 0;
+  const provisional = data.provisional_carryover_days ?? 0;
+  const reserved = data.reserved_for_next_year_days ?? 0;
+  const takenBefore = data.taken_before_days ?? 0;
+  const pendingText = carryoverPendingText(data);
+  const previousYearText = previousYearOpenText(data);
+  // #627: Den Rest rechnet der Server nur für das laufende und das nächste Jahr
+  // schon vorläufig an; für spätere Jahre (oder ohne das Feld) bleibt der Hinweis.
+  const currentYear = new Date().getFullYear();
+  const futureYearWithoutCarryover = year > currentYear && carryover === 0 && !pendingText
+    && (data.provisional_carryover_days == null || year > currentYear + 1);
 
   return (
     <section
@@ -78,12 +93,23 @@ export default function VacationPlanningCard({ year, absences, requests }: Props
               − {formatDayCount(-carryover)} Übertrag (Minusurlaub aus {year - 1})
             </dd>
           )}
+          {provisional > 0 && (
+            <dd className="text-xs text-gray-500">+ voraussichtlich {formatDayCount(provisional)} aus {year - 1}</dd>
+          )}
+          {provisional < 0 && (
+            <dd className="text-xs text-gray-500">
+              − voraussichtlich {formatDayCount(-provisional)} (Minusurlaub aus {year - 1})
+            </dd>
+          )}
         </div>
         <div>
           <dt className="text-gray-500">Gebucht</dt>
           <dd className="font-medium text-gray-900">{formatDayCount(data.used_days)}</dd>
           {closure > 0 && (
             <dd className="text-xs text-gray-500">davon {formatDayCount(closure)} Betriebsferien</dd>
+          )}
+          {takenBefore > 0 && (
+            <dd className="text-xs text-gray-500">davon vor dem Start genommen: {formatDayCount(takenBefore)}</dd>
           )}
         </div>
         <div>
@@ -95,6 +121,13 @@ export default function VacationPlanningCard({ year, absences, requests }: Props
           <dd className="font-medium text-gray-900">{formatDayCount(data.remaining_days)}</dd>
         </div>
       </dl>
+      {reserved > 0 && (
+        <p className="mt-3 text-xs text-gray-600">
+          {formatDayCount(reserved)} {reserved === 1 ? 'ist' : 'sind'} schon für {year + 1} verplant.
+        </p>
+      )}
+      {previousYearText && <p className="mt-3 text-xs text-gray-600">{previousYearText}</p>}
+      {pendingText && <p className="mt-3 text-xs text-gray-600">{pendingText}</p>}
       {futureYearWithoutCarryover && (
         <p className="mt-3 text-xs text-gray-500">
           Resturlaub aus {year - 1} kommt erst mit dem Jahresabschluss dazu.

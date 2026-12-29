@@ -20,7 +20,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <ul className="space-y-2 text-sm text-gray-600">
             <li><span className="font-medium text-gray-700">Monatssaldo:</span> Ist minus Soll im laufenden Monat – das Soll zählt bis zum letzten abgeschlossenen Arbeitstag (heute, sobald Sie ausgestempelt haben). Grün = Mehrarbeit, Rot = Minusstunden.</li>
             <li><span className="font-medium text-gray-700">Überstundenkonto:</span> Kumulierter Saldo; darunter, falls geplant, der voraussichtliche Stand zum Jahresende nach bereits eingetragenem Freizeitausgleich.</li>
-            <li><span className="font-medium text-gray-700">Urlaubskonto:</span> Resturlaub, Budget und genommene Tage im laufenden Jahr.</li>
+            <li><span className="font-medium text-gray-700">Urlaubskonto:</span> Resturlaub, Budget und genommene Tage im laufenden Jahr; dazu offene Tage aus dem Vorjahr und, falls Ihre Praxis eine Frist gesetzt hat, bis wann Sie sie nehmen sollen.</li>
             <li><span className="font-medium text-gray-700">Urlaubscountdown:</span> Tage bis zum nächsten Urlaub oder zur nächsten Praxisschließung; während des Urlaubs „Dein Urlaub läuft!“.</li>
           </ul>
         </section>
@@ -115,7 +115,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Urlaub planen</h3>
           <p className="text-sm text-gray-600">
-            Die Karte <span className="font-medium">„Urlaub"</span> über dem Kalender zeigt für das angezeigte Jahr Anspruch, gebuchten Urlaub (davon Betriebsferien), offene Anträge und was <span className="font-medium">noch verplanbar</span> ist. Mit „Jahr" ins nächste Jahr blättern, um dort zu planen.
+            Die Karte <span className="font-medium">„Urlaub"</span> über dem Kalender zeigt für das angezeigte Jahr Anspruch, gebuchten Urlaub (davon Betriebsferien), offene Anträge und was <span className="font-medium">noch verplanbar</span> ist. Mit „Jahr" ins nächste Jahr blättern, um dort zu planen. Der Rest des alten Jahres zählt dort schon mit („voraussichtlich aus …"), bevor die Praxis das Jahr abgeschlossen hat.
           </p>
         </section>
         <section>
@@ -125,7 +125,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>Typ wählen: Urlaub / Krank / Fortbildung / Überstundenausgleich / Sonstiges – oder einen der „Eigene Gründe" Ihrer Praxis</li>
             <li>Einzeltag: nur Datum (optional „Halber Tag", zählt 0,5 Tag); Zeitraum: „Zeitraum (mehrere Tage)" aktivieren + „Bis"</li>
             <li>Optional: Notiz</li>
-            <li>Speichern</li>
+            <li>„Speichern" – muss die Praxis zustimmen: „Weiter", Auswirkung prüfen, „Antrag absenden"</li>
           </ol>
           <p className="text-sm text-gray-600 mt-2">Vergangene Tage nur per Antrag: Zeiterfassung → Journal, über das „+" (Eintrag anlegen) in der Zeile des Tages. Dort wählen Sie die Art: Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund. Urlaub für vergangene Tage trägt die Verwaltung ein.</p>
           <p className="text-sm text-gray-600 mt-2">Haben Sie an einem der Tage schon gestempelt (z. B. heute), ersetzt die Abwesenheit diese Zeiteinträge; ist ein Eintrag des Tages von der Verwaltung anerkannt, trägt die Verwaltung die Abwesenheit ein. Für einen Tag mit Arbeit und Abwesenheit (z. B. vormittags gearbeitet, dann krank) trägt die Verwaltung den Rest des Tages ein.</p>
@@ -143,6 +143,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Antrag statt Eintrag</h3>
           <p className="text-sm text-gray-600">Verlangt Ihre Praxis eine Genehmigung, werden Urlaub, Fortbildung, Überstundenausgleich und Sonstiges zu Anträgen; Krank und eigene Gründe werden direkt eingetragen. Stand, Bearbeiten und Zurückziehen finden Sie im Reiter „Meine Anträge".</p>
+          <p className="text-sm text-gray-600 mt-2">Nach „Weiter" zeigt „Prüfen und absenden", was der Antrag an Urlaub und Überstundenkonto ändert und ob er so genehmigt werden kann. „Zurück" behält Ihre Eingaben. Gerechnet wird mit dem Stand jetzt; die Verwaltung prüft erneut.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Eintrag löschen</h3>
@@ -242,6 +243,8 @@ export const helpContent: Record<string, HelpEntry> = {
           <ul className="space-y-1 text-sm text-gray-600">
             <li>Klick auf eine Zeile → Detailansicht (Zeiteinträge, Abwesenheiten, Änderungsprotokoll); dort Einträge anlegen und nicht angerechnete Zeit mit „Anerkennen" anrechnen</li>
             <li>Karte „Automatisch geschlossene Einträge – Ende fehlt": vergessenes Ausstempeln mit §3/§4-Befunden – tatsächliches Ende im Monatsjournal eintragen oder den Antrag der Person prüfen; steht dort „Jahresabschluss … bereits erfolgt“, danach das Jahr erneut abschließen</li>
+            <li>„Bitte zuerst … abschließen": Für das Vorjahr fehlt der Jahresabschluss, sein Resturlaub zählt nur vorläufig</li>
+            <li>„PraxisZeit kennt den Urlaub vor dem Start nicht" → „Urlaub nachtragen": Tage eintragen, die vor der Einführung genommen wurden – vor dem Jahresabschluss</li>
             <li>Links in der Sidebar führen zu allen Admin-Bereichen</li>
           </ul>
         </section>
@@ -279,6 +282,10 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Teilnahme an Betriebsferien umstellen, Übertrag löschen</h3>
           <p className="text-sm text-gray-600">Haken „Nimmt an Betriebsferien teil" nachträglich gesetzt: Beim Speichern trägt PraxisZeit alle Betriebsferien offener Jahre im Beschäftigungszeitraum ein, auch vergangene – ohne Ersten Arbeitstag nur laufende und künftige (kostet rückwirkend Urlaub; Tage mit Arbeitszeit und andere Abwesenheiten bleiben, abgeschlossene Jahre nur Hinweis). Haken entfernt: Betriebsferien ab morgen fallen weg, heutige und vergangene bleiben (ebenso Jahre mit Jahresabschluss). Das Formular sagt es vorher, die Meldung nennt die Zahl, das Änderungsprotokoll der Person je Schließung eine Sammelzeile. Verliert ein Schließtag durch eine Arbeitszeit-Änderung sein Soll, entfällt er („Betriebsferien an Tagen ohne Soll entfernt: N Schließtage").</p>
           <p className="text-sm text-gray-600">„Vorjahresübernahme" → „Übertrag … löschen" entfernt einen von Hand eingetragenen Übertrag nach Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist dagegen ein Startpunkt des Überstundenkontos zum 01.01. Übernahmen aus dem Jahresabschluss nur über „Abschluss löschen" im Admin-Dashboard; einen Handeintrag von vor 1.12.3 zuerst einmal unverändert speichern.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Urlaub vor dem Start</h3>
+          <p className="text-sm text-gray-600">Haben Sie PraxisZeit mitten im Jahr eingeführt, fragt ein Hinweis nach dem vorher genommenen Urlaub. „Urlaub nachtragen" öffnet die Liste: je Person nur Tage eintragen, die nicht in PraxisZeit stehen; 0 heißt nichts genommen, leer heißt noch nicht geprüft. Einzelne Angaben ändern Sie in der „Vorjahresübernahme" im Feld „Vor dem Start … genommen (Tage)".</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Hinweis „Mindesturlaub“</h3>
@@ -495,6 +502,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Antrag entscheiden</h3>
           <p className="text-sm text-gray-600">„Arbeitstage" auf der Karte ist das, was die Genehmigung kostet: ohne Wochenenden, Feiertage und freie Tage laut Arbeitsplan, ein halber Tag zählt 0,5. Steht dort 0, lehnt PraxisZeit die Genehmigung ab.</p>
           <p className="text-sm text-gray-600 mt-2">„Genehmigen" trägt die Abwesenheiten ein und ersetzt vorhandene Zeiteinträge dieser Tage. „Bearbeiten" ändert den Antrag vorher. „Ablehnen" fragt nach einem Grund (optional), den die Person unter „Meine Anträge" sieht.</p>
+          <p className="text-sm text-gray-600 mt-2">Danach meldet PraxisZeit, wenn Betriebsferien-Tage zu Überstundenausgleich wurden oder der Antrag ein abgeschlossenes Jahr betrifft (dann den Jahresabschluss erneut erstellen).</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Genehmigten Urlaub zurücknehmen</h3>
@@ -573,6 +581,10 @@ export const helpContent: Record<string, HelpEntry> = {
           <p className="text-sm text-gray-600">Schalter „Überzählige Betriebsferien als Überstundenabbau" (Standard aus): Schließtage, die als Urlaub zählen, verbrauchen erst den Urlaub, danach werden sie Überstundenabbau statt Minus-Urlaub. Privater Urlaub geht vor – er wird nicht abgelehnt, nur weil Betriebsferien schon eingetragen sind (über das Urlaubsbudget (Anspruch plus Übertrag) hinaus bleibt er gesperrt). Ändert sich der Urlaubsanspruch (z. B. Urlaub ergänzen, Übertrag, Jahresabschluss, Arbeitszeit-Änderung, Ein-/Austritt), teilt PraxisZeit die Schließtage neu auf; abgeschlossene Jahre bleiben unverändert. Nach dem Einschalten bereits eingetragene Betriebsferien unter „Betriebsferien" einmal erneut speichern.</p>
         </section>
         <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Resturlaub aus dem Vorjahr</h3>
+          <p className="text-sm text-gray-600">Ohne Einstellung gibt es keine Frist. Mit „Frist für Resturlaub aus dem Vorjahr" erinnert PraxisZeit bis zum gewählten Tag (frühestens 31. März) an offene Tage. Für einzelne Personen geht das Feld „Resturlaub nehmen bis" vor. PraxisZeit streicht keinen Urlaub.</p>
+        </section>
+        <section>
           <h3 className="font-semibold text-gray-800 mb-2">Willkommens-Tour</h3>
           <p className="text-sm text-gray-600">„Willkommens-Tour anzeigen" (Standard: an) zeigt neuen Mitarbeitenden und Admins beim ersten Login eine kurze Tour. Wer sie schon gesehen hat, sieht sie nicht erneut.</p>
         </section>
@@ -629,7 +641,7 @@ export const getFallbackHelp = (): HelpEntry => ({
       </section>
       <section>
         <h3 className="font-semibold text-gray-800 mb-2">Änderungsanträge</h3>
-        <p className="text-sm text-gray-600">Zeiterfassung → „Antrag" (vergangener Tag) bzw. am gesperrten Eintrag „Änderungsantrag stellen"; den Stand zeigt der Tab „Anträge".</p>
+        <p className="text-sm text-gray-600">Zeiterfassung → „Antrag" (vergangener Tag) bzw. am gesperrten Eintrag „Änderungsantrag stellen"; nach „Weiter" die Auswirkung prüfen und absenden. Den Stand zeigt der Tab „Anträge".</p>
       </section>
       <section>
         <h3 className="font-semibold text-gray-800 mb-2">Journal</h3>

@@ -26,7 +26,7 @@ Als **Mitarbeiter** möchte ich auf dem Dashboard sofort sehen, wie meine aktuel
 - [x] **REQ-5**: Überstunden-Verlauf (letzte 6 Monate) als Balkendiagramm
 - [x] **REQ-6**: Stempeluhr: Einloggen/Ausloggen per Knopfdruck (erstellt Zeiteintrag)
 - [x] **REQ-7**: Warnung wenn Resturlaub > 0 und Monat ≥ Oktober (Jahresende naht)
-- [x] **REQ-8**: Konfigurierbare Verfallsfrist für Urlaubsübertrag (per Benutzer)
+- [x] **REQ-8**: Frist für Resturlaub als Hinweis: eigenes Datum der Person, sonst Einstellung der Praxis, sonst keine (seit 1.30.1 kein fester 31.03.; PraxisZeit streicht nichts)
 
 Als **Admin** möchte ich eine Teamübersicht aller Mitarbeiter sehen.
 
@@ -80,8 +80,8 @@ class VacationAccount(BaseModel):
 ```tsx
 {vacationAccount.has_carryover_warning && (
   <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg">
-    <p>⚠️ Noch {remaining} Urlaubstage offen!</p>
-    <p>Verfallsfrist: {deadline}</p>
+    <p>Noch {remaining} Urlaubstage offen</p>
+    {deadline && <p>Bitte bis {deadline} nehmen.</p>} {/* seit 1.30.1: ohne Einstellung keine Frist */}
   </div>
 )}
 ```

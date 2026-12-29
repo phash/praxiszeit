@@ -79,3 +79,56 @@ describe('VacationPlanningCard (#585)', () => {
     expect(getMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('VacationPlanningCard: Rest aus dem Vorjahr (#627)', () => {
+  const show = (extra: object, year = nextYear) => {
+    getMock.mockResolvedValue({ data: { ...account, year, ...extra } });
+    render(<VacationPlanningCard year={year} />);
+    return screen.findByTestId('vacation-plannable');
+  };
+
+  it('nennt den voraussichtlichen Übertrag statt des Hinweises auf den Jahresabschluss', async () => {
+    await show({ provisional_carryover_days: 1, plannable_days: 25 });
+    expect(screen.getByText(`+ voraussichtlich 1 Tag aus ${nextYear - 1}`)).toBeInTheDocument();
+    expect(screen.queryByText(/mit dem Jahresabschluss/)).not.toBeInTheDocument();
+  });
+
+  it('nennt ein voraussichtliches Minus als Minusurlaub', async () => {
+    await show({ provisional_carryover_days: -2, plannable_days: 22 });
+    expect(screen.getByText(`− voraussichtlich 2 Tage (Minusurlaub aus ${nextYear - 1})`)).toBeInTheDocument();
+  });
+
+  it('behauptet ohne Rest nichts', async () => {
+    await show({ provisional_carryover_days: 0, carryover_pending: false });
+    expect(screen.queryByText(/voraussichtlich/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/mit dem Jahresabschluss/)).not.toBeInTheDocument();
+  });
+
+  it('sagt bei carryover_pending, dass der Rest mit dem Jahresabschluss kommt', async () => {
+    await show({ provisional_carryover_days: 0, carryover_pending: true });
+    expect(screen.getByText(`Der Rest aus ${nextYear - 1} kommt mit dem Jahresabschluss dazu.`)).toBeInTheDocument();
+    expect(screen.queryByText(/kommt erst mit dem Jahresabschluss/)).not.toBeInTheDocument();
+  });
+
+  it('behält für das übernächste Jahr den Hinweis auf den Jahresabschluss', async () => {
+    await show({ provisional_carryover_days: 0 }, nextYear + 1);
+    expect(screen.getByText(`Resturlaub aus ${nextYear} kommt erst mit dem Jahresabschluss dazu.`)).toBeInTheDocument();
+  });
+
+  it.each([[3, 'Tage sind'], [1, 'Tag ist']])('nennt %s schon für das Folgejahr verplante Tage', async (n, word) => {
+    await show({ reserved_for_next_year_days: n }, nextYear - 1);
+    expect(screen.getByText(`${n} ${word} schon für ${nextYear} verplant.`)).toBeInTheDocument();
+  });
+
+  it('nennt im laufenden Jahr den offenen Urlaub aus dem Vorjahr ohne Verfall', async () => {
+    await show({ previous_year_open_days: 3, previous_year_deadline: null }, nextYear - 1);
+    expect(screen.getByText(
+      `Noch 3 Urlaubstage aus ${nextYear - 2} offen. PraxisZeit streicht sie nicht automatisch.`,
+    )).toBeInTheDocument();
+  });
+
+  it('zeigt die Startangabe', async () => {
+    await show({ taken_before_days: 12 });
+    expect(screen.getByText('davon vor dem Start genommen: 12 Tage')).toBeInTheDocument();
+  });
+});

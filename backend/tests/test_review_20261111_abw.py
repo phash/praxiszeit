@@ -103,17 +103,22 @@ def test_request_for_past_day_rejected_for_employee(employee_user, employee_clie
     assert r.json()["detail"] == absences_router.PAST_DAY_ABSENCE_DETAIL
 
 
-def test_request_in_closed_year_rejected(_db_session, employee_user, employee_client, approval_on,
-                                         monkeypatch):
+def test_request_in_closed_year_only_for_future_days(_db_session, employee_user, employee_client,
+                                                     approval_on, monkeypatch):
+    """#627: künftige Tage gehen auch in einem abgeschlossenen Jahr als Antrag durch,
+    vergangene bleiben gesperrt (Einzelheiten: test_627_closed_year_request.py)."""
     _freeze(monkeypatch, today=date(2026, 12, 21))
     _db_session.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=employee_user.id,
                                   year=2027, overtime_hours=0, vacation_days=0,
                                   source="year_closing"))
     _db_session.commit()
     r = employee_client.post("/api/vacation-requests/", json={
-        "date": "2026-12-23", "hours": 8, "absence_type": "training"})
+        "date": "2026-12-18", "hours": 8, "absence_type": "training"})
     assert r.status_code == 409, r.text
     assert "2026" in r.json()["detail"]
+    r = employee_client.post("/api/vacation-requests/", json={
+        "date": "2026-12-23", "hours": 8, "absence_type": "training"})
+    assert r.status_code == 201, r.text
 
 
 def test_request_over_existing_absence_conflicts_up_front(_db_session, employee_user,

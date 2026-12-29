@@ -265,6 +265,6 @@ test.describe('Employee Time Tracking', () => {
     // The modal should appear with "Begründung" field. Match the form label
     // exactly to avoid the Hilfe-Sidebar's plain-text "Begründung" mention.
     await expect(employeePage.getByText('Begründung *')).toBeVisible({ timeout: 5000 });
-    await expect(employeePage.getByRole('button', { name: 'Antrag stellen' })).toBeVisible();
+    await expect(employeePage.getByRole('dialog').getByRole('button', { name: 'Weiter', exact: true })).toBeVisible();
   });
 });

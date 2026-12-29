@@ -20,4 +20,9 @@ describe('planSettingsRestore', () => {
     expect(SETTING_DEFAULTS.shift_planning_enabled).toBe('false');
     expect(SETTING_DEFAULTS.onboarding_enabled).toBe('true');
   });
+
+  it('knows that vacation carried over has no deadline by default (#627)', () => {
+    expect(planSettingsRestore({ vacation_carryover_deadline_default: '03-31' }, {}))
+      .toEqual({ vacation_carryover_deadline_default: '' });
+  });
 });

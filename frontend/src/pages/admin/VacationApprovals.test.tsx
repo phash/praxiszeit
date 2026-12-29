@@ -89,3 +89,13 @@ describe('<VacationApprovals /> abgeschlossenes Jahr', () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Jahresabschluss 2099 bereits erfolgt'));
   });
 });
+
+describe('<VacationApprovals /> Hinweise der Genehmigung (#628)', () => {
+  it('zeigt jeden Eintrag aus warnings', async () => {
+    mockApi([{ ...base, id: 'vr1', date: '2099-12-30', days: 1 }]);
+    postMock.mockResolvedValue({ data: { warnings: ['Das Überstundenkonto geht ins Minus.'] } });
+    render(<VacationApprovals />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Das Überstundenkonto geht ins Minus.'));
+  });
+});

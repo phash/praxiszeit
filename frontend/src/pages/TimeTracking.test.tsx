@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { format } from 'date-fns';
 import TimeTracking from './TimeTracking';
+import { confirmRequest, postWithPreview } from '../test/requestPreview';
 import { useSystemStore } from '../stores/systemStore';
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ vi.mock('../api/client', () => ({
   default: {
     get: (...a: unknown[]) => getMock(...a),
     put: (...a: unknown[]) => putMock(...a),
-    post: (...a: unknown[]) => postMock(...a),
+    post: (...a: unknown[]) => postWithPreview(postMock)(...a),
     delete: (...a: unknown[]) => deleteMock(...a),
   },
 }));
@@ -566,7 +567,8 @@ describe('<TimeTracking /> automatisch geschlossene Einträge (P18)', () => {
     fireEvent.change(screen.getByPlaceholderText('Warum ist diese Änderung notwendig?'), {
       target: { value: 'Pause nachgetragen' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Antrag stellen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalled());
     expect(postMock.mock.calls[0][1]).toMatchObject({ proposed_end_time: '18:15' });
   });

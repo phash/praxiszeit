@@ -58,3 +58,18 @@ describe('<YearClosingDialog /> offene Zeiteinträge', () => {
     expect(screen.queryByText(/ohne Ende/)).toBeNull();
   });
 });
+
+describe('<YearClosingDialog /> offenes Vorjahr (#627)', () => {
+  it('bittet, zuerst das offene Vorjahr abzuschließen, und sperrt nicht', async () => {
+    const save = await open({ previous_year_open: YEAR - 1 });
+    expect(screen.getByText(`Bitte zuerst ${YEAR - 1} abschließen`)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`fehlt der Resturlaub aus ${YEAR - 1} im Übertrag nach ${YEAR + 1}`)))
+      .toBeInTheDocument();
+    expect(save).toBeEnabled();
+  });
+
+  it('schweigt ohne offenes Vorjahr und bei älterem Server', async () => {
+    await open({ previous_year_open: null });
+    expect(screen.queryByText(/Bitte zuerst/)).toBeNull();
+  });
+});

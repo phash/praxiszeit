@@ -1269,6 +1269,7 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
     sheet.cell(row=row, column=1).value = "Urlaub genommen (Std):"
     sheet.cell(row=row, column=2).value = float(vacation_account['used_hours'])
     sheet.cell(row=row, column=2).number_format = '0.00'
+    row = _write_vacation_before_start(sheet, row, vacation_account)
 
     row += 1
     sheet.cell(row=row, column=1).value = "Urlaub Rest (Std):"
@@ -1341,6 +1342,28 @@ def generate_yearly_report(db: Session, year: int, include_health_data: bool = F
     return save_workbook(wb)  # S2-7: Formelsperre über den Zelltyp
 
 
+def _write_vacation_before_start(sheet, row: int, vacation_account: dict) -> int:
+    """#627: Zeile „davon vor dem Start“ unter „Urlaub genommen“, nur mit Tagen.
+    Gibt die zuletzt beschriebene Zeile zurück."""
+    if not vacation_account["taken_before_days"]:
+        return row
+    sheet.cell(row=row + 1, column=1).value = "davon vor dem Start (Tage):"
+    sheet.cell(row=row + 1, column=2).value = vacation_account["taken_before_days"]
+    sheet.cell(row=row + 1, column=2).number_format = '0.0'
+    return row + 1
+
+
+def vacation_before_start_note(rows) -> Optional[str]:
+    """#627: Hinweiszeile unter einer Personenliste; ``rows`` = (User, Tage)."""
+    named = [
+        f"{u.last_name}, {u.first_name} " + f"{days:.1f}".replace(".", ",") for u, days in rows if days
+    ]
+    if not named:
+        return None
+    return neutralize_spreadsheet_formula(
+        "Urlaub vor dem Start von PraxisZeit (Tage, im Resturlaub abgezogen): " + "; ".join(named))
+
+
 def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], year: int, include_health_data: bool = False):
     """Create overview sheet with all employees."""
     sheet = wb.create_sheet(title="Jahresübersicht", index=0)
@@ -1370,6 +1393,7 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
         cell.alignment = Alignment(horizontal="center", wrap_text=True)
 
     # Data rows
+    before_start = []  # #627
     row = 4
     for user in users:
         # Calculate yearly totals
@@ -1442,6 +1466,7 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
         sheet.cell(row=row, column=8).number_format = '0.0'
         sheet.cell(row=row, column=9).value = float(vacation_account['remaining_days'])
         sheet.cell(row=row, column=9).number_format = '0.0'
+        before_start.append((user, vacation_account['taken_before_days']))
         if include_health_data:
             sheet.cell(row=row, column=10).value = sick_days
             sheet.cell(row=row, column=10).number_format = '0.0'
@@ -1449,6 +1474,11 @@ def _create_yearly_overview_sheet(wb: Workbook, db: Session, users: List[User], 
             sheet.cell(row=row, column=10).value = "–"
 
         row += 1
+
+    note = vacation_before_start_note(before_start)
+    if note:  # „Urlaub genommen“ enthält diese Tage
+        sheet.cell(row=row + 1, column=1).value = note
+        sheet.cell(row=row + 1, column=1).font = Font(size=9, italic=True)
 
     if not include_health_data:
         # Mark the column header to indicate data is protected
@@ -1501,7 +1531,7 @@ def _create_absences_overview_sheet(wb: Workbook, db: Session, users: List[User]
 
         # VACATION über get_vacation_account → schließt die #146 free+counts_as_
         # vacation-Sondertage (24./31.12.) ein, konsistent mit der Urlaubs-Rechnung.
-        vacation_days = round(float(calculation_service.get_vacation_account(db, user, year)["used_days"]), 1)
+        vacation_days = round(float(calculation_service.get_vacation_account(db, user, year)["booked_days"]), 1)
         sick_days = _days(AbsenceType.SICK)
         training_days = _days(AbsenceType.TRAINING)
         overtime_comp_days = _days(AbsenceType.OVERTIME)
@@ -1900,6 +1930,7 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
     sheet.cell(row=row, column=1).value = "Urlaub genommen (Tage):"
     sheet.cell(row=row, column=2).value = float(vacation_account['used_days'])
     sheet.cell(row=row, column=2).number_format = '0.0'
+    row = _write_vacation_before_start(sheet, row, vacation_account)
 
     row += 1
     sheet.cell(row=row, column=1).value = "Urlaub Rest (Tage):"
@@ -2093,6 +2124,11 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     wh_changes = calculation_service.user_wh_changes(db, user)
     vacation_account = calculation_service.get_vacation_account(db, user, year, wh_changes=wh_changes)
 
+    note = vacation_before_start_note([(user, vacation_account["taken_before_days"])])
+    if note:  # erklärt Zeile 15
+        sheet.cell(row=23, column=1).value = note
+        sheet.cell(row=23, column=1).font = Font(size=9, italic=True)
+
     # „Stunden auszahlen“: erklärt Zeile 14 (Konto); nur, wenn etwas ausgezahlt wurde.
     payouts = calculation_service.payout_hours_by_month(db, user)
     if any(y == year for (y, _m) in payouts):
@@ -2169,6 +2205,7 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
             # gefenstert wie remaining_hours im Dezember
             if calculation_service._within_employment_window(user, a.date)
         )
+        vacation_used_ytd += vacation_account['taken_before_hours']  # #627: zählt ab Jahresanfang
         # Jahresend-Spalte: den autoritativen remaining_hours-Wert aus
         # get_vacation_account nehmen — er beruecksichtigt die Sondertags-Abzuege
         # (24./31.12 als Urlaub, #188), die als Absence-Rows nicht existieren und
@@ -2703,6 +2740,9 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
                                       textColor=colors.HexColor(ot_color)))],
             [Paragraph('Urlaub genommen:', s_sum_lbl),
              Paragraph(f"{float(vacation_account['used_hours']):.2f} h", s_sum_val)],
+            *([[Paragraph('davon vor dem Start:', s_sum_lbl),
+                Paragraph(f"{vacation_account['taken_before_days']:.1f} Tage", s_sum_val)]]
+              if vacation_account['taken_before_days'] else []),
             [Paragraph('Urlaub Rest:', s_sum_lbl),
              Paragraph(f"{float(vacation_account['remaining_hours']):.2f} h", s_sum_val)],
             [Paragraph('Nachtarbeitstage (\u00a76 ArbZG):', s_sum_lbl),

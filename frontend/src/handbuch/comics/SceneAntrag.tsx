@@ -1,7 +1,7 @@
 /**
  * Szene „Anträge“: Eine Mitarbeiterin stellt am Praxis-PC einen Änderungsantrag
  * (orange Kopfzeile wie im Dialog „Änderungsantrag: Eintrag ändern“, Begründung,
- * Knopf „Antrag stellen“). Ein Pfeil führt zur Verwaltung, die ihn prüft; die
+ * Knopf „Weiter“). Ein Pfeil führt zur Verwaltung, die ihn prüft; die
  * Status-Pillen „Offen“ → „Genehmigt“ entsprechen dem Tab „Anträge“.
  */
 import { CAST, Bubble, ComicSvg, PALETTE, Person, Plant, Screen, Sparkle, screenInner } from './ComicKit';
@@ -32,7 +32,7 @@ function FormContent() {
       <rect x={16} y={84} width={(w - 32) * 0.45} height={5} rx={2.5} fill={PALETTE.blue} />
       <rect x={w - 92} y={102} width={82} height={20} rx={6} fill={AMBER} />
       <text x={w - 51} y={116} textAnchor="middle" fontSize={10} fontWeight={700} fill={PALETTE.white}>
-        Antrag stellen
+        Weiter
       </text>
     </g>
   );

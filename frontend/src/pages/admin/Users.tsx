@@ -10,9 +10,10 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import Badge from '../../components/Badge';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { deHoursExact, formatHoursHM, formatFixedDe, formatDecimalDe } from '../../utils/formatters';
+import { deHoursExact, formatHoursHM, formatFixedDe, formatDecimalDe, formatDayCount } from '../../utils/formatters';
 import SetPasswordModal from './users/SetPasswordModal';
 import PasswordConfirmDialog from '../../components/PasswordConfirmDialog';
+import VacationStartNotice from '../../components/VacationStartNotice';
 import CarryoverModal from './users/CarryoverModal';
 import OvertimePayoutModal from './users/OvertimePayoutModal';
 import WorkingHoursModal from './users/WorkingHoursModal';
@@ -56,6 +57,7 @@ interface VacationInfo {
   budget_days: number;
   used_days: number;
   remaining_days: number;
+  taken_before_days?: number | null; // vor dem Start von PraxisZeit genommen, in used_days enthalten
 }
 
 interface OvertimeInfo {
@@ -554,6 +556,9 @@ export default function Users() {
         </div>
       </div>
 
+      {/* Jede neu geladene Liste fragt neu: angelegte, geänderte und entfernte Personen zählen mit. */}
+      {users.length > 0 && <VacationStartNotice refreshKey={users} onSaved={fetchUsers} />}
+
       {(() => {
         const affected = users.filter((u) => evenScheduleInfo[u.id]);
         if (affected.length === 0) return null;
@@ -769,6 +774,11 @@ export default function Users() {
                               {formatFixedDe(vacationInfo[user.id].used_days ?? 0, 1)} Tage
                             </span>
                           </div>
+                          {(vacationInfo[user.id].taken_before_days ?? 0) > 0 && (
+                            <div className="text-xs text-gray-600">
+                              {`davon vor dem Start: ${formatDayCount(vacationInfo[user.id].taken_before_days!)}`}
+                            </div>
+                          )}
                           <div className="flex items-center space-x-2">
                             <span className="text-gray-600">Übrig:</span>
                             <span className={`font-semibold ${
@@ -1086,6 +1096,12 @@ user.id !== currentUserId ? (
                           <span className="text-gray-600">Budget:</span>
                           <span className="font-medium">{formatDecimalDe(vacationInfo[user.id].budget_days)} Tage</span>
                         </div>
+                        {(vacationInfo[user.id].taken_before_days ?? 0) > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-gray-600">Vor dem Start genommen:</span>
+                            <span className="font-medium">{formatDayCount(vacationInfo[user.id].taken_before_days!)}</span>
+                          </div>
+                        )}
                         <div className="flex justify-between">
                           <span className="text-gray-600">Übrig:</span>
                           <span className={`font-semibold ${

@@ -5,7 +5,7 @@
 * abgeschlossenes Jahr unveraendert
 * ``GET /year-closing/{year}/preview`` nennt die Zahl manueller Uebertraege Y+1
 """
-from datetime import date
+from datetime import date, datetime
 
 from app.models import YearCarryover
 from app.services.timezone_service import today_local
@@ -51,6 +51,7 @@ def test_preview_counts_manual_carryovers(db, default_tenant, admin, emp):
                          overtime_hours=1, vacation_days=2, source="manual"))
     db.add(YearCarryover(user_id=admin.id, tenant_id=DEFAULT_TENANT_ID, year=year + 1,
                          overtime_hours=1, vacation_days=2, source="year_closing"))
+    emp.created_at = admin.created_at = datetime(year - 1, 1, 2, 12)  # von Anfang an erfasst (#627)
     db.commit()
     c = _client_as(db, admin)
     cur = c.get(f"/api/admin/year-closing/{year}/preview").json()
@@ -59,7 +60,8 @@ def test_preview_counts_manual_carryovers(db, default_tenant, admin, emp):
     _app.dependency_overrides.clear()
     assert cur == {"year": year, "next_year": year + 1, "is_open_year": True,
                    "manual_carryover_count": 1, "closing_carryover_count": 1,
-                   "open_entry_count": 0, "open_entries": []}
+                   "open_entry_count": 0, "open_entries": [], "previous_year_open": None,
+                   "vacation_start_open_count": 0}
     assert past["is_open_year"] is False and past["manual_carryover_count"] == 0
     assert past["closing_carryover_count"] == 0
     assert fut.status_code == 400

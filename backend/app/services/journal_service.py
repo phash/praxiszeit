@@ -279,7 +279,7 @@ def get_journal(
         # Deshalb hier derselbe Schnitt wie in ``get_range_actual``: das
         # Tagesfeld traegt die GEPLANTE Anwesenheit (die Oberflaeche beschriftet
         # es im Fix-Modus als "Geplant" und blendet den Tages-Saldo aus), und
-        # bezahlte Fehltage (Feiertag + VACATION/PAID_LEAVE) schreiben die
+        # bezahlte Fehltage (Feiertag/freier 24./31.12. + VACATION/PAID_LEAVE) schreiben die
         # geplanten Stunden dem Ist gut — exakt die Menge aus
         # ``_FIXED_PAID_CREDIT_TYPES``/``fixed_month_credit``. SICK/TRAINING
         # laufen unveraendert ueber ``credited_sum`` (kein Doppelzaehlen: deren
@@ -307,7 +307,8 @@ def get_journal(
                 and a.start_time is None  # nur ganztaegig, wie die Monatsschleife
             ]
             fixed_credit = calculation_service.fixed_day_covered_hours(
-                planned, paid_day_absences, time_hours, is_holiday_day,
+                planned, paid_day_absences, time_hours,
+                calculation_service.is_fixed_mode_holiday(d, holiday_dates, special_day_config),
             )
             actual_hours = (time_hours + credited_sum if counted else Decimal("0")) + fixed_credit
 

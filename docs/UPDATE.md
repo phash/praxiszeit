@@ -30,6 +30,32 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.30.1
+>
+> Eine Migration läuft beim ersten Start automatisch: `084_vacation_taken_before`
+> (eine neue, leere Spalte in `vacation_supplements`; bestehende Angaben bleiben
+> unverändert). Das Update geht aus 1.30.0 oder älter ohne Zwischenschritte (Docker mit
+> 1.9.x oder älter: zuerst das PostgreSQL-Upgrade, siehe unten). **Zurück auf 1.30.0 nur
+> über das Backup** von vor dem Update: ein Schema-Downgrade bricht ab, solange Tage
+> unter „Urlaub vor dem Start“ eingetragen sind.
+>
+> **Nach dem Update, vor dem Jahresabschluss:**
+> - **Urlaub vor dem Start eintragen.** Haben Sie PraxisZeit mitten im Jahr eingeführt,
+>   fragt das Programm einmal nach dem Urlaub, der vorher genommen wurde. Gefragt wird
+>   nach Personen, die mehr als 31 Tage nach Jahresbeginn (bzw. nach ihrem Eintritt)
+>   angelegt wurden; der Hinweis steht im Admin-Dashboard und in der Benutzerverwaltung.
+>   „Urlaub nachtragen“ öffnet die Liste. Ist das Jahr schon abgeschlossen, danach den
+>   Jahresabschluss erneut erstellen. Erscheint kein Hinweis, ist nichts zu tun.
+> - **Frist für Resturlaub einstellen, falls Ihre Praxis eine hat.** Der 31.03. gilt nicht
+>   mehr von selbst: Einstellungen → „Resturlaub aus dem Vorjahr“. Ein eigenes Datum bei
+>   einzelnen Personen bleibt erhalten (Feld „Resturlaub nehmen bis“). PraxisZeit streicht
+>   keinen Urlaub, die Frist ist nur ein Hinweis.
+> - **Minijobs mit fester Monatsarbeitszeit und freiem 24. oder 31.12.:** Die an diesen
+>   Tagen geplanten Stunden zählen jetzt als Ist. Ist ein betroffenes Jahr schon
+>   abgeschlossen, den Jahresabschluss erneut erstellen.
+>
+> Geänderte Zahlen: [Was sich bei Ihren Zahlen ändern kann](#was-sich-bei-ihren-zahlen-ändern-kann).
+
 > ### Update auf 1.30.0
 >
 > Eine Migration läuft beim ersten Start automatisch: `083_overtime_payouts` (neue,
@@ -120,6 +146,14 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 ---
 
 ## Was sich bei Ihren Zahlen ändern kann
+
+**Mit 1.30.1** ändern sich gespeicherte Zeiteinträge und Überträge nicht. Mit fester
+Monatsarbeitszeit (Minijob) und „Frei“ am 24. oder 31.12. steigen Dezember-Ist, Monatssaldo
+und Überstundenkonto um die an diesen Tagen geplanten Stunden, auch in früheren Jahren.
+„Noch verplanbar“ in der Karte „Urlaub“ enthält den voraussichtlichen Rest aus einem noch
+nicht abgeschlossenen Vorjahr. Der Resturlaub sinkt erst, wenn Sie Urlaub vor dem Start
+nachtragen. Weitere Korrekturen in ArbZG-Auswertungen und im Jahresreport „Classic“ nennt
+das [Änderungsverzeichnis](https://github.com/phash/praxiszeit/blob/master/CHANGELOG.md).
 
 **Mit 1.30.0** ändern sich nur Anzeigen in Sonderfällen, gespeicherte Daten nicht:
 In der Woche über den Jahreswechsel und am 1. Januar zeigt PraxisZeit das richtige

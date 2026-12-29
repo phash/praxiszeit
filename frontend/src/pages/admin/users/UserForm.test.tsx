@@ -1011,22 +1011,22 @@ describe('E-Mail-Platzhalter (P1.5)', () => {
   });
 });
 
-// P4.4: individuelle Verfallsfrist Resturlaub (users.vacation_carryover_deadline).
-describe('UserForm: Verfallsdatum Resturlaub je Person (P4.4)', () => {
+// P4.4: individuelle Frist Resturlaub (users.vacation_carryover_deadline).
+describe('UserForm: Frist Resturlaub je Person (P4.4)', () => {
   it('zeigt beim Bearbeiten das gespeicherte Datum (kein Edit-Reset auf leer)', () => {
     renderForm({ editUser: { ...baseEditUser, vacation_carryover_deadline: '2027-06-30' } });
-    expect(screen.getByLabelText(/Resturlaub verfällt am/)).toHaveValue('2027-06-30');
+    expect(screen.getByLabelText(/Resturlaub nehmen bis/)).toHaveValue('2027-06-30');
   });
 
-  it('schickt Änderung und Leeren (null = Standard 31.03.) im PUT', async () => {
+  it('schickt Änderung und Leeren (null = Frist der Praxis) im PUT', async () => {
     renderForm({ editUser: { ...baseEditUser, vacation_carryover_deadline: '2027-06-30' } });
-    fireEvent.change(screen.getByLabelText(/Resturlaub verfällt am/), { target: { value: '2027-09-30' } });
+    fireEvent.change(screen.getByLabelText(/Resturlaub nehmen bis/), { target: { value: '2027-09-30' } });
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(putMock).toHaveBeenCalled());
     expect(putMock.mock.calls[0][1].vacation_carryover_deadline).toBe('2027-09-30');
 
     putMock.mockClear();
-    fireEvent.change(screen.getByLabelText(/Resturlaub verfällt am/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Resturlaub nehmen bis/), { target: { value: '' } });
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() => expect(putMock).toHaveBeenCalled());
     expect(putMock.mock.calls[0][1].vacation_carryover_deadline).toBeNull();
@@ -1034,14 +1034,16 @@ describe('UserForm: Verfallsdatum Resturlaub je Person (P4.4)', () => {
 
   it('beim Anlegen gibt es das Feld nicht (Backend-UserCreate kennt es nicht)', () => {
     renderForm();
-    expect(screen.queryByLabelText(/Resturlaub verfällt am/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Resturlaub nehmen bis/)).not.toBeInTheDocument();
   });
 });
 
-describe('UserForm: Verfallsdatum ist ein festes Datum (P4.4, R28)', () => {
-  it('nennt im Hinweis die absolute Geltung für alle Jahre', () => {
+describe('UserForm: Frist ist ein festes Datum (P4.4, R28, #627)', () => {
+  it('nennt im Hinweis die Praxis-Frist und dass nichts gestrichen wird', () => {
     renderForm({ editUser: baseEditUser });
-    expect(screen.getByText(/Gilt als festes Datum für alle Jahre; leer = 31\.03\. des Folgejahres\. Nach Ablauf bitte anpassen oder leeren\./)).toBeInTheDocument();
+    const hint = screen.getByText(/Leer = Frist der Praxis aus den Einstellungen\./);
+    expect(hint).toHaveTextContent('PraxisZeit streicht keine Tage.');
+    expect(document.body).not.toHaveTextContent(/verf[aä]ll/);
   });
 
   it('warnt (nicht blockierend) bei einem Datum in der Vergangenheit', async () => {
@@ -1054,7 +1056,7 @@ describe('UserForm: Verfallsdatum ist ein festes Datum (P4.4, R28)', () => {
   it('warnt nicht bei einem Datum in der Zukunft oder leer', () => {
     renderForm({ editUser: { ...baseEditUser, vacation_carryover_deadline: '2999-03-31' } });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Resturlaub verfällt am/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Resturlaub nehmen bis/), { target: { value: '' } });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

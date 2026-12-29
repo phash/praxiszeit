@@ -1,12 +1,12 @@
 import logging
-from datetime import date, datetime, timedelta
-from app.services.timezone_service import today_local
+from datetime import date, datetime, timedelta, timezone
+from app.services.timezone_service import LOCAL_TZ, today_local
 from app.services.date_filters import date_in_year, date_in_month, date_in_range
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from calendar import monthrange
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import func, extract, or_
+from sqlalchemy import and_, func, extract, or_
 from app.models import User, TimeEntry, Absence, AbsenceReason, PublicHoliday, AbsenceType, WorkingHoursChange, YearCarryover, OvertimePayout
 from app.services import special_days_service, settings_service, work_blocks_service
 from app.services.work_blocks_service import SOLL_SCALE
@@ -1590,10 +1590,9 @@ def _fixed_planned_hours(
     (``half_day`` 0,5 × geplant, verkürzter Tag ``min(geplant, X)``). Nur im
     use_daily_schedule-Sinn sinnvoll.
 
-    Ausnahme ``free`` (24./31.12. frei): dort bleiben wie bisher die vollen
-    Planstunden stehen (``special_day_target`` gäbe 0). Ein freier Tag trägt keine
-    Buchung (AC-11), erreicht also nur die Plananzeige des Journals — deren Wert
-    ändert diese Funktion bewusst nicht.
+    Ausnahme ``free`` (24./31.12. frei): dort bleiben die vollen Planstunden
+    stehen (``special_day_target`` gäbe 0) — sie werden wie an einem Feiertag
+    gutgeschrieben (:func:`is_fixed_mode_holiday`).
 
     #431: der Plan wird zum Datum aufgeloest. Ohne das schriebe der Fix-Modus
     einem vergangenen Urlaubs-/Feiertag die HEUTIGEN Planstunden gut.
@@ -1605,6 +1604,16 @@ def _fixed_planned_hours(
     if special_days_service.special_day_mode(d, special_cfg) == special_days_service.MODE_FREE:
         return planned
     return special_days_service.special_day_target(d, planned, special_cfg)
+
+
+def is_fixed_mode_holiday(d: date, holiday_dates, special_cfg: dict) -> bool:
+    """Festes Monats-Soll (#377 2b): gilt ``d`` als Feiertag? Gesetzliche/eigene
+    Feiertage und der auf „Frei“ gestellte 24./31.12. — unabhängig davon, ob er als
+    Urlaub zählt. Das flache Soll sinkt dort nicht, also schreibt der Tag die
+    geplanten Stunden gut (BERECHNUNGEN §10.5). DIE eine Regel für Monatsschleife,
+    Jahresende-Projektion und Tageszeilen des Journals."""
+    return (d in holiday_dates
+            or special_days_service.special_day_mode(d, special_cfg) == special_days_service.MODE_FREE)
 
 
 def fixed_day_covered_hours(planned: Decimal, day_absences, worked: Decimal,
@@ -1647,7 +1656,8 @@ def _fixed_month_absence_hours(db, user, year, month, types, up_to_date, include
 def _fixed_month_absence_hours_by_day(db, user, year, month, types, up_to_date, include_holidays,
                                       from_date=None, wh_changes=None) -> Dict[date, Decimal]:
     """Gemeinsame Schleife (je Tag): Σ geplante Stunden für Tage mit einem passenden
-    ganztägigen Absence-Typ (bzw. Feiertag, wenn include_holidays), im Fenster,
+    ganztägigen Absence-Typ (bzw. Feiertag/freiem 24./31.12. laut
+    :func:`is_fixed_mode_holiday`, wenn include_holidays), im Fenster,
     ≥ from_date (falls gesetzt) und ≤ up_to_date.
 
     L1 (Audit 2026-07-31): Ein TimeEntry am selben Tag ließ den Tag früher
@@ -1713,10 +1723,10 @@ def _fixed_month_absence_hours_by_day(db, user, year, month, types, up_to_date, 
             continue
         if not _within_employment_window(user, d):
             continue
-        if not include_holidays and d in holiday_dates:
+        is_holiday_day = is_fixed_mode_holiday(d, holiday_dates, cfg)
+        if not include_holidays and is_holiday_day:
             continue  # Finding 2: Feiertag bereits über die Credit-Seite abgedeckt
         day_absences = by_date.get(d, [])
-        is_holiday_day = bool(include_holidays and d in holiday_dates)
         if not is_holiday_day and not day_absences:
             continue  # nichts abzudecken — spart das Aufloesen der Planstunden
         planned = _fixed_planned_hours(db, user, d, cfg, wh_changes=wh_changes)
@@ -1731,8 +1741,8 @@ def _fixed_month_absence_hours_by_day(db, user, year, month, types, up_to_date, 
 def fixed_month_credit(db: Session, user: User, year: int, month: int, up_to_date: date = None,
                         from_date: date = None,
                         wh_changes: Optional[List[WorkingHoursChange]] = None) -> Decimal:
-    """#377 Baustein 2b: geplante Stunden, die BEZAHLTE Fehltage (Feiertag +
-    VACATION/PAID_LEAVE) dem Ist gutschreiben. SICK/TRAINING NICHT (Doppelguard).
+    """#377 Baustein 2b: geplante Stunden, die BEZAHLTE Fehltage (Feiertag, freier
+    24./31.12. + VACATION/PAID_LEAVE) dem Ist gutschreiben. SICK/TRAINING NICHT (Doppelguard).
     ``from_date`` (Review-Medium): optionale Untergrenze für Range-genaue Aufrufe
     — None (Default) = ganzer Monat, unverändertes Verhalten."""
     if wh_changes is None:
@@ -2173,6 +2183,39 @@ def future_freizeitausgleich_impact(
 
     Teil A (Task 8): Tage ohne Stundenzählung laut Snapshot tragen 0 bei.
     """
+    if today is None:
+        today = today_local()
+    if cutoff_date is None:
+        cutoff_date = get_soll_cutoff_date(db, user, today)
+    year_end = date(today.year, 12, 31)
+    if cutoff_date >= year_end:
+        return Decimal('0')
+
+    dates = [d for (d,) in db.query(Absence.date).filter(
+        Absence.user_id == user.id,
+        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
+        Absence.type == AbsenceType.OVERTIME,
+        Absence.date > cutoff_date,
+        Absence.date <= year_end,
+    ).all()]
+    if not dates:
+        return Decimal('0')
+    return sum(
+        freizeitausgleich_hours_by_day(db, user, dates).values(), Decimal('0')
+    ).quantize(Decimal('0.01'))
+
+
+def freizeitausgleich_hours_by_day(
+    db: Session,
+    user: User,
+    dates: Iterable[date],
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    year_cache: Optional[dict] = None,
+) -> Dict[date, Decimal]:
+    """Um wie viele Stunden ein ganzer Tag Überstundenausgleich das Konto senkt, je Tag
+    in ``dates`` (auch über mehrere Jahre). Tage ohne Wirkung (Wochenende, Feiertag,
+    außerhalb der Beschäftigung, ohne Stundenzählung, ohne Soll) fehlen im Ergebnis.
+    Quelle für die Jahresende-Projektion und die Antragsvorschau (#628)."""
     # #377 Baustein 2b — Fix-Soll-Modus. Release-Review 1.16.0: die frühere
     # Begründung („OVERTIME steht in keinem _FIXED_*_TYPES, bewegt das Konto also
     # nicht") war genau verkehrt herum. Dass OVERTIME weder in
@@ -2187,63 +2230,41 @@ def future_freizeitausgleich_impact(
     # Im Fix-Modus ist die maßgebliche Größe die geplante Tagesarbeitszeit
     # (_fixed_planned_hours), nicht das aus den Wochenstunden abgeleitete Tages-Soll.
     # Teil A (Task 11): der Modus gilt je MONAT laut Monatsvertrag (unten je Tag).
-    if today is None:
-        today = today_local()
-    if cutoff_date is None:
-        cutoff_date = get_soll_cutoff_date(db, user, today)
-    year_end = date(today.year, 12, 31)
-    if cutoff_date >= year_end:
-        return Decimal('0')
-
-    overtime_abs = db.query(Absence).filter(
-        Absence.user_id == user.id,
-        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
-        Absence.type == AbsenceType.OVERTIME,
-        Absence.date > cutoff_date,
-        Absence.date <= year_end,
-    ).all()
-    if not overtime_abs:
-        return Decimal('0')
-
-    holiday_dates = {
-        h.date for h in db.query(PublicHoliday).filter(
-            PublicHoliday.tenant_id == user.tenant_id,
-            PublicHoliday.date > cutoff_date,
-            PublicHoliday.date <= year_end,
-        ).all()
-    }
-    wh_changes = user_wh_changes(db, user)  # F-026
-    special_cfg = special_days_service.get_special_day_config(db, user.tenant_id, today.year)
-
-    total = Decimal('0')
-    for a in overtime_abs:
-        d = a.date
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    if year_cache is None:
+        year_cache = {}
+    hours: Dict[date, Decimal] = {}
+    for d in sorted(set(dates)):
         if d.weekday() >= 5:  # Wochenende → 0 Soll
             continue
         if not _within_employment_window(user, d):
             continue
         if not tracks_hours_on(db, user, d, wh_changes):  # Teil A: Snapshot des Tages
             continue
+        info = _request_year_info(db, user.tenant_id, d.year, year_cache)
         if month_contract(db, user, d.year, d.month, wh_changes).fixed_mode:
             # Fix-Soll: das Monats-Soll ist flach und wird von einem OVERTIME-Tag
             # nicht gemindert; das Ist bekommt für ihn nichts gutgeschrieben. Der
             # Saldo sinkt also um die GEPLANTEN Stunden dieses Tages. An einem
-            # Feiertag ist die geplante Zeit ohnehin nicht zu leisten → 0.
-            if d in holiday_dates:
+            # Feiertag/freien 24./31.12. ist die geplante Zeit ohnehin nicht zu leisten → 0.
+            if is_fixed_mode_holiday(d, info["holidays"], info["special_cfg"]):
                 continue
-            total += _fixed_planned_hours(db, user, d, special_cfg, wh_changes=wh_changes)
-            continue
-        # OVERTIME ist NICHT soll-reduzierend → leere half_map → volles Tages-Soll
-        # (nach ``special_day_target``: Sondertag/verkürzter Tag). Exakt der
-        # Betrag, um den dieser Tag später den Saldo senkt.
-        total += _day_soll_contribution(
-            db, user, d,
-            holiday_dates=holiday_dates,
-            absence_half_map={},
-            wh_changes=wh_changes,
-            special_cfg=special_cfg,
-        )
-    return total.quantize(Decimal('0.01'))
+            impact = _fixed_planned_hours(db, user, d, info["special_cfg"], wh_changes=wh_changes)
+        else:
+            # OVERTIME ist NICHT soll-reduzierend → leere half_map → volles Tages-Soll
+            # (nach ``special_day_target``: Sondertag/verkürzter Tag). Exakt der
+            # Betrag, um den dieser Tag später den Saldo senkt.
+            impact = _day_soll_contribution(
+                db, user, d,
+                holiday_dates=info["holidays"],
+                absence_half_map={},
+                wh_changes=wh_changes,
+                special_cfg=info["special_cfg"],
+            )
+        if impact > 0:
+            hours[d] = impact
+    return hours
 
 
 def get_range_target(
@@ -3050,6 +3071,21 @@ def get_week_summary(
     return get_week_summaries(db, user, [any_day], cutoff)[0]
 
 
+def _carryover_contains_payouts(db: Session, user: User, year: int) -> bool:
+    """Ist das Konto am 01.01. ``year`` um die Auszahlungen des Vorjahres gesunken?
+
+    Mit Übertrag für ``year`` beginnt das Konto dort neu; eine danach eingetragene
+    Auszahlung fürs Vorjahr wirkt erst, wenn er erneuert ist (BERECHNUNGEN §7.6).
+    Gesunken heißt: der Übertrag liegt nicht über dem Stand zum 31.12. NACH
+    Auszahlung. Ohne Übertrag läuft das Konto durch."""
+    carryover = db.query(YearCarryover.overtime_hours).filter(
+        YearCarryover.tenant_id == user.tenant_id,  # F-026
+        YearCarryover.user_id == user.id,
+        YearCarryover.year == year,
+    ).scalar()
+    return carryover is None or Decimal(str(carryover)) <= get_overtime_account(db, user, year - 1, 12)
+
+
 def get_week_summaries(
     db: Session, user: User, days: List[date], cutoff: Optional[date] = None
 ) -> List[WeekSummary]:
@@ -3082,16 +3118,18 @@ def get_week_summaries(
     )
     payouts = _payout_rows(db, user)
 
-    def _paid_out_until(month: tuple, booked_until: date) -> Decimal:
+    def _paid_out_until(month: tuple, booked_until: date) -> Dict[tuple, Decimal]:
         # Gleiche Auswahl wie das Konto: Monat der Zeile UND Buchungstag. Am
         # Monatsersten eingetragen, liegt ``booked_on`` noch im Vormonat.
-        return sum((h for m, h in _payouts_by_month(payouts, booked_until).items() if m <= month),
-                   start=Decimal('0'))
+        return {m: h for m, h in _payouts_by_month(payouts, booked_until).items() if m <= month}
 
     def _paid_out_in_week(wk_start: date, ot_cutoff: date, point: tuple) -> Decimal:
         before = wk_start - timedelta(days=1)
-        return (_paid_out_until(point, ot_cutoff)
-                - _paid_out_until((before.year, before.month), min(before, ot_cutoff)))
+        known = _paid_out_until((before.year, before.month), min(before, ot_cutoff))
+        new = {m: h for m, h in _paid_out_until(point, ot_cutoff).items() if m not in known}
+        if any(m[0] < point[0] for m in new) and not _carryover_contains_payouts(db, user, point[0]):
+            new = {m: h for m, h in new.items() if m[0] >= point[0]}
+        return sum(new.values(), start=Decimal('0'))
 
     return [
         WeekSummary(
@@ -3715,20 +3753,64 @@ def child_sick_days_used(db: Session, user: User, year: int,
 YEAR_END_VACATION_WARNING_MIN_DAYS = Decimal('1')
 
 
-def vacation_carryover_deadline(user: User, year: int) -> date:
-    """Bis wann der Resturlaub des Jahres ``year`` genommen sein muss: die
-    individuelle Frist der Person (``users.vacation_carryover_deadline``), sonst
-    der 31.03. des Folgejahres.
+def vacation_carryover_deadline(
+    user: User, year: int, practice_deadline: Optional[Tuple[int, int]],
+) -> Optional[date]:
+    """#627: Bis wann der Resturlaub des Jahres ``year`` genommen sein soll:
 
-    DIE eine Regel fuer das Urlaubskonto im Mitarbeiter-Dashboard
-    (``/dashboard/vacation`` → ``carryover_deadline``) und den Banner
-    „Jahresend-Warnung: Offene Urlaubstage" im Admin-Dashboard
-    (``/admin/reports/yearly-absences``). Gesamtreview 1.20 B5: der Banner nannte
-    vorher hart den 31.03. und uebersah eine individuelle Frist.
+    1. Datum der Person (``users.vacation_carryover_deadline``), wenn es nach dem
+       31.12. von ``year`` liegt — ein älteres galt für ein früheres Jahr;
+    2. sonst die Frist der Praxis im Folgejahr (``practice_deadline`` = Monat, Tag aus
+       ``settings_service.get_carryover_deadline_default``, EINMAL je Anfrage laden);
+    3. sonst None = keine Frist.
+
+    Steuert nur Hinweise, PraxisZeit streicht nichts. DIE eine Regel für das
+    Mitarbeiter-Dashboard (``/dashboard/vacation``) und den Banner „Jahresend-Warnung"
+    im Admin-Dashboard (``/admin/reports/yearly-absences``).
     """
-    if user.vacation_carryover_deadline:
-        return user.vacation_carryover_deadline
-    return date(year + 1, 3, 31)
+    own = user.vacation_carryover_deadline
+    if own and own > date(year, 12, 31):
+        return own
+    if practice_deadline is None:
+        return None
+    return date(year + 1, *practice_deadline)
+
+
+def previous_year_open_vacation_days(
+    db: Session, user: User, year: int, carryover_days, taken_before_days,
+    deadline: Optional[date], today: date,
+) -> Decimal:
+    """#627: Wie viel Urlaub aus ``year - 1`` ist in ``year`` noch offen?
+
+    max(0, Übertrag − Verbrauch in ``year`` bis zur Frist; ohne Frist im ganzen Jahr).
+    Alter Urlaub wird zuerst verbraucht, Betriebsferien und Urlaub vor dem Start von
+    PraxisZeit (``taken_before_days``) zählen mit. Nach Ablauf 0: der Hinweis endet,
+    das Urlaubskonto bleibt unverändert. Verbrauch je Tag wie ``get_vacation_account``.
+    """
+    end = min(deadline or date(year, 12, 31), date(year, 12, 31))
+    open_days = Decimal(str(carryover_days)) - Decimal(str(taken_before_days))
+    if open_days <= 0 or today > (deadline or end):
+        return Decimal('0')
+    wh_changes = user_wh_changes(db, user)  # F-026
+    rows = db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.type == AbsenceType.VACATION,
+        Absence.date >= date(year, 1, 1),
+        Absence.date <= end,
+    ).all()
+    open_days -= absence_days(
+        db, user, [a for a in rows if _within_employment_window(user, a.date)], wh_changes=wh_changes)
+    # #146: freier 24./31.12. mit „zählt als Urlaub“ kostet einen Tag ohne Buchung.
+    for d in special_days_service.vacation_deduction_dates_for_year(
+        db, user.tenant_id, year, _tenant_holiday_dates_in_year(db, user.tenant_id, year)
+    ):
+        if d > end or not _within_employment_window(user, d):
+            continue
+        schedule = get_schedule_for_date(db, user, d, wh_changes=wh_changes)
+        if not schedule.track_hours or get_daily_target_for_date(user, d, schedule) > 0:
+            open_days -= 1
+    return max(Decimal('0'), open_days).quantize(Decimal('0.1'))
 
 
 def has_year_end_vacation_warning(remaining_days, year: int, today: date) -> bool:
@@ -3905,6 +3987,180 @@ def vacation_supplement_days(db: Session, user: User, year: int) -> Decimal:
         VacationSupplement.year == year,
     ).scalar()
     return Decimal(str(days)) if days else Decimal('0')
+
+
+def vacation_taken_before_days(db: Session, user: User, year: int) -> Decimal:
+    """#627: Urlaubstage, die die Person im Jahr vor dem Start von PraxisZeit
+    genommen hatte (``VacationSupplement.taken_before_days``), sonst 0.
+
+    Verbrauch, keine Kürzung des Anspruchs. Zählt wie Urlaub ganz am
+    Jahresanfang: vor jedem gebuchten Tag, also zuerst aus dem Übertrag des
+    Vorjahres. Jahr ganz außerhalb der Beschäftigung → 0."""
+    from app.models.vacation_supplement import VacationSupplement
+    if _entitlement_window(user, year) is None:
+        return Decimal('0')
+    days = db.query(VacationSupplement.taken_before_days).filter(
+        VacationSupplement.tenant_id == user.tenant_id,  # F-026
+        VacationSupplement.user_id == user.id,
+        VacationSupplement.year == year,
+    ).scalar()
+    return Decimal(str(days)) if days else Decimal('0')
+
+
+# #627: So lange nach dem Beginn des Jahres (bzw. dem Eintritt) darf eine Person
+# angelegt sein, damit ihr Urlaubsjahr als vollständig erfasst gilt.
+VACATION_START_GRACE_DAYS = 31
+
+
+def user_created_on(user: User) -> Optional[date]:
+    """Tag, an dem die Person in PraxisZeit angelegt wurde (Ortszeit)."""
+    created = user.created_at
+    if created is None:
+        return None
+    if created.tzinfo is None:  # SQLite liefert UTC ohne Zeitzone
+        created = created.replace(tzinfo=timezone.utc)
+    return created.astimezone(LOCAL_TZ).date()
+
+
+def created_after_year(user: User, year: int) -> bool:
+    """#627: erst nach Ende des Jahres angelegt (und nicht bloß in der Schonfrist nach
+    dem Eintritt) — PraxisZeit kennt dieses Jahr der Person nicht."""
+    created, window = user_created_on(user), _entitlement_window(user, year)
+    return (created is not None and window is not None and created.year > year
+            and (created - window[0]).days > VACATION_START_GRACE_DAYS)
+
+
+def vacation_start_gap_user_ids(
+    db: Session,
+    tenant_id,
+    year: int,
+    users: Optional[List[User]] = None,
+    wh_by_user: Optional[Dict] = None,
+) -> set:
+    """#627 — DIE Regel „Angabe zum Urlaub vor dem Start fehlt“, für viele Personen
+    auf einmal (``users=None`` = alle des Mandanten). Gemeldet wird, wer im Jahr
+    Urlaubsanspruch hat, aktiv oder in dem Jahr ausgeschieden und nicht
+    anonymisiert ist und für wen ALLES gilt:
+
+    - mehr als ``VACATION_START_GRACE_DAYS`` nach dem 01.01. bzw. dem Eintritt angelegt,
+    - kein Übertrag FÜR das Jahr (aus einem Abschluss, oder von Hand mit Urlaubstagen;
+      von Hand mit 0 Tagen ist meist nur der Anfangsstand der Überstunden),
+    - keine Angabe gespeichert (auch 0 ist eine Angabe),
+    - kein Urlaub (privat oder Betriebsferien) an einem Tag vor dem Anlegen gebucht.
+
+    Dieselbe Regel sagt, ob das Jahr vollständig erfasst ist: Wer hier steht,
+    bekommt aus dem Jahr keinen vorläufigen Übertrag."""
+    from app.models.vacation_supplement import VacationSupplement
+    from app.routers.admin_users import ANONYMIZED_USERNAME_PREFIX  # spät: Router lädt diesen Dienst
+
+    if users is None:
+        users = db.query(User).filter(
+            User.tenant_id == tenant_id,  # F-026
+            or_(User.is_active.is_(True), date_in_year(User.last_work_day, year)),
+        ).all()
+    candidates: Dict = {}
+    for user in users:
+        window = _entitlement_window(user, year)
+        created = user_created_on(user)
+        if window is None or created is None:
+            continue
+        if not user.is_active and not (user.last_work_day and user.last_work_day.year == year):
+            continue
+        if user.username.startswith(ANONYMIZED_USERNAME_PREFIX):
+            continue
+        if (created - window[0]).days > VACATION_START_GRACE_DAYS:
+            candidates[user.id] = (user, created)
+    if not candidates:
+        return set()
+
+    ids = list(candidates)
+    supplements = {
+        r.user_id: r for r in db.query(VacationSupplement).filter(
+            VacationSupplement.tenant_id == tenant_id,  # F-026
+            VacationSupplement.user_id.in_(ids),
+            VacationSupplement.year == year,
+        ).all()
+    }
+    answered = {uid for uid, r in supplements.items() if r.taken_before_days is not None}
+    answered |= {uid for (uid,) in db.query(YearCarryover.user_id).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.user_id.in_(ids),
+        YearCarryover.year == year,
+        or_(YearCarryover.source != "manual", YearCarryover.vacation_days != 0),
+    ).all()}
+    # Schließtage auch dann, wenn die #314-Aufteilung sie zu Überstundenausgleich machte.
+    first_vacation = dict(db.query(Absence.user_id, func.min(Absence.date)).join(
+        User, User.id == Absence.user_id,
+    ).filter(
+        Absence.tenant_id == tenant_id,  # F-026
+        User.tenant_id == tenant_id,
+        Absence.user_id.in_(ids),
+        or_(Absence.type == AbsenceType.VACATION,
+            and_(Absence.type == AbsenceType.OVERTIME, Absence.closure_id.isnot(None))),
+        date_in_year(Absence.date, year),
+        or_(User.first_work_day.is_(None), Absence.date >= User.first_work_day),
+    ).group_by(Absence.user_id).all())
+    if wh_by_user is None:
+        wh_by_user = wh_changes_by_user(db, tenant_id, ids)  # F-026
+
+    missing = set()
+    for uid, (user, created) in candidates.items():
+        if uid in answered or (uid in first_vacation and first_vacation[uid] < created):
+            continue
+        supplement = supplements.get(uid)
+        entitlement = contract_entitlement_days(db, user, year, wh_by_user.get(uid, []))
+        if supplement is not None:
+            entitlement += Decimal(str(supplement.days))
+        if entitlement > 0:
+            missing.add(uid)
+    return missing
+
+
+def vacation_start_open_user_ids(
+    db: Session,
+    tenant_id,
+    year: int,
+    users: Optional[List[User]] = None,
+    wh_by_user: Optional[Dict] = None,
+    for_closing: bool = False,
+) -> set:
+    """#627: nach wem die Verwaltung noch gefragt wird — EINE Zahl für Hinweis, Liste
+    und Jahresabschluss (``users``/``wh_by_user`` wie :func:`vacation_start_gap_user_ids`).
+
+    Im laufenden Jahr alle mit fehlender Angabe. In einem vergangenen Jahr (und
+    ``for_closing``) nur, solange der Rest noch auf den Übertrag wirkt: Die Person ist im
+    Folgejahr beschäftigt, und ihr Übertrag dorthin kommt aus einem Jahresabschluss oder
+    fehlt noch. Von Hand eingetragen steht er schon fest, und wer erst nach dem Jahr
+    angelegt wurde, hat dort ohne Abschluss keinen Rest."""
+    missing = vacation_start_gap_user_ids(db, tenant_id, year, users=users, wh_by_user=wh_by_user)
+    if not missing or (year >= today_local().year and not for_closing):
+        return missing
+    source = dict(db.query(YearCarryover.user_id, YearCarryover.source).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.year == year + 1,
+        YearCarryover.user_id.in_(missing),
+    ).all())
+    people = db.query(User).filter(User.tenant_id == tenant_id, User.id.in_(missing)).all()  # F-026
+    return {
+        u.id for u in people
+        if _entitlement_window(u, year + 1) is not None
+        and (source.get(u.id) == "year_closing"
+             or (u.id not in source and not created_after_year(u, year)))
+    }
+
+
+def vacation_start_gap(
+    db: Session,
+    user: User,
+    year: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> bool:
+    """#627: Fehlt für diese Person die Angabe zum Urlaub vor dem Start?
+    (:func:`vacation_start_gap_user_ids` für eine Person.)"""
+    return user.id in vacation_start_gap_user_ids(
+        db, user.tenant_id, year, users=[user],
+        wh_by_user=None if wh_changes is None else {user.id: wh_changes},
+    )
 
 
 def contract_entitlement_days(
@@ -4214,7 +4470,9 @@ def get_vacation_account(
         budget_days: Anspruch (``vacation_entitlement_days``) + Übertrag
         entitlement_days: Anspruch des Jahres ohne Übertrag (anteilig je Vertragssegment)
         used_hours: Hours of vacation taken
-        used_days: Days of vacation taken (used_hours / daily_target)
+        used_days: verbrauchte Urlaubstage = booked_days + taken_before_days
+        booked_days: davon in PraxisZeit gebucht (samt Sondertagen, die Urlaub kosten)
+        taken_before_days: davon vor dem Start von PraxisZeit genommen (#627)
         remaining_hours: Remaining vacation hours
         remaining_days: Remaining vacation days
 
@@ -4387,6 +4645,13 @@ def get_vacation_account(
         used_hours += Decimal(str(dt_day))
         used_days += Decimal('1')  # ein freier Sondertag = 1 Urlaubstag
 
+    # #627: vor dem Start von PraxisZeit genommene Tage sind Verbrauch wie
+    # gebuchter Urlaub (Stunden mit demselben Tagessoll wie ``budget_hours``).
+    booked_days = used_days
+    taken_before_days = vacation_taken_before_days(db, user, year)
+    used_days += taken_before_days
+    used_hours += taken_before_days * daily_target
+
     # #189 / leitende Angestellte: ohne Stundenzählung (track_hours=False laut
     # Snapshot am Stichtag, Teil A) — alle Stundenfelder 0, Budget (budget_days)
     # wie bei jedem MA (Pro-rata + Übertrag, „sonst wie ein normaler MA").
@@ -4398,6 +4663,9 @@ def get_vacation_account(
             "entitlement_days": float(entitlement_days),
             "used_hours": 0.0,
             "used_days": float(used_days.quantize(Decimal('0.1'))),
+            "booked_days": float(booked_days.quantize(Decimal('0.1'))),
+            "taken_before_days": float(taken_before_days),
+            "taken_before_hours": 0.0,
             "remaining_hours": 0.0,
             "remaining_days": float((budget_days - used_days).quantize(Decimal('0.1'))),
             "track_hours": False,  # sentinel for callers (hide hours columns)
@@ -4422,6 +4690,9 @@ def get_vacation_account(
         "entitlement_days": float(entitlement_days),
         "used_hours": float(used_hours.quantize(Decimal('0.01'))),
         "used_days": float(used_days.quantize(Decimal('0.1'))),
+        "booked_days": float(booked_days.quantize(Decimal('0.1'))),
+        "taken_before_days": float(taken_before_days),
+        "taken_before_hours": float((taken_before_days * daily_target).quantize(Decimal('0.01'))),
         "remaining_hours": float(remaining_hours.quantize(Decimal('0.01'))),
         "remaining_days": float(remaining_days.quantize(Decimal('0.1'))),
         "track_hours": True,
@@ -4488,16 +4759,16 @@ def request_workday_candidates(
     return result
 
 
-def vacation_day_cost_by_year(
+def vacation_day_costs(
     db: Session,
     user: User,
     dates: List[date],
     half_day: bool,
     wh_changes: Optional[List[WorkingHoursChange]] = None,
     year_cache: Optional[dict] = None,
-) -> Dict[int, Decimal]:
+) -> Dict[date, Decimal]:
     """#496: was die Buchung dieser Kandidaten-Tage im Urlaubskonto kostet, je
-    Kalenderjahr — tagebasiert (Tagesprinzip §3 BUrlG).
+    zählendem Tag — tagebasiert (Tagesprinzip §3 BUrlG).
 
     DIE eine Regel fuer die Budget-Vorpruefungen der Antragspfade (Anlegen,
     Bearbeiten, Genehmigen) UND fuer die Anzeige „Arbeitstage" am Antrag
@@ -4522,19 +4793,38 @@ def vacation_day_cost_by_year(
     496-R1, Gesamtreview 1.20 B5).
 
     Exakt die Regel von ``get_vacation_account.used_days`` fuer die danach
-    gebuchten Zeilen. Jahre ohne zaehlenden Tag fehlen im Ergebnis.
+    gebuchten Zeilen. Nicht zaehlende Tage fehlen im Ergebnis.
     """
     base = Decimal('0.5') if half_day else Decimal('1')
-    cost: Dict[int, Decimal] = {}
+    costs: Dict[date, Decimal] = {}
     for d in dates:
         if not is_vacation_billable_day(db, user, d, wh_changes=wh_changes):
             continue
         info = _request_year_info(db, user.tenant_id, d.year, year_cache)
         # R1-B2-01: dieselbe Tagesregel wie das Konto (Feiertag/`free` = 0).
-        cost[d.year] = cost.get(d.year, Decimal('0')) + base * vacation_day_weight(
-            d, info["holidays"], info["special_cfg"]
-        )
-    return cost
+        costs[d] = base * vacation_day_weight(d, info["holidays"], info["special_cfg"])
+    return costs
+
+
+def sum_by_year(costs: Dict[date, Decimal]) -> Dict[int, Decimal]:
+    """Tageskosten je Kalenderjahr; Jahre ohne Tag fehlen."""
+    result: Dict[int, Decimal] = {}
+    for d, cost in costs.items():
+        result[d.year] = result.get(d.year, Decimal('0')) + cost
+    return result
+
+
+def vacation_day_cost_by_year(
+    db: Session,
+    user: User,
+    dates: List[date],
+    half_day: bool,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    year_cache: Optional[dict] = None,
+) -> Dict[int, Decimal]:
+    """:func:`vacation_day_costs`, je Kalenderjahr summiert."""
+    return sum_by_year(vacation_day_costs(
+        db, user, dates, half_day, wh_changes=wh_changes, year_cache=year_cache))
 
 
 def closure_days_convertible_to_overtime(
@@ -4556,6 +4846,18 @@ def closure_days_convertible_to_overtime(
     Beschäftigungsfenster, an einem Tag mit Stundenzählung und Tagessoll > 0, mit
     ihren Tageskosten (``vacation_day_weight``). Tage ohne Stundenzählung haben
     kein Überstundenkonto, bleiben Urlaub und zählen weiter."""
+    return _split_closure_days(db, user, year, AbsenceType.VACATION, wh_changes)
+
+
+def _split_closure_days(
+    db: Session,
+    user: User,
+    year: int,
+    booked_as: AbsenceType,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """Urlaubstage der Schließtage, die der #314-Re-Split umbuchen kann und die
+    gerade auf ``booked_as`` stehen (Urlaub oder Überstundenausgleich)."""
     if not settings_service.get_bool_setting(
         db, "closure_overtime_after_vacation", user.tenant_id, False
     ):
@@ -4563,7 +4865,7 @@ def closure_days_convertible_to_overtime(
     rows = db.query(Absence).filter(
         Absence.tenant_id == user.tenant_id,  # F-026
         Absence.user_id == user.id,
-        Absence.type == AbsenceType.VACATION,
+        Absence.type == booked_as,
         Absence.closure_id.isnot(None),
         date_in_year(Absence.date, year),
     ).all()
@@ -4589,23 +4891,182 @@ def closure_days_convertible_to_overtime(
     return total
 
 
+def _rest_after(db: Session, user: User, year: int, remaining: Decimal, delta: Decimal,
+                wh_changes: Optional[List[WorkingHoursChange]]) -> Decimal:
+    """Resturlaub des Jahres, nachdem ``delta`` Tage gebucht (+) oder frei (−) wurden.
+
+    #314: Was über den Rest hinausgeht, deckt die Umbuchung von Schließtagen in
+    Überstundenausgleich (kein Minus); frei werdende Tage gehen umgekehrt zuerst an
+    Schließtage, die schon Überstundenausgleich sind."""
+    if delta > 0:
+        return max(remaining - delta, min(remaining, Decimal('0')))
+    if delta < 0:
+        return remaining - delta - min(
+            -delta, _split_closure_days(db, user, year, AbsenceType.OVERTIME, wh_changes))
+    return remaining
+
+
+def takes_provisional_carryover(year: int) -> bool:
+    """#627: Der Rest des Vorjahres zählt vorläufig im laufenden und im nächsten Jahr, und
+    im gerade beendeten Jahr weiter wie bis zum 31.12. — sonst sänken die Grenzen und
+    kippten Schließtage (#314) allein durch den Jahreswechsel."""
+    return year - today_local().year in (-1, 0, 1)
+
+
+def provisional_carryover(
+    db: Session,
+    user: User,
+    year: int,
+    delta: Decimal = Decimal('0'),
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    incomplete_users: Optional[set] = None,
+) -> tuple:
+    """#627: ``(Tage, noch offen)`` — der Rest des Vorjahres, der im Jahr ``year`` schon
+    vor dem Jahresabschluss zählt. Dieselbe Zahl, die der Abschluss danach festschreibt
+    (``remaining_days`` des Vorjahres, auch ein Minus), damit sich nichts verschiebt.
+
+    Nur in den Jahren aus :func:`takes_provisional_carryover`, solange das Vorjahr offen
+    ist und die Person keinen Übertrag für ``year`` hat; nie aus einem Jahr, das
+    PraxisZeit für sie nicht kennt (:func:`created_after_year`, auch bei einer
+    gespeicherten Angabe 0). ``delta`` = Tage, die derselbe Antrag im Vorjahr
+    kostet (+) oder frei macht (−). ``noch offen`` heißt: angerechnet wird nichts, weil
+    für das Vorjahr die Angabe zum Urlaub vor dem Start fehlt
+    (:func:`vacation_start_gap_user_ids`; ``incomplete_users`` = deren Ergebnis als Preload)."""
+    nothing = Decimal('0'), False
+    previous = year - 1
+    if not takes_provisional_carryover(year):
+        return nothing
+    if _entitlement_window(user, year) is None or _entitlement_window(user, previous) is None:
+        return nothing
+    if created_after_year(user, previous):
+        return nothing
+    if db.query(YearCarryover.id).filter(
+        YearCarryover.tenant_id == user.tenant_id,  # F-026
+        YearCarryover.user_id == user.id,
+        YearCarryover.year == year,
+    ).first() is not None or closed_years_in_range(db, user.tenant_id, [previous]):
+        return nothing
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    if incomplete_users is None:
+        incomplete_users = vacation_start_gap_user_ids(
+            db, user.tenant_id, previous, users=[user], wh_by_user={user.id: wh_changes})
+    if user.id in incomplete_users:
+        return Decimal('0'), True
+    remaining = Decimal(str(
+        get_vacation_account(db, user, previous, wh_changes=wh_changes)["remaining_days"]))
+    rest = _rest_after(db, user, previous, remaining, delta, wh_changes)
+    if rest < 0:
+        # Tage, die das Vorjahr selbst nur aus SEINEM offenen Vorjahr geliehen hat, sind
+        # kein Minus. Ein ungenutzter Rest aus dem vorletzten Jahr zählt hier nicht mit.
+        borrowed, _ = provisional_carryover(db, user, previous, wh_changes=wh_changes)
+        rest += min(borrowed, -rest)
+    return rest, False
+
+
+def _days_lent_to_next_year(
+    db: Session,
+    user: User,
+    year: int,
+    delta: Decimal,
+    wh_changes: List[WorkingHoursChange],
+    onward: bool = True,
+) -> Decimal:
+    """#627: Privaturlaub des Folgejahres, den dessen eigener Anspruch nicht deckt — er
+    kommt aus ``year`` und lässt sich dort nicht noch einmal verplanen. Der Übertrag des
+    Folgejahres zählt bewusst nicht als eigener Anspruch: So gilt die Regel vor und nach
+    dem Jahresabschluss gleich. ``delta`` wie in :func:`vacation_limits`.
+
+    ``onward``: Was das Folgejahr selbst schon an das übernächste verliehen hat, zählt
+    dort wie Verbrauch (ein Schritt genügt, weiter voraus zählt kein vorläufiger Rest)."""
+    next_year = year + 1
+    if _entitlement_window(user, next_year) is None:
+        return Decimal('0')
+    lent_on = _days_lent_to_next_year(
+        db, user, next_year, Decimal('0'), wh_changes, onward=False) if onward else Decimal('0')
+    account = get_vacation_account(db, user, next_year, wh_changes=wh_changes)
+    shortage = (Decimal(str(account["used_days"])) + delta + lent_on
+                - Decimal(str(account["entitlement_days"])))
+    if shortage <= 0:
+        return Decimal('0')
+    if not lent_on:  # sonst hält die #314-Aufteilung nichts frei, siehe vacation_limits
+        shortage -= closure_days_convertible_to_overtime(db, user, next_year, wh_changes)
+        if shortage <= 0:
+            return Decimal('0')
+    private = [a for a in db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.type == AbsenceType.VACATION,
+        Absence.closure_id.is_(None),
+        date_in_year(Absence.date, next_year),
+    ).all() if _within_employment_window(user, a.date)]
+    private_days = absence_days(db, user, private, wh_changes=wh_changes) + delta + lent_on
+    return max(Decimal('0'), min(private_days, shortage))
+
+
+class VacationLimits(NamedTuple):
+    """#627: woraus sich die Grenze für Privaturlaub eines Jahres zusammensetzt."""
+    remaining: Decimal               # Resturlaub laut Konto
+    convertible_closure: Decimal     # Schließtage, die Überstundenausgleich werden können (#314);
+    #                                  0, sobald etwas für das Folgejahr verplant ist
+    provisional_carryover: Decimal   # voraussichtlicher Übertrag aus dem offenen Vorjahr
+    carryover_pending: bool          # Vorjahresrest wird noch nicht angerechnet (Angabe fehlt)
+    reserved_for_next_year: Decimal  # schon im Folgejahr verplant
+
+    @property
+    def available(self) -> Decimal:
+        return (self.remaining + self.convertible_closure + self.provisional_carryover
+                - self.reserved_for_next_year)
+
+
+def vacation_limits(
+    db: Session,
+    user: User,
+    year: int,
+    delta_by_year: Optional[Dict[int, Decimal]] = None,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    account: Optional[Dict] = None,
+) -> VacationLimits:
+    """R1-B2-E1/#627: wie viele Tage PRIVATER Urlaub das Jahr noch kosten darf. EINE
+    Rechnung für die Prüfungen (:func:`vacation_budget_shortfall`), die Planungskarte
+    und die Antragsvorschau; schreibt nichts.
+
+    ``delta_by_year``: was derselbe Antrag je Jahr kostet (+) oder frei macht (−). Es
+    wirkt nur aus den NACHBARjahren auf die Grenze; die Kosten im Jahr selbst zieht der
+    Aufrufer ab. ``account`` = bereits berechnetes Konto des Jahres.
+
+    #314 an: Schließtage, die der Re-Split danach in Überstundenausgleich verschiebt,
+    zählen nicht gegen den Privaturlaub — nach Buchung und Re-Split steht dasselbe Konto
+    wie in umgekehrter Reihenfolge. Ist schon etwas ans Folgejahr verliehen, zählen sie
+    nicht: Die Aufteilung gibt jeden freien Tag zuerst den Schließtagen und hielte den
+    verliehenen nicht frei."""
+    delta = delta_by_year or {}
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    if account is None:
+        account = get_vacation_account(db, user, year, wh_changes=wh_changes)
+    carryover, pending = provisional_carryover(
+        db, user, year, Decimal(delta.get(year - 1, 0)), wh_changes)
+    lent = _days_lent_to_next_year(db, user, year, Decimal(delta.get(year + 1, 0)), wh_changes)
+    return VacationLimits(
+        remaining=Decimal(str(account["remaining_days"])),
+        convertible_closure=(Decimal('0') if lent > 0 else
+                             closure_days_convertible_to_overtime(db, user, year, wh_changes)),
+        provisional_carryover=carryover,
+        carryover_pending=pending,
+        reserved_for_next_year=lent,
+    )
+
+
 def private_vacation_available_days(
     db: Session,
     user: User,
     year: int,
     wh_changes: Optional[List[WorkingHoursChange]] = None,
+    delta_by_year: Optional[Dict[int, Decimal]] = None,
 ) -> float:
-    """R1-B2-E1: Urlaubstage, die PRIVATER Urlaub im Jahr noch kosten darf — der
-    Resturlaub plus die Schließtage, die der #314-Re-Split danach in
-    Überstundenausgleich verschiebt (:func:`closure_days_convertible_to_overtime`).
-    DIE Grenze aller Privaturlaubs-Vorprüfungen (``vacation_budget_shortfall`` und
-    die beiden Zweige des Änderungsantrags); bei ausgeschaltetem Schalter =
-    ``remaining_days``. Nach Buchung + Re-Split steht dasselbe Konto wie in
-    umgekehrter Reihenfolge (erst Privaturlaub, dann Betriebsferien)."""
-    remaining = Decimal(str(
-        get_vacation_account(db, user, year, wh_changes=wh_changes)["remaining_days"]
-    ))
-    return float(remaining + closure_days_convertible_to_overtime(db, user, year, wh_changes))
+    """Grenze der Privaturlaubs-Vorprüfungen in Tagen (:func:`vacation_limits`)."""
+    return float(vacation_limits(db, user, year, delta_by_year, wh_changes=wh_changes).available)
 
 
 def vacation_budget_shortfall(
@@ -4614,12 +5075,13 @@ def vacation_budget_shortfall(
     cost_by_year: Dict[int, Decimal],
     wh_changes: Optional[List[WorkingHoursChange]] = None,
 ) -> Optional[tuple]:
-    """Erstes Kalenderjahr (aufsteigend), dessen Kosten den Resturlaub
-    uebersteigen, als ``(jahr, resturlaub_tage)`` — sonst ``None``.
+    """Erstes Kalenderjahr (aufsteigend), dessen Kosten die Grenze uebersteigen
+    (:func:`vacation_limits`), als ``(jahr, verfuegbare_tage)`` — sonst ``None``.
 
-    Die eine Budget-Pruefung der Urlaubs-Vorpruefungen mit Zeitraum
-    (Direktbuchung, Antrag anlegen/bearbeiten, Antrags-Genehmigung); die Kosten
-    kommen aus :func:`vacation_day_cost_by_year`. Geprueft wird nur ein Jahr, in
+    Die eine Budget-Pruefung aller Urlaubs-Vorpruefungen (Direktbuchung, Antrag
+    anlegen/bearbeiten, Antrags-Genehmigung, Aenderungsantrag); die Kosten kommen
+    aus :func:`vacation_day_costs`. Negative Kosten sind Tage, die derselbe Antrag
+    in dem Jahr frei macht (Verschieben, #627). Geprueft wird nur ein Jahr, in
     dem die Buchung tatsaechlich etwas kostet (Gesamtreview 1.20 B5, Nachzug):
     vorher lief die Schleife ueber jedes Jahr des Zeitraums und verglich dort
     ``0 > Resturlaub`` — ein Resturlaub im Minus (zulaessig: Betriebsferien
@@ -4632,10 +5094,10 @@ def vacation_budget_shortfall(
         needed = float(cost_by_year[year])
         if needed <= 1e-9:
             continue
-        # R1-B2-E1: bei #314 an einschließlich der umwandelbaren Schließtage.
-        remaining = private_vacation_available_days(db, user, year, wh_changes=wh_changes)
-        if needed > remaining + 1e-9:
-            return year, remaining
+        available = private_vacation_available_days(
+            db, user, year, wh_changes=wh_changes, delta_by_year=cost_by_year)
+        if needed > available + 1e-9:
+            return year, available
     return None
 
 
@@ -4814,36 +5276,13 @@ def _pending_change_request_vacation_days(db: Session, user: User, year: int) ->
     return total
 
 
-def vacation_planning_figures(db: Session, user: User, year: int, account: Dict) -> Dict:
-    """#585: Planungszahlen zum Urlaubskonto eines Jahres für die Seite
-    „Abwesenheiten" (Kundenwunsch: wie viele Tage kann ich im kommenden Jahr
-    noch verplanen?).
-
-    ``account`` ist das Ergebnis von :func:`get_vacation_account` für dasselbe
-    Jahr; hier entsteht keine zweite Kontorechnung.
-
-    - ``carryover_days``: Übertrag = Budget − Anspruch des Jahres.
-    - ``closure_days``: davon Betriebsferien — die gebuchten VACATION-Zeilen mit
-      ``closure_id``, gezählt über :func:`absence_days` (Regel von ``used_days``).
-    - ``pending_days``: offene Urlaubsanträge, nur der Anteil in ``year``, über
-      die Regel der Antrags-Vorprüfung (``request_workday_candidates`` +
-      Beschäftigungsfenster + :func:`vacation_day_cost_by_year`, #496).
-      Dazu offene Änderungsanträge auf Abwesenheiten
-      (:func:`_pending_change_request_vacation_days`).
-    - ``plannable_days``: Rest − offene Anträge.
-    """
+def _pending_vacation_days(db: Session, user: User, year: int,
+                           wh_changes: List[WorkingHoursChange]) -> Decimal:
+    """#585: Urlaubstage der offenen Anträge im Jahr — Urlaubsanträge nach der Regel der
+    Antrags-Vorprüfung (``request_workday_candidates`` + Beschäftigungsfenster +
+    :func:`vacation_day_cost_by_year`, #496), nur der Anteil in ``year``, dazu offene
+    Änderungsanträge auf Abwesenheiten (:func:`_pending_change_request_vacation_days`)."""
     from app.models.vacation_request import VacationRequest, VacationRequestStatus
-
-    wh_changes = user_wh_changes(db, user)  # F-026
-    closure_absences = db.query(Absence).filter(
-        Absence.tenant_id == user.tenant_id,  # F-026
-        Absence.user_id == user.id,
-        Absence.type == AbsenceType.VACATION,
-        Absence.closure_id.isnot(None),
-        date_in_year(Absence.date, year),
-    ).all()
-    closure_absences = [a for a in closure_absences if _within_employment_window(user, a.date)]
-    closure_days = absence_days(db, user, closure_absences, wh_changes=wh_changes)
 
     year_start, year_end = date(year, 1, 1), date(year, 12, 31)
     pending = db.query(VacationRequest).filter(
@@ -4872,15 +5311,53 @@ def vacation_planning_figures(db: Session, user: User, year: int, account: Dict)
         pending_days += cost.get(year, Decimal('0'))
 
     pending_days += _pending_change_request_vacation_days(db, user, year)
+    return pending_days
+
+
+def vacation_planning_figures(db: Session, user: User, year: int, account: Dict) -> Dict:
+    """#585: Planungszahlen zum Urlaubskonto eines Jahres für die Seite
+    „Abwesenheiten" (Kundenwunsch: wie viele Tage kann ich im kommenden Jahr
+    noch verplanen?).
+
+    ``account`` ist das Ergebnis von :func:`get_vacation_account` für dasselbe
+    Jahr; hier entsteht keine zweite Kontorechnung.
+
+    - ``carryover_days``: Übertrag = Budget − Anspruch des Jahres.
+    - ``closure_days``: davon Betriebsferien — die gebuchten VACATION-Zeilen mit
+      ``closure_id``, gezählt über :func:`absence_days` (Regel von ``used_days``).
+    - ``pending_days``: offene Anträge im Jahr (:func:`_pending_vacation_days`).
+    - ``provisional_carryover_days``: voraussichtlicher Übertrag aus dem offenen
+      Vorjahr, um dessen offene Anträge gemindert; ``carryover_pending``: das Vorjahr
+      ist offen, aber die Angabe zum Urlaub vor dem Start fehlt noch (#627).
+    - ``reserved_for_next_year_days``: schon im Folgejahr verplant (gebucht oder beantragt).
+    - ``plannable_days``: die Grenze der Antragsprüfung (:func:`vacation_limits`)
+      − offene Anträge.
+    """
+    wh_changes = user_wh_changes(db, user)  # F-026
+    closure_absences = db.query(Absence).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.type == AbsenceType.VACATION,
+        Absence.closure_id.isnot(None),
+        date_in_year(Absence.date, year),
+    ).all()
+    closure_absences = [a for a in closure_absences if _within_employment_window(user, a.date)]
+    closure_days = absence_days(db, user, closure_absences, wh_changes=wh_changes)
+
+    pending = {y: _pending_vacation_days(db, user, y, wh_changes) for y in (year - 1, year, year + 1)}
+    pending_days = pending[year]
+    limits = vacation_limits(db, user, year, pending, wh_changes=wh_changes, account=account)
 
     carryover_days = Decimal(str(account["budget_days"])) - Decimal(str(account["entitlement_days"]))
-    remaining = Decimal(str(account["remaining_days"]))
     return {
         "entitlement_days": float(Decimal(str(account["entitlement_days"])).quantize(Decimal('0.1'))),
         "carryover_days": float(carryover_days.quantize(Decimal('0.1'))),
         "closure_days": float(closure_days.quantize(Decimal('0.1'))),
         "pending_days": float(pending_days.quantize(Decimal('0.1'))),
-        "plannable_days": float((remaining - pending_days).quantize(Decimal('0.1'))),
+        "provisional_carryover_days": float(limits.provisional_carryover.quantize(Decimal('0.1'))),
+        "carryover_pending": limits.carryover_pending,
+        "reserved_for_next_year_days": float(limits.reserved_for_next_year.quantize(Decimal('0.1'))),
+        "plannable_days": float((limits.available - pending_days).quantize(Decimal('0.1'))),
     }
 
 
@@ -4960,6 +5437,15 @@ def stale_year_closing_warning(db: Session, tenant_id, years) -> Optional[str]:
     return closed_year_warning_text(closed_years_in_range(db, tenant_id, years))
 
 
+def year_end_values(db: Session, user: User, year: int) -> Tuple[Decimal, Decimal]:
+    """(Überstundenkonto, Resturlaub in Tagen) zum 31.12. von ``year`` — EINE Quelle für
+    den Jahresabschluss und den Vorschlag der Vorjahresübernahme (#627)."""
+    return (
+        get_overtime_account(db, user, year, 12),
+        Decimal(str(get_vacation_account(db, user, year)['remaining_days'])),
+    )
+
+
 def create_year_closing(db: Session, year: int, users: list, changed_by=None, commit: bool = True) -> list:
     """
     Create year-end closing for all given users.
@@ -4984,12 +5470,7 @@ def create_year_closing(db: Session, year: int, users: list, changed_by=None, co
     results = []
 
     for user in users:
-        # Calculate overtime balance at end of year
-        overtime_balance = get_overtime_account(db, user, year, 12)
-
-        # Calculate remaining vacation days
-        vacation_account = get_vacation_account(db, user, year)
-        remaining_vacation = Decimal(str(vacation_account['remaining_days']))
+        overtime_balance, remaining_vacation = year_end_values(db, user, year)
 
         # Create or update carryover for next year (F-026: explicit tenant scope)
         carryover = db.query(YearCarryover).filter(

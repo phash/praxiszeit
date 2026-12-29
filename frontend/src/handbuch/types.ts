@@ -24,10 +24,15 @@ export interface ShotDef {
   /** Zusatzdaten nur für diesen Shot (#578): `aushilfe` = ausgeblendete Aushilfe Nina Krüger
    * (`run.sh aushilfe on`), `mindesturlaub` = Clara Vogt mit Hinweis „Mindesturlaub“
    * und für das Folgejahr ergänztem Urlaub (`run.sh mindesturlaub on`), `wechsel` = Lars Becker im
-   * Wechsel über 2 Wochen mit einem Tag 6:15 h am Stück (`run.sh wechsel on`). Solche Shots laufen
+   * Wechsel über 2 Wochen mit einem Tag 6:15 h am Stück (`run.sh wechsel on`), `startjahr` = Hanna
+   * Scholz und Jan Peters, mitten im Jahr angelegt und ohne Angabe zum Urlaub vor dem Start
+   * (`run.sh startjahr on`; sonst stünde der Hinweis auf jedem Dashboard-Bild). Solche Shots laufen
    * zuletzt, vorher ist die Person entfernt — sonst zeigten Dashboard und Berichte das Banner
    * „1 ausgeblendete:r Mitarbeiter:in …“ bzw. die Person in jeder Liste. */
-  fixture?: 'aushilfe' | 'mindesturlaub' | 'wechsel';
+  fixture?: 'aushilfe' | 'mindesturlaub' | 'wechsel' | 'startjahr';
+  /** Definiert, aber noch nicht aufgenommen: das Bild fehlt im Handbuch, bis `capture.ts` es ins
+   * Manifest schreibt. Danach verlangt `validateHandbook`, dass die Zeile hier wieder wegfällt. */
+  pending?: true;
 }
 export interface Step { n?: number; text: Inline }
 export type Block =

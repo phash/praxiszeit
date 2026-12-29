@@ -11,8 +11,8 @@ from app.models import User, Absence, AbsenceType, TimeEntry, TimeEntryAuditLog,
 from app.models.vacation_request import VacationRequest, VacationRequestStatus
 from app.middleware.auth import require_admin
 from app.schemas.vacation_request import VacationRequestResponse, VacationRequestReview, VacationRequestUpdate
-from app.services import calculation_service, settings_service
-from app.services.closure_split_service import resplit_year_closures
+from app.services import calculation_service
+from app.services.closure_split_service import resplit_after_budget_change
 from app.services.timezone_service import today_local
 from app.routers.admin_helpers import (
     _create_audit_log,
@@ -313,12 +313,11 @@ def review_vacation_request(
     db.refresh(vr)
 
     # Fix #3: an approved VACATION reduces the budget the #314 closure split
-    # reserves up front → re-split the affected years (only when the toggle is on).
-    if absence_type == AbsenceType.VACATION and settings_service.get_bool_setting(
-        db, "closure_overtime_after_vacation", current_user.tenant_id, False
-    ):
-        for yr in {d.year for d in dates_to_create}:
-            resplit_year_closures(db, current_user.tenant_id, yr)
+    # reserves up front → re-split the affected open years (toggle-gated inside).
+    resplit_hint = None
+    if absence_type == AbsenceType.VACATION:
+        resplit_hint = resplit_after_budget_change(
+            db, current_user.tenant_id, {d.year for d in dates_to_create}, [target_user.id])
         db.commit()
         db.refresh(vr)
 
@@ -326,6 +325,7 @@ def review_vacation_request(
     # Fix #5: Tage in einem abgeschlossenen Jahr → Übertrag veraltet, nur melden.
     response.warning = calculation_service.stale_year_closing_warning(
         db, current_user.tenant_id, {d.year for d in booked_dates})
+    response.warnings = [resplit_hint] if resplit_hint else []
     return response
 
 
@@ -437,14 +437,9 @@ def cancel_vacation_request_as_admin(
         years = set(range(vr.date.year, vr_end.year + 1))
         warning = cancel_approved_vacation_request(db, vr, current_user)
         # Fix #3: cancelling a VACATION frees budget → re-split the affected years
-        # so a closure OVERTIME day can flip back to VACATION (only when the
-        # toggle is on). Flush the deletes first so they leave the budget snapshot.
-        if settings_service.get_bool_setting(
-            db, "closure_overtime_after_vacation", current_user.tenant_id, False
-        ):
-            db.flush()
-            for yr in years:
-                resplit_year_closures(db, current_user.tenant_id, yr)
+        # so a closure OVERTIME day can flip back to VACATION (toggle-gated inside,
+        # open years only; it flushes the deletes first).
+        resplit_after_budget_change(db, current_user.tenant_id, years, [vr.user_id])
         db.commit()
         # Fix #5: surface the stale-closing warning (200 + body) when present;
         # otherwise the normal 204 No Content.

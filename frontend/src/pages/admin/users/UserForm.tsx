@@ -125,7 +125,7 @@ export default function UserForm({
     last_work_day: '',
     department: '',
     child_sick_days_per_year: null as number | null, // #376 §45 SGB V; null = Tenant-Default
-    vacation_carryover_deadline: '', // P4.4: individuelle Verfallsfrist Resturlaub (ISO-Datum), leer = 31.03. Folgejahr
+    vacation_carryover_deadline: '', // P4.4: individuelle Frist Resturlaub (ISO-Datum), leer = Frist der Praxis (#627)
     use_daily_schedule: false,
     hours_monday: 8,
     hours_tuesday: 8,
@@ -826,7 +826,7 @@ export default function UserForm({
             <div>
               <div className="flex items-center gap-1 mb-1">
                 <label htmlFor="f-carryover-deadline" className="block text-sm font-medium text-gray-700">
-                  Resturlaub verfällt am
+                  Resturlaub nehmen bis
                 </label>
                 <HandbookHint hintId="user-carryover-deadline" />
               </div>
@@ -838,12 +838,13 @@ export default function UserForm({
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
               />
               <p className="mt-1 text-xs text-gray-400">
-                Gilt als festes Datum für alle Jahre; leer = 31.03. des Folgejahres. Nach Ablauf bitte anpassen oder leeren.
+                Leer = Frist der Praxis aus den Einstellungen. Ein eigenes Datum geht vor, bis es vorbei ist.
+                PraxisZeit streicht keine Tage.
               </p>
               {formData.vacation_carryover_deadline &&
                 formData.vacation_carryover_deadline < format(new Date(), 'yyyy-MM-dd') && (
                   <p role="status" className="mt-1 text-xs text-amber-700">
-                    Dieses Datum liegt in der Vergangenheit — der Resturlaub gälte damit schon als verfallen. Bitte anpassen oder leeren.
+                    Dieses Datum liegt in der Vergangenheit. Für neuen Resturlaub gilt wieder die Frist der Praxis. Bitte anpassen oder leeren.
                   </p>
                 )}
             </div>

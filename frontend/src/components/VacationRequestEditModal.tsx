@@ -1,11 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import DialogFocusTrap from './DialogFocusTrap';
 import apiClient from '../api/client';
 import { useToast } from '../contexts/ToastContext';
 import { getErrorMessage } from '../utils/errorMessage';
 import { parseHours } from '../utils/formatters';
 import { maxSpanEnd } from '../utils/absenceRules';
-import { ABSENCE_TYPE_LABELS, type AbsenceType } from '../constants/absenceTypes';
+import { ABSENCE_TYPE_LABELS, absenceTypeLabel, type AbsenceType } from '../constants/absenceTypes';
+import { previewVacationRequest } from '../api/requestPreview';
+import { useFormFocus, useRequestImpact } from '../hooks/useRequestImpact';
+import { spanText } from '../utils/requestImpactTexts';
+import RequestImpactStep from './RequestImpactStep';
 
 const EDITABLE_ABSENCE_TYPES: ReadonlyArray<Exclude<AbsenceType, 'sick'>> = [
   'vacation', 'training', 'overtime', 'other',
@@ -43,6 +47,20 @@ export default function VacationRequestEditModal({
   const [note, setNote] = useState<string>(request.note ?? '');
   const [halfDay, setHalfDay] = useState<boolean>(!!request.half_day);
   const [submitting, setSubmitting] = useState(false);
+  // #628: eigene Anträge gehen über den Prüfschritt, die Verwaltung speichert direkt.
+  const impact = useRequestImpact();
+  const { active, back } = impact;
+  // Ref, weil focus-trap seine Optionen beim Aktivieren übernimmt.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const { nextRef } = useFormFocus(active);
+  useEffect(() => {
+    if (!active) return;
+    // Escape geht einen Schritt zurück, die Eingaben bleiben.
+    const handleKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') back(); };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [active, back]);
 
   useEffect(() => {
     setDate(request.date);
@@ -69,6 +87,7 @@ export default function VacationRequestEditModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     try {
       // Send only fields that actually changed. The backend's
@@ -93,6 +112,27 @@ export default function VacationRequestEditModal({
         return;
       }
 
+      if (mode === 'self') {
+        void impact.start({
+          loadPreview: () => previewVacationRequest({
+            request_id: request.id,
+            date,
+            end_date: newEndDate,
+            hours,
+            absence_type: type,
+            note: newNote,
+            half_day: effectiveHalfDay,
+          }),
+          send: async () => {
+            await apiClient.patch(endpoint, body);
+            toast.success('Antrag aktualisiert');
+            onSaved();
+          },
+          onRejected: (err) => toast.error(getErrorMessage(err, 'Fehler beim Speichern')),
+        });
+        return;
+      }
+
       await apiClient.patch(endpoint, body);
       toast.success('Antrag aktualisiert');
       onSaved();
@@ -107,14 +147,16 @@ export default function VacationRequestEditModal({
     <div className="fixed inset-0 z-10000 flex items-center justify-center">
       <div
         className="absolute inset-0 bg-black/50"
-        onClick={onClose}
+        onClick={() => { if (!active) onClose(); }}
         aria-hidden="true"
       />
       <DialogFocusTrap
         focusTrapOptions={{
-          escapeDeactivates: true,
+          escapeDeactivates: () => !activeRef.current,
           onDeactivate: onClose,
           allowOutsideClick: true,
+          // Beim Senden sind alle Knöpfe gesperrt; ohne Ausweichziel wirft focus-trap bei Tab.
+          fallbackFocus: '[aria-labelledby="edit-vr-title"]',
         }}
       >
         <div
@@ -126,6 +168,12 @@ export default function VacationRequestEditModal({
           <h3 id="edit-vr-title" className="text-lg font-semibold text-gray-900 mb-4">
             Antrag bearbeiten
           </h3>
+          {active ? (
+            <RequestImpactStep
+              impact={impact}
+              recap={`${absenceTypeLabel(type)}, ${spanText(date, isDateRange ? endDate : null)}${effectiveHalfDay ? ' (halber Tag)' : ''}`}
+            />
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="flex items-center space-x-2 p-3 bg-gray-50 rounded-lg">
               <input
@@ -253,13 +301,15 @@ export default function VacationRequestEditModal({
               </button>
               <button
                 type="submit"
+                ref={nextRef}
                 disabled={submitting}
                 className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-dark rounded-lg transition disabled:opacity-50"
               >
-                {submitting ? 'Speichern…' : 'Speichern'}
+                {mode === 'self' ? 'Weiter' : submitting ? 'Speichern…' : 'Speichern'}
               </button>
             </div>
           </form>
+          )}
         </div>
       </DialogFocusTrap>
     </div>

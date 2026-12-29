@@ -60,7 +60,7 @@ CREATE TABLE users (
     weekly_hours DECIMAL(4,2) NOT NULL DEFAULT 40,
     work_days_per_week INTEGER NOT NULL DEFAULT 5,
     vacation_days INTEGER NOT NULL DEFAULT 30,
-    vacation_carryover_deadline DATE,   -- optional, default: 31.03. des Folgejahres
+    vacation_carryover_deadline DATE,   -- optional; NULL = Frist der Praxis (Einstellung), sonst keine
     track_hours BOOLEAN DEFAULT TRUE,
     calendar_color VARCHAR(7) DEFAULT '#3B82F6',
     is_active BOOLEAN DEFAULT TRUE,

@@ -211,12 +211,40 @@ def zero_hours_absence_detail(dates) -> str:
 
 
 # Ultrareview 1.20 (Fund 3): EIN Wortlaut und EIN Ablauf für die Urlaubsbudget-
-# Vorprüfung mit Zeitraum — Direktbuchung (``absences.create_absence``),
-# Antrag anlegen/bearbeiten (``vacation_requests``) und Antrags-Genehmigung
-# (``admin_vacations.review_vacation_request``). Vorher viermal ausgeschrieben.
-# Der Einzeltag-Check des Änderungsantrags (``admin_change_requests``) zählt
-# mit ``_vacation_day_contribution`` bewusst anders und bleibt eigen.
-VACATION_BUDGET_DETAIL = "Nicht genügend Urlaubstage für {year} ({remaining:.1f} Tage verfügbar)"
+# Vorprüfung — Direktbuchung (``absences.create_absence``), Antrag anlegen/bearbeiten
+# (``vacation_requests``), Antrags-Genehmigung (``admin_vacations.
+# review_vacation_request``) und Änderungsantrag (``admin_change_requests``).
+VACATION_BUDGET_DETAIL = (
+    "Nicht genügend Urlaubstage für {year} ({remaining:.1f} Tage verfügbar), benötigt {needed:.1f}: {days}"
+)
+_MAX_NAMED_DAYS = 10
+
+
+def vacation_budget_detail(year: int, remaining: float, costs: dict) -> str:
+    """Fehlertext mit den Tagen, die in diesem Jahr Urlaub kosten (``costs`` je Tag)."""
+    days = sorted(d for d, cost in costs.items() if d.year == year and cost > 0)
+    named = ", ".join(d.strftime("%d.%m.") for d in days[:_MAX_NAMED_DAYS])
+    if len(days) > _MAX_NAMED_DAYS:
+        named += f" und {len(days) - _MAX_NAMED_DAYS} weitere"
+    return VACATION_BUDGET_DETAIL.format(
+        year=year, remaining=remaining, needed=sum(costs[d] for d in days), days=named)
+
+
+def ensure_vacation_costs(db: Session, user: User, costs: dict, freed_by_year=None, wh_changes=None) -> None:
+    """400, wenn diese Tageskosten in einem Kalenderjahr die Grenze übersteigen
+    (``calculation_service.vacation_budget_shortfall``, nur Jahre mit Kosten > 0,
+    Gesamtreview 1.20 B5). ``freed_by_year``: Tage, die derselbe Antrag je Jahr frei
+    macht (Verschieben einer Abwesenheit, #627)."""
+    by_year = calculation_service.sum_by_year(costs)
+    for year, freed in (freed_by_year or {}).items():
+        by_year[year] = by_year.get(year, 0) - freed
+    shortfall = calculation_service.vacation_budget_shortfall(db, user, by_year, wh_changes=wh_changes)
+    if shortfall:
+        year, remaining = shortfall
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=vacation_budget_detail(year, remaining, costs),
+        )
 
 
 def ensure_vacation_budget(
@@ -227,22 +255,12 @@ def ensure_vacation_budget(
     wh_changes=None,
     year_cache=None,
 ) -> None:
-    """400, wenn die Buchung dieser Tage in einem Kalenderjahr den Resturlaub
-    übersteigt — Kosten über ``calculation_service.vacation_day_cost_by_year``,
-    Vergleich über ``vacation_budget_shortfall`` (nur Jahre mit Kosten > 0,
-    Gesamtreview 1.20 B5)."""
-    cost_by_year = calculation_service.vacation_day_cost_by_year(
+    """:func:`ensure_vacation_costs` für einen Zeitraum — Kosten je Tag über
+    ``calculation_service.vacation_day_costs``."""
+    costs = calculation_service.vacation_day_costs(
         db, user, dates, half_day, wh_changes=wh_changes, year_cache=year_cache,
     )
-    shortfall = calculation_service.vacation_budget_shortfall(
-        db, user, cost_by_year, wh_changes=wh_changes
-    )
-    if shortfall:
-        year, remaining = shortfall
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=VACATION_BUDGET_DETAIL.format(year=year, remaining=remaining),
-        )
+    ensure_vacation_costs(db, user, costs, wh_changes=wh_changes)
 
 
 def _enrich_cr_response(cr: ChangeRequest, db: Session) -> ChangeRequestResponse:

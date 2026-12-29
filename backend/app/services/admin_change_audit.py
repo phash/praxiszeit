@@ -36,6 +36,10 @@ SOURCE_USER_ADMIN = "user_admin"        # Benutzerverwaltung (PUT /admin/users)
 ACTION_SUPPLEMENT_SET = "vacation_supplement_set"
 ACTION_SUPPLEMENT_DELETE = "vacation_supplement_delete"
 SOURCE_VACATION_SUPPLEMENT = "vacation_supplement"
+# #627: „Urlaub vor dem Start“ (``VacationSupplement.taken_before_days``)
+ACTION_VACATION_START_SET = "vacation_start_set"
+ACTION_VACATION_START_DELETE = "vacation_start_delete"
+SOURCE_VACATION_START = "vacation_start"
 # „Stunden auszahlen“ (``OvertimePayout``)
 ACTION_PAYOUT_SET = "overtime_payout_set"
 ACTION_PAYOUT_DELETE = "overtime_payout_delete"
@@ -116,8 +120,9 @@ def supplement_text(year: int, days, note: Optional[str]) -> str:
 
 
 def supplement_state(row):
-    """(Tage, Notiz) einer ``VacationSupplement``-Zeile oder None."""
-    if row is None:
+    """(Tage, Notiz) einer ``VacationSupplement``-Zeile oder None. Eine Zeile mit
+    0 Tagen trägt nur die Angabe „Urlaub vor dem Start“ und ist keine Ergänzung."""
+    if row is None or not row.days:
         return None
     return (Decimal(str(row.days or 0)), row.note)
 
@@ -132,6 +137,23 @@ def log_supplement(db: Session, *, user_id, tenant_id, changed_by, year: int, be
         source=SOURCE_VACATION_SUPPLEMENT,
         old_text=supplement_text(year, *before) if before is not None else None,
         new_text=supplement_text(year, *after) if after is not None else None,
+    )
+
+
+def vacation_start_text(year: int, days) -> str:
+    return f"Urlaub vor dem Start {year}: {_num(days, 1)} Tage genommen"
+
+
+def log_vacation_start(db: Session, *, user_id, tenant_id, changed_by, year: int, before, after) -> None:
+    """#627: ``before``/``after`` = Tage oder None (nicht geprüft) — Zeile über die Person."""
+    if before == after:
+        return
+    log_change(
+        db, tenant_id=tenant_id, user_id=user_id, changed_by=changed_by,
+        action=ACTION_VACATION_START_SET if after is not None else ACTION_VACATION_START_DELETE,
+        source=SOURCE_VACATION_START,
+        old_text=vacation_start_text(year, before) if before is not None else None,
+        new_text=vacation_start_text(year, after) if after is not None else None,
     )
 
 

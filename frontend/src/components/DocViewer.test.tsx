@@ -184,6 +184,10 @@ describe('In-App-Doku: Arbeitszeit-Blöcke (1.20.0)', () => {
     expect(text).toContain('Vorname, Nachname und E-Mail ändern');
   });
 
+  it('Schnellstart nennt den Weg für Praxen, die mitten im Jahr beginnen', () => {
+    expect(textOf(<SchnellstartAdmin />)).toMatch(/Start mitten im Jahr:.*„Urlaub nachtragen“/);
+  });
+
   it('Kurzanleitungen und Schnellstart nennen Knopf, Modus und Anrechnung', () => {
     const admin = textOf(<CheatsheetAdmin />);
     for (const expected of [

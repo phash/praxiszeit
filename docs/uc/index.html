@@ -52,11 +52,11 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
 <body>
 <header>
   <h1>PraxisZeit — Use-Case-Verzeichnis</h1>
-  <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-12-28</div>
+  <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-12-29</div>
   <div class="stats">
-    <div class="stat"><b>183</b><span>Use-Cases</span></div>
+    <div class="stat"><b>185</b><span>Use-Cases</span></div>
     <div class="stat"><b>10</b><span>Bereiche</span></div>
-    <div class="stat"><b>144</b><span>dokumentiert</span></div>
+    <div class="stat"><b>146</b><span>dokumentiert</span></div>
     <div class="stat"><b>39</b><span>nicht dokumentiert</span></div>
     <div class="stat"><b>7</b><span>Impl.-Abweichungen</span></div>
     <div class="stat"><b>0</b><span>Findings ≥ medium</span></div>
@@ -516,7 +516,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">DocViewer.tsx Jahresübersicht; HANDBUCH-MITARBEITER.md Saldo-Abschnitt</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">#313 cutoff, Carryover Vorjahr</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Zeiterfassung" data-doc="1" data-impl="1" data-text="mz-12 urlaubskonto-kachel (dashboard-endpoint) get_vacation_account (tage, tagesprinzip §3 burlg); carryover-deadline (individuell oder 31.03. folgejahr); q4-warnung wenn remaining_days&gt;0 &amp; aktuelles jahr &amp; monat≥10. admin kann user_id abfragen (sonst 403/404). get /api/dashboard/vacation">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Zeiterfassung" data-doc="1" data-impl="1" data-text="mz-12 urlaubskonto-kachel (dashboard-endpoint) get_vacation_account (tage, tagesprinzip §3 burlg); frist für resturlaub nur als hinweis (eigenes datum, sonst einstellung der praxis, sonst keine; vacation_carryover_deadline); q4-warnung wenn remaining_days&gt;0 &amp; aktuelles jahr &amp; monat≥10. admin kann user_id abfragen (sonst 403/404). im neuen jahr nennt die kachel offene tage aus dem vorjahr, dazu den anteil „davon vor dem start“ (#627). get /api/dashboard/vacation">
           <div class="uc-head">
             <code class="uc-id">MZ-12</code>
             <span class="uc-title">Urlaubskonto-Kachel (Dashboard-Endpoint)</span>
@@ -525,7 +525,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Dashboard laden</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">get_vacation_account (Tage, Tagesprinzip §3 BUrlG); Carryover-Deadline (individuell oder 31.03. Folgejahr); Q4-Warnung wenn remaining_days&gt;0 &amp; aktuelles Jahr &amp; Monat≥10. Admin kann user_id abfragen (sonst 403/404).</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">get_vacation_account (Tage, Tagesprinzip §3 BUrlG); Frist für Resturlaub nur als Hinweis (eigenes Datum, sonst Einstellung der Praxis, sonst keine; vacation_carryover_deadline); Q4-Warnung wenn remaining_days&gt;0 &amp; aktuelles Jahr &amp; Monat≥10. Admin kann user_id abfragen (sonst 403/404). Im neuen Jahr nennt die Kachel offene Tage aus dem Vorjahr, dazu den Anteil „davon vor dem Start“ (#627).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/dashboard/vacation</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Dashboard.tsx Urlaubskonto-Kachel (Tage)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER.md Urlaub-Abschnitt; DocViewer.tsx; GLOSSAR §2 Tagesprinzip</span></div>
@@ -578,7 +578,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
         </div>
     </section><section class="area" data-area="Mitarbeiter-Abwesenheiten/Anträge">
-      <h2>Mitarbeiter-Abwesenheiten/Anträge <span class="count">19</span></h2>
+      <h2>Mitarbeiter-Abwesenheiten/Anträge <span class="count">20</span></h2>
       <div class="uc" data-actor="Admin" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="adm-ar-02 eigene abwesenheitsgründe verwalten (crud) get/post/put/delete /api/admin/absence-reasons → name/farbe(#rrggbb)/base_behavior/is_active; base_behavior nach anlage fix; löschen nur wenn ungenutzt (sonst 409 → deaktivieren) /api/admin/absence-reasons (crud)">
           <div class="uc-head">
             <code class="uc-id">ADM-AR-02</code>
@@ -714,7 +714,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md (DSGVO-Audit Abschnitt)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">DSGVO Art.9/Art.5(2) Audit-Log pro Request, F-026 explizit + RLS</span></div>
           </div>
-        </div><div class="uc" data-actor="System" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-abs-09 resturlaub/urlaubskonto (tagesprinzip) calculation_service.get_vacation_account(db,user,year) → budget_days (pro-rata ein-/austritt + carryover), used_days tagebasiert (voll=1,0/halb=0,5, 0-tagessoll-tage=0), remaining_days; sondertage 24./31.12. (frei+counts_as_vacation) = 1 tag (intern) get_vacation_account in allen budget-pfaden">
+        </div><div class="uc" data-actor="System" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-abs-09 resturlaub/urlaubskonto (tagesprinzip) calculation_service.get_vacation_account(db,user,year) → budget_days (pro-rata ein-/austritt + carryover), used_days tagebasiert (voll=1,0/halb=0,5, 0-tagessoll-tage=0), remaining_days; sondertage 24./31.12. (frei+counts_as_vacation) = 1 tag; urlaub vor dem start zählt als verbrauch (used_days = booked_days + taken_before_days); buchungsgrenze mit vorläufigem übertrag: vacation_limits (#627) (intern) get_vacation_account in allen budget-pfaden">
           <div class="uc-head">
             <code class="uc-id">MA-ABS-09</code>
             <span class="uc-title">Resturlaub/Urlaubskonto (Tagesprinzip)</span>
@@ -723,7 +723,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Budget-Checks beim Buchen/Antrag + Anzeige im Dashboard</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">calculation_service.get_vacation_account(db,user,year) → budget_days (pro-rata Ein-/Austritt + Carryover), used_days tagebasiert (Voll=1,0/Halb=0,5, 0-Tagessoll-Tage=0), remaining_days; Sondertage 24./31.12. (frei+counts_as_vacation) = 1 Tag</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">calculation_service.get_vacation_account(db,user,year) → budget_days (pro-rata Ein-/Austritt + Carryover), used_days tagebasiert (Voll=1,0/Halb=0,5, 0-Tagessoll-Tage=0), remaining_days; Sondertage 24./31.12. (frei+counts_as_vacation) = 1 Tag; Urlaub vor dem Start zählt als Verbrauch (used_days = booked_days + taken_before_days); Buchungsgrenze mit vorläufigem Übertrag: vacation_limits (#627)</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>(intern) get_vacation_account in allen Budget-Pfaden</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">Dashboard-Urlaubskonto (Tage)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">GLOSSAR.md §2/§4; HANDBUCH-ADMIN.md §18.7; HANDBUCH-MITARBEITER.md §4.4</span></div>
@@ -744,7 +744,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md §Eigene Abwesenheitsgründe</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026, nur is_active</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-cr-01 korrekturantrag zeiteintrag (create/update/delete) post /api/change-requests entry_kind=time_entry → nur vergangene tage, beschäftigungsfenster, pausen-/§3-10h-check, §4-waiver, duplikat-check, snapshot der originalwerte; §6-nacht- + 48h-wochenwarnungen post /api/change-requests/">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-cr-01 korrekturantrag zeiteintrag (create/update/delete) post /api/change-requests entry_kind=time_entry → nur vergangene tage, beschäftigungsfenster, pausen-/§3-10h-check, §4-waiver, duplikat-check, snapshot der originalwerte; §6-nacht- + 48h-wochenwarnungen vor dem absenden zeigt „weiter“ die auswirkung (ma-vac-05). post /api/change-requests/">
           <div class="uc-head">
             <code class="uc-id">MA-CR-01</code>
             <span class="uc-title">Korrekturantrag Zeiteintrag (create/update/delete)</span>
@@ -753,13 +753,13 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">MA stellt Antrag für gesperrten/alten Zeiteintrag (Zeiterfassung &#x27;Antrag&#x27;)</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/change-requests entry_kind=time_entry → nur vergangene Tage, Beschäftigungsfenster, Pausen-/§3-10h-Check, §4-Waiver, Duplikat-Check, Snapshot der Originalwerte; §6-Nacht- + 48h-Wochenwarnungen</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/change-requests entry_kind=time_entry → nur vergangene Tage, Beschäftigungsfenster, Pausen-/§3-10h-Check, §4-Waiver, Duplikat-Check, Snapshot der Originalwerte; §6-Nacht- + 48h-Wochenwarnungen Vor dem Absenden zeigt „Weiter“ die Auswirkung (MA-VAC-05).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/change-requests/</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/components/ChangeRequestForm.tsx, MonthlyJournal.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER.md §3.5; CHEATSHEET-MITARBEITER.md</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">§3/§4/§6 ArbZG, §18 exempt-Ausnahme, F-026, Duplikat-Schutz</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-cr-02 korrekturantrag abwesenheit (create/update/delete, #312) post /api/change-requests entry_kind=absence → owner-check (404), nur vergangene tage, typ-validierung, stunden-oder-zeit-pflicht, reason_id-auflösung (überschreibt typ), duplikat-check, snapshot; buchung erst bei admin-genehmigung post /api/change-requests/ (entry_kind=absence)">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-cr-02 korrekturantrag abwesenheit (create/update/delete, #312) post /api/change-requests entry_kind=absence → owner-check (404), nur vergangene tage, typ-validierung, stunden-oder-zeit-pflicht, reason_id-auflösung (überschreibt typ), duplikat-check, snapshot; buchung erst bei admin-genehmigung vor dem absenden zeigt „weiter“ die auswirkung (ma-vac-05). post /api/change-requests/ (entry_kind=absence)">
           <div class="uc-head">
             <code class="uc-id">MA-CR-02</code>
             <span class="uc-title">Korrekturantrag Abwesenheit (create/update/delete, #312)</span>
@@ -768,7 +768,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">MA beantragt Anlage/Änderung/Löschung einer Abwesenheit für einen vergangenen Tag</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/change-requests entry_kind=absence → Owner-Check (404), nur vergangene Tage, Typ-Validierung, Stunden-oder-Zeit-Pflicht, reason_id-Auflösung (überschreibt Typ), Duplikat-Check, Snapshot; Buchung erst bei Admin-Genehmigung</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/change-requests entry_kind=absence → Owner-Check (404), nur vergangene Tage, Typ-Validierung, Stunden-oder-Zeit-Pflicht, reason_id-Auflösung (überschreibt Typ), Duplikat-Check, Snapshot; Buchung erst bei Admin-Genehmigung Vor dem Absenden zeigt „Weiter“ die Auswirkung (MA-VAC-05).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/change-requests/ (entry_kind=absence)</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/components/MonthlyJournal.tsx (Journal, Self-View)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md ~Z.682 (Absence-CR); CLAUDE.md</span></div>
@@ -804,7 +804,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">DocViewer.tsx ~Z.326</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026, #120 404</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-vac-01 urlaubsantrag stellen (bei genehmigungspflicht) post /api/vacation-requests → flag-check, range-sanity (≤366 tage), beschäftigungsfenster, overlap-check offener anträge, tagebasierter budget-check (feiertage ausgeschlossen, half_day=0,5), pending-anlage post /api/vacation-requests/">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-vac-01 urlaubsantrag stellen (bei genehmigungspflicht) post /api/vacation-requests → flag-check, range-sanity (≤366 tage), beschäftigungsfenster, overlap-check offener anträge, tagebasierter budget-check (feiertage ausgeschlossen, half_day=0,5), pending-anlage. vor dem absenden zeigt „weiter“ die auswirkung (ma-vac-05). in einem abgeschlossenen jahr sind heutige und künftige tage als antrag möglich (#627). post /api/vacation-requests/">
           <div class="uc-head">
             <code class="uc-id">MA-VAC-01</code>
             <span class="uc-title">Urlaubsantrag stellen (bei Genehmigungspflicht)</span>
@@ -813,7 +813,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">vacation_approval_required=true, MA bucht Urlaub/Fortbildung/Sonstiges → Antrag statt Direktbuchung</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/vacation-requests → Flag-Check, Range-Sanity (≤366 Tage), Beschäftigungsfenster, Overlap-Check offener Anträge, tagebasierter Budget-Check (Feiertage ausgeschlossen, half_day=0,5), PENDING-Anlage</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/vacation-requests → Flag-Check, Range-Sanity (≤366 Tage), Beschäftigungsfenster, Overlap-Check offener Anträge, tagebasierter Budget-Check (Feiertage ausgeschlossen, half_day=0,5), PENDING-Anlage. Vor dem Absenden zeigt „Weiter“ die Auswirkung (MA-VAC-05). In einem abgeschlossenen Jahr sind heutige und künftige Tage als Antrag möglich (#627).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/vacation-requests/</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">AbsenceCalendarPage.tsx (doSubmit routet auf vacation-requests)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER.md §4.2; DocViewer.tsx</span></div>
@@ -863,6 +863,21 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">UI</span><span class="v">AbsenceCalendarPage.tsx (Confirm &#x27;Antrag zurückziehen&#x27;/&#x27;Urlaub stornieren&#x27;)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER.md §4.2 (Zurückziehen)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">DSGVO Art.5(2) Audit pro gelöschter Absence, #120 404, Race (with_for_update), F-026</span></div>
+          </div>
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Abwesenheiten/Anträge" data-doc="1" data-impl="1" data-text="ma-vac-05 auswirkung eines antrags prüfen und absenden (#628) vorschau rechnet serverseitig mit denselben prüfungen wie das stellen: ablehnungen kommen mit gleichem status und text zurück ins formular; was erst die genehmigung ablehnt, steht als „kann so nicht genehmigt werden“. anzeige von urlaub je jahr, überstundenkonto bzw. werten vorher/danach und gelöschten zeiteinträgen; „zurück“ behält die eingaben, „antrag absenden“ stellt den antrag. technischer ausfall: „erneut prüfen“ oder „trotzdem absenden“. direktbuchungen und die verwaltung haben keinen prüfschritt. post /api/vacation-requests/preview, post /api/change-requests/preview">
+          <div class="uc-head">
+            <code class="uc-id">MA-VAC-05</code>
+            <span class="uc-title">Auswirkung eines Antrags prüfen und absenden (#628)</span>
+            <span class="actor actor-mitarbeiter">Mitarbeiter</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Knopf „Weiter“ in jedem Antragsformular (Urlaub und andere genehmigungspflichtige Abwesenheiten, Antrag bearbeiten, Änderungs- und Löschantrag)</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Vorschau rechnet serverseitig mit denselben Prüfungen wie das Stellen: Ablehnungen kommen mit gleichem Status und Text zurück ins Formular; was erst die Genehmigung ablehnt, steht als „Kann so nicht genehmigt werden“. Anzeige von Urlaub je Jahr, Überstundenkonto bzw. Werten vorher/danach und gelöschten Zeiteinträgen; „Zurück“ behält die Eingaben, „Antrag absenden“ stellt den Antrag. Technischer Ausfall: „Erneut prüfen“ oder „Trotzdem absenden“. Direktbuchungen und die Verwaltung haben keinen Prüfschritt.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/vacation-requests/preview, POST /api/change-requests/preview</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/components/RequestImpactStep.tsx, RequestImpactSummary.tsx, RequestImpactDialog.tsx; hooks/useRequestImpact.ts</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-MITARBEITER („Was zeigt mir „Prüfen und absenden“ vor dem Antrag?“); docs/BACKEND-ARCHITEKTUR.md „Antragsvorschau“</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Vorschau speichert nichts; verbindlich prüft die Genehmigung; F-026</span></div>
           </div>
         </div>
     </section><section class="area" data-area="Mitarbeiter-Sonstiges">
@@ -942,7 +957,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">Self-dokumentierend (Privacy.tsx)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Öffentlich/pre-login zugänglich (Art.13 Informationspflicht); nennt Art.9-Maskierung in Exporten; Stand Juni 2026</span></div>
           </div>
-        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Sonstiges" data-doc="1" data-impl="1" data-text="ms-06 dsgvo self-service-datenexport (art.15 auskunft + art.20 portabilität) get /api/me/data-export (rate-limit 5/tag/ip). lifecycle_service.build_self_export_payload sammelt eigene timeentries, absences, vacationrequests, changerequests, ergänzten urlaub und jahresüberträge, audit-logs (als subjekt oder akteur), reichert reviewer-uuids zu klartext-namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (pflichtangaben a–h). schreibt einen audit-log-eintrag (action/source=&#x27;self_data_export&#x27;). liefert json-download mit rfc-5987-codiertem dateinamen. get /api/me/data-export">
+        </div><div class="uc" data-actor="Mitarbeiter" data-area="Mitarbeiter-Sonstiges" data-doc="1" data-impl="1" data-text="ms-06 dsgvo self-service-datenexport (art.15 auskunft + art.20 portabilität) get /api/me/data-export (rate-limit 5/tag/ip). lifecycle_service.build_self_export_payload sammelt eigene timeentries, absences, vacationrequests, changerequests, ergänzten urlaub, urlaub vor dem start und jahresüberträge, audit-logs (als subjekt oder akteur), reichert reviewer-uuids zu klartext-namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (pflichtangaben a–h). schreibt einen audit-log-eintrag (action/source=&#x27;self_data_export&#x27;). liefert json-download mit rfc-5987-codiertem dateinamen. get /api/me/data-export">
           <div class="uc-head">
             <code class="uc-id">MS-06</code>
             <span class="uc-title">DSGVO Self-Service-Datenexport (Art.15 Auskunft + Art.20 Portabilität)</span>
@@ -951,7 +966,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Mitarbeiter klickt im Profil &#x27;Meine Daten exportieren → JSON herunterladen&#x27;</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">GET /api/me/data-export (Rate-Limit 5/Tag/IP). lifecycle_service.build_self_export_payload sammelt eigene TimeEntries, Absences, VacationRequests, ChangeRequests, ergänzten Urlaub und Jahresüberträge, Audit-Logs (als Subjekt ODER Akteur), reichert Reviewer-UUIDs zu Klartext-Namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (Pflichtangaben a–h). Schreibt einen Audit-Log-Eintrag (action/source=&#x27;self_data_export&#x27;). Liefert JSON-Download mit RFC-5987-codiertem Dateinamen.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">GET /api/me/data-export (Rate-Limit 5/Tag/IP). lifecycle_service.build_self_export_payload sammelt eigene TimeEntries, Absences, VacationRequests, ChangeRequests, ergänzten Urlaub, Urlaub vor dem Start und Jahresüberträge, Audit-Logs (als Subjekt ODER Akteur), reichert Reviewer-UUIDs zu Klartext-Namen an (user_directory, tenant-gefiltert), ergänzt art15_meta (Pflichtangaben a–h). Schreibt einen Audit-Log-Eintrag (action/source=&#x27;self_data_export&#x27;). Liefert JSON-Download mit RFC-5987-codiertem Dateinamen.</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/me/data-export</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/Profile.tsx (&#x27;Meine Daten exportieren&#x27;, Z.723)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">Privacy.tsx Abschnitt 6 (Verweis &#x27;Profil → Weitere Einstellungen&#x27;); Profile.tsx Tooltip — FEHLT in HANDBUCH-MITARBEITER.md / CHEATSHEET / DocViewer</span></div>
@@ -974,7 +989,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
         </div>
     </section><section class="area" data-area="Admin-Benutzerverwaltung">
-      <h2>Admin-Benutzerverwaltung <span class="count">26</span></h2>
+      <h2>Admin-Benutzerverwaltung <span class="count">27</span></h2>
       <div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-01 benutzer anlegen userform sammelt stammdaten + flags; post /api/admin/users; username-eindeutigkeit pro tenant geprueft, lizenz-/seat-limit geprueft (check_employee_limit + check_seat_limit), passwort gehasht; user mit tenant_id angelegt; danach auto-enrollment in laufende/kuenftige betriebsferien (#290); optional anfangssaldo-carryover (#158) per separatem put. post /api/admin/users">
           <div class="uc-head">
             <code class="uc-id">ABV-01</code>
@@ -1155,7 +1170,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-bearbeiten, pl-vertragsverlauf, pl-rueckwirkend, pl-auswirkung); docs/BERECHNUNGEN.md TZ-E/TZ-F/TZ-G</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Snapshot #431/075, nie Live-Feld der User-Zeile; § 106 GewO Schutzpaket bei rückwirkender Verkürzung; abgeschlossene Jahre nur Warnung</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-13 vorjahresuebernahme (carryover) je user get /carryovers, put /carryovers/{year}; jahr 2000-2100 validiert; upsert overtime_hours + vacation_days (source=manual); danach #314-neuaufteilung des jahres (resplit_after_budget_change). im dialog „vorjahresübernahme“ zusätzlich abschnitt „ergänzter urlaub“ (s. abv-25). ein übertrag lässt sich nicht löschen; 0 ist ein wert, kein „kein übertrag“. get /api/admin/users/{id}/carryovers, put /api/admin/users/{id}/carryovers/{year}">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-13 vorjahresuebernahme (carryover) je user get /carryovers, put /carryovers/{year}; jahr 2000-2100 validiert; upsert overtime_hours + vacation_days (source=manual); danach #314-neuaufteilung des jahres (resplit_after_budget_change). im dialog „vorjahresübernahme“ zusätzlich abschnitt „ergänzter urlaub“ (s. abv-25). ein von hand eingetragener übertrag lässt sich löschen; 0 ist ein wert, kein „kein übertrag“. ist nichts eingetragen und das vorjahr vorbei, zeigt der dialog den berechneten stand zum 31.12. (knopf „berechnete werte übernehmen“). get /api/admin/users/{id}/carryovers, put /api/admin/users/{id}/carryovers/{year}, delete /api/admin/users/{id}/carryovers/{year}, get /api/admin/users/{id}/carryovers/{year}/suggestion">
           <div class="uc-head">
             <code class="uc-id">ABV-13</code>
             <span class="uc-title">Vorjahresuebernahme (Carryover) je User</span>
@@ -1164,13 +1179,13 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin oeffnet Vorjahresuebernahme-Modal</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">GET /carryovers, PUT /carryovers/{year}; Jahr 2000-2100 validiert; Upsert overtime_hours + vacation_days (source=manual); danach #314-Neuaufteilung des Jahres (resplit_after_budget_change). Im Dialog „Vorjahresübernahme“ zusätzlich Abschnitt „Ergänzter Urlaub“ (s. ABV-25). Ein Übertrag lässt sich nicht löschen; 0 ist ein Wert, kein „kein Übertrag“.</span></div>
-            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/users/{id}/carryovers, PUT /api/admin/users/{id}/carryovers/{year}</code></span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">GET /carryovers, PUT /carryovers/{year}; Jahr 2000-2100 validiert; Upsert overtime_hours + vacation_days (source=manual); danach #314-Neuaufteilung des Jahres (resplit_after_budget_change). Im Dialog „Vorjahresübernahme“ zusätzlich Abschnitt „Ergänzter Urlaub“ (s. ABV-25). Ein von Hand eingetragener Übertrag lässt sich löschen; 0 ist ein Wert, kein „kein Übertrag“. Ist nichts eingetragen und das Vorjahr vorbei, zeigt der Dialog den berechneten Stand zum 31.12. (Knopf „Berechnete Werte übernehmen“).</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/users/{id}/carryovers, PUT /api/admin/users/{id}/carryovers/{year}, DELETE /api/admin/users/{id}/carryovers/{year}, GET /api/admin/users/{id}/carryovers/{year}/suggestion</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">CarryoverModal.tsx + UserForm (Anfangssaldo)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (pl-uebernahme); docs/BERECHNUNGEN.md §11</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026; Ueberstunden in Stunden, Urlaub in Tagen</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-14 jahresabschluss erstellen post /api/admin/year-closing/{year}; jahr im yearclosingdialog ohne vorauswahl gewählt (vorschau: laufendes jahr, vorhandener abschluss, handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen änderungs- oder urlaubsanträgen des jahres und beim laufenden jahr ohne confirm_open_year; berechnet überstundensaldo + resturlaub per 31.12. für alle aktiven und für deaktivierte des alten abschlusses, der so vollständig ersetzt wird; upsert yearcarryover für year+1. get /api/admin/year-closing/{year}/preview, post /api/admin/year-closing/{year}">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-14 jahresabschluss erstellen post /api/admin/year-closing/{year}; jahr im yearclosingdialog ohne vorauswahl gewählt (vorschau: laufendes jahr, vorhandener abschluss, handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen änderungs- oder urlaubsanträgen des jahres und beim laufenden jahr ohne confirm_open_year; berechnet überstundensaldo + resturlaub per 31.12. für alle aktiven und für deaktivierte des alten abschlusses, der so vollständig ersetzt wird; upsert yearcarryover für year+1. die vorschau warnt, wenn das jahr davor noch offen ist oder bei personen der urlaub vor dem start fehlt (#627). get /api/admin/year-closing/{year}/preview, post /api/admin/year-closing/{year}">
           <div class="uc-head">
             <code class="uc-id">ABV-14</code>
             <span class="uc-title">Jahresabschluss erstellen</span>
@@ -1179,7 +1194,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin klickt &#x27;Jahresabschluss&#x27; im Admin-Dashboard</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/admin/year-closing/{year}; Jahr im YearClosingDialog ohne Vorauswahl gewählt (Vorschau: laufendes Jahr, vorhandener Abschluss, Handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen Änderungs- oder Urlaubsanträgen des Jahres und beim laufenden Jahr ohne confirm_open_year; berechnet Überstundensaldo + Resturlaub per 31.12. für alle Aktiven und für Deaktivierte des alten Abschlusses, der so vollständig ersetzt wird; Upsert YearCarryover für year+1.</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">POST /api/admin/year-closing/{year}; Jahr im YearClosingDialog ohne Vorauswahl gewählt (Vorschau: laufendes Jahr, vorhandener Abschluss, Handeinträge); pg_advisory_xact_lock pro (tenant,year); 409 bei offenen Änderungs- oder Urlaubsanträgen des Jahres und beim laufenden Jahr ohne confirm_open_year; berechnet Überstundensaldo + Resturlaub per 31.12. für alle Aktiven und für Deaktivierte des alten Abschlusses, der so vollständig ersetzt wird; Upsert YearCarryover für year+1. Die Vorschau warnt, wenn das Jahr davor noch offen ist oder bei Personen der Urlaub vor dem Start fehlt (#627).</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/year-closing/{year}/preview, POST /api/admin/year-closing/{year}</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">AdminDashboard.tsx, YearClosingDialog.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md Z.104-119 + CHEATSHEET Z.249-257</span></div>
@@ -1364,6 +1379,21 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/users/OvertimePayoutModal.tsx</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (FAQ „Wie trage ich ausgezahlte Stunden ein?“); docs/BERECHNUNGEN.md §7.6; GLOSSAR „Ausgezahlte Stunden“</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Tabelle overtime_payouts (Migration 083, RLS, F-026, purge_user); keine Gesundheitsangaben in der Notiz; keine Lohndaten; Downgrade 083 bricht bei Daten ab</span></div>
+          </div>
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-27 urlaub vor dem start von praxiszeit nachtragen (#627) status nennt je jahr die zahl der personen ohne angabe (vacation_start_open_user_ids: mehr als 31 tage nach jahresbeginn bzw. eintritt angelegt, kein übertrag mit urlaubstagen, keine buchung vor dem anlegen). liste mit anspruch, gebuchten tagen und eingabefeld; ein sammelspeichern (0,1-schritte, 0–100, leer = noch nicht geprüft, 0 = nichts genommen). die tage zählen als verbrauch, ohne kalendereintrag; danach #314-neuaufteilung. in abgeschlossenen jahren hinweis, den abschluss erneut auszuführen. get /api/admin/vacation-start/status, get /api/admin/vacation-start/{year}, put /api/admin/vacation-start/{year}">
+          <div class="uc-head">
+            <code class="uc-id">ABV-27</code>
+            <span class="uc-title">Urlaub vor dem Start von PraxisZeit nachtragen (#627)</span>
+            <span class="actor actor-admin">Admin</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Hinweis „PraxisZeit kennt den Urlaub vor dem Start nicht“ in Admin-Dashboard oder Benutzerverwaltung, Jahresabschluss-Dialog oder Feld in der „Vorjahresübernahme“</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">Status nennt je Jahr die Zahl der Personen ohne Angabe (vacation_start_open_user_ids: mehr als 31 Tage nach Jahresbeginn bzw. Eintritt angelegt, kein Übertrag mit Urlaubstagen, keine Buchung vor dem Anlegen). Liste mit Anspruch, gebuchten Tagen und Eingabefeld; ein Sammelspeichern (0,1-Schritte, 0–100, leer = noch nicht geprüft, 0 = nichts genommen). Die Tage zählen als Verbrauch, ohne Kalendereintrag; danach #314-Neuaufteilung. In abgeschlossenen Jahren Hinweis, den Abschluss erneut auszuführen.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/vacation-start/status, GET /api/admin/vacation-start/{year}, PUT /api/admin/vacation-start/{year}</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/components/VacationStartNotice.tsx, VacationStartDialog.tsx; pages/admin/users/VacationStartField.tsx (im CarryoverModal)</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN („Wie trage ich Urlaub ein, der vor dem Start mit PraxisZeit genommen wurde?“); docs/BERECHNUNGEN.md §8.2.1; GLOSSAR „Urlaub vor dem Start“; docs/UPDATE.md</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Spalte vacation_supplements.taken_before_days (Migration 084); F-026; Protokoll vacation_start_set/vacation_start_delete; Downgrade 084 bricht bei Daten ab</span></div>
           </div>
         </div>
     </section><section class="area" data-area="Admin-Berichte &amp; Datenaustausch">
@@ -1716,7 +1746,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md (Filter-Tabs)</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">F-026 explizit vor optionalen Filtern; limit&lt;=500; 404 cross-tenant</span></div>
           </div>
-        </div><div class="uc" data-actor="Admin" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-05 urlaubs-/abwesenheitsantrag genehmigen vr + user mit with_for_update sperren (bug-3) → pending → 4-augen (eigener vr nur wenn weiterer admin) → beschäftigungsfenster-check → arbeitstage (mo-fr, ohne feiertage) → bestehende fremd-absence blockt (409, jeder typ) → urlaubsbudget tagebasiert pro jahr → bestehende timeentries löschen (audit) → absence je arbeitstag mit tagessoll (nur overtime explizite stunden, halbtag 0,5×), half_day persistiert → reviewed_*/approved → commit post /api/admin/vacation-requests/{id}/review (approve)">
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Genehmigungen &amp; Kalender" data-doc="1" data-impl="1" data-text="ac-05 urlaubs-/abwesenheitsantrag genehmigen vr + user mit with_for_update sperren (bug-3) → pending → 4-augen (eigener vr nur wenn weiterer admin) → beschäftigungsfenster-check → arbeitstage (mo-fr, ohne feiertage) → bestehende fremd-absence blockt (409, jeder typ) → urlaubsbudget tagebasiert pro jahr → bestehende timeentries löschen (audit) → absence je arbeitstag mit tagessoll (nur overtime explizite stunden, halbtag 0,5×), half_day persistiert → reviewed_*/approved → commit; antwort nennt umgewandelte betriebsferien-tage (warnings) und einen veralteten jahresabschluss (warning) post /api/admin/vacation-requests/{id}/review (approve)">
           <div class="uc-head">
             <code class="uc-id">AC-05</code>
             <span class="uc-title">Urlaubs-/Abwesenheitsantrag genehmigen</span>
@@ -1725,7 +1755,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
           <div class="uc-body">
             <div class="row"><span class="k">Auslöser</span><span class="v">Admin klickt &#x27;Genehmigen&#x27; auf offenem Antrag</span></div>
-            <div class="row"><span class="k">Ablauf</span><span class="v">VR + User mit with_for_update sperren (BUG-3) → PENDING → 4-Augen (eigener VR nur wenn weiterer Admin) → Beschäftigungsfenster-Check → Arbeitstage (Mo-Fr, ohne Feiertage) → bestehende Fremd-Absence blockt (409, jeder Typ) → Urlaubsbudget tagebasiert pro Jahr → bestehende TimeEntries löschen (Audit) → Absence je Arbeitstag mit Tagessoll (nur OVERTIME explizite Stunden, Halbtag 0,5×), half_day persistiert → reviewed_*/APPROVED → commit</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">VR + User mit with_for_update sperren (BUG-3) → PENDING → 4-Augen (eigener VR nur wenn weiterer Admin) → Beschäftigungsfenster-Check → Arbeitstage (Mo-Fr, ohne Feiertage) → bestehende Fremd-Absence blockt (409, jeder Typ) → Urlaubsbudget tagebasiert pro Jahr → bestehende TimeEntries löschen (Audit) → Absence je Arbeitstag mit Tagessoll (nur OVERTIME explizite Stunden, Halbtag 0,5×), half_day persistiert → reviewed_*/APPROVED → commit; Antwort nennt umgewandelte Betriebsferien-Tage (warnings) und einen veralteten Jahresabschluss (warning)</span></div>
             <div class="row"><span class="k">Endpoints</span><span class="v"><code>POST /api/admin/vacation-requests/{id}/review (approve)</code></span></div>
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/VacationApprovals.tsx (Genehmigen, per-Antrag pendingIds-Lock)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN.md §7; DocViewer.tsx &#x27;5. Urlaubsanträge &amp; Betriebsferien&#x27;</span></div>
@@ -2853,7 +2883,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
         </div>
     </section>
 </div>
-<footer>PraxisZeit UC-Inventar · 183 Use-Cases · generiert aus dem UC-Review-Workflow</footer>
+<footer>PraxisZeit UC-Inventar · 185 Use-Cases · generiert aus dem UC-Review-Workflow</footer>
 <script>
 const q=document.getElementById('q'),fa=document.getElementById('fActor'),far=document.getElementById('fArea'),fu=document.getElementById('fUndoc'),fi=document.getElementById('fImpl');
 function apply(){

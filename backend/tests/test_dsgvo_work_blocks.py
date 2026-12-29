@@ -113,6 +113,17 @@ def test_art15_categories_and_logic():
     assert "zwischen den Blöcken" in meta["h_automatisierte_entscheidung"]
 
 
+def test_art15_categories_name_account_changes(_db_session, employee_user):
+    """Jede Konto-Liste der Datenkopie ist als Kategorie genannt."""
+    subject = lifecycle_service.build_self_export_payload(_db_session, employee_user)["subject"]
+    categories = " | ".join(lifecycle_service._build_art15_meta()["b_datenkategorien"])
+    for key, text in {"overtime_payouts": "ausgezahlte Stunden", "year_carryovers": "Überträge aus dem Vorjahr",
+                      "vacation_supplements": "ergänzter Urlaub",
+                      "vacation_before_start": "vor dem Start von PraxisZeit genommener Urlaub"}.items():
+        assert key in subject
+        assert text in categories
+
+
 def test_art20_me_export(_db_session, employee_user, employee_client):
     _seed(_db_session, employee_user)
     r = employee_client.get("/api/auth/me/export")

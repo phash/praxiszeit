@@ -32,6 +32,8 @@
 
 > **Benutzerübersicht (#194)** zeigt je MA Urlaubskonto **und** aktuellen Überstundensaldo in der Spalte **„Überstunden (JTD)"**; „—" bei Mitarbeitern ohne Stundenzählung.
 
+> **Start mitten im Jahr:** Hinweis **„PraxisZeit kennt den Urlaub vor dem Start nicht“** (Admin-Dashboard, Benutzerverwaltung) → **„Urlaub nachtragen“** → je Person die vorher genommenen Tage, die **nicht** in PraxisZeit stehen (0 = nichts genommen, leer = offen) → Speichern. **Vor dem Jahresabschluss** erledigen; Jahr schon abgeschlossen → Abschluss danach erneut erstellen. Einzelne Angabe ändern: „Vorjahresübernahme“ → „Vor dem Start … genommen (Tage)“.
+
 > **Mindesturlaub:** Liegt der Jahresurlaub (laufendes/nächstes Jahr, ohne abgeschlossene Jahre) unter dem gesetzlichen Mindesturlaub (BUrlG, z. B. nach Ein- oder Austritt), zeigt die Benutzerverwaltung den gelben Kasten **„Urlaubsanspruch unter dem gesetzlichen Mindesturlaub"** und das Kennzeichen **„Mindesturlaub"** (kurze Einblendung auch nach Anlegen, Ein-/Austrittsänderung, Arbeitszeit-Änderung). PraxisZeit **warnt nur**, der Anspruch bleibt unverändert. **„Urlaub ergänzen"** schlägt die fehlenden Tage vor (Schritte 0,1), speichert erst nach Bestätigung, protokolliert („Urlaub ergänzt"); gilt nur für dieses Jahr, ungekürzt. Ändern/entfernen: **„Vorjahresübernahme"** → Abschnitt **„Ergänzter Urlaub"** („Ändern", „Entfernen" → „Ja, entfernen"; „Urlaub ‹Jahr› ergänzen…" für laufendes/nächstes Jahr). Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarif) kennt PraxisZeit nicht; keine Rechtsberatung.
 
 > **Ein-/Austritt nachträglich verschoben:** Schließtage im neu abgedeckten Zeitraum werden nachgebucht („Betriebsferien im geänderten Beschäftigungszeitraum nachgebucht: N Schließtage"), außerhalb des verkürzten Zeitraums entfernt; abgeschlossene Jahre nur Hinweis. Erster Arbeitstag vor die erste Arbeitszeit-Änderung vorverlegt → Verlaufszeile „Automatisch erfasster Ausgangswert …" mit dem Vertrag des bisherigen ersten Arbeitstags.
@@ -153,6 +155,8 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 **Arbeitstage** auf der Karte = was die Genehmigung kostet: nur Arbeitstage laut Tagesplan zum jeweiligen Datum (4-Tage-Woche, Mi frei: Mo–Fr = 4), ohne Wochenende/Feiertag/„frei"-Sondertag; Halbtag, „halber Feiertag" und verkürzter Tag je 0,5
 **Genehmigen:** Grüner Button → Abwesenheiten werden automatisch eingetragen (nur an Arbeitstagen; Zeiteinträge an freien Tagen bleiben stehen). Karte zeigt **0** → Genehmigung nicht möglich (z. B. „0 Stunden geplant"), Antrag bleibt offen
 **Ablehnen:** Roter Button → optionalen Ablehnungsgrund eingeben
+**Danach melden Hinweise:** Betriebsferien-Tage wurden zu Überstundenausgleich, oder das Jahr ist schon abgeschlossen (→ Abschluss erneut erstellen). Der Resturlaub eines noch offenen Vorjahres zählt bei der Prüfung voraussichtlich mit.
+
 **Stornieren:** Filter „Genehmigt" → Antrag → **„Urlaub stornieren"** (nur wenn Zeitraum noch nicht begonnen) → Abwesenheiten werden **automatisch entfernt** (Betriebsferientage im Zeitraum bleiben bzw. werden nachgebucht), Antrag wird „Zurückgezogen"
 
 ---
@@ -202,6 +206,7 @@ Jeder Bereich hat einen eigenen **Speichern**-Button.
 | **Feiertage** | Bundesland wählen (ein Wechsel berechnet die gesetzlichen Feiertage **aller** Jahre neu, auch zurückliegender; abgeschlossenes Jahr betroffen → Hinweis auf veralteten Übertrag) + eigene Feiertage (reduzieren Soll, grau im Kalender; Anlegen/Verschieben/Löschen in einem abgeschlossenen Jahr → derselbe Hinweis). Feiertage legt PraxisZeit für **jedes Jahr mit Daten** an (beim Start und nachts); fehlen sie in einem abgeschlossenen Jahr → Bundesland **unverändert erneut speichern** („Speichern" ist immer aktiv). Fällt ein Feiertag mitten in einer Abwesenheit weg, nennt PraxisZeit Person + Datum (Tag ohne Buchung, volles Soll; nichts wird nachgebucht). Urlaub auf einem nachträglichen Feiertag kostet keinen Urlaubstag. |
 | **Sondertage (24./31.12.)** | s. u. (#188) |
 | **Urlaubsgenehmigung** | Genehmigungspflicht an/aus |
+| **Resturlaub aus dem Vorjahr** | Frist, bis zu der PraxisZeit an offenen Vorjahresurlaub erinnert (Standard: keine; frühestens 31. März). Eigenes Datum je Person: „Resturlaub nehmen bis“. PraxisZeit **streicht keinen Urlaub** |
 | **Pflicht-Pause-Ausnahme** | Ausnahme erlauben an/aus (Standard **an**, #499) + Genehmigungspflicht für §4-Ausnahmen (s. o.) |
 | **Soll-Arbeitszeit-Fenster** | Puffer (Min.) an jedem Rand der Arbeitszeit-Blöcke, Default 15; wirkt auf neue Einträge, jeder Eintrag behält seinen Puffer (s. o.) |
 | **Onboarding / Willkommens-Tour** | Erst-Login-Tour für neue Nutzer an/aus (Standard **an**) |
@@ -239,7 +244,7 @@ Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:in
 
 **Kind krank (#376):** Ein „unbezahlt frei"-Grund mit gesetztem **Kind-krank-Limit** zählt gegen den §45-SGB-V-Jahresanspruch (Default 15 Tage, pro MA überschreibbar). Überschreitung → **weiche Warnung** beim Buchen (nie blockierend). Verbrauch je MA in der **Benutzerübersicht**.
 **Minijob/MiLoG (#377):** Opt-in „Arbeitszeitkonto (§2 Abs.2 MiLoG)" je MA → weiche Warnungen bei >50 % Monats-Plus + 12-Monats-Ausgleichsfrist. Mindestlohn 13,90 €/h (2026), 14,60 €/h (2027).
-**Feste Monatsarbeitszeit (#377 Baustein 2b):** zusätzliches Opt-in je MA (nur bei aktivem Arbeitszeitkonto **+** Stundenzählung, „Vereinbarte Monatsarbeitszeit" wird Pflicht) → Monats-Soll fix = vereinbarte Monatszeit (kalendertag-anteilig bei Ein-/Austritt) statt Tagessoll-Summe. Geplante Tagesstunden = reine Gutschrift-Basis: Feiertag/Urlaub/bez. Freistellung auf geplantem Tag → Ist-Gutschrift (Krank/Fortbildung laufen separat, keine Doppelgutschrift); unbezahlt (Sonstiges) → Soll-Minderung. Weiche Warnung bei Ist > vereinbart. Wochenansicht: Summe der Wochen = Monats-Soll. **Grenze:** ganze Fehlmonate bei deutlich unter der Monatszeit liegenden Tagesstunden gleicht die Automatik nur teilweise aus (Rest = manuelle Korrektur); einzelne Fehltage sind korrekt.
+**Feste Monatsarbeitszeit (#377 Baustein 2b):** zusätzliches Opt-in je MA (nur bei aktivem Arbeitszeitkonto **+** Stundenzählung, „Vereinbarte Monatsarbeitszeit" wird Pflicht) → Monats-Soll fix = vereinbarte Monatszeit (kalendertag-anteilig bei Ein-/Austritt) statt Tagessoll-Summe. Geplante Tagesstunden = reine Gutschrift-Basis: Feiertag/freier 24. oder 31.12./Urlaub/bez. Freistellung auf geplantem Tag → Ist-Gutschrift (Krank/Fortbildung laufen separat, keine Doppelgutschrift); unbezahlt (Sonstiges) → Soll-Minderung. Weiche Warnung bei Ist > vereinbart. Wochenansicht: Summe der Wochen = Monats-Soll. **Grenze:** ganze Fehlmonate bei deutlich unter der Monatszeit liegenden Tagesstunden gleicht die Automatik nur teilweise aus (Rest = manuelle Korrektur); einzelne Fehltage sind korrekt.
 
 ---
 
@@ -348,7 +353,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 
 | Aktion | Button | Beschreibung |
 |--------|--------|--------------|
-| **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr. Jahr im Dialog wählen (nichts vorgewählt). Ein neuer Abschluss desselben Jahres ersetzt den alten vollständig. Vorher fehlende Enden nachtragen: Ein Zeiteintrag ohne Ende zählt mit 0 Stunden (der Dialog nennt Person und Datum) |
+| **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr. Jahr im Dialog wählen (nichts vorgewählt); Jahre **der Reihe nach** abschließen, vorher **Urlaub vor dem Start** nachtragen – der Dialog warnt bei beidem. Ein neuer Abschluss desselben Jahres ersetzt den alten vollständig. Vorher fehlende Enden nachtragen: Ein Zeiteintrag ohne Ende zählt mit 0 Stunden (der Dialog nennt Person und Datum) |
 | **Löschen** | 🔴 Abschluss … löschen (nennt das Jahr) | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
 | **Stunden auszahlen** | Benutzerverwaltung → Symbol Geldschein „Stunden auszahlen“ → Monat, Stunden, Grund | Senkt nur das Überstundenkonto; Ist, Soll und Monatssaldo bleiben. Monat vor einem Übertrag (abgeschlossenes Jahr): Abschluss danach erneut ausführen. Minijob: höchstens zwei Überschreitungsmonate innerhalb von zwölf Monaten, mit der Lohnabrechnung klären. |
 | **Übertrag einer Person löschen** | Benutzerverwaltung → Vorjahresübernahme → „Übertrag ‹Jahr› löschen“ | Nur von Hand eingetragene Überträge (von vor 1.12.3: erst einmal speichern), mit Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist ein **Startpunkt** des Überstundenkontos zum 01.01. |

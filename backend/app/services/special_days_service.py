@@ -16,7 +16,8 @@ When a day is ``free`` it additionally carries a ``counts_as_vacation`` flag:
 
 - ``counts_as_vacation = False`` → **bezahlte Freistellung** (paid leave): the
   target drops to 0 and NOTHING is deducted from the vacation budget. This is
-  fully handled by the target reduction alone.
+  handled by the target reduction alone; only with a fixed monthly target the
+  planned hours are credited instead (``calculation_service.is_fixed_mode_holiday``).
 - ``counts_as_vacation = True``  → **Urlaub** (vacation): the target drops to 0
   AND the day consumes one vacation day. The deduction is applied
   non-invasively in ``calculation_service.get_vacation_account`` — no Absence

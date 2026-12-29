@@ -100,11 +100,11 @@ Wenn ein Eintrag gesperrt / zu alt ist:
 **Zeiterfassung → Tab Einträge** → Zeile des Eintrags → **Änderungsantrag**-Button
 1. Korrekte Zeiten eintragen
 2. Begründung schreiben (an Sonn- und Feiertagen zusätzlich **Ausnahmegrund (§10 ArbZG)**, z. B. „Notdienst")
-3. **Antrag stellen**
+3. **Weiter** → „Prüfen und absenden“ zeigt die Werte vorher und danach → **Antrag absenden** (**Zurück** behält Ihre Eingaben)
 
-Für Löschung: **Löschantrag**-Button → Begründung → Bestätigen
+Für Löschung: **Löschantrag**-Button → Begründung → **Weiter** → **Antrag absenden**
 
-**Pflicht-Pause nicht möglich?** Erfüllen die korrigierten Zeiten die Pausenregel nicht, wird der Antrag nicht abgelehnt: Zusatzfeld **„Begründung"** ausfüllen (z. B. „Notfall, keine Vertretung") → **Mit dokumentierter Ausnahme senden**. Die Abweichung geht zur Genehmigung an den Admin.
+**Pflicht-Pause nicht möglich?** Erfüllen die korrigierten Zeiten die Pausenregel nicht, wird der Antrag nicht abgelehnt: Zusatzfeld **„Begründung"** ausfüllen (z. B. „Notfall, keine Vertretung") → erneut **Weiter** → **Antrag absenden**. Die Abweichung geht zur Genehmigung an den Admin.
 
 ---
 
@@ -132,7 +132,7 @@ Zurückziehen: Button **Zurückziehen** bei offenen Anträgen
 | Typ wählen | Urlaub / Krank / Fortbildung / Überstundenausgleich / Sonstiges |
 | Einzeltag | Nur Startdatum |
 | Zeitraum | Checkbox „Zeitraum" + Enddatum |
-| Speichern | Wochenenden/Feiertage werden übersprungen |
+| Speichern | Wochenenden/Feiertage werden übersprungen. Bei Genehmigungspflicht heißt der Knopf **Weiter** |
 
 > **Eigene Gründe:** Richtet Ihre Praxis weitere Gründe ein (z. B. „Schule"), erscheinen sie im Feld „Typ" unter **„Eigene Gründe"**.
 
@@ -147,12 +147,16 @@ Hat Ihre Praxis Heiligabend / Silvester als frei oder halben Tag eingestellt, si
 
 ### Bei aktiver Genehmigungspflicht
 - Urlaub, Fortbildung, Überstundenausgleich und Sonstiges → **Antrag** (kein direkter Eintrag); Krank und eigene Gründe werden direkt eingetragen
+- **Weiter** → „Prüfen und absenden“: was der Antrag an Urlaub und Überstundenkonto ändert und ob er so genehmigt werden kann (Stand jetzt; die Verwaltung prüft erneut) → **Antrag absenden**
 - Tab **„Meine Anträge"** zeigt Status
 - Offene Anträge können zurückgezogen werden
 
 ### Urlaubsberechnung
 - **1 freier Arbeitstag = 1 Urlaubstag** (egal wie viele Stunden der Tag hat)
 - Freie Woche = Anzahl Ihrer Arbeitstage; Konto zeigt Resttage
+- **Urlaub über den Jahreswechsel:** Der Rest des alten Jahres zählt im neuen Jahr schon mit, bevor die Praxis das Jahr abgeschlossen hat (Karte „Urlaub“: „voraussichtlich aus …“)
+- **Frist für Resturlaub** nur, wenn Ihre Praxis eine gesetzt hat – sie steht dann im Urlaubskonto. PraxisZeit streicht keine Tage
+- „davon vor dem Start“ = Urlaub, den Sie vor der Einführung von PraxisZeit genommen haben
 - Urlaubstag wird nachträglich Feiertag → kostet keinen Urlaubstag mehr (bleibt im Kalender stehen)
 
 ---
@@ -164,7 +168,7 @@ Hat Ihre Praxis Heiligabend / Silvester als frei oder halben Tag eingestellt, si
 | **Stempelkarte** | Smartphone: „x von y h heute" – alle Einträge des Tages (z. B. Vormittag + Nachmittag) gegen das Tagessoll. Computer und große Uhr: Zeit seit dem Einstempeln |
 | **Monatssaldo** | Über-/Unterstunden diesen Monat (H:MM) |
 | **Überstunden** | Stand des Überstundenkontos (alle Monate, einschließlich Übertrag) |
-| **Urlaub** | Verbleibende Urlaubstage |
+| **Urlaub** | Verbleibende Urlaubstage; dazu offene Tage aus dem Vorjahr |
 
 **Grüner Saldo (+)** = Überstunden · **Roter Saldo (–)** = Fehlstunden
 

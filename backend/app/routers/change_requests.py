@@ -1,8 +1,9 @@
+from dataclasses import dataclass
 from types import SimpleNamespace
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from datetime import date
+from datetime import date, time
 from app.core.hours_format import format_hours_hm
 from app.services.timezone_service import now_local, today_local
 from app.database import get_db
@@ -11,7 +12,7 @@ from app.models import (
     AbsenceReason, AbsenceReasonBehavior, BEHAVIOR_TO_ABSENCE_TYPE,
 )
 from app.middleware.auth import get_current_user
-from app.schemas.change_request import ChangeRequestCreate, ChangeRequestResponse
+from app.schemas.change_request import ChangeRequestCreate, ChangeRequestPreview, ChangeRequestResponse
 from app.services.break_validation_service import validate_daily_break, break_waiver_rejection
 from app.routers.time_entries import (
     _calculate_daily_net_hours, _calculate_weekly_net_hours,
@@ -19,7 +20,10 @@ from app.routers.time_entries import (
     _assert_within_employment_window,
 )
 from app.services.arbzg_utils import is_night_work
-from app.services import credit_override_service, entry_guard_service, rest_time_service, work_window_service
+from app.services import (
+    change_request_preview_service, credit_override_service, entry_guard_service, rest_time_service,
+    work_window_service,
+)
 # #219: single shared CR-enricher (was duplicated per-item here vs the batch in
 # admin_helpers). _enrich_cr_response wraps the batch _enrich_cr_responses([cr]).
 from app.routers.admin_helpers import (
@@ -102,7 +106,33 @@ def create_change_request(
 ):
     """Employee creates a change request for a past day (Anrechnung beantragen:
     auch für den heutigen, geschlossenen Eintrag — Gesamtreview PR2, Fund 1)."""
+    submission = build_change_request(db, data, current_user)
+    cr = submission.cr
+    db.add(cr)
+    db.commit()
+    db.refresh(cr)
+    response = _enrich_response(cr, db)
+    response.warnings.extend(_submission_warnings(db, data, current_user, submission))
+    return response
 
+
+@dataclass
+class Submission:
+    """Geprüfter, noch nicht gespeicherter Antrag (:func:`build_change_request`) und —
+    bei Zeiteinträgen — die Werte, mit denen §3/§4 geprüft wurden."""
+    cr: ChangeRequest
+    entry: Optional[TimeEntry] = None
+    clamp: Optional[work_window_service.ClampResult] = None
+    start: Optional[time] = None
+    end: Optional[time] = None
+    break_minutes: int = 0
+    uncredited_minutes: int = 0
+
+
+def build_change_request(db: Session, data: ChangeRequestCreate, current_user: User) -> Submission:
+    """Alle Prüfungen beim Stellen eines Antrags; baut die Zeile, speichert sie aber
+    nicht — das tut :func:`create_change_request`. Die Vorschau
+    (``change_request_preview_service``, #628) prüft über dieselbe Funktion."""
     # Validate request_type
     if data.request_type not in ("create", "update", "delete"):
         raise HTTPException(status_code=400, detail="Ungültiger Antragstyp")
@@ -240,10 +270,7 @@ def create_change_request(
             cr.original_start_time = absence.start_time
             cr.original_end_time = absence.end_time
 
-        db.add(cr)
-        db.commit()
-        db.refresh(cr)
-        return _enrich_response(cr, db)
+        return Submission(cr=cr)
 
     # --- TimeEntry CR branch (existing logic) ---
 
@@ -589,11 +616,22 @@ def create_change_request(
         cr.original_note = entry.note
         cr.original_uncredited_minutes = entry.uncredited_minutes  # P28
 
-    db.add(cr)
-    db.commit()
-    db.refresh(cr)
+    return Submission(
+        cr=cr, entry=entry, clamp=_cr_clamp, start=_chk_start, end=_chk_end,
+        break_minutes=_chk_break, uncredited_minutes=_chk_unc,
+    )
 
-    response = _enrich_response(cr, db)
+
+def _submission_warnings(
+    db: Session, data: ChangeRequestCreate, current_user: User, submission: Submission,
+) -> List[str]:
+    """Weiche ArbZG-Hinweise beim Stellen eines Antrags auf einen Zeiteintrag."""
+    warnings: List[str] = []
+    if submission.cr.entry_kind == "absence":
+        return warnings
+    entry, _cr_clamp = submission.entry, submission.clamp
+    _chk_start, _chk_end = submission.start, submission.end
+    _chk_break, _chk_unc = submission.break_minutes, submission.uncredited_minutes
 
     # §6 Abs. 2 ArbZG: Warnung für Nachtarbeitnehmer (§18-Ausnahme beachten)
     if (
@@ -618,7 +656,7 @@ def create_change_request(
             and is_night_work(_chk_start, _chk_end)
             and daily_hours_check > MAX_NIGHT_WORKER_DAILY_WARN
         ):
-            response.warnings.append(
+            warnings.append(
                 f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours_check)} h). "
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
@@ -639,7 +677,7 @@ def create_change_request(
             tenant_id=current_user.tenant_id,
         )
         if weekly_hours_check > MAX_WEEKLY_HOURS_WARN:
-            response.warnings.append("WEEKLY_HOURS_WARNING")
+            warnings.append("WEEKLY_HOURS_WARNING")
 
         # R1-D-01: §5-Ruhezeit (weich, beide Richtungen) schon beim Einreichen —
         # mit den Zeiten, die die Genehmigung speichern würde; beim UPDATE nur,
@@ -654,11 +692,23 @@ def create_change_request(
             ),
         )
         if entry is None or rest_time_service.presence_key(entry) != rest_time_service.presence_key(_proposed):
-            response.warnings.extend(rest_time_service.rest_time_warnings(
+            warnings.extend(rest_time_service.rest_time_warnings(
                 db, current_user, _proposed, exclude_entry_id=entry.id if entry else None,
             ))
 
-    return response
+    return warnings
+
+
+@router.post("/preview", response_model=ChangeRequestPreview)
+def preview_change_request(
+    data: ChangeRequestCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """#628: Was der Antrag nach der Genehmigung ändern würde — speichert nichts.
+    Ablehnungen wie beim Stellen; ``approval_blocker`` nennt, was erst die
+    Genehmigung ablehnen würde."""
+    return change_request_preview_service.preview_change_request(db, data, current_user)
 
 
 @router.get("/", response_model=List[ChangeRequestResponse])

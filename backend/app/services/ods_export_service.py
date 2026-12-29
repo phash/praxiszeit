@@ -30,6 +30,7 @@ from app.services.export_service import (
     day_work_blocks,  # #498
     day_credit_minutes, NOT_CREDITED_HEADER,  # Spec 2026-10-08, 15.1
     night_worker_export_value,  # A2-11
+    vacation_before_start_note,  # #627
     day_stamps, presence_hours_value, STAMPED_HEADER, PRESENCE_HEADER, BREAK_WAIVER_HEADER,  # A2-4
 )
 
@@ -492,6 +493,8 @@ def _monthly_sheet(doc, db, user, year, month, bold, normal, include_health_data
 
     vac = calculation_service.get_vacation_account(db, user, year, wh_changes=wh_changes)
     table.addElement(summary_row("Urlaub genommen (Std):", float(vac["used_hours"])))
+    if vac["taken_before_days"]:  # #627, Parität zu XLSX/PDF
+        table.addElement(summary_row("davon vor dem Start (Tage):", vac["taken_before_days"]))
     table.addElement(summary_row("Urlaub Rest (Std):", float(vac["remaining_hours"])))
     table.addElement(summary_int_row("Nachtarbeitstage (§6 ArbZG):", night_work_count))
     table.addElement(summary_int_row("Nicht angerechnet (Min) Monat:", month_not_credited))
@@ -547,7 +550,7 @@ def _yearly_overview_sheet(doc, db, users, year, bold, include_health_data: bool
         # Die naive Stundensumme liefert für track_hours=False-MA (Stunden bleiben
         # 0, s. GLOSSAR) 0 Urlaubs-/Krankheitstage trotz genommener Tage.
         vac_acc = calculation_service.get_vacation_account(db, user, year)
-        vac_days = round(float(vac_acc["used_days"]), 1)
+        vac_days = round(float(vac_acc["booked_days"]), 1)
 
         sick_absences = db.query(Absence).filter(
             Absence.user_id == user.id,
@@ -590,6 +593,7 @@ def _absences_overview_sheet(doc, db, users, year, bold, include_health_data: bo
     ]
     table.addElement(_header_row(headers, bold))
 
+    before_start = []  # #627
     for user in users:
         # Tagesprinzip (§3 BUrlG, #156/#205): die TAGE tagebasiert zählen
         # (absence_days / get_vacation_account), NICHT als Σ(Absence.hours) ÷
@@ -608,7 +612,8 @@ def _absences_overview_sheet(doc, db, users, year, bold, include_health_data: bo
         vac_acc = calculation_service.get_vacation_account(db, user, year)
         # VACATION über get_vacation_account → schließt die #146 free+counts_as_
         # vacation-Sondertage ein und ist damit konsistent mit der Resturlaub-Spalte.
-        vac = round(float(vac_acc["used_days"]), 1)
+        vac = round(float(vac_acc["booked_days"]), 1)
+        before_start.append((user, vac_acc["taken_before_days"]))
         sick = days(AbsenceType.SICK)
         train = days(AbsenceType.TRAINING)
         overtime_comp = days(AbsenceType.OVERTIME)
@@ -628,6 +633,13 @@ def _absences_overview_sheet(doc, db, users, year, bold, include_health_data: bo
         tr.addElement(_float_cell(paid_leave))
         tr.addElement(_float_cell(vac + effective_sick + train + overtime_comp + other + paid_leave))
         tr.addElement(_float_cell(remaining))
+        table.addElement(tr)
+
+    note = vacation_before_start_note(before_start)
+    if note:  # erklärt, warum „Resturlaub“ kleiner ist als Budget − gebuchte Tage
+        table.addElement(TableRow())
+        tr = TableRow()
+        tr.addElement(_str_cell(note))
         table.addElement(tr)
 
 
@@ -1009,4 +1021,6 @@ def _classic_sheet(doc, db, user, year, bold, include_health_data: bool = False)
     table.addElement(summary_row("Überstunden kumuliert (Jahresende):", overtime))
     table.addElement(summary_row("Urlaub Budget (Std):", float(vac_acc["budget_hours"])))
     table.addElement(summary_row("Urlaub genommen (Std):", float(vac_acc["used_hours"])))
+    if vac_acc["taken_before_days"]:  # #627
+        table.addElement(summary_row("davon vor dem Start (Tage):", vac_acc["taken_before_days"]))
     table.addElement(summary_row("Urlaub Rest (Std):", float(vac_acc["remaining_hours"])))

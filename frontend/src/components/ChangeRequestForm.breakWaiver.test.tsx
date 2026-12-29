@@ -3,13 +3,14 @@ import { format } from 'date-fns';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ChangeRequestForm from './ChangeRequestForm';
 import { useSystemStore } from '../stores/systemStore';
+import { confirmRequest, postWithPreview } from '../test/requestPreview';
 
 // #499: Antragsformular — das Zusatzfeld „Pflicht-Pause war nicht möglich" gibt es
 // nur, solange der Mandant die Ausnahme erlaubt.
 
 const postMock = vi.fn();
 vi.mock('../api/client', () => ({
-  default: { get: vi.fn(), post: (...a: unknown[]) => postMock(...a), put: vi.fn(), delete: vi.fn() },
+  default: { get: vi.fn(), post: (...a: unknown[]) => postWithPreview(postMock)(...a), put: vi.fn(), delete: vi.fn() },
 }));
 
 const S4 = 'Bei mehr als 6 Stunden Arbeitszeit ist eine Pause von mindestens 30 Minuten erforderlich (ArbZG §4).';
@@ -24,6 +25,7 @@ async function submitCreate() {
     target: { value: 'vergessen' },
   });
   fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+  await confirmRequest();
   await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
 }
 
@@ -81,6 +83,7 @@ describe('<ChangeRequestForm /> Review 2026-11-11', () => {
     expect(pause.value).toBe('');
     fireEvent.change(screen.getByPlaceholderText('Warum ist diese Änderung notwendig?'), { target: { value: 'x' } });
     fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+  await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests',
       expect.objectContaining({ proposed_break_minutes: 0 })));
   });

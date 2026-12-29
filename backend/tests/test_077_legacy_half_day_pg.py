@@ -154,6 +154,8 @@ def _accounts(engine) -> dict:
         conn.execute(text(
             "CREATE TABLE IF NOT EXISTS vacation_supplements (tenant_id uuid, user_id uuid, "
             "year integer, days numeric(5, 2))"))
+        # Migration 084: Urlaub vor dem Start zählt als Verbrauch
+        conn.execute(text("ALTER TABLE vacation_supplements ADD COLUMN IF NOT EXISTS taken_before_days numeric(5, 2)"))
         # Migration 083: ausgezahlte Stunden senken das Überstundenkonto
         conn.execute(text(
             "CREATE TABLE IF NOT EXISTS overtime_payouts (id uuid, tenant_id uuid, user_id uuid, year integer, "

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Dashboard from './Dashboard';
@@ -107,6 +107,61 @@ describe('Dashboard vacation-day formatting (Audit 2026-07-31 backlog item)', ()
     expect(screen.queryByText('26.5 Tage')).not.toBeInTheDocument();
     expect(screen.queryByText('3.5 Tage')).not.toBeInTheDocument();
     expect(screen.queryByText('27.5 Tage')).not.toBeInTheDocument();
+  });
+});
+
+// #627: PraxisZeit streicht keinen Urlaub — der Hinweis nennt nur eine Frist, wenn es eine gibt.
+describe('Dashboard offener Urlaub ohne „verfällt“ (#627)', () => {
+  function withAccount(extra: object) {
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) =>
+      url === '/dashboard/vacation'
+        ? Promise.resolve({ data: { ...VACATION_ACCOUNT, remaining_days: 3, ...extra } })
+        : base(url),
+    );
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    return screen.findByText('Urlaubskonto');
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-02-10T10:00:00'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('ohne Frist: offen, wird nicht automatisch gestrichen', async () => {
+    await withAccount({ has_carryover_warning: true, carryover_deadline: null });
+    expect(await screen.findByText('Noch 3 Urlaubstage offen')).toBeInTheDocument();
+    expect(screen.getByText('PraxisZeit streicht sie nicht automatisch.')).toBeInTheDocument();
+    expect(screen.queryByText(/verfällt/)).not.toBeInTheDocument();
+  });
+
+  it('mit Frist: nennt das Datum', async () => {
+    await withAccount({ has_carryover_warning: true, carryover_deadline: '2027-03-31' });
+    expect(await screen.findByText('Bitte bis 31.03.2027 nehmen. PraxisZeit streicht sie nicht automatisch.'))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/verfällt/)).not.toBeInTheDocument();
+  });
+
+  it('nennt den offenen Urlaub aus dem Vorjahr bis zur Frist, danach nicht mehr', async () => {
+    await withAccount({ previous_year_open_days: 1, previous_year_deadline: '2026-02-10' });
+    expect(await screen.findByText(
+      'Noch 1 Urlaubstag aus 2025 offen. Bitte bis 10.02.2026 nehmen. PraxisZeit streicht ihn nicht automatisch.',
+    )).toBeInTheDocument();
+    cleanup();
+    await withAccount({ previous_year_open_days: 1, previous_year_deadline: '2026-02-09' });
+    await screen.findByText('Budget:');
+    expect(screen.queryByText(/aus 2025 offen/)).not.toBeInTheDocument();
+  });
+
+  it('weist bei fehlender Startangabe auf den Jahresabschluss hin', async () => {
+    await withAccount({ carryover_pending: true });
+    expect(await screen.findByText('Der Rest aus 2025 kommt mit dem Jahresabschluss dazu.')).toBeInTheDocument();
+  });
+
+  it('weist die vor dem Start genommenen Tage aus', async () => {
+    await withAccount({ taken_before_days: 12 });
+    expect(await screen.findByText('davon vor dem Start genommen:')).toBeInTheDocument();
+    expect(screen.getByText('12 Tage')).toBeInTheDocument();
   });
 });
 

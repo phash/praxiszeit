@@ -24,7 +24,9 @@ import calendar
 import math
 from app.services.date_filters import date_in_year, date_in_month, date_in_range, parse_year_month
 from app.core.limiter import limiter
-from app.services.settings_service import SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD, get_bool_setting
+from app.services.settings_service import (
+    SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD, get_bool_setting, get_carryover_deadline_default,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -432,6 +434,7 @@ def get_yearly_absences(
 
     results = []
     _today = today_local()  # #501: Gate der Jahresend-Warnung (Q4 des laufenden Jahres)
+    practice_deadline = get_carryover_deadline_default(db, current_user.tenant_id)
 
     for user in users:
         # F-033 + Sprint 3.4: fetch all absences for this user+year in ONE
@@ -458,7 +461,7 @@ def get_yearly_absences(
         # for track_hours=False employees (Absence.hours is always 0 for them)
         # and drifted for uneven per-weekday schedules (use_daily_schedule).
         vacation_account = calculation_service.get_vacation_account(db, user, year)
-        vacation_days = float(vacation_account['used_days'])
+        vacation_days = float(vacation_account['booked_days'])
 
         def _days(absence_type) -> float:
             return float(
@@ -492,6 +495,7 @@ def get_yearly_absences(
             last_name=user.last_name,
             vacation_days=vacation_days,
             remaining_vacation_days=float(remaining_vacation_days),
+            taken_before_days=vacation_account['taken_before_days'],
             sick_days=effective_sick_days,
             training_days=training_days,
             overtime_comp_days=overtime_comp_days,
@@ -503,9 +507,8 @@ def get_yearly_absences(
             has_year_end_warning=calculation_service.has_year_end_vacation_warning(
                 remaining_vacation_days, year, _today
             ),
-            # Gesamtreview 1.20 B5: das Verfallsdatum des Banners kommt aus den
-            # Daten (individuelle Frist), nicht hart „31.03." im Frontend.
-            carryover_deadline=calculation_service.vacation_carryover_deadline(user, year),
+            # #627: Frist der Person, sonst der Praxis, sonst None = keine Frist.
+            carryover_deadline=calculation_service.vacation_carryover_deadline(user, year, practice_deadline),
             # §12.1: ohne Stundenzählung im ganzen Jahr zeigt die Oberfläche „—".
             track_hours=calculation_service.tracks_hours_in_range(
                 db, user, date(year, 1, 1), date(year, 12, 31)),

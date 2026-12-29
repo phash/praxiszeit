@@ -18,7 +18,7 @@ from app.models import (
 from app.middleware.auth import get_current_user
 from app.schemas.absence import AbsenceCreate, AbsenceResponse, AbsenceCalendarEntry, TeamAbsenceEntry, NextVacationResponse
 from app.services import calculation_service, settings_service, special_days_service
-from app.services.closure_split_service import rebook_freed_closure_days, resplit_year_closures
+from app.services.closure_split_service import rebook_freed_closure_days, resplit_after_budget_change
 from app.routers.admin_helpers import (
     _create_audit_log, ensure_vacation_budget, lock_user_row, zero_hours_absence_detail,
 )
@@ -923,17 +923,14 @@ def create_absence(
     #  - a freshly booked VACATION (consumes budget), and
     #  - a SICK refund that DELETED overlapping VACATION (frees budget → a closure
     #    OVERTIME day may flip back to VACATION).
-    # Tenant-wide per year (idempotent for unaffected users); toggle-gated.
+    # Nur diese Person, nur offene Jahre; toggle-gated im Helfer.
     _resplit_years: set = set()
     if absence_data.type == AbsenceType.VACATION and created_absences:
         _resplit_years |= {a.date.year for a in created_absences}
     if refunded_vacation_dates:
         _resplit_years |= {d.year for d in refunded_vacation_dates}
-    if (_resplit_years
-            and settings_service.get_bool_setting(
-                db, "closure_overtime_after_vacation", target_user.tenant_id, False)):
-        for yr in _resplit_years:
-            resplit_year_closures(db, target_user.tenant_id, yr)
+    if _resplit_years:
+        resplit_after_budget_change(db, target_user.tenant_id, _resplit_years, [target_user.id])
         db.commit()
         for absence in created_absences:
             db.refresh(absence)
@@ -973,9 +970,17 @@ def _first_closed_year(db: Session, tenant_id, start: date, end: date) -> Option
     return closed[0] if closed else None
 
 
-def _assert_employee_may_book_range(db: Session, current_user: User, start: date, end: date) -> None:
+def _assert_employee_may_book_range(
+    db: Session, current_user: User, start: date, end: date, *, as_request: bool = False,
+) -> None:
     """S1-01: 409, wenn Mitarbeitende diesen Zeitraum nicht selbst buchen dürfen
-    (Beginn vor heute → Änderungsantrag; Jahr abgeschlossen → Verwaltung)."""
+    (Beginn vor heute → Änderungsantrag; Jahr abgeschlossen → Verwaltung).
+
+    #627: ``as_request`` (Urlaubsantrag) lässt künftige Tage auch in einem
+    abgeschlossenen Jahr zu — die Verwaltung entscheidet, und die Genehmigung nennt den
+    nötigen erneuten Jahresabschluss. Die Direktbuchung prüft niemand, sie bleibt gesperrt."""
+    if as_request and start >= today_local():
+        return
     closed_year = _first_closed_year(db, current_user.tenant_id, start, end)
     if closed_year is not None:
         raise HTTPException(
@@ -1158,12 +1163,10 @@ def delete_absence(
 
     # Fix #8: deleting a VACATION absence frees budget that the #314 Betriebsferien
     # split reserves up front → a closure OVERTIME day may flip back to VACATION.
-    # Re-split the affected year (toggle-gated; flush above ensures the deleted
-    # day no longer counts in the budget snapshot).
-    if (_was_vacation
-            and settings_service.get_bool_setting(
-                db, "closure_overtime_after_vacation", _abs_tenant, False)):
-        resplit_year_closures(db, _abs_tenant, _abs_year)
+    # Re-split the affected year (toggle-gated, open years only; flush above ensures
+    # the deleted day no longer counts in the budget snapshot).
+    if _was_vacation:
+        resplit_after_budget_change(db, _abs_tenant, {_abs_year}, [_abs_user_id])
 
     db.commit()
 

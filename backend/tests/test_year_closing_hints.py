@@ -33,6 +33,8 @@ def adm(db, test_user, test_admin, monkeypatch):
                         lambda: datetime.combine(TODAY, time(7, 30), tzinfo=timezone_service.LOCAL_TZ))
     test_user.first_name, test_user.last_name = "Petra", "Schulz"
     test_user.first_work_day = DAY
+    # Von Anfang an erfasst: sonst fragt der Abschluss nach dem Urlaub vor dem Start (#627).
+    test_user.created_at = test_admin.created_at = datetime(2026, 1, 2, 12)
     db.commit()
     yield admin_client(db, test_admin)
     test_app.dependency_overrides.clear()

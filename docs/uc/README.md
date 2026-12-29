@@ -34,7 +34,8 @@ Stand: Das Inventar stammt aus dem UC-Review vom 28.06.2026 (177 UCs). Zu 1.29.0
 Quelle aus der damaligen Seite zurückgewonnen und von Hand nachgeführt (neu: ABV-23 Wechsel
 alle N Wochen, ABV-24 Hinweis „Mindesturlaub“, ABV-25 Urlaub ergänzen, AC-20 verkürzte Tage,
 CS-18 Feiertage nachziehen; aktualisiert u. a. CS-01, CS-02, CS-16, ABV-12, ABV-13, ABV-17,
-ABV-18, AUTH-03, AUTH-05, IMP-01, ADM-03, AC-15). Funktionen zwischen Juni und Dezember 2026
+ABV-18, AUTH-03, AUTH-05, IMP-01, ADM-03, AC-15). Zu 1.30.1 kamen dazu: ABV-27 Urlaub vor dem Start,
+MA-VAC-05 Prüfen und absenden (aktualisiert u. a. MZ-12, MA-VAC-01, ABV-13, ABV-14). Funktionen zwischen Juni und Dezember 2026
 (z. B. Anerkennen, Teamübersicht, Login als, Problem melden, Schichtpläne im Wechsel) fehlen
 noch als eigene Einträge — bei größeren Funktionsänderungen den UC-Review erneut laufen
 lassen. Quelle der Wahrheit für das Verhalten bleibt der Code + `CLAUDE.md`/

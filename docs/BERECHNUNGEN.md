@@ -1,6 +1,6 @@
 # Stunden- und Urlaubsberechnung – PraxisZeit
 
-> **Stand: Dezember 2026 · App-Version 1.30.0** (Blockmodell seit App-Version 1.20.0)
+> **Stand: Dezember 2026 · App-Version 1.30.1** (Blockmodell seit App-Version 1.20.0)
 > Diese Doku beschreibt **exakt**, wie PraxisZeit Soll-, Ist-, Überstunden- und
 > Urlaubswerte berechnet. Alle Formeln sind aus
 > [`backend/app/services/calculation_service.py`](../backend/app/services/calculation_service.py)
@@ -791,7 +791,7 @@ die die Projektion nicht führt.
   `get_overtime_account`, **nicht** über das `hours`-Feld — so ist die Projektion im
   Dezember bitgleich zum dann tatsächlich gebuchten Saldo.
 * `> cutoff_date` verhindert die Doppelzählung mit dem aktuellen (bis-heute-)Saldo.
-* Wochenenden, Feiertage (im Fix-Modus) und Tage außerhalb des Beschäftigungsfensters
+* Wochenenden, Feiertage und der freie 24./31.12. (im Fix-Modus) und Tage außerhalb des Beschäftigungsfensters
   zählen nicht; ohne `track_hours` ist die Prognose 0.
 * Im **festen Monats-Soll-Modus** (#377 Baustein 2b, §10) zählt statt des abgeleiteten
   Tages-Solls die geplante Tagesarbeitszeit (`_fixed_planned_hours`): dort mindert ein
@@ -829,7 +829,12 @@ bleiben unverändert, weil die Stunden gearbeitet wurden. Einzige Regel für Aus
 - **Abgeschlossenes Jahr oder Übertrag von Hand:** Eintragen geht, der Übertrag wird nicht neu
   gerechnet (Hinweis). Das Konto beginnt beim jüngsten Übertrag (§7.2); eine Auszahlung für einen Monat
   davor ändert es erst, wenn der Übertrag erneuert wird.
-- **Wochenansichten** nennen die Auszahlung in der Woche, in der das Konto sinkt.
+- **Wochenansichten** nennen die Auszahlung in der Woche, in der das Konto sinkt. In der Woche über
+  den Jahreswechsel beginnt das Konto beim Übertrag des neuen Jahres: eine Auszahlung für einen Monat
+  davor steht dort nur, wenn der Übertrag höchstens so hoch ist wie der Stand zum 31.12. **nach** der
+  Auszahlung. **Beispiel:** Konto 31.12.2026 = 20 h, Übertrag 2027 = 20 h, danach 5 h für Dezember
+  ausgezahlt → KW 53: Konto 20 h, keine Auszahlung genannt; nach erneutem Jahresabschluss (Übertrag
+  15 h): Konto 15 h, 5 h ausgezahlt.
 - **MiLoG (§10):** 50-%-Prüfung und „Monatszeit überschritten“ ziehen die Auszahlung des Monats vom
   Plus ab; im 12-Monats-FIFO ist das Delta `Ist − Soll − ausgezahlt` (aus ungerundeten Monatswerten;
   ein Rest unter einer Minute zählt als ausgeglichen).
@@ -978,6 +983,8 @@ nicht an Feiertagen und `free`-Sondertagen (vacation_day_weight(d) = 0, auch nac
 nur Tage mit Tagessoll_DIESES_Tages > 0 (laut Snapshot; ohne Stundenzählung jeder Tag):
 used_days  += (0,5 wenn half_day, sonst 1,0) × vacation_day_weight(d)
 used_hours += hours                                (nur informativ)
+
+dazu einmal je Jahr: Urlaub vor dem Start von PraxisZeit (§8.2.1)
 ```
 
 **Nachträglich soll-freier Tag (R1-B2-01).** Die Buchungspfade lassen Feiertage und
@@ -1060,6 +1067,49 @@ lassen sich dann nicht in Stunden umrechnen, ein Rest von „−8,00 h“ neben 
 Widerspruch im Beleg. Das Konto eines Vorjahres zeigt so nach einem Wechsel in die Elternzeit
 weiter die Stunden des damaligen Vertrags.
 
+#### 8.2.1 Urlaub vor dem Start (`taken_before_days`, #627, Migration 084)
+
+Wer PraxisZeit unter dem Jahr einführt (oder eine Person nachträglich anlegt), hat den bis dahin
+genommenen Urlaub nicht als Buchung im Kalender. Ohne Angabe wäre der Resturlaub zu hoch. Die Verwaltung
+trägt deshalb je Person und Jahr **eine Zahl** nach (`vacation_supplements.taken_before_days`,
+0–100 Tage in Schritten von 0,1).
+
+```
+booked_days  = Verbrauch nach §8.2 (Buchungen in PraxisZeit, freie Sondertage mit Urlaubsabzug)
+used_days    = booked_days + taken_before_days
+used_hours   = Stunden der Buchungen + taken_before_days × Tagessoll     (Tagessoll wie beim Budget, §8.1)
+```
+
+- Es ist **Verbrauch, keine Kürzung des Anspruchs**: `entitlement_days`, `budget_days` und der Hinweis zum
+  gesetzlichen Mindesturlaub (§8.1.1) bleiben gleich. Beispiel: Anspruch 30, vor dem Start 12,5 Tage
+  genommen, danach 5 Tage gebucht → genommen 17,5, Rest **12,5**.
+- Die Tage zählen, als lägen sie **ganz am Jahresanfang**: Sie verbrauchen zuerst den Übertrag des Vorjahres
+  und gehen bei #314 (§9.4) vor allen Schließtagen vom Budget ab.
+- Drei Zustände: *leer* = nicht geprüft, *0* = geprüft, nichts genommen, *> 0* = Tage vor dem Start.
+- Es entsteht **kein Tag im Kalender**: keine Gutschrift, kein Soll/Ist, kein Eintrag im Journal. Spalten und
+  Listen, die gebuchte Abwesenheitstage zeigen (Jahresübersicht, Blatt „Abwesenheiten“), rechnen mit
+  `booked_days`; das Urlaubskonto rechnet mit `used_days` und nennt den Anteil „davon vor dem Start“.
+- Jahre ganz außerhalb der Beschäftigung: 0. In abgeschlossenen Jahren ändert die Angabe den
+  festgeschriebenen Übertrag erst, wenn der Jahresabschluss erneut ausgeführt wird; die App sagt das.
+
+**Wer danach gefragt wird** (`calculation_service.vacation_start_gap`): Personen mit Urlaubsanspruch im
+Jahr, aktiv oder in dem Jahr ausgeschieden, für die **alles** gilt:
+
+1. in PraxisZeit mehr als 31 Tage nach dem 01.01. bzw. nach dem ersten Arbeitstag angelegt,
+2. kein Übertrag **für** das Jahr aus einem Jahresabschluss und keiner von Hand mit Urlaubstagen (ein
+   Übertrag von Hand mit 0 Tagen ist meist nur der Anfangsstand der Überstunden und keine Antwort),
+3. keine Angabe gespeichert (auch 0 ist eine Angabe),
+4. kein Urlaub und kein Schließtag an einem Tag vor dem Anlegen gebucht.
+
+Solange die Angabe fehlt, gilt das Jahr als nicht vollständig erfasst: Es zählt kein vorläufiger Rest ins
+Folgejahr (§8.4), die Vorjahresübernahme schlägt keinen Resturlaub vor, und der Jahresabschluss weist
+darauf hin, führt sich aber aus.
+
+**Vergangene Jahre und Jahresabschluss** (`vacation_start_open_user_ids`, eine Zahl für Hinweis, Liste und
+Abschluss): Gefragt wird nur, solange der Rest noch auf den Übertrag wirkt. Nicht mehr gefragt wird, wer im
+Folgejahr nicht beschäftigt ist, wer dort einen von Hand eingetragenen Übertrag hat und wer erst nach dem
+Jahr angelegt wurde (außer ein Jahresabschluss hat ihm einen Rest übertragen).
+
 ### 8.3 Rest
 
 ```
@@ -1101,12 +1151,49 @@ diese Zeile zählt (`vacation_day_contribution`, derselbe Helfer im Anlege- und 
 Änderungszweig). Dieser Check ist **hart** (400 bei Überziehung) — anders als die
 Betriebsferien-Buchung (§9.5), die bewusst nicht cappt. Ist `closure_overtime_after_vacation`
 (§9.4) an, zählen die Schließtage, die der Re-Split in Überstundenausgleich verschieben kann,
-nicht gegen den Privaturlaub (`private_vacation_available_days`, R1-B2-E1). Verglichen wird je Kalenderjahr und
+nicht gegen den Privaturlaub (`private_vacation_available_days`, R1-B2-E1), solange nichts für das
+Folgejahr verplant ist (s. u.). Verglichen wird je Kalenderjahr und
 nur dort, wo die Buchung tatsächlich Urlaubstage kostet (`vacation_budget_shortfall`, gemeinsam
 für Direktbuchung und die drei Antragspfade): ein Jahr mit Resturlaub im Minus (etwa nach
 Betriebsferien über das Budget hinaus) sperrt keine Buchung, die dort nichts verbraucht — z. B.
 Urlaub über den Jahreswechsel, dessen Dezember-Tage in einen Zeitraum mit 0 Wochenstunden
 fallen.
+
+**Grenze und Urlaub über den Jahreswechsel (#627, `calculation_service.vacation_limits`).** Verglichen wird mit
+
+```
+Grenze(Y) = remaining_days(Y)
+          + umwandelbare Schließtage(Y)        (nur #314, §9.4; 0, wenn für Y+1 schon etwas verplant ist)
+          + vorläufiger Übertrag(Y)
+          − für Y+1 verplante Tage
+
+vorläufiger Übertrag(Y)  = remaining_days(Y−1), auch negativ
+für Y+1 verplante Tage   = min(Privaturlaub(Y+1), used_days(Y+1) − entitlement_days(Y+1) − umwandelbare
+                           Schließtage(Y+1)), mindestens 0
+```
+
+- Der vorläufige Übertrag ist dieselbe Zahl, die der Jahresabschluss danach festschreibt. Er gilt, solange
+  Y−1 nicht abgeschlossen ist und die Person keinen Übertrag für Y hat, nur bei Beschäftigung in beiden
+  Jahren und nur, wenn für Y−1 keine Angabe zum Urlaub vor dem Start fehlt (§8.2.1). Aus einem Jahr, nach
+  dessen Ende die Person erst angelegt wurde (mehr als 31 Tage nach Jahresbeginn bzw. Eintritt), kommt
+  nichts, auch nicht mit der Angabe 0.
+- Er zählt im laufenden und im nächsten Jahr. Im gerade beendeten Jahr bleibt er wie am 31.12., damit der
+  Jahreswechsel allein keine Grenze und keine Aufteilung (§9.4) ändert.
+- Ist remaining_days(Y−1) nur deshalb negativ, weil Y−1 selbst Tage aus dem offenen Y−2 nutzt, wird das
+  ausgeglichen. Ein ungenutzter Rest aus Y−2 zählt in Y nicht.
+- Für Y+1 verplante Tage lassen sich in Y nicht noch einmal verplanen, vor wie nach dem Jahresabschluss.
+  Hat Y+1 selbst schon Tage an Y+2 abgegeben, zählen sie dort wie Verbrauch (umwandelbare Schließtage(Y+1)
+  dann nicht). Umwandelbare Schließtage zählen in Y dann nicht, weil die Aufteilung jeden freien Tag
+  zuerst den Schließtagen gibt.
+- Tage, die derselbe Antrag im Nachbarjahr kostet oder frei macht, sind eingerechnet. Jedes Jahr wird für
+  sich geprüft; reicht eines nicht, wird der ganze Antrag abgelehnt, und die Meldung nennt Jahr, verfügbare
+  und benötigte Tage und die Daten.
+
+Beispiel: Rest 2026 = 3, Anspruch 2027 = 30. Grenzen 3 und 33. Nach zwei Tagen im Dezember und einem Tag
+im Januar: 1 und 30. Nach weiteren 30 Tagen im Februar und März: 0 und 0, vor wie nach dem Jahresabschluss.
+
+Bewusst nicht verhindert: Betriebsferien im Dezember dürfen einen Rest verbrauchen, der schon für Januar
+verplant ist (§9.5). Das Folgejahr zeigt dann ein Minus.
 
 Welche Tage Direktbuchung und Antrags-Genehmigung tatsächlich buchen, legt
 `absence_booking_dates` **vor dem ersten Schreibschritt** fest — für jeden Typ dieselbe Regel:
@@ -1139,8 +1226,25 @@ carryover_days = budget_days − entitlement_days        (Übertrag, kann negati
 closure_days   = Verbrauch der VACATION-Zeilen mit closure_id im Jahr (Regel von used_days)
 pending_days   = offene Urlaubsanträge (nur der Anteil im Jahr)
                + offene Änderungsanträge auf Abwesenheiten
-plannable_days = remaining_days − pending_days         (rot, wenn < 0)
+provisional_carryover_days  = vorläufiger Übertrag (§8.4), um offene Anträge aus dem Vorjahr gemindert
+reserved_for_next_year_days = für das Folgejahr verplante Tage (§8.4), offene Anträge eingerechnet
+plannable_days = Grenze (§8.4) − pending_days          (rot, wenn < 0)
 ```
+
+`carryover_pending` sagt, dass das Vorjahr offen ist, sein Rest aber nicht angerechnet wird, weil die Angabe
+zum Urlaub vor dem Start fehlt.
+
+**Frist für Urlaub aus dem Vorjahr (#627).** Es gilt das Datum der Person, wenn es nach dem 31.12. des
+betrachteten Jahres liegt, sonst die Frist der Praxis (`vacation_carryover_deadline_default`, frühestens
+31.03. des Folgejahres), sonst keine. PraxisZeit streicht nichts, die Frist steuert nur Hinweise:
+
+```
+previous_year_open_days = max(0, Übertrag bzw. vorläufiger Übertrag − Verbrauch im Jahr bis zur Frist)
+```
+
+Ohne Frist zählt das ganze Jahr. Alter Urlaub wird zuerst verbraucht; Betriebsferien und Urlaub vor dem
+Start zählen mit. Nach der Frist ist der Wert 0, das Urlaubskonto bleibt gleich. Beispiel: Übertrag 3 Tage,
+Frist 31.03.2027, Urlaub am 31.03. und 01.04.2027 → noch offen 2 Tage.
 
 Offene Urlaubsanträge kosten, was die Antrags-Vorprüfung verlangt (`request_workday_candidates`,
 Beschäftigungsfenster, `vacation_day_cost_by_year`, §8.4). Offene Änderungsanträge rechnen wie die
@@ -1151,6 +1255,17 @@ gleichem Typ verknüpft die Genehmigung dann nur, bei anderem Typ lehnt sie mit 
 kostet den Netto-Neuverbrauch (nach der Änderung − was die bestehende Zeile im Jahr schon zählt;
 eine Zeile außerhalb des Beschäftigungsfensters zählt dabei 0, wie in `get_vacation_account`).
 Ein DELETE kostet 0, denn ein Antrag gibt erst mit der Genehmigung Tage frei.
+
+**Vorschau vor dem Absenden (#628).** „Prüfen und absenden“ rechnet mit denselben Funktionen und demselben
+Stand wie die Karte: `Verfügbar − andere offene Anträge − dieser Antrag = Danach verplanbar`. `Verfügbar` ist
+die Grenze aus §8.4: Urlaubskonto + voraussichtlicher Rest aus dem Vorjahr − fürs Folgejahr verplante Tage
++ „aus Betriebsferien frei“ (Schließtage, die nach §9.4 Überstundenausgleich werden können). Beispiel: Konto
+0 Tage, 3 solche Schließtage → verfügbar 3 Tage. Tage aus dem
+Vorjahr gehen zuerst weg, solange sie bis zur Frist genommen werden. Für das Überstundenkonto gilt
+`Konto jetzt − schon geplanter Ausgleich − andere offene Anträge auf Ausgleich ± dieser Antrag = Danach`,
+ohne Ende am 31.12. (anders als die Projektion zum Jahresende). Ein künftiger Ausgleichstag senkt das Konto um
+sein Tagessoll. An einem Tag, der schon im Konto steht, ist es die Ist-Zeit, die die Genehmigung löscht
+(4 h gearbeitet → −4:00 h). Ein Minus ist nur ein Hinweis.
 
 ---
 
@@ -1305,7 +1420,7 @@ gespeichert werden (`PUT /api/company-closures/{id}`, auch ein reines Umbenennen
 Das löst `resplit_year_closures()` (`services/closure_split_service.py`) aus: **alle**
 Closure-Tage des betroffenen Jahres werden **kalenderchronologisch über alle Schließungen
 dieses Jahres hinweg** neu klassifiziert (nicht nur die gerade gespeicherte einzelne
-Schließung) — der Budget-Snapshot zieht zuerst den privaten Urlaubsverbrauch + freie
+Schließung) — der Budget-Snapshot zieht zuerst den Urlaub vor dem Start (§8.2.1), den privaten Urlaubsverbrauch + freie
 Sondertage des Jahres vom Jahresbudget ab, danach werden die Closure-Tage der Reihe nach
 verbraucht; der Überschuss landet auf der **letzten** Schließung des Jahres. Derselbe
 Re-Split läuft außerdem bei jedem Anlegen/Ändern/Stornieren von Privaturlaub, beim
@@ -1314,7 +1429,8 @@ Tag nachträglich soll-frei macht oder wieder Soll gibt (Feiertag, 24./31.12.-Mo
 Tag; §9.3).
 
 **Budget-Änderungen (R3-B2-01).** Ebenso nach jeder Änderung des Urlaubs**budgets**, weil der
-Re-Split das Jahresbudget liest: „Urlaub ergänzen“ und Entfernen (das Jahr), manueller Übertrag
+Re-Split das Jahresbudget liest: „Urlaub ergänzen“ und Entfernen (das Jahr), Urlaub vor dem Start
+(§8.2.1, das Jahr), manueller Übertrag
 (das Jahr), Jahresabschluss anlegen (das **Folgejahr**, z. B. Betriebsferien des Folgejahres sind
 schon eingetragen; beim **erneuten** Abschluss vorher auch das Jahr selbst, damit dieselben Zahlen
 entstehen wie bei „löschen und neu abschließen“) und löschen (das Folgejahr und das wieder offene
@@ -1327,6 +1443,10 @@ Mehr Budget macht Schließtage wieder zu Urlaub, weniger Budget macht die letzte
 nennt das („Betriebsferien neu aufgeteilt: …“). Das Ergebnis hängt damit nicht von der Reihenfolge
 der Eingaben ab (Reihenfolgetest `test_resplit_after_budget_change.py`).
 
+**Urlaub über den Jahreswechsel (#627).** Das Budget der Aufteilung enthält den vorläufigen Übertrag (§8.4).
+Ändert sich ein Jahr, werden offene Folgejahre ohne eingetragenen Übertrag mit aufgeteilt. Buchungen einer
+Person teilen nur ihre eigenen Schließtage neu auf.
+
 **Bestand:** Eine Aufteilung, die vor dieser Änderung nach einer Budgetänderung stehen blieb, wird
 nicht beim Update neu gerechnet, sondern beim nächsten Auslöser (Privaturlaub, Schließung speichern,
 Feiertag, eine der Budget-Änderungen oben). Wer den richtigen Stand sofort will, speichert die
@@ -1337,7 +1457,7 @@ vorweg abzieht, prüfen die Vorprüfungen des Privaturlaubs (Direktbuchung, Antr
 bearbeiten, Antrags-Genehmigung, Änderungsantrag, §8.4) bei eingeschaltetem Schalter gegen
 
 ```
-verfügbar = remaining_days + umwandelbare Schließtage
+verfügbar = remaining_days + umwandelbare Schließtage     (dazu der Jahreswechsel, §8.4)
 umwandelbar = VACATION-Zeilen von Schließungen im Jahr, im Beschäftigungsfenster, an Tagen
               mit Stundenzählung und Tagessoll > 0, je mit ihren Tageskosten
               (calculation_service.closure_days_convertible_to_overtime)
@@ -1498,18 +1618,16 @@ Monats-Soll = agreed_monthly_hours
 Die geplanten Tagesstunden (`hours_monday …`) treiben das Soll in diesem Modus **nicht
 mehr** — sie sind nur noch das Anwesenheitsmuster und die Basis für die Gutschriften unten.
 
-**Gutschrift bezahlter Fehltage (Monats-Ist):** Ein Feiertag, ein VACATION- oder ein
-PAID_LEAVE-Tag auf einem **geplanten** Tag (`hours_<wd> > 0`) schreibt die geplanten
+**Gutschrift bezahlter Fehltage (Monats-Ist):** Ein Feiertag, ein auf „Frei“ gestellter
+24./31.12., ein VACATION- oder ein PAID_LEAVE-Tag auf einem **geplanten** Tag (`hours_<wd> > 0`) schreibt die geplanten
 Tagesstunden dem Ist gut (das Konto bleibt neutral):
 
 ```
 je Tag mit hours_<wd> > 0 im Beschäftigungsfenster (bis zum Stichtag):
     geplant   = hours_<wd> laut Snapshot, am Sondertag nach special_day_target
                 (half_day ½ · verkürzter Tag/max_hours min(geplant, X); `free` lässt den
-                 Plan stehen; die Buchungspfade legen dort keine Abwesenheit an, eine trotzdem
-                 vorhandene Zeile — vor der Umstellung gebucht, Änderungsantrag mit anderer Art —
-                 schreibt aber die vollen Planstunden gut)
-    Deckung   = 1 am Feiertag; + 1 je ganztägiger VACATION/PAID_LEAVE, + 0,5 bei half_day;
+                 Plan stehen)
+    Deckung   = 1 am Feiertag und am freien 24./31.12. (`free`); + 1 je ganztägiger VACATION/PAID_LEAVE, + 0,5 bei half_day;
                 höchstens 1
     gedeckt   = geplant × Deckung
     gearbeitet (Netto der Zeiteinträge des Tages) füllt zuerst den NICHT gedeckten Teil;
@@ -1526,6 +1644,16 @@ Zeiteintrag ist die Gutschrift die geplante Stunde (bzw. die Hälfte). Das Monat
 Tag dieselbe Zahl (derselbe Helfer). Dieselbe Klemmung gilt für die Minderung unbezahlter Fehltage
 unten; ein Feiertag mit OTHER zählt nur einmal (als Gutschrift).
 
+**Freier 24./31.12. (`free`, §12.2) wie ein gesetzlicher Feiertag (ab 1.30.1):** Das flache
+Monats-Soll sinkt an diesem Tag nicht, deshalb schreibt er die geplanten Stunden gut — unabhängig
+davon, ob er als Urlaub oder als bezahlte Freistellung zählt (`counts_as_vacation`; die
+Urlaubstage-Zählung §8.2 bleibt unverändert). Eine dort trotzdem vorhandene Abwesenheit (vor der
+Umstellung gebucht, Änderungsantrag mit anderer Art) schreibt nichts zusätzlich gut und mindert das
+Soll nicht; gearbeitete Zeit zählt wie am Feiertag; ein `OVERTIME`-Tag senkt das Konto dort nicht.
+Einzige Regel: `calculation_service.is_fixed_mode_holiday`. **Beispiel:** 40 h fest, donnerstags
+4 h geplant, 24. und 31.12.2026 (Donnerstage) „Frei“ → Soll 40 h, Gutschrift 8 h; bis 1.30.0 war die
+Gutschrift 0 h, der Dezember stand 8 h zu niedrig.
+
 > SICK/TRAINING sind **nicht** in dieser Gutschrift enthalten — sie schreiben ihre `hours`
 > bereits über den normalen §3-EntgFG-Pfad (§4.2) dem Ist gut; ein zweites Mal addieren
 > wäre eine Doppelgutschrift.
@@ -1536,6 +1664,7 @@ krank" §6.1) auf einem geplanten Tag **mindert das feste Soll** statt das Ist g
 
 ```
 Monats-Soll -= Σ geplante Tagesstunden an OTHER-Tagen mit hours_<wd> > 0
+               (nicht am Feiertag und nicht am freien 24./31.12.)
 ```
 
 **Wochen und andere Teilzeiträume (Wochenbericht, Wochenübersicht im Dashboard):** Das
@@ -1589,7 +1718,7 @@ Einzelne Fehltage (der Regelfall) sind vollautomatisch korrekt.
 > **Monatsjournal im Fixmodus (#463):** Die Tageszeilen tragen hier die **geplante
 > Anwesenheit** (`_fixed_planned_hours`), nicht ein Tages-Soll — ein solches gibt es im
 > flachen Monats-Soll nicht, und der flexible Rest wird bewusst nicht über die Tage
-> verschmiert. Bezahlte Fehltage (Feiertag + `_FIXED_PAID_CREDIT_TYPES`) schreiben die
+> verschmiert. Bezahlte Fehltage (Feiertag, freier 24./31.12. + `_FIXED_PAID_CREDIT_TYPES`) schreiben die
 > geplanten Stunden dem **Ist** der Tageszeile gut — dieselbe Menge wie
 > `fixed_month_credit`, damit die Zeile dieselbe Geschichte erzählt wie die Summe darunter.
 > SICK/TRAINING laufen unverändert über `credited_absences` (kein Doppelzählen: deren
@@ -1613,7 +1742,14 @@ carryover.vacation_days  = get_vacation_account(user, jahr).remaining_days   # R
 ```
 
 Diese Werte gehen als Startwerte ins Folgejahr ein (Überstundenkonto-Start bzw. zusätzliche
-Budget-Tage). Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten (beim erneuten
+Budget-Tage). Bis dahin zählt der Resturlaub im Folgejahr vorläufig (§8.4), der Abschluss ersetzt ihn durch
+den festen Übertrag. Wird danach noch Urlaub im abgeschlossenen Jahr gebucht, stimmt der feste Übertrag erst
+nach erneutem Abschluss wieder. Der Abschluss geht nur ein Jahr zurück: Ist das Vorjahr noch offen, fehlt
+dessen Resturlaub im Übertrag; Vorschau, Ergebnis und Admin-Dashboard weisen darauf hin
+(`previous_year_open`). Der Vorschlag in der Vorjahresübernahme (`GET …/carryovers/{jahr}/suggestion`) nennt
+dieselben Zahlen, die der Abschluss des Vorjahres schreiben würde; ohne Resturlaub, solange die Angabe zum
+Urlaub vor dem Start fehlt, und gar nicht, wenn die Person erst nach dem Vorjahr angelegt wurde (§8.4).
+Der Jahresabschluss gilt für alle **aktiven** Personen des Mandanten (beim erneuten
 Abschluss s. u.) und schließt auch
 Personen ohne Stundenzählung (`track_hours = false`) ein.
 
@@ -1764,7 +1900,7 @@ Wochenende (keine Wirkung) → Sondertag/verkürzter Tag.
 | Urlaub | kostet **0,5** Tage für alle (`half_special_day_weight`) |
 | Krank/Fortbildung (Gutschrift) | Gewicht `credit_day_weight(d, …, daily_target=t)` = `min(t, X) ÷ t` |
 | Betriebsferien | buchen `hours = min(Tagessoll, X)`, `half_day = False`, Verbrauch 0,5 (§9.3) |
-| Fix-Modus (#377 2b) | Monats-Soll **unverändert**; nur `_fixed_planned_hours` nimmt `min(geplant, X)` |
+| Fix-Modus (#377 2b) | Monats-Soll **unverändert**; nur `_fixed_planned_hours` nimmt `min(geplant, X)`. Am **freien** 24./31.12. zählen die Planstunden wie am Feiertag als Gutschrift (§10.5) |
 | Angerechnete Zeit | **nicht** gekappt; Arbeitszeit-Blöcke und Kappung bleiben wie am Wochentag (wie `half_day`, #484) |
 
 **Beispiel:** 8 h/Tag, 24.12. „Verkürzt auf 4 Stunden", krank gemeldet: Soll 4 h, Gutschrift

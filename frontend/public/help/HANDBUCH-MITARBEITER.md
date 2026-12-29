@@ -2,7 +2,7 @@
 
 # Handbuch für Mitarbeitende
 
-**Stand:** PraxisZeit 1.30.0
+**Stand:** PraxisZeit 1.30.1
 
 So erfassen Sie Ihre Arbeitszeit, behalten Saldo und Urlaub im Blick und tragen Abwesenheiten ein. Jede Aufgabe beginnt mit einer Frage – suchen Sie sich die passende heraus.
 
@@ -77,7 +77,7 @@ Am PC steht die Navigation links. Auf dem Smartphone liegt sie unten am Bildschi
 
 > **Gut zu wissen:** Stunden stehen als Stunden:Minuten, z. B. **8:30** für 8 Stunden 30 Minuten. Ein Minus wie **-2:15** heißt: weniger gearbeitet als das Soll. Grün sind Plusstunden, rot Minusstunden.
 
-> **Achtung:** **Gelber Hinweis im Urlaubskonto:** Im letzten Quartal erinnert PraxisZeit an offenen Urlaub, sobald noch mindestens ein ganzer Urlaubstag offen ist – mit dem Datum, bis wann Sie ihn nehmen sollten.
+> **Achtung:** **Gelber Hinweis im Urlaubskonto:** Im letzten Quartal erinnert PraxisZeit an offenen Urlaub, sobald noch mindestens ein ganzer Urlaubstag offen ist. Hat die Praxis eine Frist eingestellt, steht das Datum dabei, bis wann Sie ihn nehmen sollten. Im neuen Jahr nennt das Urlaubskonto auch offene Tage aus dem Vorjahr. PraxisZeit streicht keinen Urlaub von selbst. Steht dort „davon vor dem Start genommen“, hat die Verwaltung Urlaub nachgetragen, den Sie vor der Einführung von PraxisZeit genommen haben.
 
 > **Achtung:** **Roter Kasten „Buchung fehlt“:** Er nennt zwei Fälle. „kein Eintrag“: An einem vergangenen Arbeitstag des laufenden Monats steht weder ein Zeiteintrag noch eine Abwesenheit – Feiertage und Tage ohne Tagessoll zählen nicht. Tragen Sie den Tag per Antrag nach, siehe [Vergangenen Tag nachtragen](#vergangenen-tag-nachtragen). „offen seit …“: Ein Eintrag eines früheren Tages hat noch kein Ende. Tragen Sie das Ende per [Änderungsantrag](#aenderungsantrag-stellen) nach.
 
@@ -182,7 +182,7 @@ Vergangene Tage tragen Sie nicht selbst ein, Sie beantragen sie. Klicken Sie in 
 1. Wählen Sie das **Datum** des vergessenen Tages.
 2. Tragen Sie **Von**, **Bis** und **Pause (Min.)** ein.
 3. Schreiben Sie eine **Begründung** – sie ist Pflicht.
-4. Klicken Sie auf `Antrag stellen`. Die Verwaltung prüft den Antrag; den Stand sehen Sie unter Zeiterfassung → Tab `Anträge`.
+4. Klicken Sie auf `Weiter`, [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf `Antrag absenden`. Die Verwaltung prüft den Antrag; den Stand sehen Sie unter Zeiterfassung → Tab `Anträge`.
 
 > **Gut zu wissen:** Im **Journal** geht es auch über das **+** in der Zeile des Tages; dort wählen Sie die Art, z. B. Arbeit oder Krank. Fehlt an einem vergangenen Werktag ein Eintrag, zeigt das Dashboard oben den roten Kasten „Buchung fehlt“ mit dem Tag und dem Link `Zur Zeiterfassung →`.
 
@@ -240,26 +240,27 @@ Klicken Sie in der Navigation auf `Abwesenheiten`. Der Tab `Kalender` zeigt die 
 
 ![Karte „Urlaub“ über dem Abwesenheitskalender: Anspruch, gebuchte Tage mit Betriebsferien, offene Anträge, Rest nach Buchungen und „Noch verplanbar“](/help/img/ma-urlaub-planen.webp)
 
-1. **Anspruch:** Ihre Urlaubstage im Jahr (auch Tage, die die Verwaltung für dieses Jahr ergänzt hat), darunter ein Übertrag aus dem Vorjahr. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.
-2. **Gebucht:** eingetragener und genehmigter Urlaub, darunter die Tage aus **Betriebsferien**.
+1. **Anspruch:** Ihre Urlaubstage im Jahr (auch Tage, die die Verwaltung für dieses Jahr ergänzt hat), darunter ein Übertrag aus dem Vorjahr. Ist das Vorjahr noch nicht abgeschlossen, steht dort der voraussichtliche Rest, z. B. „+ voraussichtlich 1 Tag aus 2026“. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.
+2. **Gebucht:** eingetragener und genehmigter Urlaub, darunter die Tage aus **Betriebsferien** und Tage, die Sie vor dem Start von PraxisZeit genommen haben.
 3. **Beantragt (offen):** Urlaubsanträge und Änderungsanträge auf Urlaub, die die Verwaltung noch nicht genehmigt hat.
 4. **Rest nach Buchungen:** Anspruch und Übertrag abzüglich des gebuchten Urlaubs, ohne die offenen Anträge.
-5. **Noch verplanbar:** was nach Buchungen und offenen Anträgen übrig bleibt. Ein roter Wert heißt: Sie haben mehr geplant, als Ihnen zusteht.
+5. **Noch verplanbar:** was nach Buchungen und offenen Anträgen übrig bleibt, einschließlich des voraussichtlichen Rests aus dem Vorjahr. Tage, die Sie schon für das nächste Jahr verplant haben, sind abgezogen und stehen darunter. Ein roter Wert heißt: Sie haben mehr geplant, als Ihnen zusteht.
 
-> **Gut zu wissen:** **Nächstes Jahr:** Ihr Resturlaub aus diesem Jahr kommt erst mit dem Jahresabschluss der Verwaltung dazu. Bis dahin zeigt die Karte nur den Anspruch des neuen Jahres.
+> **Gut zu wissen:** **Urlaub über den Jahreswechsel:** Ihr Resturlaub aus diesem Jahr zählt für das nächste schon vor dem Jahresabschluss mit und wird dort zuerst verbraucht. Jeder Resttag lässt sich nur einmal verplanen. Ein Beispiel: Petra Schulz hat 2026 noch 3 Tage. Sie nimmt den 28. und 29. Dezember frei und beantragt dazu den 5. Januar 2027; dafür zählt der dritte Resttag. Steht dort „Der Rest aus 2026 kommt mit dem Jahresabschluss dazu“, fehlt der Verwaltung noch eine Angabe zu Ihrem Urlaub.
 
 <a id="abwesenheit-eintragen"></a>
 ### Wie trage ich Urlaub oder eine andere Abwesenheit ein?
 
 Klicken Sie oben rechts auf `Abwesenheit eintragen`.
 
-![Formular „Abwesenheit eintragen“ mit Zeitraum, Halber Tag, Datum, Typ Urlaub, ausgegrautem Stundenfeld mit Hinweis zum Tagessoll und dem Knopf „Speichern“](/help/img/ma-abwesenheit-eintragen.webp)
+![Formular „Abwesenheit eintragen“ mit Zeitraum, Halber Tag, Datum, Typ Urlaub, ausgegrautem Stundenfeld mit Hinweis zum Tagessoll und dem Knopf „Weiter“](/help/img/ma-abwesenheit-eintragen.webp)
 
 1. Mehrere Tage? Setzen Sie den Haken bei `Zeitraum (mehrere Tage)`. Wochenenden, Feiertage und Ihre freien Tage werden ausgelassen.
 2. Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis** (höchstens ein Jahr; Längeres in zwei Einträgen).
 3. Wählen Sie den **Typ**: Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Sonstiges – oder einen eigenen Grund Ihrer Praxis.
 4. Das Feld **Stunden** bleibt ausgegraut: Gebucht wird Ihr Tagessoll laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich füllen Sie es aus.
-5. Klicken Sie auf `Speichern`. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.
+5. Klicken Sie auf `Speichern`. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; der Knopf heißt dann wie im Bild `Weiter` und zeigt Ihnen zuerst die Auswirkung, siehe [Prüfen und absenden](#pruefen-und-absenden). Gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.
+6. **Reicht der Urlaub nicht,** nennt die Meldung das Jahr, die verfügbaren Tage und die Tage, die etwas kosten. Kürzen Sie den Zeitraum oder stellen Sie zwei Anträge.
 
 > **Gut zu wissen:** **Stunden** sind bei allen Arten außer **Überstundenausgleich** gesperrt – gebucht wird Ihr Tagessoll. Beim Überstundenausgleich tragen Sie einen Wert über 0 ein. Für Ihr Überstundenkonto zählt trotzdem immer der ganze Tag: Es sinkt um das Tagessoll, auch wenn Sie weniger Stunden eintragen.
 
@@ -267,7 +268,7 @@ Klicken Sie oben rechts auf `Abwesenheit eintragen`.
 
 > **Gut zu wissen:** **Krank im Urlaub:** Melden Sie sich für Tage krank, an denen schon Urlaub gebucht ist, fragt der Dialog „Krankmeldung im Urlaub“ nach. Mit `Urlaub zurückerstatten` werden die Tage als Krank gebucht, und Sie bekommen die Urlaubstage zurück. Liegt der Tag in der Vergangenheit, wenden Sie sich an die Verwaltung.
 
-> **Achtung:** **Vergangene Tage nur per Antrag:** Liegt das Datum in der Vergangenheit, ist `Speichern` gesperrt. Stellen Sie den Antrag in Zeiterfassung → `Journal` über das **+** in der Zeile des Tages: Wählen Sie die Art – Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund Ihrer Praxis –, geben Sie eine Begründung ein und klicken Sie auf `Absenden`. Daraus wird ein Änderungsantrag. Stunden brauchen Sie bei einer Abwesenheit nicht einzutragen, gebucht wird das Tagessoll. Urlaub geht dort nicht; an Wochenenden und Feiertagen gibt es nur Arbeit. Das **+** steht an vergangenen Tagen ohne Eintrag und ohne Abwesenheit.
+> **Achtung:** **Vergangene Tage nur per Antrag:** Liegt das Datum in der Vergangenheit, ist `Speichern` gesperrt. Stellen Sie den Antrag in Zeiterfassung → `Journal` über das **+** in der Zeile des Tages: Wählen Sie die Art – Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund Ihrer Praxis –, geben Sie eine Begründung ein, klicken Sie auf `Weiter` und nach dem Prüfen auf `Antrag absenden`. Daraus wird ein Änderungsantrag. Stunden brauchen Sie bei einer Abwesenheit nicht einzutragen, gebucht wird das Tagessoll. Urlaub geht dort nicht; an Wochenenden und Feiertagen gibt es nur Arbeit. Das **+** steht an vergangenen Tagen ohne Eintrag und ohne Abwesenheit.
 
 > **Achtung:** **Tag mit anerkanntem Zeiteintrag:** Liegt an einem der Tage ein Zeiteintrag, den die Verwaltung anerkannt hat, lehnt PraxisZeit die Buchung ab und nennt den Tag, z. B. „Am 05.10.2026 gibt es einen anerkannten Zeiteintrag – bitte an die Verwaltung wenden.“ Die Verwaltung trägt die Abwesenheit für diesen Tag ein; die übrigen Tage können Sie getrennt buchen.
 
@@ -280,12 +281,12 @@ Wie oben über `Abwesenheit eintragen` – für einen einzelnen Tag.
 
 1. Setzen Sie den Haken bei `Halber Tag (zählt als 0,5 Tag)`. Er steht nur bei einem einzelnen Tag bereit, nicht bei Krank oder Überstundenausgleich.
 2. Das Feld **Stunden** bleibt ausgegraut („Halber Tag: 0,5 × Tagessoll wird automatisch gebucht“): Gebucht wird das halbe Tagessoll.
-3. Wählen Sie Datum und Typ und klicken Sie auf `Speichern`. Vom Urlaubskonto gehen 0,5 Tage ab.
+3. Wählen Sie Datum und Typ und klicken Sie auf `Speichern` (mit Genehmigungspflicht auf `Weiter`, dann auf `Antrag absenden`). Vom Urlaubskonto gehen 0,5 Tage ab.
 
 <a id="urlaubsantrag-status"></a>
 ### Wie stelle ich einen Urlaubsantrag, und wo sehe ich, ob er genehmigt ist?
 
-Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach `Speichern` erscheint „Antrag gestellt – wartet auf Genehmigung“, und die Seite wechselt zum Tab `Meine Anträge`. Ohne Genehmigungspflicht gibt es diesen Tab nicht.
+Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach `Weiter` und `Antrag absenden` erscheint „Antrag gestellt – wartet auf Genehmigung“, und die Seite wechselt zum Tab `Meine Anträge`. Ohne Genehmigungspflicht gibt es diesen Tab nicht.
 
 ![Tab „Meine Anträge“ mit einem genehmigten Urlaubsantrag über drei Tage und dem Datum, an dem er gestellt wurde](/help/img/ma-meine-antraege.webp)
 
@@ -293,7 +294,24 @@ Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach 
 2. Jeder Antrag steht als Karte mit seinem Status – **Offen**, **Genehmigt**, **Abgelehnt** (mit Ablehnungsgrund) oder **Zurückgezogen** – und dem Datum, an dem er gestellt wurde.
 3. Neben dem Zeitraum steht, wie viele Tage der Antrag kostet. Es zählen nur Ihre Arbeitstage; ein halber Tag zählt 0,5.
 
-> **Gut zu wissen:** **Ändern, zurückziehen oder stornieren:** Einen offenen Antrag ändern Sie mit dem Stift `Antrag bearbeiten`. Unter `Meine Anträge` steht neben einem offenen Antrag das Löschen-Symbol `Antrag zurückziehen`, neben einem genehmigten Antrag, der noch nicht begonnen hat, `Urlaub stornieren` (der Knopf heißt bei jeder Art so). Bestätigen Sie jeweils im Dialog.
+<a id="pruefen-und-absenden"></a>
+### Was zeigt mir „Prüfen und absenden“ vor dem Antrag?
+
+Vor jedem Antrag rechnet PraxisZeit aus, was er ändert – bei Urlaub, Überstundenausgleich, Fortbildung und Sonstigem ebenso wie bei Änderungs- und Löschanträgen. Klicken Sie im Formular auf `Weiter`. Noch ist nichts gesendet.
+
+![Dialog „Prüfen und absenden“ zu einem Urlaubsantrag: der Satz mit dem Ergebnis, darunter Urlaubskonto, dieser Antrag und „Danach verplanbar“, unten die Knöpfe „Zurück“ und „Antrag absenden“](/help/img/ma-pruefen-absenden.webp)
+
+1. Der erste Satz nennt das Ergebnis, z. B. „Danach ist 2026 noch 1 Tag verplanbar.“ oder „Danach ist Ihr Überstundenkonto mit 4:00 h im Minus.“
+2. Darunter stehen die Zahlen: gezählte Tage, Urlaub je Jahr, Überstundenkonto. „Aus Betriebsferien frei“ sind Schließtage, die Ihre Praxis dafür als Überstundenausgleich statt als Urlaub bucht. Bei einem Änderungsantrag sehen Sie Ist-Zeit, Konto und Urlaub **vorher** und **danach** und die Zeiteinträge, die dabei gelöscht werden.
+3. `Zurück` führt ins Formular; Ihre Eingaben bleiben stehen.
+4. Erst `Antrag absenden` schickt den Antrag an die Verwaltung.
+5. **Gelbe Hinweise** sperren nichts, etwa ein Überstundenkonto im Minus oder heute schon erfasste Zeiten, die die Genehmigung löscht. Steht dort „Kann so nicht genehmigt werden“, nennt der Satz den Grund; ändern Sie den Antrag dann besser.
+6. Die Zahlen gelten für den Moment. Die Verwaltung prüft beim Genehmigen erneut.
+7. **Auswirkung lässt sich nicht berechnen?** Klicken Sie auf `Erneut prüfen` oder senden Sie den Antrag mit `Trotzdem absenden` ohne Vorschau.
+
+> **Gut zu wissen:** **Jahr schon abgeschlossen?** Verlangt Ihre Praxis eine Genehmigung, können Sie für heute und künftige Tage trotzdem einen Urlaubsantrag stellen. Für vergangene Tage wenden Sie sich an die Verwaltung.
+
+> **Gut zu wissen:** **Ändern, zurückziehen oder stornieren:** Einen offenen Antrag ändern Sie mit dem Stift `Antrag bearbeiten`; vor dem Speichern sehen Sie wieder die Auswirkung. Unter `Meine Anträge` steht neben einem offenen Antrag das Löschen-Symbol `Antrag zurückziehen`, neben einem genehmigten Antrag, der noch nicht begonnen hat, `Urlaub stornieren` (der Knopf heißt bei jeder Art so). Bestätigen Sie jeweils im Dialog.
 
 <a id="abwesenheit-loeschen"></a>
 ### Wie lösche ich eine eingetragene Abwesenheit?
@@ -304,7 +322,7 @@ Unter dem Kalender stehen Ihre Abwesenheiten des Jahres als Liste. Was in der Sp
 
 1. **Heute oder später:** Klicken Sie in der Zeile auf `Löschen` und bestätigen Sie im Dialog.
 2. **Vergangener Tag:** Dort steht `Löschung beantragen`. Es öffnet sich der Dialog „Änderungsantrag: Löschung beantragen“ mit der Abwesenheit.
-3. Geben Sie die **Begründung** an und klicken Sie auf `Antrag stellen`. Erst wenn die Verwaltung genehmigt, wird die Abwesenheit gelöscht; den Stand sehen Sie unter Zeiterfassung → Tab `Anträge`.
+3. Geben Sie die **Begründung** an, klicken Sie auf `Weiter` und nach dem Prüfen auf `Antrag absenden`. Erst wenn die Verwaltung genehmigt, wird die Abwesenheit gelöscht; den Stand sehen Sie unter Zeiterfassung → Tab `Anträge`.
 
 > **Gut zu wissen:** Im **Journal** geht es genauso: Neben der Abwesenheit eines vergangenen Tages steht der Papierkorb **Löschung beantragen**.
 
@@ -339,9 +357,9 @@ Klicken Sie in der Zeile des Eintrags auf **Änderungsantrag stellen**. Es öffn
 1. **Aktuelle Werte** zeigt, was heute gespeichert ist.
 2. Darunter tragen Sie die richtigen Werte ein: **Datum**, **Von**, **Bis**, **Pause (Min.)** und bei Bedarf eine **Notiz**. Im Beispiel wird nur der Beginn korrigiert.
 3. Schreiben Sie eine **Begründung** – sie ist Pflicht.
-4. Klicken Sie auf `Antrag stellen`. Der Eintrag bleibt unverändert, bis die Verwaltung den Antrag genehmigt.
+4. Klicken Sie auf `Weiter`, [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf `Antrag absenden`. Der Eintrag bleibt unverändert, bis die Verwaltung den Antrag genehmigt.
 
-> **Achtung:** **Pflicht-Pause nicht möglich? (§ 4 ArbZG)** Erfüllen die neuen Zeiten die Pausenregel nicht, erscheint das Feld `Pflicht-Pause war nicht möglich – Begründung`. Begründen Sie dort (mindestens 10 Zeichen) und senden Sie mit `Mit dokumentierter Ausnahme senden`. Hat Ihre Praxis diese Ausnahme abgeschaltet, fehlt das Feld – tragen Sie dann die Pause ein.
+> **Achtung:** **Pflicht-Pause nicht möglich? (§ 4 ArbZG)** Erfüllen die neuen Zeiten die Pausenregel nicht, erscheint das Feld `Pflicht-Pause war nicht möglich – Begründung`. Begründen Sie dort (mindestens 10 Zeichen) und klicken Sie erneut auf `Weiter`. Hat Ihre Praxis diese Ausnahme abgeschaltet, fehlt das Feld – tragen Sie dann die Pause ein.
 
 > **Gut zu wissen:** **Sonn- oder Feiertag (§ 10 ArbZG):** Liegt das Datum auf einem Sonntag oder Feiertag, fragt der Antrag zusätzlich nach dem `Ausnahmegrund (§10 ArbZG)`, z. B. „Notdienst“. Er wird mit der Genehmigung am Eintrag gespeichert.
 
@@ -354,7 +372,7 @@ Klicken Sie in der Zeile des Eintrags auf **Löschantrag stellen**. Es öffnet s
 
 1. **Eintrag zum Löschen** zeigt Datum, Von, Bis und Pause des Eintrags. Prüfen Sie, ob es der richtige ist.
 2. Schreiben Sie eine **Begründung**.
-3. Klicken Sie auf `Antrag stellen`. Gelöscht wird erst, wenn die Verwaltung genehmigt.
+3. Klicken Sie auf `Weiter`, [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf `Antrag absenden`. Gelöscht wird erst, wenn die Verwaltung genehmigt.
 
 > **Gut zu wissen:** **Heutiger Eintrag am falschen Tag?** Beim Bearbeiten bleibt das Datum fest. Löschen Sie den heutigen Eintrag und beantragen Sie den richtigen Tag über den Knopf `Antrag`.
 
@@ -460,7 +478,7 @@ Klicken Sie in der Navigation auf `Profil`.
 1. `Bearbeiten`: Vorname, Nachname und E-Mail ändern und mit `Speichern` übernehmen. Auch interne Adressen wie name@praxis.local gehen. Ein Profilbild setzen Sie per Klick auf das runde Bild.
 2. **Passwort ändern** → `Ändern`, siehe unten.
 3. **Meine Arbeitszeit**: Ihre heute gültige Arbeitszeit, siehe unten.
-4. **Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** (`JSON herunterladen`): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen, ergänztem Urlaub und ausgezahlten Stunden.
+4. **Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** (`JSON herunterladen`): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen, ergänztem Urlaub, Urlaub vor dem Start und ausgezahlten Stunden.
 
 > **Gut zu wissen:** Benutzername, Rolle, Urlaubstage und Ihre Arbeitszeit legt die Verwaltung fest. Fehlt dort etwas oder stimmt es nicht, sprechen Sie sie an.
 
@@ -593,11 +611,12 @@ PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:
 ### Wie berechnet sich mein Urlaubsanspruch?
 
 1. Der Jahresanspruch richtet sich nach Ihren Arbeitstagen pro Woche (z. B. 5 Tage → 30 Tage, 3 Tage → 18 Tage); den genauen Wert legt die Verwaltung fest. Verbraucht wird nach Tagen: ein freier Arbeitstag ist ein Urlaubstag, ein halber Tag 0,5.
+2. Resturlaub aus dem Vorjahr kommt dazu. Von selbst streicht PraxisZeit nichts; eine Frist ist nur ein Hinweis.
 
 <a id="faq-ueberstundenausgleich"></a>
 ### Was passiert bei „Überstundenausgleich“?
 
-1. Sie bauen Überstunden ab. Ihr Soll für den Tag bleibt, der Tag zählt mit 0 Ist-Stunden: Ihr Überstundenkonto sinkt um das Tagessoll, unabhängig von den eingetragenen Stunden. Urlaub wird nicht abgezogen.
+1. Sie bauen Überstunden ab. Ihr Soll für den Tag bleibt, der Tag zählt mit 0 Ist-Stunden: Ihr Überstundenkonto sinkt um das Tagessoll, unabhängig von den eingetragenen Stunden. Urlaub wird nicht abgezogen. Verlangt Ihre Praxis eine Genehmigung, sehen Sie vor dem Absenden, wie Ihr Konto danach steht; geht es ins Minus, warnt PraxisZeit nur.
 
 <a id="faq-keine-stunden"></a>
 ### Bei mir fehlen Monatssaldo, Überstundenkonto und Stempel-Knopf. Ist das ein Fehler?

@@ -333,3 +333,53 @@ describe('<Settings /> Sondertage max_hours', () => {
     expect(toastMock.error).not.toHaveBeenCalled();
   });
 });
+
+describe('<Settings /> Frist für Resturlaub (#627)', () => {
+  const NAME = 'Frist für Resturlaub aus dem Vorjahr';
+  const saveIn = (el: HTMLElement) =>
+    within(el.closest('div.bg-white') as HTMLElement).getByRole('button', { name: /Speichern/ });
+
+  it('Vorgabe ist keine Frist; einschalten schlägt den 31.03. vor und speichert MM-TT', async () => {
+    mockSettings([]);
+    render(<Settings />);
+    const toggle = await screen.findByRole('switch', { name: NAME });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByLabelText('Monat der Frist')).not.toBeInTheDocument();
+    expect(saveIn(toggle)).toBeDisabled();
+
+    fireEvent.click(toggle);
+    expect(screen.getByLabelText('Monat der Frist')).toHaveValue('3');
+    expect(screen.getByLabelText('Tag der Frist')).toHaveValue('31');
+    fireEvent.click(saveIn(toggle));
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith(
+      '/admin/settings/vacation_carryover_deadline_default', { value: '03-31' }));
+    await waitFor(() => expect(saveIn(toggle)).toBeDisabled());
+  });
+
+  it('bietet im März nur den 31. an und passt den Tag beim Monatswechsel an', async () => {
+    mockSettings([{ key: 'vacation_carryover_deadline_default', value: '05-31' }]);
+    render(<Settings />);
+    const toggle = await screen.findByRole('switch', { name: NAME });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    const month = screen.getByLabelText('Monat der Frist');
+    const day = screen.getByLabelText('Tag der Frist');
+    expect(within(month).queryByText('Februar')).toBeNull();
+    fireEvent.change(month, { target: { value: '6' } });
+    expect(day).toHaveValue('30');
+    fireEvent.change(month, { target: { value: '3' } });
+    expect(within(day).getAllByRole('option').map((o) => o.textContent)).toEqual(['31.']);
+    fireEvent.click(saveIn(toggle));
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith(
+      '/admin/settings/vacation_carryover_deadline_default', { value: '03-31' }));
+  });
+
+  it('ausschalten speichert leer', async () => {
+    mockSettings([{ key: 'vacation_carryover_deadline_default', value: '03-31' }]);
+    render(<Settings />);
+    const toggle = await screen.findByRole('switch', { name: NAME });
+    fireEvent.click(toggle);
+    fireEvent.click(saveIn(toggle));
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith(
+      '/admin/settings/vacation_carryover_deadline_default', { value: '' }));
+  });
+});

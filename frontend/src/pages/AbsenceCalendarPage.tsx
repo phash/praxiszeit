@@ -25,6 +25,10 @@ import AbsenceDeleteRequestDialog from '../components/AbsenceDeleteRequestDialog
 import type { AbsenceToDelete } from '../components/AbsenceDeleteRequestDialog';
 import { Link } from 'react-router-dom';
 import VacationPlanningCard from '../components/VacationPlanningCard';
+import RequestImpactDialog from '../components/RequestImpactDialog';
+import { previewVacationRequest } from '../api/requestPreview';
+import { useRequestImpact } from '../hooks/useRequestImpact';
+import { spanText } from '../utils/requestImpactTexts';
 import {
   CHANGE_REQUEST_JOURNAL_PATH, PAST_DAY_ABSENCE_HINT, mayBookAbsenceDirectly, mayDeleteAbsenceByDate, todayBerlin,
   maxSpanEnd,
@@ -154,6 +158,8 @@ export default function AbsenceCalendarPage() {
   const [editingRequest, setEditingRequest] = useState<VacationRequest | null>(null);
   // Guards against double-submit (fast double-click would create duplicate absences/requests).
   const [submitting, setSubmitting] = useState(false);
+  // #628: Anträge gehen über den Prüfschritt, direkte Buchungen nicht.
+  const impact = useRequestImpact();
 
   useEffect(() => {
     apiClient.get('/settings').then((res) => {
@@ -279,31 +285,41 @@ export default function AbsenceCalendarPage() {
   // Antragsweg (Server: 409 PAST_DAY_ABSENCE_DETAIL) — keine Ausnahme mehr.
   const pastDayBlocked = !mayBookAbsenceDirectly(isAdmin, formData.date, todayBerlin());
 
-  const doSubmit = async (refundVacation: boolean) => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      // If approval required and not sick leave: create an absence request instead.
-      // #312 MA-ABS-03: eigene Gründe (worked/paid_free/overtime_comp) sind nie Urlaub
-      // → immer direkt buchen, nicht über den Genehmigungs-Workflow.
-      if (goesToRequestFlow) {
-        await apiClient.post('/vacation-requests', {
-          date: formData.date,
-          end_date: isDateRange && formData.end_date ? formData.end_date : null,
-          hours: formData.hours,
-          absence_type: formData.type,
-          note: formData.note || null,
-          half_day: showHalfDay && formData.half_day,
-        });
+  const startRequest = () => {
+    const body = {
+      date: formData.date,
+      end_date: isDateRange && formData.end_date ? formData.end_date : null,
+      hours: formData.hours,
+      absence_type: formData.type,
+      note: formData.note || null,
+      half_day: showHalfDay && formData.half_day,
+    };
+    void impact.start({
+      loadPreview: () => previewVacationRequest(body),
+      send: async () => {
+        await apiClient.post('/vacation-requests', body);
         toast.success('Antrag gestellt – wartet auf Genehmigung');
         fetchMyVacationRequests();
         setShowForm(false);
         setIsDateRange(false);
         setFormData({ date: format(new Date(), 'yyyy-MM-dd'), end_date: '', type: 'vacation', hours: getHoursForDate(currentUser, format(new Date(), 'yyyy-MM-dd')) || 8, note: '', half_day: false, reasonId: undefined });
         setActiveTab('requests');
-        return;
-      }
+      },
+      onRejected: (err) => toast.error(getErrorMessage(err, 'Fehler beim Speichern')),
+    });
+  };
 
+  const doSubmit = async (refundVacation: boolean) => {
+    // If approval required and not sick leave: create an absence request instead.
+    // #312 MA-ABS-03: eigene Gründe (worked/paid_free/overtime_comp) sind nie Urlaub
+    // → immer direkt buchen, nicht über den Genehmigungs-Workflow.
+    if (goesToRequestFlow) {
+      startRequest();
+      return;
+    }
+    if (submitting) return;
+    setSubmitting(true);
+    try {
       const submitData = {
         date: formData.date,
         end_date: isDateRange && formData.end_date ? formData.end_date : null,
@@ -474,6 +490,10 @@ export default function AbsenceCalendarPage() {
         variant={confirmState.variant}
         onConfirm={handleConfirm}
         onCancel={handleCancel}
+      />
+      <RequestImpactDialog
+        impact={impact}
+        recap={`${absenceTypeLabel(formData.type)}, ${spanText(formData.date, isDateRange ? formData.end_date : null)}${showHalfDay && formData.half_day ? ' (halber Tag)' : ''}`}
       />
       {absenceDeleteRequest && (
         <AbsenceDeleteRequestDialog
@@ -787,7 +807,7 @@ export default function AbsenceCalendarPage() {
                     disabled={submitting || pastDayBlocked}
                     className="w-full bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Speichern
+                    {goesToRequestFlow ? 'Weiter' : 'Speichern'}
                   </button>
                 </div>
               )}
@@ -824,7 +844,7 @@ export default function AbsenceCalendarPage() {
                   disabled={submitting || pastDayBlocked}
                   className="w-full bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Speichern
+                  {goesToRequestFlow ? 'Weiter' : 'Speichern'}
                 </button>
               </div>
             )}

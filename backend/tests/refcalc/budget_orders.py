@@ -149,6 +149,9 @@ def scenario(run, op, order, flag, full=True):
     if op in ("supp_change", "supp_remove"):
         run.api.put(f"/admin/users/{p.id}/vacation-supplements/2026", {"days": 4, "note": "Nachtrag"})
         t.set_supplement(p, 2026, F(4))
+    if op == "taken_remove":
+        run.api.put("/admin/vacation-start/2026", {"items": [{"user_id": p.id, "taken_before_days": 4}]})
+        t.set_taken_before(p, 2026, F(4))
     if op == "carry_down":
         run.api.put(f"/admin/users/{p.id}/carryovers/2026", {"overtime_hours": 0, "vacation_days": 5})
         t.set_carry(p, 2026, F(0), F(5))
@@ -172,6 +175,11 @@ def scenario(run, op, order, flag, full=True):
         elif op == "supp_remove":
             r = run.api.put(f"/admin/users/{p.id}/vacation-supplements/2026", {"days": 0})
             t.set_supplement(p, 2026, F(0))
+        elif op in ("taken", "taken_remove"):      # Urlaub vor dem Start (BER §8.2.1)
+            days = F(5, 2) if op == "taken" else None
+            r = run.api.put("/admin/vacation-start/2026", {"items": [
+                {"user_id": p.id, "taken_before_days": None if days is None else float(days)}]})
+            t.set_taken_before(p, 2026, days)
         elif op in ("vac_days", "vac_days_up", "vac_days_prev", "closed_contract"):
             eff = {"vac_days": date(2026, 4, 1), "vac_days_up": date(2026, 4, 1), "vac_days_prev": date(2025, 10, 1),
                    "closed_contract": date(2025, 6, 1)}[op]

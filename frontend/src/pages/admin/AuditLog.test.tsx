@@ -56,6 +56,18 @@ describe('AuditLog', () => {
     expect(screen.queryByText(/OKTOBER/)).toBeNull();
   });
 
+  it('#627: nennt die Angabe zum Urlaub vor dem Start in Worten, nicht als Schlüssel', async () => {
+    h.get.mockImplementation(async (u?: string) => (u?.startsWith('/admin/users') ? { data: [] } : {
+      data: [
+        row('s1', { action: 'vacation_start_set', source: 'vacation_start' }),
+        row('s2', { action: 'vacation_start_delete', source: 'vacation_start' }),
+      ],
+    }));
+    const { container } = render(<AuditLog />);
+    expect((await screen.findAllByText('Urlaub vor dem Start entfernt')).length).toBeGreaterThan(0);
+    expect(container.textContent).not.toContain('vacation_start');
+  });
+
   it('ops-10: die Mobilkarte zeigt die Pause (wie die Tabelle)', async () => {
     h.get.mockImplementation(async (u?: string) => (u?.startsWith("/admin/users") ? { data: [] } : {
       data: [row('r1', { old_break_minutes: 30, new_break_minutes: 45, old_date: '2026-10-01', new_date: '2026-10-01' })],

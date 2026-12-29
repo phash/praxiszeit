@@ -32,6 +32,7 @@ werden weiterhin direkt gebucht.
 - [x] **REQ-6**: Admin sieht alle Anträge, filterbar nach Status und Mitarbeiter
 - [x] **REQ-7**: Admin genehmigt → erstellt `absences`-Einträge für alle Werktage im Zeitraum (Feiertage ausgeschlossen)
 - [x] **REQ-8**: Bei Genehmigung: Urlaubsbudget-Check (wie bei direkter Buchung)
+- [x] **REQ-8a** (#628, 1.30.1): Vor dem Absenden zeigt „Prüfen und absenden“ die Auswirkung auf Urlaub und Überstundenkonto; ein Konto im Minus warnt nur
 - [x] **REQ-9**: Bei Genehmigung: `use_daily_schedule` wird berücksichtigt (Stunden pro Tag)
 - [x] **REQ-10**: Admin lehnt ab → optionaler Ablehnungsgrund, Status `rejected`
 - [x] **REQ-11**: Öffentlicher Endpoint `GET /api/settings` liefert aktuellen Toggle-Wert (kein Auth)
@@ -85,6 +86,7 @@ CREATE INDEX ix_vacation_requests_date    ON vacation_requests(date);
 |---------|------|------|-------------|
 | `GET` | `/api/settings` | — | Öffentlich: `{vacation_approval_required: bool}` |
 | `POST` | `/api/vacation-requests/` | Employee | Urlaubsantrag stellen |
+| `POST` | `/api/vacation-requests/preview` | Employee | Auswirkung berechnen, schreibt nichts (#628) |
 | `GET` | `/api/vacation-requests/` | Employee | Eigene Anträge (?year, ?status) |
 | `DELETE` | `/api/vacation-requests/{id}` | Employee | Antrag zurückziehen (nur pending) |
 | `GET` | `/api/admin/vacation-requests` | Admin | Alle Anträge (?status, ?user_id) |

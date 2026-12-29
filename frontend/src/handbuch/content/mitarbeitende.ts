@@ -176,7 +176,7 @@ const shots: ShotDef[] = [
       { n: 1, id: 'datum', locator: { label: 'Datum', within: 'dialog' }, badge: 'top' },
       { n: 2, id: 'von', locator: { label: 'Von', within: 'dialog' }, badge: 'top' },
       { n: 3, id: 'begruendung', locator: { label: 'Begründung', within: 'dialog' }, badge: 'top' },
-      { n: 4, id: 'senden', locator: { role: 'button', name: 'Antrag stellen', exact: true, within: 'dialog' }, badge: 'top' },
+      { n: 4, id: 'senden', locator: { role: 'button', name: 'Weiter', exact: true, within: 'dialog' }, badge: 'top' },
     ],
     alt: 'Dialog „Änderungsantrag: Neuer Eintrag (vergangener Tag)“ mit Datum, Von, Bis, Pause, Notiz und ausgefüllter Begründung',
   },
@@ -250,9 +250,9 @@ const shots: ShotDef[] = [
       { n: 1, id: 'zeitraum', locator: { css: 'main >> label:has-text("Zeitraum (mehrere Tage)") >> xpath=..' }, badge: 'top' },
       { n: 2, id: 'datum', locator: { css: 'main form input[type="date"]' } },
       { n: 3, id: 'typ', locator: { css: 'main form select' }, badge: 'top' },
-      { n: 4, id: 'speichern', locator: { role: 'button', name: 'Speichern', exact: true, within: 'main' }, badge: 'top' },
+      { n: 4, id: 'speichern', locator: { role: 'button', name: 'Weiter', exact: true, within: 'main' }, badge: 'top' },
     ],
-    alt: 'Formular „Abwesenheit eintragen“ mit Zeitraum, Halber Tag, Datum, Typ Urlaub, ausgegrautem Stundenfeld mit Hinweis zum Tagessoll und dem Knopf „Speichern“',
+    alt: 'Formular „Abwesenheit eintragen“ mit Zeitraum, Halber Tag, Datum, Typ Urlaub, ausgegrautem Stundenfeld mit Hinweis zum Tagessoll und dem Knopf „Weiter“',
   },
   {
     id: 'ma-halber-tag',
@@ -267,7 +267,7 @@ const shots: ShotDef[] = [
     markers: [
       { n: 1, id: 'halbtag', locator: { css: 'main >> label:has-text("Halber Tag (zählt als 0,5 Tag)") >> xpath=..' }, badge: 'top' },
       { n: 2, id: 'stunden', locator: { css: 'main form input[type="number"]' }, badge: 'top' },
-      { n: 3, id: 'speichern', locator: { role: 'button', name: 'Speichern', exact: true, within: 'main' }, badge: 'top' },
+      { n: 3, id: 'speichern', locator: { role: 'button', name: 'Weiter', exact: true, within: 'main' }, badge: 'top' },
     ],
     alt: 'Formular „Abwesenheit eintragen“ mit Haken bei „Halber Tag (zählt als 0,5 Tag)“ und ausgegrautem Stundenfeld mit dem Hinweis zum halben Tagessoll',
   },
@@ -305,6 +305,27 @@ const shots: ShotDef[] = [
     ],
     alt: 'Tab „Meine Anträge“ mit einem genehmigten Urlaubsantrag über drei Tage und dem Datum, an dem er gestellt wurde',
   },
+  // #628: Prüfschritt vor dem Absenden (Seed: Genehmigungspflicht an)
+  {
+    id: 'ma-pruefen-absenden',
+    persona: 'maria',
+    viewport: 'desktop',
+    route: '/absences',
+    prepare: [
+      { click: { role: 'button', name: 'Abwesenheit eintragen', exact: true, within: 'main' } },
+      { fill: { css: "main form input[type='date']" }, value: '{{montag+42d}}' },
+      { click: { role: 'button', name: 'Weiter', exact: true, within: 'main' } },
+      { waitFor: { css: "[role='dialog'] dt:has-text('Danach verplanbar')" } },
+    ],
+    crop: 'dialog',
+    markers: [
+      { n: 1, id: 'ergebnis', locator: { css: '#request-impact-heading' }, badge: 'top' },
+      { n: 2, id: 'zahlen', locator: { css: "[role='dialog'] dt:has-text('Danach verplanbar')" }, badge: 'left' },
+      { n: 3, id: 'zurueck', locator: { role: 'button', name: 'Zurück', exact: true, within: 'dialog' }, badge: 'left' },
+      { n: 4, id: 'absenden', locator: { role: 'button', name: 'Antrag absenden', exact: true, within: 'dialog' }, badge: 'right' },
+    ],
+    alt: 'Dialog „Prüfen und absenden“ zu einem Urlaubsantrag: der Satz mit dem Ergebnis, darunter Urlaubskonto, dieser Antrag und „Danach verplanbar“, unten die Knöpfe „Zurück“ und „Antrag absenden“',
+  },
   // ── 5. Anträge ───────────────────────────────────────────────────────────
   {
     id: 'ma-antrag-knoepfe',
@@ -335,7 +356,7 @@ const shots: ShotDef[] = [
       { n: 1, id: 'aktuell', locator: { role: 'heading', name: 'Aktuelle Werte', exact: true }, badge: 'top' },
       { n: 2, id: 'von', locator: { label: 'Von', within: 'dialog' }, badge: 'top' },
       { n: 3, id: 'begruendung', locator: { label: 'Begründung', within: 'dialog' }, badge: 'top' },
-      { n: 4, id: 'senden', locator: { role: 'button', name: 'Antrag stellen', exact: true, within: 'dialog' }, badge: 'top' },
+      { n: 4, id: 'senden', locator: { role: 'button', name: 'Weiter', exact: true, within: 'dialog' }, badge: 'top' },
     ],
     alt: 'Dialog „Änderungsantrag: Eintrag ändern“: oben die aktuellen Werte des Eintrags, darunter die neuen Werte und die ausgefüllte Begründung',
   },
@@ -352,7 +373,7 @@ const shots: ShotDef[] = [
     markers: [
       { n: 1, id: 'eintrag', locator: { role: 'heading', name: 'Eintrag zum Löschen', exact: true }, badge: 'top' },
       { n: 2, id: 'begruendung', locator: { label: 'Begründung', within: 'dialog' }, badge: 'top' },
-      { n: 3, id: 'senden', locator: { role: 'button', name: 'Antrag stellen', exact: true, within: 'dialog' }, badge: 'top' },
+      { n: 3, id: 'senden', locator: { role: 'button', name: 'Weiter', exact: true, within: 'dialog' }, badge: 'top' },
     ],
     alt: 'Dialog „Änderungsantrag: Eintrag löschen“ mit dem Eintrag, der gelöscht werden soll, und einer ausgefüllten Begründung',
   },
@@ -724,7 +745,9 @@ export const mitarbeitende: Handbook = {
           tone: 'warn',
           text:
             '**Gelber Hinweis im Urlaubskonto:** Im letzten Quartal erinnert PraxisZeit an offenen Urlaub, ' +
-            'sobald noch mindestens ein ganzer Urlaubstag offen ist – mit dem Datum, bis wann Sie ihn nehmen sollten.',
+            'sobald noch mindestens ein ganzer Urlaubstag offen ist. Hat die Praxis eine Frist eingestellt, steht das Datum dabei, bis wann Sie ihn nehmen sollten. ' +
+            'Im neuen Jahr nennt das Urlaubskonto auch offene Tage aus dem Vorjahr. PraxisZeit streicht keinen Urlaub von selbst. ' +
+            'Steht dort „davon vor dem Start genommen“, hat die Verwaltung Urlaub nachgetragen, den Sie vor der Einführung von PraxisZeit genommen haben.',
         },
         {
           kind: 'tip',
@@ -910,7 +933,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: 'Wählen Sie das **Datum** des vergessenen Tages.' },
             { n: 2, text: 'Tragen Sie **Von**, **Bis** und **Pause (Min.)** ein.' },
             { n: 3, text: 'Schreiben Sie eine **Begründung** – sie ist Pflicht.' },
-            { n: 4, text: 'Klicken Sie auf [[Antrag stellen]]. Die Verwaltung prüft den Antrag; den Stand sehen Sie unter Zeiterfassung → Tab [[Anträge]].' },
+            { n: 4, text: 'Klicken Sie auf [[Weiter]], [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf [[Antrag absenden]]. Die Verwaltung prüft den Antrag; den Stand sehen Sie unter Zeiterfassung → Tab [[Anträge]].' },
           ],
         },
         {
@@ -1025,19 +1048,20 @@ export const mitarbeitende: Handbook = {
             'Über dem Kalender unter [[Abwesenheiten]] steht die Karte **Urlaub** für das angezeigte Jahr. ' +
             'Blättern Sie mit [[Jahr]] und den Pfeilen ins nächste Jahr, um Ihren Urlaub dort zu planen.',
           steps: [
-            { n: 1, text: '**Anspruch:** Ihre Urlaubstage im Jahr (auch Tage, die die Verwaltung für dieses Jahr ergänzt hat), darunter ein Übertrag aus dem Vorjahr. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.' },
-            { n: 2, text: '**Gebucht:** eingetragener und genehmigter Urlaub, darunter die Tage aus **Betriebsferien**.' },
+            { n: 1, text: '**Anspruch:** Ihre Urlaubstage im Jahr (auch Tage, die die Verwaltung für dieses Jahr ergänzt hat), darunter ein Übertrag aus dem Vorjahr. Ist das Vorjahr noch nicht abgeschlossen, steht dort der voraussichtliche Rest, z. B. „+ voraussichtlich 1 Tag aus 2026“. Ein Übertrag mit Minus („Minusurlaub“) entsteht, wenn Sie im Vorjahr mehr Urlaub hatten, als Ihnen zustand, etwa durch Betriebsferien.' },
+            { n: 2, text: '**Gebucht:** eingetragener und genehmigter Urlaub, darunter die Tage aus **Betriebsferien** und Tage, die Sie vor dem Start von PraxisZeit genommen haben.' },
             { n: 3, text: '**Beantragt (offen):** Urlaubsanträge und Änderungsanträge auf Urlaub, die die Verwaltung noch nicht genehmigt hat.' },
             { n: 4, text: '**Rest nach Buchungen:** Anspruch und Übertrag abzüglich des gebuchten Urlaubs, ohne die offenen Anträge.' },
-            { n: 5, text: '**Noch verplanbar:** was nach Buchungen und offenen Anträgen übrig bleibt. Ein roter Wert heißt: Sie haben mehr geplant, als Ihnen zusteht.' },
+            { n: 5, text: '**Noch verplanbar:** was nach Buchungen und offenen Anträgen übrig bleibt, einschließlich des voraussichtlichen Rests aus dem Vorjahr. Tage, die Sie schon für das nächste Jahr verplant haben, sind abgezogen und stehen darunter. Ein roter Wert heißt: Sie haben mehr geplant, als Ihnen zusteht.' },
           ],
         },
         {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Nächstes Jahr:** Ihr Resturlaub aus diesem Jahr kommt erst mit dem Jahresabschluss der Verwaltung dazu. ' +
-            'Bis dahin zeigt die Karte nur den Anspruch des neuen Jahres.',
+            '**Urlaub über den Jahreswechsel:** Ihr Resturlaub aus diesem Jahr zählt für das nächste schon vor dem Jahresabschluss mit und wird dort zuerst verbraucht. Jeder Resttag lässt sich nur einmal verplanen. ' +
+            'Ein Beispiel: Petra Schulz hat 2026 noch 3 Tage. Sie nimmt den 28. und 29. Dezember frei und beantragt dazu den 5. Januar 2027; dafür zählt der dritte Resttag. ' +
+            'Steht dort „Der Rest aus 2026 kommt mit dem Jahresabschluss dazu“, fehlt der Verwaltung noch eine Angabe zu Ihrem Urlaub.',
         },
         {
           kind: 'task',
@@ -1050,7 +1074,8 @@ export const mitarbeitende: Handbook = {
             { n: 2, text: 'Wählen Sie das **Datum** – beim Zeitraum **Von** und **Bis** (höchstens ein Jahr; Längeres in zwei Einträgen).' },
             { n: 3, text: 'Wählen Sie den **Typ**: Urlaub, Krank, Fortbildung (außer Haus), Überstundenausgleich, Sonstiges – oder einen eigenen Grund Ihrer Praxis.' },
             { text: 'Das Feld **Stunden** bleibt ausgegraut: Gebucht wird Ihr Tagessoll laut Vertrag („Es wird das Tagessoll laut Vertrag gebucht“). Nur beim Überstundenausgleich füllen Sie es aus.' },
-            { n: 4, text: 'Klicken Sie auf [[Speichern]]. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.' },
+            { n: 4, text: 'Klicken Sie auf [[Speichern]]. Urlaubstage gehen automatisch von Ihrem Budget ab. Verlangt Ihre Praxis eine Genehmigung, wird aus Urlaub, Fortbildung, Überstundenausgleich und Sonstiges ein Antrag; der Knopf heißt dann wie im Bild [[Weiter]] und zeigt Ihnen zuerst die Auswirkung, siehe [Prüfen und absenden](#pruefen-und-absenden). Gebucht wird erst, wenn die Verwaltung ihn genehmigt. Krank und eigene Gründe werden sofort gebucht.' },
+            { text: '**Reicht der Urlaub nicht,** nennt die Meldung das Jahr, die verfügbaren Tage und die Tage, die etwas kosten. Kürzen Sie den Zeitraum oder stellen Sie zwei Anträge.' },
           ],
         },
         {
@@ -1081,7 +1106,7 @@ export const mitarbeitende: Handbook = {
           tone: 'warn',
           text:
             '**Vergangene Tage nur per Antrag:** Liegt das Datum in der Vergangenheit, ist [[Speichern]] gesperrt. ' +
-            'Stellen Sie den Antrag in Zeiterfassung → [[Journal]] über das **+** in der Zeile des Tages: Wählen Sie die Art – Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund Ihrer Praxis –, geben Sie eine Begründung ein und klicken Sie auf [[Absenden]]. Daraus wird ein Änderungsantrag. ' +
+            'Stellen Sie den Antrag in Zeiterfassung → [[Journal]] über das **+** in der Zeile des Tages: Wählen Sie die Art – Arbeit, Krank, Fortbildung, ÜSt-Ausgleich, Sonstiges oder einen eigenen Grund Ihrer Praxis –, geben Sie eine Begründung ein, klicken Sie auf [[Weiter]] und nach dem Prüfen auf [[Antrag absenden]]. Daraus wird ein Änderungsantrag. ' +
             'Stunden brauchen Sie bei einer Abwesenheit nicht einzutragen, gebucht wird das Tagessoll. Urlaub geht dort nicht; an Wochenenden und Feiertagen gibt es nur Arbeit. Das **+** steht an vergangenen Tagen ohne Eintrag und ohne Abwesenheit.',
         },
         {
@@ -1100,7 +1125,7 @@ export const mitarbeitende: Handbook = {
           steps: [
             { n: 1, text: 'Setzen Sie den Haken bei [[Halber Tag (zählt als 0,5 Tag)]]. Er steht nur bei einem einzelnen Tag bereit, nicht bei Krank oder Überstundenausgleich.' },
             { n: 2, text: 'Das Feld **Stunden** bleibt ausgegraut („Halber Tag: 0,5 × Tagessoll wird automatisch gebucht“): Gebucht wird das halbe Tagessoll.' },
-            { n: 3, text: 'Wählen Sie Datum und Typ und klicken Sie auf [[Speichern]]. Vom Urlaubskonto gehen 0,5 Tage ab.' },
+            { n: 3, text: 'Wählen Sie Datum und Typ und klicken Sie auf [[Speichern]] (mit Genehmigungspflicht auf [[Weiter]], dann auf [[Antrag absenden]]). Vom Urlaubskonto gehen 0,5 Tage ab.' },
           ],
         },
         {
@@ -1108,7 +1133,7 @@ export const mitarbeitende: Handbook = {
           id: 'urlaubsantrag-status',
           title: 'Wie stelle ich einen Urlaubsantrag, und wo sehe ich, ob er genehmigt ist?',
           intro:
-            'Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach [[Speichern]] erscheint ' +
+            'Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach [[Weiter]] und [[Antrag absenden]] erscheint ' +
             '„Antrag gestellt – wartet auf Genehmigung“, und die Seite wechselt zum Tab [[Meine Anträge]]. Ohne Genehmigungspflicht gibt es diesen Tab nicht.',
           shot: 'ma-meine-antraege',
           steps: [
@@ -1118,10 +1143,34 @@ export const mitarbeitende: Handbook = {
           ],
         },
         {
+          kind: 'task',
+          id: 'pruefen-und-absenden',
+          title: 'Was zeigt mir „Prüfen und absenden“ vor dem Antrag?',
+          intro:
+            'Vor jedem Antrag rechnet PraxisZeit aus, was er ändert – bei Urlaub, Überstundenausgleich, Fortbildung und Sonstigem ebenso wie bei Änderungs- und Löschanträgen. ' +
+            'Klicken Sie im Formular auf [[Weiter]]. Noch ist nichts gesendet.',
+          shot: 'ma-pruefen-absenden',
+          steps: [
+            { n: 1, text: 'Der erste Satz nennt das Ergebnis, z. B. „Danach ist 2026 noch 1 Tag verplanbar.“ oder „Danach ist Ihr Überstundenkonto mit 4:00 h im Minus.“' },
+            { n: 2, text: 'Darunter stehen die Zahlen: gezählte Tage, Urlaub je Jahr, Überstundenkonto. „Aus Betriebsferien frei“ sind Schließtage, die Ihre Praxis dafür als Überstundenausgleich statt als Urlaub bucht. Bei einem Änderungsantrag sehen Sie Ist-Zeit, Konto und Urlaub **vorher** und **danach** und die Zeiteinträge, die dabei gelöscht werden.' },
+            { n: 3, text: '[[Zurück]] führt ins Formular; Ihre Eingaben bleiben stehen.' },
+            { n: 4, text: 'Erst [[Antrag absenden]] schickt den Antrag an die Verwaltung.' },
+            { text: '**Gelbe Hinweise** sperren nichts, etwa ein Überstundenkonto im Minus oder heute schon erfasste Zeiten, die die Genehmigung löscht. Steht dort „Kann so nicht genehmigt werden“, nennt der Satz den Grund; ändern Sie den Antrag dann besser.' },
+            { text: 'Die Zahlen gelten für den Moment. Die Verwaltung prüft beim Genehmigen erneut.' },
+            { text: '**Auswirkung lässt sich nicht berechnen?** Klicken Sie auf [[Erneut prüfen]] oder senden Sie den Antrag mit [[Trotzdem absenden]] ohne Vorschau.' },
+          ],
+        },
+        {
           kind: 'tip',
           tone: 'info',
           text:
-            '**Ändern, zurückziehen oder stornieren:** Einen offenen Antrag ändern Sie mit dem Stift [[Antrag bearbeiten]]. Unter [[Meine Anträge]] steht neben einem offenen Antrag das Löschen-Symbol [[Antrag zurückziehen]], ' +
+            '**Jahr schon abgeschlossen?** Verlangt Ihre Praxis eine Genehmigung, können Sie für heute und künftige Tage trotzdem einen Urlaubsantrag stellen. Für vergangene Tage wenden Sie sich an die Verwaltung.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Ändern, zurückziehen oder stornieren:** Einen offenen Antrag ändern Sie mit dem Stift [[Antrag bearbeiten]]; vor dem Speichern sehen Sie wieder die Auswirkung. Unter [[Meine Anträge]] steht neben einem offenen Antrag das Löschen-Symbol [[Antrag zurückziehen]], ' +
             'neben einem genehmigten Antrag, der noch nicht begonnen hat, [[Urlaub stornieren]] (der Knopf heißt bei jeder Art so). Bestätigen Sie jeweils im Dialog.',
         },
         {
@@ -1133,7 +1182,7 @@ export const mitarbeitende: Handbook = {
           steps: [
             { text: '**Heute oder später:** Klicken Sie in der Zeile auf [[Löschen]] und bestätigen Sie im Dialog.' },
             { n: 1, text: '**Vergangener Tag:** Dort steht [[Löschung beantragen]]. Es öffnet sich der Dialog „Änderungsantrag: Löschung beantragen“ mit der Abwesenheit.' },
-            { text: 'Geben Sie die **Begründung** an und klicken Sie auf [[Antrag stellen]]. Erst wenn die Verwaltung genehmigt, wird die Abwesenheit gelöscht; den Stand sehen Sie unter Zeiterfassung → Tab [[Anträge]].' },
+            { text: 'Geben Sie die **Begründung** an, klicken Sie auf [[Weiter]] und nach dem Prüfen auf [[Antrag absenden]]. Erst wenn die Verwaltung genehmigt, wird die Abwesenheit gelöscht; den Stand sehen Sie unter Zeiterfassung → Tab [[Anträge]].' },
           ],
         },
         {
@@ -1204,7 +1253,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: '**Aktuelle Werte** zeigt, was heute gespeichert ist.' },
             { n: 2, text: 'Darunter tragen Sie die richtigen Werte ein: **Datum**, **Von**, **Bis**, **Pause (Min.)** und bei Bedarf eine **Notiz**. Im Beispiel wird nur der Beginn korrigiert.' },
             { n: 3, text: 'Schreiben Sie eine **Begründung** – sie ist Pflicht.' },
-            { n: 4, text: 'Klicken Sie auf [[Antrag stellen]]. Der Eintrag bleibt unverändert, bis die Verwaltung den Antrag genehmigt.' },
+            { n: 4, text: 'Klicken Sie auf [[Weiter]], [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf [[Antrag absenden]]. Der Eintrag bleibt unverändert, bis die Verwaltung den Antrag genehmigt.' },
           ],
         },
         {
@@ -1212,8 +1261,8 @@ export const mitarbeitende: Handbook = {
           tone: 'warn',
           text:
             '**Pflicht-Pause nicht möglich? (§ 4 ArbZG)** Erfüllen die neuen Zeiten die Pausenregel nicht, erscheint das Feld ' +
-            '[[Pflicht-Pause war nicht möglich – Begründung]]. Begründen Sie dort (mindestens 10 Zeichen) und senden Sie mit ' +
-            '[[Mit dokumentierter Ausnahme senden]]. Hat Ihre Praxis diese Ausnahme abgeschaltet, fehlt das Feld – tragen Sie dann die Pause ein.',
+            '[[Pflicht-Pause war nicht möglich – Begründung]]. Begründen Sie dort (mindestens 10 Zeichen) und klicken Sie erneut auf ' +
+            '[[Weiter]]. Hat Ihre Praxis diese Ausnahme abgeschaltet, fehlt das Feld – tragen Sie dann die Pause ein.',
         },
         {
           kind: 'tip',
@@ -1231,7 +1280,7 @@ export const mitarbeitende: Handbook = {
           steps: [
             { n: 1, text: '**Eintrag zum Löschen** zeigt Datum, Von, Bis und Pause des Eintrags. Prüfen Sie, ob es der richtige ist.' },
             { n: 2, text: 'Schreiben Sie eine **Begründung**.' },
-            { n: 3, text: 'Klicken Sie auf [[Antrag stellen]]. Gelöscht wird erst, wenn die Verwaltung genehmigt.' },
+            { n: 3, text: 'Klicken Sie auf [[Weiter]], [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf [[Antrag absenden]]. Gelöscht wird erst, wenn die Verwaltung genehmigt.' },
           ],
         },
         {
@@ -1398,7 +1447,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: '[[Bearbeiten]]: Vorname, Nachname und E-Mail ändern und mit [[Speichern]] übernehmen. Auch interne Adressen wie name@praxis.local gehen. Ein Profilbild setzen Sie per Klick auf das runde Bild.' },
             { n: 2, text: '**Passwort ändern** → [[Ändern]], siehe unten.' },
             { n: 3, text: '**Meine Arbeitszeit**: Ihre heute gültige Arbeitszeit, siehe unten.' },
-            { n: 4, text: '**Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** ([[JSON herunterladen]]): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen, ergänztem Urlaub und ausgezahlten Stunden.' },
+            { n: 4, text: '**Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** ([[JSON herunterladen]]): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen, ergänztem Urlaub, Urlaub vor dem Start und ausgezahlten Stunden.' },
           ],
         },
         {
@@ -1616,6 +1665,7 @@ export const mitarbeitende: Handbook = {
           title: 'Wie berechnet sich mein Urlaubsanspruch?',
           steps: [
             { text: 'Der Jahresanspruch richtet sich nach Ihren Arbeitstagen pro Woche (z. B. 5 Tage → 30 Tage, 3 Tage → 18 Tage); den genauen Wert legt die Verwaltung fest. Verbraucht wird nach Tagen: ein freier Arbeitstag ist ein Urlaubstag, ein halber Tag 0,5.' },
+            { text: 'Resturlaub aus dem Vorjahr kommt dazu. Von selbst streicht PraxisZeit nichts; eine Frist ist nur ein Hinweis.' },
           ],
         },
         {
@@ -1623,7 +1673,7 @@ export const mitarbeitende: Handbook = {
           id: 'faq-ueberstundenausgleich',
           title: 'Was passiert bei „Überstundenausgleich“?',
           steps: [
-            { text: 'Sie bauen Überstunden ab. Ihr Soll für den Tag bleibt, der Tag zählt mit 0 Ist-Stunden: Ihr Überstundenkonto sinkt um das Tagessoll, unabhängig von den eingetragenen Stunden. Urlaub wird nicht abgezogen.' },
+            { text: 'Sie bauen Überstunden ab. Ihr Soll für den Tag bleibt, der Tag zählt mit 0 Ist-Stunden: Ihr Überstundenkonto sinkt um das Tagessoll, unabhängig von den eingetragenen Stunden. Urlaub wird nicht abgezogen. Verlangt Ihre Praxis eine Genehmigung, sehen Sie vor dem Absenden, wie Ihr Konto danach steht; geht es ins Minus, warnt PraxisZeit nur.' },
           ],
         },
         {
