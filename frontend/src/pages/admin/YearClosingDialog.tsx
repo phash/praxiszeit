@@ -3,6 +3,7 @@ import { AlertTriangle, BookCheck } from 'lucide-react';
 import apiClient from '../../api/client';
 import DialogFocusTrap from '../../components/DialogFocusTrap';
 import HandbookHint from '../../components/HandbookHint';
+import VacationStartDialog from '../../components/VacationStartDialog';
 import { useToast } from '../../contexts/ToastContext';
 import { showResponseWarning } from '../../utils/arbzgWarnings';
 import { getErrorMessage } from '../../utils/errorMessage';
@@ -13,6 +14,8 @@ interface YearClosingDialogProps {
   onClose: () => void;
   /** Nach erfolgreichem Abschluss (Jahresübersicht neu laden). */
   onCreated: () => void;
+  /** Urlaub vor dem Start aus diesem Dialog heraus nachgetragen. */
+  onVacationStartSaved?: () => void;
 }
 
 interface YearClosingPreview {
@@ -20,8 +23,12 @@ interface YearClosingPreview {
   is_open_year: boolean;
   manual_carryover_count: number;
   closing_carryover_count: number;
+  /** Personen ohne Angabe zum Urlaub vor dem Start — ihr Rest ist sonst zu hoch. */
+  vacation_start_open_count?: number;
   /** Zeiteinträge ohne Ende im Jahr — sie zählen im Übertrag 0 h. */
   open_entries?: { user_name: string; date: string; start_time: string }[];
+  /** #627: offenes Vorjahr mit Daten — sein Rest ginge sonst nicht mit. */
+  previous_year_open?: number | null;
 }
 
 /**
@@ -29,12 +36,14 @@ interface YearClosingPreview {
  * Vorauswahl. Vorher galt das Jahr der Jahresübersicht (= laufendes Jahr); so
  * wurde im Frühjahr leicht das falsche Jahr abgeschlossen.
  */
-export default function YearClosingDialog({ onClose, onCreated }: YearClosingDialogProps) {
+export default function YearClosingDialog({ onClose, onCreated, onVacationStartSaved }: YearClosingDialogProps) {
   const toast = useToast();
   const [year, setYear] = useState<number | null>(null);
   const [preview, setPreview] = useState<YearClosingPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [vacationStartOpen, setVacationStartOpen] = useState(false);
+  const yearSelect = useRef<HTMLSelectElement>(null);
   const busy = useRef(false);
   const seq = useRef(0);
   useEffect(() => () => { seq.current = -1; }, []);
@@ -55,7 +64,15 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
 
   // Nur die Vorschau des gewählten Jahres zählt — nie eine verspätete Antwort.
   const ready = preview !== null && preview.year === year;
+  const previousYearOpen = ready ? preview.previous_year_open ?? null : null;
   const openEntries = ready ? preview.open_entries ?? [] : [];
+  const vacationStartCount = ready ? preview.vacation_start_open_count ?? 0 : 0;
+
+  const vacationStartSaved = async () => {
+    onVacationStartSaved?.();
+    await loadPreview(year);
+    yearSelect.current?.focus(); // der Knopf „Zuerst Urlaub nachtragen“ ist weg
+  };
 
   const submit = async () => {
     if (!ready || busy.current) return;
@@ -110,6 +127,7 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
             </div>
             <select
               id="year-closing-year"
+              ref={yearSelect}
               value={year ?? ''}
               disabled={submitting}
               onChange={(e) => loadPreview(e.target.value ? Number(e.target.value) : null)}
@@ -126,6 +144,36 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
             {year !== null && !ready && !error && 'Prüfe das Jahr …'}
           </div>
           <div aria-live="polite">
+            {previousYearOpen !== null && (
+              <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="flex items-start gap-2 font-semibold">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {`Bitte zuerst ${previousYearOpen} abschließen`}
+                </p>
+                <p className="mt-1">
+                  {`${previousYearOpen} ist noch offen. Ohne diesen Abschluss fehlt der Resturlaub aus ${previousYearOpen} im Übertrag nach ${previousYearOpen + 2}.`}
+                </p>
+              </div>
+            )}
+            {vacationStartCount > 0 && (
+              <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="flex items-start gap-2 font-semibold">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {`Bei ${pluralDe(vacationStartCount, 'Person', 'Personen')} fehlt der Urlaub vor dem Start ${year}`}
+                </p>
+                <p className="mt-1">
+                  Ihr Resturlaub ist sonst zu hoch und geht so ins Folgejahr über.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setVacationStartOpen(true)}
+                  disabled={submitting}
+                  className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                >
+                  Zuerst Urlaub nachtragen
+                </button>
+              </div>
+            )}
             {openEntries.length > 0 && (
               <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <p className="flex items-start gap-2 font-semibold">
@@ -167,6 +215,13 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
           </div>
         </div>
       </DialogFocusTrap>
+      {vacationStartOpen && year !== null && (
+        <VacationStartDialog
+          year={year}
+          onClose={() => setVacationStartOpen(false)}
+          onSaved={() => { void vacationStartSaved(); }}
+        />
+      )}
     </div>
   );
 }

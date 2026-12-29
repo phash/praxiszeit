@@ -898,6 +898,7 @@ def users_overview(
                 budget_days=vac["budget_days"],
                 used_hours=vac["used_hours"],
                 used_days=vac["used_days"],
+                taken_before_days=vac["taken_before_days"],
                 remaining_hours=vac["remaining_hours"],
                 remaining_days=vac["remaining_days"],
             ),

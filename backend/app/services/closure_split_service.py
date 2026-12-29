@@ -7,7 +7,7 @@ re-split WITHOUT importing the router — which would risk a circular import.
 ``_resplit_year_closures`` so its existing call sites keep working.
 """
 from datetime import date, timedelta
-from typing import Dict, Iterable, List, Optional, Set
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -16,7 +16,8 @@ from app.models import User, Absence, AbsenceType, PublicHoliday, CompanyClosure
 from app.services import calculation_service, settings_service, special_days_service
 
 
-def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User = None) -> None:
+def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User = None,
+                          user_ids: Optional[Iterable] = None) -> None:
     """#314 follow-up: re-classify ALL split-able Betriebsferien absences of a
     year into VACATION/OVERTIME in CALENDAR order.
 
@@ -44,11 +45,43 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
     closure day (rows left on OVERTIME from a tracked period flip back, F003).
     F-026: every query is tenant-scoped. ``current_user`` is accepted for call-
     site compatibility but unused (everything keys off ``tenant_id``).
+
+    ``user_ids``: nur diese Personen (``None`` = alle). #627: Der Rest des Jahres zählt im
+    Folgejahr schon vor dem Jahresabschluss (``calculation_service.provisional_carryover``)
+    — dessen Schließtage werden deshalb mit aufgeteilt (:func:`_following_years`).
     """
     if not settings_service.get_bool_setting(
         db, "closure_overtime_after_vacation", tenant_id, False
     ):
         return
+    ids = None if user_ids is None else set(user_ids)
+    for absence, new_type in closure_split(db, tenant_id, year, ids):
+        absence.type = new_type
+    for following in _following_years(db, tenant_id, year):
+        db.flush()  # die Aufteilung des Vorjahres bestimmt dessen Rest
+        for absence, new_type in closure_split(db, tenant_id, following, ids, without_carryover=True):
+            absence.type = new_type
+
+
+def _following_years(db: Session, tenant_id, year: int) -> List[int]:
+    """Jahre, in die der Rest von ``year`` als vorläufiger Übertrag weiterwirkt
+    (``calculation_service.takes_provisional_carryover``), solange sie und ihr Vorjahr nicht abgeschlossen sind."""
+    result: List[int] = []
+    following = year + 1
+    while (calculation_service.takes_provisional_carryover(following)
+           and not calculation_service.closed_years_in_range(db, tenant_id, [following - 1, following])):
+        result.append(following)
+        following += 1
+    return result
+
+
+def closure_split(db: Session, tenant_id, year: int, user_ids: Optional[Set] = None,
+                  without_carryover: bool = False) -> List[Tuple[Absence, AbsenceType]]:
+    """Die #314-Aufteilung eines Jahres als ``(Schließtag, Typ)`` — rechnet nur, schreibt
+    nichts und prüft den Schalter nicht (Regel: :func:`resplit_year_closures`).
+
+    ``without_carryover``: nur Personen ohne Übertragszeile für das Jahr."""
+    split: List[Tuple[Absence, AbsenceType]] = []
 
     year_start = date(year, 1, 1)
     year_end = date(year, 12, 31)
@@ -61,22 +94,31 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
         CompanyClosure.end_date >= year_start,
     ).all()
     if not closures:
-        return
+        return split
     closure_ids = [c.id for c in closures]
 
     # All generated absences of those closures that fall in this year.
-    closure_absences = db.query(Absence).filter(
+    query = db.query(Absence).filter(
         Absence.tenant_id == tenant_id,
         Absence.closure_id.in_(closure_ids),
         Absence.date >= year_start,
         Absence.date <= year_end,
-    ).all()
-    if not closure_absences:
-        return
+    )
+    if user_ids is not None:
+        query = query.filter(Absence.user_id.in_(list(user_ids)))
+    closure_absences = query.all()
 
     by_user: dict = {}
     for a in closure_absences:
         by_user.setdefault(a.user_id, []).append(a)
+    if without_carryover and by_user:
+        for (uid,) in db.query(YearCarryover.user_id).filter(
+            YearCarryover.tenant_id == tenant_id,  # F-026
+            YearCarryover.year == year,
+        ).all():
+            by_user.pop(uid, None)
+    if not by_user:
+        return split
 
     users = {
         u.id: u
@@ -92,6 +134,11 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
     # Queries je Re-Split, der aus vielen Urlaubs-Schreibpfaden ausgelöst wird
     # (#314). Muster wie ``admin_users.users_overview``/``company_closures``.
     wh_by_user = calculation_service.wh_changes_by_user(db, tenant_id, by_user.keys())  # F-026
+    # #627: wessen Vorjahr nicht vollständig erfasst ist, bekommt daraus noch nichts.
+    incomplete: set = set()
+    if calculation_service.takes_provisional_carryover(year):
+        incomplete = calculation_service.vacation_start_gap_user_ids(
+            db, tenant_id, year - 1, users=list(users.values()), wh_by_user=wh_by_user)
 
     # Free special days (24./31.12.) that cost a vacation day this year — same
     # source get_vacation_account uses, so the budget bookkeeping matches.
@@ -136,16 +183,16 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
         # noch aus einer Zeit MIT Stundenzählung auf OVERTIME stehen (rückwirkende
         # Umstellung), kippen zurück (F003); VACATION-Zeilen bleiben unverändert.
         if not any(_tracked(a.date) for a in absences):
-            for a in absences:
-                a.type = AbsenceType.VACATION
+            split.extend((a, AbsenceType.VACATION) for a in absences)
             continue
 
-        # Gross annual budget (pro-rata + carryover), independent of bookings.
+        # Gross annual budget (pro-rata + carryover), independent of bookings —
+        # #627: samt vorläufigem Übertrag, solange das Vorjahr noch offen ist.
         # Decimal (L2, review 2026-07-14): the walk gate below then compares
         # exactly, no epsilon needed.
-        budget = Decimal(str(
-            calculation_service.get_vacation_account(db, employee, year, wh_changes=emp_wh)["budget_days"]
-        ))
+        account = calculation_service.get_vacation_account(db, employee, year, wh_changes=emp_wh)
+        budget = Decimal(str(account["budget_days"])) + calculation_service.provisional_carryover(
+            db, employee, year, wh_changes=emp_wh, incomplete_users=incomplete)[0]
 
         # Non-closure vacation consumption (private vacation + free special days)
         # is ALL deducted up front, so the closure days only ever take the
@@ -174,7 +221,8 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             a for a in private
             if calculation_service._within_employment_window(employee, a.date)
         ]
-        consumed = Decimal('0')
+        # #627: Urlaub vor dem Start von PraxisZeit ist Verbrauch wie Privaturlaub.
+        consumed = Decimal(str(account["taken_before_days"]))
         for a in private:
             if _wt(a.date) <= 0:
                 continue  # R1-B2-01: Feiertag/`free`-Tag kostet nichts
@@ -255,19 +303,19 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             # ``calculation_service`` durchgaengig eine Sache des AUFRUFERS und
             # wird dort an ~20 Stellen einzeln angewandt.
             if not calculation_service._within_employment_window(employee, a.date):
-                a.type = AbsenceType.VACATION  # Basistyp, siehe unten
+                split.append((a, AbsenceType.VACATION))  # Basistyp, siehe unten
                 continue
             # R1-B2-01: Schließtag, der nachträglich Feiertag/`free`-Sondertag
             # wurde — kostet kein Budget, bleibt auf dem Basistyp.
             if _wt(a.date) <= 0:
-                a.type = AbsenceType.VACATION
+                split.append((a, AbsenceType.VACATION))
                 continue
             # Teil A: ein Tag ohne Stundenzählung hat kein Überstundenkonto →
             # bleibt Urlaub (auch über das Budget hinaus, wie bisher für
             # track_hours=False) und verbraucht tagebasiert Budget, das den
             # gezählten Tagen danach fehlt (wie ``get_vacation_account``).
             if not _tracked(a.date):
-                a.type = AbsenceType.VACATION
+                split.append((a, AbsenceType.VACATION))
                 used += _wt(a.date)
                 continue
             # #431: eine Closure-Zeile mit Tagessoll 0 (Nicht-Arbeitstag eines
@@ -287,17 +335,18 @@ def resplit_year_closures(db: Session, tenant_id, year: int, current_user: User 
             ) <= 0:
                 # Basistyp der Schließung; ``closures`` ist oben auf
                 # ``counts_as_vacation == True`` gefiltert → immer VACATION.
-                a.type = AbsenceType.VACATION
+                split.append((a, AbsenceType.VACATION))
                 continue
             # #394: ein Halbtags-Sondertag kostet nur 0,5 Closure-Budget (deckt sich
             # mit day_consumption in _create_closure_absences + used_days).
             day_cost = _wt(a.date)
             # L2 (review 2026-07-14): exact Decimal compare, no epsilon needed.
             if closure_budget - used >= day_cost:
-                a.type = AbsenceType.VACATION
+                split.append((a, AbsenceType.VACATION))
                 used += day_cost
             else:
-                a.type = AbsenceType.OVERTIME
+                split.append((a, AbsenceType.OVERTIME))
+    return split
 
 
 def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acting_user: User,
@@ -379,7 +428,7 @@ def rebook_freed_closure_days(db: Session, tenant_id, user_id, freed_dates, acti
         db, "closure_overtime_after_vacation", tenant_id, False
     ):
         for yr in sorted(resplit_years):
-            resplit_year_closures(db, tenant_id, yr)
+            resplit_year_closures(db, tenant_id, yr, user_ids=[user_id])
 
 
 def _in_window(d: date, window: dict) -> bool:
@@ -831,14 +880,14 @@ def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
     budget_days``) auf Privaturlaub und Schließtage. Ändert sich das Budget —
     „Urlaub ergänzen“, Vertrags-``vacation_days`` (Arbeitszeit-Änderung anlegen/
     löschen), manueller Übertrag, Jahresabschluss anlegen/löschen (Übertrag ins
-    Folgejahr), Ein-/Austritt verschoben —, muss die Aufteilung folgen, sonst hängt
-    das Ergebnis von der Reihenfolge der Eingaben ab (BERECHNUNGEN §9.4) und der
-    Resturlaub kann negativ werden.
+    Folgejahr), Ein-/Austritt verschoben —, oder wird Privaturlaub gebucht oder frei,
+    muss die Aufteilung folgen, sonst hängt das Ergebnis von der Reihenfolge der
+    Eingaben ab (BERECHNUNGEN §9.4) und der Resturlaub kann negativ werden.
 
     Nur bei eingeschaltetem ``closure_overtime_after_vacation``; abgeschlossene Jahre
     (``closed_years_in_range``) bleiben unangetastet (Fix #5: nur melden, das tun die
-    Aufrufer über ``stale_year_closing_warning``). Rückgabe: Hinweistext, wenn sich
-    bei ``user_ids`` (``None`` = alle) Schließtage zwischen Urlaub und
+    Aufrufer über ``stale_year_closing_warning``). Umgebucht wird nur bei ``user_ids``
+    (``None`` = alle). Rückgabe: Hinweistext, wenn sich dabei Schließtage zwischen Urlaub und
     Überstundenausgleich verschoben haben — der Saldo ändert sich dann sichtbar.
 
     ``include_closed`` nur für den ERNEUTEN Jahresabschluss: er rechnet das Jahr
@@ -856,13 +905,16 @@ def resplit_after_budget_change(db: Session, tenant_id, years: Iterable[int],
     if not open_years:
         return None
     ids = set(user_ids) if user_ids is not None else None
-    before = _closure_types(db, tenant_id, open_years, ids)
+    # #627: der Rest wirkt ins offene Folgejahr weiter — auch dessen Schließtage beobachten.
+    touched = sorted(set(open_years).union(
+        *(_following_years(db, tenant_id, yr) for yr in open_years)))
+    before = _closure_types(db, tenant_id, touched, ids)
     if not before:
         return None
     for yr in open_years:
-        resplit_year_closures(db, tenant_id, yr)
+        resplit_year_closures(db, tenant_id, yr, user_ids=ids)
     db.flush()
-    after = _closure_types(db, tenant_id, open_years, ids)
+    after = _closure_types(db, tenant_id, touched, ids)
     to_overtime = sum(1 for k, t in before.items()
                       if t == AbsenceType.VACATION and after.get(k) == AbsenceType.OVERTIME)
     to_vacation = sum(1 for k, t in before.items()

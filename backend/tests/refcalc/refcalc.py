@@ -43,9 +43,6 @@ OPEN_QUESTIONS = {
     "OFFEN-3": "BER §8.1: Monatsanteil eines Vertragsabschnitts, der mitten im Monat beginnt — Referenz rechnet tagesgenau "
                "(Tage/Monatstage), wie beim Ein-/Austritt.",
     "OFFEN-4": "BER §10.5: festes Monats-Soll mit Saldo-Stichtag im laufenden Monat (anteilig? voll?) nicht beschrieben.",
-    "OFFEN-5": "BER §10.5: Gutschrift/Planung im Fixmodus an 24./31.12. 'halber Feiertag'/'frei' nicht beschrieben "
-               "(nur max_hours: min(geplant, X)). Beobachtet: half_day halbiert die Planung (Gutschrift ½), "
-               "free lässt die Planung stehen und schreibt nichts gut.",
     "OFFEN-6": "BER §9.4 vs CMD: Aufteilung Urlaub/Überstundenausgleich 'Rest ≥ Tageskosten' (BER) bzw. "
                "'Rest ≥ 1 ganzer Tag' (CMD). Unterschied nur bei 0,5-Tagen.",
     "OFFEN-7": "BER §7.2: Konto ohne Übertrag beginnt im Monat des ersten Zeiteintrags; Wert ohne Zeiteintrag "
@@ -334,6 +331,8 @@ class Person:
     absences: List[Absence] = field(default_factory=list)
     carry: Dict[int, Tuple[F, F, str]] = field(default_factory=dict)  # year -> (ot, vac, source)
     supp: Dict[int, F] = field(default_factory=dict)   # „Urlaub ergänzen“ (BER §8.1, Migration 081) year -> Tage
+    taken_before: Dict[int, F] = field(default_factory=dict)   # Urlaub vor dem Start (BER §8.2.1) year -> Tage, 0 = geprüft
+    created: Optional[date] = None   # in PraxisZeit angelegt am (None = heute)
 
 
 class Booking400(Exception):
@@ -686,11 +685,14 @@ class Tenant:
         if sm and sm[0] == "max_hours":
             h = min(h, sm[1])
         elif sm and sm[0] == "half_day":
-            h = h * HALF            # OFFEN-5 geklärt (beobachtet): halber Feiertag halbiert die Planung;
-            #                         „frei“ lässt sie stehen (keine Gutschrift)
+            h = h * HALF            # BER §10.5: halber Feiertag halbiert die Planung, „frei“ lässt sie stehen
         elif d in self.reduced and not sm:
             h = min(h, self.reduced[d])           # BER §12.2 Tabelle „Fix-Modus"
-        return h                                   # OFFEN-5 für half_day/free
+        return h
+
+    def fixed_holiday(self, d: date) -> bool:
+        """BER §10.5: beim festen Monats-Soll gilt der freie 24./31.12. wie ein gesetzlicher Feiertag."""
+        return self.is_holiday(d) or self.is_free_special(d)
 
     def fixed_series(self, p: Person, y: int, m: int, bound: int) -> List[F]:
         """BER §10.5: S(k) = agreed × Fenstertage(1..k) ÷ Tage des Monats − Σ Minderung OTHER(1..k), ≥ 0;
@@ -708,7 +710,7 @@ class Tenant:
                 w += 1
                 pl = self.planned(p, d)
                 oth = [a for a in self.day_absences(p, d) if a.type == OTHER]
-                if pl > 0 and oth and not self.is_holiday(d):   # beobachtet: Feiertag gewinnt (OTHER mindert dort nicht)
+                if pl > 0 and oth and not self.fixed_holiday(d):   # beobachtet: Feiertag gewinnt (OTHER mindert dort nicht)
                     r_ = pl * (HALF if oth[0].half else ONE)
                     if self.day_entries(p, d):
                         # beobachtet (Doku-Lücke BER §10.5): am Misch-Tag mindert nur der nicht gearbeitete
@@ -742,13 +744,13 @@ class Tenant:
             ents = self.day_entries(p, d)
             ist += self.day_net(p, d) + self.day_credit(p, d)
             paid = [a for a in abs_ if a.type in (VACATION, PAID_LEAVE)]
-            if self.fixed_fill and pl > 0 and ents and self.is_holiday(d):
+            if self.fixed_fill and pl > 0 and ents and self.fixed_holiday(d):
                 ist += max(ZERO, pl - self.day_net(p, d))          # Variante (nicht Doku)
             elif self.fixed_fill and pl > 0 and ents and paid:
                 # Variante (beobachtet, nicht Doku): bezahlter Fehltag am Misch-Tag schreibt den Rest gut
                 ist += min(pl * (HALF if paid[0].half else ONE), paid[0].hours)
-            if pl > 0 and not ents and (self.is_holiday(d) or paid):
-                ist += pl * (HALF if (paid and paid[0].half and not self.is_holiday(d)) else ONE)   # Gutschrift
+            if pl > 0 and not ents and (self.fixed_holiday(d) or paid):
+                ist += pl * (HALF if (paid and paid[0].half and not self.fixed_holiday(d)) else ONE)   # Gutschrift
         return soll, ist
 
     # ---- Zeiträume ---------------------------------------------------------
@@ -756,7 +758,7 @@ class Tenant:
         """Gibt es einen Fixmonat mit Feiertag auf geplantem Tag, an dem kürzer als geplant gearbeitet wurde?"""
         for e in p.entries:
             d = e.d
-            if (self.is_holiday(d) or any(a.type in (VACATION, PAID_LEAVE) for a in self.day_absences(p, d))) \
+            if (self.fixed_holiday(d) or any(a.type in (VACATION, PAID_LEAVE) for a in self.day_absences(p, d))) \
                     and self.month_fixed(p, d.year, d.month) and self.planned(p, d) > 0:
                 return True
         return False
@@ -1003,6 +1005,9 @@ class Tenant:
         used = sum((self.vac_row_days(p, a) for a in rows), ZERO)
         fcav = self.free_cav_days(p, year)
         used += len(fcav)
+        booked = used
+        before = ZERO if self.year_outside(p, year) else p.taken_before.get(year, ZERO)   # BER §8.2.1: Verbrauch
+        used += before
         used_h = sum((a.hours for a in rows if self.vac_row_days(p, a) > 0), ZERO)
         # Stundenfelder: Tagessoll des Vertrags am Stichtag des Jahres (BER §8.2 letzter Absatz)
         if year == self.today.year:
@@ -1022,18 +1027,21 @@ class Tenant:
             used_h = ZERO
         else:
             used_h += sum((self.t_raw(p, d) for d in fcav), ZERO)      # OFFEN-11 (beobachtet: +Tagessoll)
+        before_h = before * F(q(avg, 2, ROUND_HALF_EVEN))   # BER §8.2.1: Tage × Tagessoll wie beim Budget
+        used_h += before_h
         budget_h = budget * F(q(avg, 2, ROUND_HALF_EVEN))   # beobachtet (beobachtet): Tagessoll auf 0,01 gerundet
         closure_days = sum((self.vac_row_days(p, a) for a in rows if a.closure_id), ZERO)
         used_h_all = ZERO if avg == 0 else sum((a.hours for a in rows if self.in_window(p, a.d)), ZERO) + \
-            sum((self.t_raw(p, d) for d in fcav), ZERO)
+            sum((self.t_raw(p, d) for d in fcav), ZERO) + before_h
         # Variante (beobachtet): Stunden aller Zeilen im Fenster außer Feiertag/free (offen + umgesetzt)
         used_h_nohw = ZERO if avg == 0 else sum((a.hours for a in rows if self.in_window(p, a.d) and self.vac_weight(a.d) > 0), ZERO) + \
-            sum((self.t_raw(p, d) for d in fcav), ZERO)
+            sum((self.t_raw(p, d) for d in fcav), ZERO) + before_h
         # beobachtet: Stunden-Budget aus den ANGEZEIGTEN (0,1 halb-gerade) Tagen (sichtbar mit
         # ergänzten 0,25 Tagen)
         budget_h_disp = F(q(budget, 1, ROUND_HALF_EVEN)) * F(q(avg, 2, ROUND_HALF_EVEN))
         return {"budget_hours_disp": budget_h_disp, "remaining_hours_disp": budget_h_disp - used_h,
                 "used_hours_nohw": used_h_nohw, "remaining_hours_nohw": budget_h - used_h_nohw,
+                "taken_before_days": before, "booked_days": booked,
                 "budget_days": budget, "used_days": used, "remaining_days": budget - used,
                 "budget_hours": budget_h, "used_hours": used_h, "remaining_hours": budget_h - used_h,
                 "entitlement_days": ent, "carryover_days": co, "closure_days": closure_days,
@@ -1082,9 +1090,7 @@ class Tenant:
                 if self.vac_day_counts(p, d):
                     need[d.year] = need.get(d.year, ZERO) + (HALF if half else ONE) * self.hsw(d)
             for y, n in need.items():
-                avail = self.vacation(p, y)["remaining_days"]
-                if self.flag314:
-                    avail += self.convertible_closure_days(p, y)
+                avail = self.vacation_limit(p, y, need)
                 if n > 0 and n > avail:
                     raise Booking400(f"Urlaub {y}: benötigt {n}, verfügbar {avail}")
         made = []
@@ -1106,6 +1112,59 @@ class Tenant:
         if typ == VACATION:
             self.resplit_all(p, {x.d.year for x in made})       # nur betroffene Jahre (BER §9.4)
         return made
+
+    # ---- Urlaub über den Jahreswechsel (BER §8.4, #627) -----------------------
+    def recorded_from_start(self, p: Person, y: int) -> bool:
+        """BER §8.4 „vollständig erfasst“: höchstens 31 Tage nach dem 01.01. bzw. dem Eintritt angelegt,
+        Übertrag FÜR das Jahr (von Hand nur mit Urlaubstagen) oder Angabe „Urlaub vor dem Start“ (BER §8.2.1) vorhanden oder Urlaub/Schließtag vor dem Anlegen gebucht."""
+        begin = max(date(y, 1, 1), p.first or date(y, 1, 1))
+        created = p.created or self.today
+        carried = y in p.carry and (p.carry[y][2] != "manual" or p.carry[y][1] != 0)
+        if (created - begin).days <= 31 or carried or y in p.taken_before or self.entitlement(p, y) <= 0:
+            return True
+        if not p.active and not (p.last and p.last.year == y):
+            return True
+        return any((a.type == VACATION or (a.type == OVERTIME and a.closure_id)) and a.d.year == y
+                   and (p.first is None or a.d >= p.first) and a.d < created for a in p.absences)
+
+    def may_carry(self, y: int) -> bool:
+        return self.today.year - 1 <= y <= self.today.year + 1
+
+    def created_later(self, p: Person, y: int) -> bool:
+        """BER §8.4: erst nach dem Jahr angelegt, mehr als 31 Tage nach Jahresbeginn bzw. Eintritt."""
+        created = p.created or self.today
+        return created.year > y and (created - max(date(y, 1, 1), p.first or date(y, 1, 1))).days > 31
+
+    def provisional_carry(self, p: Person, y: int, booked_before: F = ZERO) -> F:
+        """BER §8.4: Rest des offenen Vorjahres im laufenden, im nächsten und im gerade beendeten Jahr."""
+        if not self.may_carry(y) or self.year_outside(p, y) or self.year_outside(p, y - 1) or y in p.carry \
+                or self.year_closed(y - 1) or self.created_later(p, y - 1) or not self.recorded_from_start(p, y - 1):
+            return ZERO
+        rest = self.vacation(p, y - 1)["remaining_days"]
+        rest = max(rest - booked_before, min(rest, ZERO))
+        if rest < 0:       # selbst aus dem Vorvorjahr geliehen -> kein Minus
+            rest += min(self.provisional_carry(p, y - 1), -rest)
+        return rest
+
+    def lent_to_next(self, p: Person, y: int, booked_next: F = ZERO, onward: bool = True) -> F:
+        """BER §8.4: Privaturlaub des Folgejahres, den dessen Anspruch nicht deckt; was es selbst schon an das
+        übernächste Jahr abgegeben hat, zählt dort wie Verbrauch."""
+        if onward:
+            booked_next += (further := self.lent_to_next(p, y + 1, onward=False))
+        nxt = self.vacation(p, y + 1)
+        short = nxt["used_days"] + booked_next - nxt["entitlement_days"]
+        if self.flag314 and not (onward and further):
+            short -= self.convertible_closure_days(p, y + 1)
+        private = sum((self.vac_row_days(p, a) for a in p.absences
+                       if a.type == VACATION and a.d.year == y + 1 and not a.closure_id), ZERO) + booked_next
+        return max(ZERO, min(short, private))
+
+    def vacation_limit(self, p: Person, y: int, need: Optional[Dict[int, F]] = None) -> F:
+        """BER §8.4: was Privaturlaub im Jahr noch kosten darf (need = Kosten derselben Buchung je Jahr)."""
+        need = need or {}
+        lent = self.lent_to_next(p, y, need.get(y + 1, ZERO))
+        limit = self.vacation(p, y)["remaining_days"] + self.provisional_carry(p, y, need.get(y - 1, ZERO)) - lent
+        return limit + self.convertible_closure_days(p, y) if self.flag314 and not lent else limit
 
     def convertible_closure_days(self, p: Person, y: int) -> F:
         """BER §9.4 closure_days_convertible_to_overtime: VACATION-Zeilen von Schließungen im Jahr,
@@ -1194,7 +1253,15 @@ class Tenant:
             return
         cav_ids = {c.id for c in self.closures if c.cav}
         rows = [a for a in p.absences if a.closure_id in cav_ids]
-        for y in sorted({a.d.year for a in rows if years is None or a.d.year in years}):
+        todo = {a.d.year for a in rows if years is None or a.d.year in years}
+        # #627: der Rest wirkt vorläufig ins offene Folgejahr weiter -> dort mit aufteilen
+        for y in sorted(years or ()):
+            n = y + 1
+            while self.may_carry(n) and not self.year_closed(n - 1) and not self.year_closed(n):
+                if n not in p.carry:
+                    todo.add(n)
+                n += 1
+        for y in sorted(todo):
             yrows = sorted([a for a in rows if a.d.year == y], key=lambda a: a.d)
             if not any(self.track(p, a.d) for a in yrows):
                 for a in yrows:
@@ -1203,7 +1270,8 @@ class Tenant:
             acct = self.vacation(p, y)
             private = sum((self.vac_row_days(p, a) for a in p.absences
                            if a.type == VACATION and a.d.year == y and not a.closure_id), ZERO)
-            rest = acct["budget_days"] - private - acct["free_cav_days"]
+            rest = acct["budget_days"] + self.provisional_carry(p, y) - acct["taken_before_days"] - private \
+                - acct["free_cav_days"]
             for a in yrows:
                 cost = self.vac_weight(a.d) if self.vac_day_counts(p, a.d) else ZERO
                 if not self.track(p, a.d):
@@ -1228,6 +1296,15 @@ class Tenant:
             p.supp.pop(year, None)
         else:
             p.supp[year] = F(days)
+        self.resplit_open(p, {year})
+
+    def set_taken_before(self, p: Person, year: int, days: Optional[F]):
+        """BER §8.2.1: Urlaub vor dem Start (None = Angabe entfernen); Re-Split des Jahres."""
+        self.thaw()
+        if days is None:
+            p.taken_before.pop(year, None)
+        else:
+            p.taken_before[year] = F(days)
         self.resplit_open(p, {year})
 
     def set_carry(self, p: Person, year: int, ot: F, vd: F):
@@ -1528,7 +1605,7 @@ def suggested_vacation_days(wdpw: int) -> int:
 
 
 def carryover_deadline(year: int) -> date:
-    """RB urlaub-frist: Standard 31.03. des Folgejahres."""
+    """RB urlaub-frist: Frist der Praxis „31.03.“ (Einstellung, #627; Vorgabe: keine Frist)."""
     return date(year + 1, 3, 31)
 
 

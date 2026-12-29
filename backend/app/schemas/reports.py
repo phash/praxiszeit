@@ -99,15 +99,23 @@ class VacationAccount(BaseModel):
     used_days: float
     remaining_hours: float
     remaining_days: float
+    taken_before_days: Optional[float] = None  # #627: davon vor dem Start von PraxisZeit genommen
     # Year-end warning info
-    carryover_deadline: Optional[date] = None  # Deadline to use remaining vacation
+    carryover_deadline: Optional[date] = None  # Frist für den Rest dieses Jahres, None = keine (#627)
     has_carryover_warning: bool = False  # True if remaining vacation at year end
     # #585: Planungszahlen (nur ``GET /api/dashboard/vacation``, sonst None)
     entitlement_days: Optional[float] = None  # Anspruch des Jahres ohne Übertrag
     carryover_days: Optional[float] = None    # Übertrag aus dem Vorjahr
     closure_days: Optional[float] = None      # davon Betriebsferien (in used_days enthalten)
     pending_days: Optional[float] = None      # offene Urlaubsanträge im Jahr
-    plannable_days: Optional[float] = None    # Rest − offene Anträge
+    plannable_days: Optional[float] = None    # Grenze der Antragsprüfung − offene Anträge
+    # #627: Urlaub über den Jahreswechsel (``calculation_service.vacation_limits``)
+    provisional_carryover_days: float = 0.0   # voraussichtlicher Übertrag aus dem offenen Vorjahr
+    carryover_pending: bool = False           # Vorjahresrest noch nicht angerechnet (Angabe vor dem Start fehlt)
+    reserved_for_next_year_days: float = 0.0  # schon für das Folgejahr verplant
+    # #627: noch offener Urlaub aus dem Vorjahr (0 nach Ablauf der Frist) und seine Frist
+    previous_year_open_days: Optional[float] = None
+    previous_year_deadline: Optional[date] = None  # None = keine Frist
 
 
 class AdminUserOverview(BaseModel):
@@ -272,6 +280,8 @@ class EmployeeYearlyAbsences(BaseModel):
     last_name: str
     vacation_days: float
     remaining_vacation_days: float
+    # #627: vor dem Start von PraxisZeit genommen — nicht in vacation_days, aber im Rest
+    taken_before_days: float = 0.0
     sick_days: float
     training_days: float
     overtime_comp_days: float = 0.0
@@ -283,9 +293,9 @@ class EmployeeYearlyAbsences(BaseModel):
     # dieselbe Regel wie VacationAccount.has_carryover_warning
     # (calculation_service.has_year_end_vacation_warning).
     has_year_end_warning: bool = False
-    # Gesamtreview 1.20 B5: bis wann der Rest genommen sein muss — individuelle
-    # Frist oder 31.03. des Folgejahres (calculation_service.vacation_carryover_deadline,
-    # dieselbe Regel wie VacationAccount.carryover_deadline).
+    # Gesamtreview 1.20 B5: bis wann der Rest genommen sein soll — Frist der Person
+    # oder der Praxis, None = keine Frist (calculation_service.vacation_carryover_deadline,
+    # dieselbe Regel wie VacationAccount.carryover_deadline, #627).
     carryover_deadline: Optional[date] = None
     # Zählt die Person an irgendeinem Tag des Jahres Stunden
     # (calculation_service.tracks_hours_in_range)? False → Überstunden „—" statt „+0:00".

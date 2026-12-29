@@ -24,6 +24,7 @@ export const AUDIT_SOURCE_LABELS: Record<string, string> = {
   // #537 (A2-5): Verwaltungsänderungen und Aufbewahrung
   carryover: 'Übertrag (manuell)',
   vacation_supplement: 'Urlaub ergänzt',
+  vacation_start: 'Urlaub vor dem Start',
   overtime_payout: 'Stunden ausgezahlt',
   year_closing: 'Jahresabschluss',
   settings: 'Einstellungen',

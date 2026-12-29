@@ -13,7 +13,7 @@ from app.middleware.auth import get_current_user
 from app.schemas.vacation_request import VacationRequestCreate, VacationRequestResponse, VacationRequestUpdate
 from app.services.timezone_service import today_local
 from app.services import settings_service
-from app.services.closure_split_service import rebook_freed_closure_days, resplit_year_closures
+from app.services.closure_split_service import rebook_freed_closure_days, resplit_after_budget_change
 # #219: single shared VR-enricher (was duplicated here as a per-item N+1 copy of
 # admin_vacations._enrich_vr_responses). _enrich = thin single-item alias.
 from app.routers.admin_helpers import (
@@ -50,7 +50,8 @@ def _assert_request_range_allowed(
 
     * Überstundenausgleich ohne Stunden → 400 (``hours = 0`` buchte 0-h-Zeilen).
     * ``check_range``: Mitarbeitende (nicht die Verwaltung) beantragen keine
-      vergangenen Tage / abgeschlossenen Jahre (S1-01 → Änderungsantrag), und
+      vergangenen Tage (S1-01 → Änderungsantrag; künftige Tage in einem
+      abgeschlossenen Jahr sind als Antrag erlaubt, #627), und
       eine bestehende Abwesenheit im Zeitraum scheitert schon hier statt erst
       bei der Genehmigung (409)."""
     if (absence_type or "vacation") == "overtime" and float(hours) <= 0:
@@ -58,7 +59,7 @@ def _assert_request_range_allowed(
     if not check_range:
         return
     if acting_user.role != UserRole.ADMIN:
-        _assert_employee_may_book_range(db, acting_user, start, end)
+        _assert_employee_may_book_range(db, acting_user, start, end, as_request=True)
     # Nur Tage prüfen, die die Genehmigung wirklich bucht (Mo–Fr ohne Feiertage/
     # ``free``-Sondertage, ``admin_vacations.review_vacation_request``): eine
     # Alt-Abwesenheit an einem Wochenende/Feiertag blockiert den Antrag nicht.
@@ -547,14 +548,9 @@ def withdraw_vacation_request(
         years = set(range(vr.date.year, vr_end.year + 1))
         warning = cancel_approved_vacation_request(db, vr, current_user)
         # Fix #3: cancelling a VACATION frees budget → re-split the affected years
-        # so a closure OVERTIME day can flip back to VACATION (only when the
-        # toggle is on). Flush the deletes first so they leave the budget snapshot.
-        if settings_service.get_bool_setting(
-            db, "closure_overtime_after_vacation", current_user.tenant_id, False
-        ):
-            db.flush()
-            for yr in years:
-                resplit_year_closures(db, current_user.tenant_id, yr)
+        # so a closure OVERTIME day can flip back to VACATION (toggle-gated inside,
+        # open years only; it flushes the deletes first).
+        resplit_after_budget_change(db, current_user.tenant_id, years, [vr.user_id])
         db.commit()
         # Fix #5: surface the stale-closing warning (200 + body) when present;
         # otherwise the normal 204 No Content.

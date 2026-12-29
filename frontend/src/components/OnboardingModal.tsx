@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, type ComponentType } from 'react';
 import {
   LayoutDashboard, Users, FileEdit, FileText,
-  Clock, Calendar, User as UserIcon, BookOpen,
+  Clock, Calendar, CalendarClock, User as UserIcon, BookOpen,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import { useSystemStore } from '../stores/systemStore';
@@ -19,6 +19,7 @@ const ADMIN_FEATURES: Feature[] = [
   { icon: LayoutDashboard, title: 'Admin-Dashboard', desc: 'Überblick über Team-Stunden, Salden und fehlende Buchungen.' },
   { icon: Users, title: 'Benutzerverwaltung', desc: 'Mitarbeiter anlegen, Arbeitszeiten und Urlaubskonten pflegen.' },
   { icon: FileEdit, title: 'Änderungsanträge', desc: 'Korrekturen der Mitarbeiter prüfen und freigeben.' },
+  { icon: CalendarClock, title: 'Start mitten im Jahr?', desc: 'Schon genommenen Urlaub trägst du für alle auf einmal ein: im Admin-Dashboard unter „Urlaub nachtragen“, sobald die Personen angelegt sind.' },
   { icon: FileText, title: 'Berichte', desc: 'Monats-/Jahresauswertungen ansehen und exportieren.' },
 ];
 

@@ -10,6 +10,15 @@ class YearCarryoverCreate(BaseModel):
     vacation_days: float = Field(default=0, ge=-50, le=50)
 
 
+class CarryoverSuggestion(BaseModel):
+    """#627: berechneter Stand zum 31.12. des Vorjahres als Vorschlag für die
+    Vorjahresübernahme. ``available=False``, solange das Vorjahr läuft oder wenn die
+    Person erst danach angelegt wurde."""
+    available: bool
+    overtime_hours: Optional[float] = None
+    vacation_days: Optional[float] = None  # None trotz ``available``: Urlaub vor dem Start fehlt
+
+
 class YearCarryoverResponse(BaseModel):
     """Year carryover response."""
     id: UUID

@@ -339,6 +339,7 @@ export function SchnellstartAdmin() {
         <ul className="text-sm text-gray-500 list-disc list-inside space-y-0.5">
           <li>Ohne Stundenzählung: Häkchen <em>„Stundenzählung aktiv (Soll-Stunden werden berechnet)"</em> entfernen – Urlaub/Krank trotzdem tagebasiert; hat nichts mit § 18 ArbZG zu tun.</li>
           <li>Ein-/Austritt: <em>Erster/Letzter Arbeitstag</em> setzen. Liegt der Urlaub dadurch unter dem gesetzlichen Mindesturlaub, zeigt die Benutzerverwaltung den Hinweis „Mindesturlaub" mit „Urlaub ergänzen" – PraxisZeit warnt nur.</li>
+          <li>Start mitten im Jahr: Vor PraxisZeit genommenen Urlaub tragen Sie nach dem Anlegen für alle auf einmal ein – Hinweis im Admin-Dashboard und in der Benutzerverwaltung, Knopf „Urlaub nachtragen“.</li>
           <li>Optional: Arbeitszeit-Blöcke – Modus „Nach Arbeitsblöcken" (je Wochentag bis zu drei Blöcke + Pause innerhalb der Blöcke; daraus Tagessoll und Anrechnung).</li>
           <li>Spätere Änderungen an Wochenstunden, Tagesplan, Blöcken, Modus oder Arbeitstagen: nur noch über „Arbeitszeit anpassen…" mit Wirkungsdatum – dort auch eine Arbeitszeit „Im Wechsel alle N Wochen" (beim Anlegen nicht möglich).</li>
           <li>Urlaubsanspruch, Stundenzählung und Minijob-Einstellungen ändern sich ebenfalls nur über „Arbeitszeit anpassen…" (Abschnitt „Urlaub und Abrechnung", Feld „Urlaubsanspruch pro Jahr ab diesem Datum"); Minijob-Änderungen nur zum Monatsersten.</li>

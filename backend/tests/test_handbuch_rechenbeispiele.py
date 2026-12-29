@@ -416,8 +416,9 @@ def test_urlaub_anspruch_wechsel_im_jahr(db, default_tenant, holidays_clean):
 
 
 def test_urlaub_frist(db, default_tenant):
+    """Einstellung der Praxis „31.03.“ (#627; ohne Einstellung gibt es keine Frist)."""
     u = _user(db)
-    check("urlaub-frist", deadline=f"{calculation_service.vacation_carryover_deadline(u, 2026):%d.%m.%Y}")
+    check("urlaub-frist", deadline=f"{calculation_service.vacation_carryover_deadline(u, 2026, (3, 31)):%d.%m.%Y}")
 
 
 def test_urlaub_teilzeit_woche_kostet_drei_tage(db, api):

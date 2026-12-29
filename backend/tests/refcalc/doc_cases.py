@@ -600,6 +600,15 @@ def test_15_1_feiertag():
     assert s == 40 and i == 38 and i - s == -2
 
 
+def test_ber_10_5_freier_sondertag_wie_feiertag():
+    """BER §10.5: 40 h fest, donnerstags 4 h, 24./31.12.2026 „Frei“ → Soll 40, Gutschrift 8."""
+    for cav in (True, False):
+        t = Tenant("Bayern")
+        t.special[(12, 24)] = t.special[(12, 31)] = ("free", F(4), cav)
+        p = person(t, Contract.daily([0, 0, 0, 4, 0], milog=True, agreed=F(40), fixed=True))
+        assert t.fixed_month(p, 2026, 12) == (F(40), F(8))
+
+
 def test_15_2_unbezahlt():
     t = Tenant("Bayern")
     p = minijob(t)
@@ -802,7 +811,7 @@ def test_mindesturlaub_eigene_grenzfaelle():
 # ---------------- #314-Neuaufteilung nach Budgetänderungen (BER §9.4 „Budget-Änderungen“) ----
 import itertools  # noqa: E402
 
-R4_OPS = ("supp_add", "supp_remove", "vac_days", "carry", "closing", "closing_delete", "window")
+R4_OPS = ("taken", "supp_add", "supp_remove", "vac_days", "carry", "closing", "closing_delete", "window")
 
 
 def _r4_state(op, order, flag=True):
@@ -825,6 +834,8 @@ def _r4_state(op, order, flag=True):
             t.book_absence(p, date(2026, 6, 1), date(2026, 6, 3), VACATION, skip_budget=True)
         elif op == "supp_add":
             t.set_supplement(p, 2026, F(5, 2))
+        elif op == "taken":
+            t.set_taken_before(p, 2026, F(5, 2))
         elif op == "supp_remove":
             t.set_supplement(p, 2026, F(0))
         elif op == "vac_days":
@@ -843,13 +854,93 @@ def _r4_state(op, order, flag=True):
 
 
 def test_budget_resplit_reihenfolge():
-    """Jede der sieben Budget-Schreibwege: alle 6 Reihenfolgen (Schließung, Privaturlaub, Budgetänderung) ergeben
+    """Jeder Budget-Schreibweg: alle 6 Reihenfolgen (Schließung, Privaturlaub, Budgetänderung) ergeben
     dieselben Buchungen und denselben Rest; mit #314 nie Urlaub ins Minus durch die Schließung."""
     for op in R4_OPS:
         res = {o: _r4_state(op, o) for o in itertools.permutations(("closure", "private", "budget"))}
         assert len(set(map(repr, res.values()))) == 1, (op, res)
         rows, rest = next(iter(res.values()))
         assert rest >= 0 or op == "window" and rest >= -3, (op, rest)
+
+
+def test_ber_8_4_urlaub_ueber_den_jahreswechsel():
+    """BER §8.4 (#627): Rest 2026 = 3 zählt 2027 vorläufig mit und lässt sich nicht zweimal verplanen;
+    vor und nach dem Jahresabschluss gelten dieselben Grenzen."""
+    t = Tenant("Bayern", today=date(2026, 12, 16))
+    p = person(t, Contract.even(40, vacation_days=F(30)), first=date(2020, 1, 1))
+    t.set_carry(p, 2026, F(0), F(-27))
+    limits = lambda: (t.vacation_limit(p, 2026), t.vacation_limit(p, 2027))
+    assert limits() == (3, 33)
+    try:
+        t.book_absence(p, date(2026, 12, 28), date(2027, 1, 5), VACATION)      # 4 Tage in 2026
+        assert False, "2026 reicht nicht"
+    except R.Booking400:
+        pass
+    t.book_absence(p, date(2026, 12, 28), date(2026, 12, 29), VACATION)
+    t.book_absence(p, date(2027, 1, 5), None, VACATION)
+    assert limits() == (1, 30)
+    t.book_absence(p, date(2027, 2, 1), date(2027, 3, 12), VACATION)           # 30 Tage
+    assert limits() == (0, 0)
+    t.year_closing(2026)
+    assert limits() == (0, 0) and t.vacation(p, 2027)["remaining_days"] == 0
+
+
+def test_ber_8_4_jahreswechsel_aendert_keine_grenze():
+    """BER §8.4: 2025 (Rest 5) und 2026 (33 von 30) offen, 27 Tage 2027: am 31.12. wie am 01.01. dieselben Grenzen.
+    Wer erst 2027 angelegt wurde, bekommt aus 2026 nichts, auch nicht mit der Angabe 0."""
+    for today in (date(2026, 12, 31), date(2027, 1, 1)):
+        t = Tenant("Bayern", today=today)
+        p = person(t, Contract.even(40, vacation_days=F(30)), first=date(2025, 1, 1))
+        p.created = date(2025, 1, 2)
+        for start, days in ((date(2025, 3, 3), 25), (date(2026, 1, 12), 33), (date(2027, 1, 11), 27)):
+            t.book_absence(p, start, start + timedelta(days=days // 5 * 7 + days % 5 - 1), VACATION, skip_budget=True)
+        assert (t.vacation_limit(p, 2026), t.vacation_limit(p, 2027)) == (2, 3)
+    p.created = date(2027, 1, 11)
+    t.set_taken_before(p, 2026, F(0))
+    assert t.provisional_carry(p, 2027) == 0
+
+
+def test_ber_8_4_verplante_tage_und_schliesstage():
+    """BER §8.4: umwandelbare Schließtage zählen nicht, sobald ein Tag für das Folgejahr verplant ist;
+    zwei Jahre weiter verplante Tage zählen im Folgejahr wie Verbrauch."""
+    t = Tenant("Bayern", today=date(2026, 12, 16))
+    t.flag314 = True
+    p = person(t, Contract.even(40, vacation_days=F(30)), first=date(2020, 1, 1))
+    t.set_carry(p, 2026, F(0), F(-27))
+    cl = R.Closure("c1", "Winter", date(2026, 12, 21), date(2026, 12, 22), True)
+    t.closures.append(cl)
+    t.book_closure(cl)
+    assert t.vacation_limit(p, 2026) == 3
+    t.book_absence(p, date(2027, 2, 1), date(2027, 3, 15), VACATION)           # 31 Tage, einer aus 2026
+    assert (t.vacation_limit(p, 2026), t.vacation_limit(p, 2027)) == (0, 0)
+
+    t = Tenant("Bayern", today=date(2027, 1, 4))
+    p = person(t, Contract.even(40, vacation_days=F(30)), first=date(2020, 1, 1))
+    p.created = date(2026, 1, 2)
+    t.set_carry(p, 2026, F(0), F(-27))
+    t.book_absence(p, date(2027, 2, 1), date(2027, 2, 26), VACATION)           # 20 Tage
+    t.book_absence(p, date(2028, 1, 10), date(2028, 2, 25), VACATION, skip_budget=True)   # 35 Tage
+    assert [t.vacation_limit(p, y) for y in (2026, 2027, 2028)] == [3, 8, 5]
+    t.book_absence(p, date(2027, 6, 7), date(2027, 6, 16), VACATION)           # 8 Tage
+    assert [t.vacation_limit(p, y) for y in (2026, 2027)] == [0, 0]
+
+
+def test_urlaub_vor_dem_start():
+    """BER §8.2.1: Anspruch 30, 12,5 Tage vor dem Start, 5 gebucht → Rest 12,5; Verbrauch, keine Kürzung.
+    #314 (Budget 12): 2,5 Tage vor dem Start gehen vor den Schließtagen ab (9 → 6 Urlaub, 0,5 bleibt)."""
+    t = Tenant("Bayern", today=date(2026, 12, 25))
+    p = person(t, Contract.even(40, vacation_days=F(30)), first=date(2025, 1, 1))
+    t.book_absence(p, date(2026, 6, 8), date(2026, 6, 12), VACATION, skip_budget=True)
+    assert t.recorded_from_start(p, 2026)           # Urlaub vor dem Anlegen gebucht
+    assert not t.recorded_from_start(p, 2025)       # nichts bekannt -> wird gefragt
+    t.set_taken_before(p, 2025, F(0))
+    assert t.recorded_from_start(p, 2025)           # geprüfte 0 genügt
+    t.set_taken_before(p, 2026, F(25, 2))
+    a = t.vacation(p, 2026)
+    assert (a["entitlement_days"], a["booked_days"], a["used_days"], a["remaining_days"]) == (30, 5, F(35, 2), F(25, 2))
+    assert a["used_hours"] == 140
+    rows, rest = _r4_state("taken", ("private", "closure", "budget"))
+    assert [ty for d, ty in rows if d.month == 8].count(OVERTIME) == 4 and rest == F(1, 2)
 
 
 def test_budget_resplit_beispiel():

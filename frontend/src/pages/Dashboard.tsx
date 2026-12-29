@@ -8,7 +8,10 @@ import { TrendingUp, TrendingDown, Calendar, Clock, Palmtree, ChevronDown, Chevr
 import { useToast } from '../contexts/ToastContext';
 import { useUIStore } from '../stores/uiStore';
 import { formatHoursHM } from '../utils/errorMessage';
-import { deHoursExact } from '../utils/formatters';
+import { deHoursExact, formatDayCount } from '../utils/formatters';
+import {
+  carryoverPendingText, openVacationDeadlineText, openVacationHeading, previousYearOpenText,
+} from '../utils/openVacationTexts';
 import StampWidget from '../components/StampWidget';
 import HandbookHint from '../components/HandbookHint';
 import ShiftTodayCard from '../components/ShiftTodayCard';
@@ -39,8 +42,12 @@ interface VacationAccount {
   used_days: number;
   remaining_hours: number;
   remaining_days: number;
-  carryover_deadline?: string;
+  carryover_deadline?: string | null; // null = keine Frist (#627)
   has_carryover_warning?: boolean;
+  taken_before_days?: number | null; // vor dem Start von PraxisZeit genommen, in used_days enthalten
+  carryover_pending?: boolean;
+  previous_year_open_days?: number | null;
+  previous_year_deadline?: string | null;
 }
 
 interface OvertimeHistory {
@@ -470,6 +477,9 @@ export default function Dashboard() {
     );
   }
 
+  const pendingText = vacationAccount && carryoverPendingText(vacationAccount);
+  const previousYearText = vacationAccount && previousYearOpenText(vacationAccount);
+
   return (
     <div className="page-enter">
       {partialFailure && (
@@ -829,19 +839,36 @@ export default function Dashboard() {
                   <span className="text-gray-600">Genommen:</span>
                   <span className="font-medium">{`${deHoursExact(vacationAccount.used_days ?? 0)} Tage`}</span>
                 </div>
+                {(vacationAccount.taken_before_days ?? 0) > 0 && (
+                  <div className="flex justify-between text-xs">
+                    <span className="text-gray-600">davon vor dem Start genommen:</span>
+                    <span>{formatDayCount(vacationAccount.taken_before_days!)}</span>
+                  </div>
+                )}
               </div>
               <p className="mt-2 text-xs text-gray-400">
                 Ein freier Arbeitstag = 1 Urlaubstag (unabhängig von den Tagesstunden).
               </p>
-              {vacationAccount.has_carryover_warning && vacationAccount.carryover_deadline && (
+              {pendingText && <p className="mt-2 text-xs text-gray-600">{pendingText}</p>}
+              {/* #627: kein Verfall — Frist nur, wenn eine eingestellt ist (null = keine). */}
+              {vacationAccount.has_carryover_warning && vacationAccount.carryover_deadline !== undefined && (
                 <div className="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-lg">
                   <p className="text-xs text-amber-800 font-medium">
-                    {`⚠️ Noch ${deHoursExact(vacationAccount.remaining_days ?? 0)} Urlaubstage offen!`}
+                    {openVacationHeading(vacationAccount.remaining_days ?? 0)}
                   </p>
                   <p className="text-xs text-amber-700 mt-0.5">
-                    Bis {new Date(vacationAccount.carryover_deadline + 'T00:00:00').toLocaleDateString('de-DE')} nehmen oder verfällt.
+                    {openVacationDeadlineText(vacationAccount.carryover_deadline, vacationAccount.remaining_days ?? 0)}
                   </p>
                 </div>
+              )}
+              {previousYearText && (
+                <p
+                  className={vacationAccount.previous_year_deadline
+                    ? 'mt-3 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800'
+                    : 'mt-2 text-xs text-gray-600'}
+                >
+                  {previousYearText}
+                </p>
               )}
             </>
           )}

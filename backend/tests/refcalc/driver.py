@@ -1221,10 +1221,11 @@ class Run:
                         self.cmp("dash.vac." + fld, p, str(y), va[fld], acc[fld], tol=TOL_D,
                                  alt=self.evenalt(lambda: t.vacation(p, y)[fld]) +
                                  [("anzeige_halbgerade_0_1", F(R.q(acc[fld], 1, R.ROUND_HALF_EVEN)))])
-                if va.get("plannable_days") is not None:      # Planung (BER §8.5: Rest − offene Anträge; hier keine)
-                    self.cmp("dash.vac.plannable_days", p, str(y), va["plannable_days"], acc["remaining_days"], tol=TOL_D,
-                             alt=self.evenalt(lambda: t.vacation(p, y)["remaining_days"]) +
-                             [("anzeige_halbgerade_0_1", F(R.q(acc["remaining_days"], 1, R.ROUND_HALF_EVEN)))])
+                if va.get("plannable_days") is not None:      # Planung (BER §8.5: Grenze − offene Anträge; hier keine)
+                    limit = t.vacation_limit(p, y)
+                    self.cmp("dash.vac.plannable_days", p, str(y), va["plannable_days"], limit, tol=TOL_D,
+                             alt=self.evenalt(lambda: t.vacation_limit(p, y)) +
+                             [("anzeige_halbgerade_0_1", F(R.q(limit, 1, R.ROUND_HALF_EVEN)))])
             wk = ua.get("/dashboard/weekly-overview", weeks=53)
             for row in wk:
                 mo = date.fromisoformat(row["week_start"])

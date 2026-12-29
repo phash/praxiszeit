@@ -354,6 +354,38 @@ def test_week_across_the_year_keeps_the_december_account(db, minijob, client, mo
     assert before == cs.get_overtime_account(db, minijob, 2026, 12, cutoff_date=cutoff)
 
 
+@pytest.mark.parametrize("cutoff", [None, date(2027, 1, 7)])
+def test_week_across_the_year_names_a_payout_only_with_a_renewed_carryover(db, minijob, client, monkeypatch, cutoff):
+    """BER §7.6: KW 53 beginnt beim Übertrag 2027 — die Dezember-Auszahlung senkt ihn erst nach neuem Abschluss."""
+    for day in (21, 28):
+        _entry(db, minijob, date(2026, 12, day), end=time(18))
+    _entry(db, minijob, date(2026, 12, 22), end=time(18))
+    db.commit()
+    freeze(monkeypatch, date(2027, 1, 8), time(9, 0))
+    assert client.post("/api/admin/year-closing/2026").status_code == 200
+    assert _put(client, minijob, minutes=305, month=12).status_code == 200
+    weeks = [date(2026, 12, 21), date(2026, 12, 28), date(2027, 1, 4)]
+    stale = cs.get_week_summaries(db, minijob, weeks, cutoff)
+    assert [w.paid_out for w in stale] == [0, 0, 0]
+
+    assert client.post("/api/admin/year-closing/2026").status_code == 200
+    db.expire_all()
+    fresh = cs.get_week_summaries(db, minijob, weeks, cutoff)
+    assert [w.paid_out.quantize(Decimal("0.01")) for w in fresh] == [Decimal("0.00"), Decimal("5.08"), Decimal("0.00")]
+    assert stale[1].cumulative - fresh[1].cumulative == Decimal("5.08")
+
+
+def test_january_payout_booked_in_december_stays_in_the_week_across_the_year(db, minijob, monkeypatch):
+    """Am 01.01. für Januar eingetragen (Buchungstag 31.12.) senkt das Konto trotz Übertrag."""
+    freeze(monkeypatch, date(2027, 1, 8), time(9, 0))
+    db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2027,
+                         overtime_hours=Decimal("20"), vacation_days=0, source="year_closing"))
+    db.add(OvertimePayout(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2027, month=1, minutes=60,
+                          booked_on=date(2026, 12, 31), reason="overtime"))
+    db.commit()
+    assert cs.get_week_summary(db, minijob, date(2026, 12, 28)).paid_out == 1
+
+
 def test_january_first_shows_the_carryover(db, minijob, monkeypatch):
     freeze(monkeypatch, date(2027, 1, 1), time(9, 0))
     db.add(YearCarryover(tenant_id=DEFAULT_TENANT_ID, user_id=minijob.id, year=2027,

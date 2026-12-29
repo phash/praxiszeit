@@ -1,4 +1,4 @@
-import { useState, useEffect, useId } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import DialogFocusTrap from '../../../components/DialogFocusTrap';
 import apiClient from '../../../api/client';
 import { Save, Trash2, X } from 'lucide-react';
@@ -6,9 +6,10 @@ import ConfirmDialog from '../../../components/ConfirmDialog';
 import { useToast } from '../../../contexts/ToastContext';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { showResponseWarning } from '../../../utils/arbzgWarnings';
-import { formatFixedDe } from '../../../utils/formatters';
+import { formatDayCount, formatDecimalDe, formatFixedDe } from '../../../utils/formatters';
 import DecimalInput from '../../../components/DecimalInput';
 import VacationSupplementList from './VacationSupplementList';
+import VacationStartField from './VacationStartField';
 import type { SupplementCurrent } from './VacationSupplementModal';
 import type { StatutoryVacationWarning } from '../../../utils/vacationMinimum';
 
@@ -22,6 +23,14 @@ interface YearCarryover {
   updated_at: string;
   /** R-RF-04: 'manual' = von Hand (löschbar), 'year_closing' = aus dem Jahresabschluss. */
   source?: string | null;
+}
+
+/** #627: berechneter Stand zum 31.12. des Vorjahres. Ohne Resturlaub (null) fehlt die
+ *  Angabe zum Urlaub vor dem Start: der Wert wäre zu hoch. */
+interface CarryoverSuggestion {
+  year: number;
+  overtime_hours: number | null;
+  vacation_days: number | null;
 }
 
 interface CarryoverModalProps {
@@ -49,9 +58,49 @@ export default function CarryoverModal({
     vacation_days: 0,
   });
 
+  const [loaded, setLoaded] = useState(false);
+  const [suggestion, setSuggestion] = useState<CarryoverSuggestion | null>(null);
+  const suggestionSeq = useRef(0);
+
   useEffect(() => {
     fetchCarryovers();
   }, [userId]);
+
+  // #627: Ohne gespeicherten Übertrag stehen hier 0 Stunden — als Startpunkt des
+  // Überstundenkontos fast immer falsch. Der Server rechnet den Stand zum 31.12.
+  // des Vorjahres aus; ohne Antwort (laufendes Vorjahr, älterer Server) kein Vorschlag.
+  const hasSavedRow = carryovers.some((c) => c.year === formData.year);
+  useEffect(() => {
+    const mine = ++suggestionSeq.current;
+    setSuggestion(null);
+    if (!loaded || hasSavedRow) return;
+    const { year } = formData;
+    apiClient.get(`/admin/users/${userId}/carryovers/${year}/suggestion`)
+      .then((res) => {
+        if (mine !== suggestionSeq.current || !res.data?.available) return;
+        setSuggestion({
+          year,
+          overtime_hours: res.data.overtime_hours ?? null,
+          vacation_days: res.data.vacation_days ?? null,
+        });
+      })
+      .catch(() => { /* nur ein Vorschlag */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, formData.year, loaded, hasSavedRow]);
+
+  const suggestionParts = suggestion ? [
+    suggestion.overtime_hours !== null && `${formatDecimalDe(suggestion.overtime_hours)} Überstunden`,
+    suggestion.vacation_days !== null && `${formatDayCount(suggestion.vacation_days)} Resturlaub`,
+  ].filter(Boolean) : [];
+
+  const applySuggestion = () => {
+    if (!suggestion) return;
+    setFormData((f) => ({
+      ...f,
+      overtime_hours: suggestion.overtime_hours ?? f.overtime_hours,
+      vacation_days: suggestion.vacation_days ?? f.vacation_days,
+    }));
+  };
 
   const fetchCarryovers = async () => {
     try {
@@ -70,6 +119,8 @@ export default function CarryoverModal({
       }
     } catch {
       setCarryovers([]);
+    } finally {
+      setLoaded(true);
     }
   };
 
@@ -167,6 +218,34 @@ export default function CarryoverModal({
             </p>
           </div>
 
+          {/* #627: jede Zeile ist ein neuer Startpunkt des Überstundenkontos. */}
+          <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            {`Achtung: Mit dem Speichern beginnt das Überstundenkonto am 01.01.${formData.year} neu mit den hier eingetragenen Stunden. Auch 0 setzt es auf 0. Tragen Sie deshalb immer beide Werte ein.`}
+          </p>
+          <div aria-live="polite">
+            {suggestion && (
+              <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+                {suggestionParts.length > 0 && (
+                  <p>{`Berechneter Stand zum 31.12.${suggestion.year - 1}: ${suggestionParts.join(', ')}.`}</p>
+                )}
+                {suggestion.vacation_days === null && (
+                  <p>
+                    {`Resturlaub: Bitte zuerst den Urlaub vor dem Start ${suggestion.year - 1} nachtragen (oben das Jahr ${suggestion.year - 1} wählen, unten „Angabe speichern“). Sonst wäre er zu hoch.`}
+                  </p>
+                )}
+                {suggestionParts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={applySuggestion}
+                    className="mt-2 px-3 py-1.5 border border-gray-300 rounded-lg bg-white font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Berechnete Werte übernehmen
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Overtime hours */}
           <div className="mb-4">
             <label htmlFor="co-overtime" className="block text-sm font-medium text-gray-700 mb-1">Überstunden aus Vorjahr (Stunden)</label>
@@ -259,6 +338,8 @@ export default function CarryoverModal({
               </table>
             </div>
           )}
+
+          {loaded && <VacationStartField userId={userId} year={formData.year} onSaved={onSaved} />}
 
           {onEditSupplement && (
             <VacationSupplementList

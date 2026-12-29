@@ -34,7 +34,7 @@ class User(Base):
     work_days_per_week = Column(Integer, nullable=False, default=5)
     track_hours = Column(Boolean, default=True, nullable=False)  # Track Soll/Ist hours for this user
     calendar_color = Column(String(7), nullable=False, default='#93C5FD')  # Pastel blue default
-    vacation_carryover_deadline = Column(Date, nullable=True)  # NULL = default (March 31 next year)
+    vacation_carryover_deadline = Column(Date, nullable=True)  # NULL = Frist der Praxis (#627)
     use_daily_schedule = Column(Boolean, default=False, nullable=False)
     hours_monday = Column(Numeric(8, 6), nullable=True)
     hours_tuesday = Column(Numeric(8, 6), nullable=True)

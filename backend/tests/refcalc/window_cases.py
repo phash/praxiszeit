@@ -13,6 +13,7 @@ B  Eintritt vor die älteste Verlaufszeile (BER TZ-E, R4-B1-01): Zeile ab neuem 
    frühesten gedeckten Tages.
 X  XLS-Import: Automatikpause = kleinste zulässige Pause (BER §4, R4-D-02), Spannen 5:55–11:00 je Minute, Vorschau +
    confirm, Client-Pause wird nie übernommen.
+S  Festes Monats-Soll am freien 24./31.12. (BER §10.5): Gutschrift wie am Feiertag, auch mit Arbeit am Tag.
 Aufruf nur aus tests/test_reference_calc.py.
 """
 import io
@@ -442,6 +443,20 @@ def ref_auto_pause(span):
     if span < 585:
         return span - 540
     return 45
+
+
+def fixed_month_free_special_day(run):
+    """24./31.12.2025 (Mittwoch) und 24./31.12.2026 (Donnerstag) frei, Mi + Do je 4 h geplant, 40 h fest."""
+    c = Contract.daily([0, 0, 4, 4, 0], milog=True, agreed=F(40), fixed=True, vacation_days=F(20))
+    ps = [mk(run, f"s-{name}", c, first=date(2025, 1, 1)) for name in ("frei", "gearbeitet")]
+    for p in ps:
+        run.post_entry(p, date(2025, 12, 10), hm("08:00"), hm("12:00"), 0)
+    run.post_entry(ps[1], date(2025, 12, 24), hm("08:00"), hm("10:00"), 0)
+    run.post_entry(ps[1], date(2025, 12, 31), hm("08:00"), hm("14:00"), 0)
+    for p, ist in zip(ps, (16, 18)):   # 10.12. gearbeitet 4 h, 25.12. (Do) Feiertag 4 h, dazu die zwei freien Tage
+        rec("S", p.key, run.t.fixed_month(p, 2025, 12)[1], F(ist))
+    compare(run, ps, [(2025, 12), (2026, 12)], [date(2025, 12, 22), date(2025, 12, 29), date(2026, 12, 21)])
+    B.finish(run, ps)
 
 
 def _xls_bytes(rows):

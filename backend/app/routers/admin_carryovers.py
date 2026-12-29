@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.database import get_db
-from app.models import OvertimePayout, TimeEntry, User, VacationSupplement, YearCarryover
+from app.models import Absence, OvertimePayout, TimeEntry, User, VacationSupplement, YearCarryover
 from app.middleware.auth import require_admin
 from app.routers.admin_helpers import lock_user_row
 from app.schemas.overtime_payout import (
@@ -17,7 +17,7 @@ from app.schemas.overtime_payout import (
 from app.schemas.vacation_supplement import (
     VacationSupplementResponse, VacationSupplementSet, VacationSupplementSetResponse,
 )
-from app.schemas.year_carryover import YearCarryoverCreate, YearCarryoverResponse
+from app.schemas.year_carryover import CarryoverSuggestion, YearCarryoverCreate, YearCarryoverResponse
 from app.core.hours_format import format_hours_hm
 from app.services import admin_change_audit, calculation_service, overtime_payout_service
 from app.services.closure_split_service import resplit_after_budget_change
@@ -137,6 +137,30 @@ def upsert_carryover(
     return carryover
 
 
+@router.get("/users/{user_id}/carryovers/{year}/suggestion", response_model=CarryoverSuggestion)
+def suggest_carryover(
+    user_id: str,
+    year: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """#627: Stand zum 31.12. des Vorjahres — dieselben Zahlen, die der
+    Jahresabschluss des Vorjahres schriebe. Rein lesend.
+
+    Kein Resturlaub, solange die Angabe zum Urlaub vor dem Start fehlt (er wäre zu hoch,
+    und ein gespeicherter Übertrag von Hand beendet die Frage danach); gar kein Vorschlag
+    aus einem Jahr, das PraxisZeit für die Person nicht kennt."""
+    user = _user_in_tenant(db, user_id, current_user)
+    if year < 2000 or year > 2100:
+        raise HTTPException(status_code=400, detail=f"Ungültiges Jahr: {year} (erlaubt 2000–2100)")
+    if today_local().year < year or calculation_service.created_after_year(user, year - 1):
+        return CarryoverSuggestion(available=False)
+    overtime, vacation = calculation_service.year_end_values(db, user, year - 1)
+    unknown = calculation_service.vacation_start_gap(db, user, year - 1)
+    return CarryoverSuggestion(available=True, overtime_hours=float(overtime),
+                               vacation_days=None if unknown else float(vacation))
+
+
 CARRYOVER_FROM_YEAR_CLOSING_DETAIL = (
     "Dieser Übertrag gilt als Übertrag aus dem Jahresabschluss {prev} und lässt sich nur über "
     "„Abschluss löschen“ im Admin-Dashboard entfernen. Haben Sie ihn vor Version 1.12.3 von Hand "
@@ -219,6 +243,7 @@ def list_vacation_supplements(
     rows = db.query(VacationSupplement).filter(
         VacationSupplement.tenant_id == current_user.tenant_id,  # F-026
         VacationSupplement.user_id == user.id,
+        VacationSupplement.days != 0,  # 0 = Zeile trägt nur „Urlaub vor dem Start“ (#627)
     ).order_by(VacationSupplement.year.desc()).all()
     editors = _editor_names(db, current_user, rows)
     closed = set(calculation_service.closed_years_in_range(
@@ -291,7 +316,11 @@ def set_vacation_supplement(
     before = admin_change_audit.supplement_state(row)
     days = Decimal(str(data.days)).quantize(Decimal("0.1"))  # Schema: nur 0,1-Schritte
     if days == 0:
-        if row is not None:
+        if row is not None and row.taken_before_days is not None:
+            # #627: die Angabe „Urlaub vor dem Start“ derselben Zeile bleibt.
+            if row.days:
+                row.days, row.note, row.updated_by = days, None, current_user.id
+        elif row is not None:
             db.delete(row)
             row = None
     elif row is None:
@@ -310,6 +339,8 @@ def set_vacation_supplement(
     db.commit()
     if row is not None:
         db.refresh(row)
+        if not row.days:
+            row = None  # keine Ergänzung mehr
     return VacationSupplementSetResponse(
         year=year,
         days=float(row.days) if row is not None else 0.0,
@@ -531,6 +562,22 @@ def _closing_users(db: Session, tenant_id, year: int):
     )
 
 
+def _vacation_start_open_count(db: Session, tenant_id, year: int) -> int:
+    """#627: Personen ohne Angabe zum Urlaub vor dem Start — ihr Übertrag wäre zu hoch."""
+    return len(calculation_service.vacation_start_open_user_ids(db, tenant_id, year, for_closing=True))
+
+
+def _vacation_start_warning(year: int, count: int) -> Optional[str]:
+    if not count:
+        return None
+    who = "1 Person" if count == 1 else f"{count} Personen"
+    return (
+        f"Bei {who} fehlt die Angabe, wie viele Urlaubstage {year} vor dem Start von PraxisZeit "
+        f"genommen wurden; der Übertrag ist sonst zu hoch. Bitte den Urlaub nachtragen und den "
+        f"Jahresabschluss erneut ausführen."
+    )
+
+
 def _open_entries(db: Session, tenant_id, year: int) -> list:
     """``(User, TimeEntry)`` je Eintrag ohne Ende im Jahr — er zählt im Übertrag 0 h."""
     users = {u.id: u for u in _closing_users(db, tenant_id, year).all()}
@@ -559,6 +606,44 @@ def _open_entries_warning(year: int, rows: list) -> Optional[str]:
     return (
         f"{count} ohne Ende in {year}, im Übertrag mit 0 h gerechnet: {named}. Bitte ausstempeln "
         f"bzw. das Ende nachtragen und den Jahresabschluss erneut ausführen."
+    )
+
+
+def previous_year_open(db: Session, tenant_id, year: int) -> Optional[int]:
+    """#627: Vorjahr, das vor ``year`` abgeschlossen werden sollte, sonst None.
+
+    Der Abschluss geht nur ein Jahr zurück: Ist das Vorjahr offen, ginge der Resturlaub
+    daraus verloren. Betroffen ist, wer im Vorjahr Daten hat, in ``year`` noch
+    beschäftigt ist und keinen Übertrag für ``year`` hat (auch keinen von Hand)."""
+    previous = year - 1
+    if calculation_service.closed_years_in_range(db, tenant_id, [previous]):
+        return None
+
+    def _in_previous(model):
+        return db.query(model.user_id).filter(
+            model.tenant_id == tenant_id,  # F-026
+            model.date >= date(previous, 1, 1),
+            model.date <= date(previous, 12, 31),
+        )
+
+    carried = db.query(YearCarryover.user_id).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.year == year,
+    )
+    affected = _closing_users(db, tenant_id, year).filter(
+        or_(User.id.in_(_in_previous(TimeEntry)), User.id.in_(_in_previous(Absence))),
+        or_(User.last_work_day.is_(None), User.last_work_day >= date(year, 1, 1)),
+        User.id.notin_(carried),
+    ).first()
+    return previous if affected else None
+
+
+def _previous_year_open_warning(previous: Optional[int]) -> Optional[str]:
+    if previous is None:
+        return None
+    return (
+        f"Das Jahr {previous} ist noch nicht abgeschlossen: Der Resturlaub aus {previous} fehlt im "
+        f"Übertrag nach {previous + 2}. Bitte zuerst {previous} abschließen, danach {previous + 1} erneut."
     )
 
 
@@ -596,11 +681,13 @@ def preview_year_closing(
         "manual_carryover_count": _manual_carryover_count(db, current_user.tenant_id, year + 1),
         "closing_carryover_count": _closing_carryover_count(db, current_user.tenant_id, year + 1),
         "open_entry_count": len(open_entries),
+        "vacation_start_open_count": _vacation_start_open_count(db, current_user.tenant_id, year),
         "open_entries": [
             {"user_name": f"{u.first_name} {u.last_name}", "date": e.date.isoformat(),
              "start_time": e.start_time.strftime("%H:%M")}
             for u, e in open_entries
         ],
+        "previous_year_open": previous_year_open(db, current_user.tenant_id, year),
     }
 
 
@@ -717,13 +804,15 @@ def create_year_closing(
     if _closing_values(db, current_user.tenant_id, year + 1) != values_before:
         later = _later_closings_warning(db, current_user.tenant_id, year)
     open_hint = _open_entries_warning(year, _open_entries(db, current_user.tenant_id, year))
+    start_hint = _vacation_start_warning(year, _vacation_start_open_count(db, current_user.tenant_id, year))
+    previous_hint = _previous_year_open_warning(previous_year_open(db, current_user.tenant_id, year))
     db.commit()
 
     return {
         "year": year,
         "next_year": year + 1,
         "employees": results,
-        "warning": _join_hints(open_hint, own_hint, hint, later),
+        "warning": _join_hints(previous_hint, start_hint, open_hint, own_hint, hint, later),
     }
 
 

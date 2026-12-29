@@ -102,7 +102,7 @@ describe('AdminDashboard Jahresend-Warnung (#501)', () => {
 // obwohl das Mitarbeiter-Dashboard sie zeigt. Das Datum liefert jetzt der Server
 // je Person (carryover_deadline). Die Resttage standen mit Punkt da („3.5 Tage").
 describe('AdminDashboard Jahresend-Warnung: Verfallsdatum und Zahlformat (Gesamtreview B5)', () => {
-  const withDeadline = (row: ReturnType<typeof yearlyRow>, deadline: string) => ({
+  const withDeadline = (row: ReturnType<typeof yearlyRow>, deadline: string | null) => ({
     ...row, carryover_deadline: deadline,
   });
 
@@ -119,7 +119,7 @@ describe('AdminDashboard Jahresend-Warnung: Verfallsdatum und Zahlformat (Gesamt
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     const b = await banner();
-    expect(within(b).getByText(/die bis 31\.03\.2027 verfallen:/)).toBeInTheDocument();
+    expect(within(b).getByText(/noch offene Urlaubstage\. Frist: 31\.03\.2027\. PraxisZeit streicht sie nicht automatisch\./)).toBeInTheDocument();
     expect(within(b).getByText('Aura Haiser: 1 Tag')).toBeInTheDocument();
     expect(within(b).getByText('Nadja Jacob: 3,5 Tage')).toBeInTheDocument();
     expect(within(b).queryByText(/3\.5/)).not.toBeInTheDocument();
@@ -130,7 +130,7 @@ describe('AdminDashboard Jahresend-Warnung: Verfallsdatum und Zahlformat (Gesamt
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     const b = await banner();
-    expect(within(b).getByText(/die bis 30\.06\.2027 verfallen:/)).toBeInTheDocument();
+    expect(within(b).getByText(/Frist: 30\.06\.2027\./)).toBeInTheDocument();
     expect(within(b).queryByText(/31\.03\./)).not.toBeInTheDocument();
   });
 
@@ -142,8 +142,32 @@ describe('AdminDashboard Jahresend-Warnung: Verfallsdatum und Zahlformat (Gesamt
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
 
     const b = await banner();
-    expect(within(b).getByText(/zum jeweils genannten Datum verfallen:/)).toBeInTheDocument();
+    expect(within(b).getByText(/Die Frist steht je Person dabei\./)).toBeInTheDocument();
     expect(within(b).getByText('Aura Haiser: 1 Tag (bis 31.03.2027)')).toBeInTheDocument();
+    expect(within(b).getByText('Nadja Jacob: 3,5 Tage (bis 30.06.2027)')).toBeInTheDocument();
+  });
+
+  // #627: null = keine Frist; ein fehlendes Feld (älterer Server) bleibt der 31.03.
+  it('sagt ohne Frist, dass keine eingestellt ist, und verlinkt die Einstellung', async () => {
+    mockEndpoints([withDeadline(yearlyRow('u3', 'Nadja', 'Jacob', 3.5, true), null)]);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+
+    const b = await banner();
+    expect(within(b).getByText(/Es ist keine Frist eingestellt\./)).toBeInTheDocument();
+    expect(within(b).getByRole('link', { name: 'Frist einstellen' }))
+      .toHaveAttribute('href', '/admin/settings#resturlaub-frist');
+    expect(b).not.toHaveTextContent(/verfallen|31\.03\./);
+  });
+
+  it('nennt gemischt mit und ohne Frist die Angabe je Person', async () => {
+    mockEndpoints([
+      withDeadline(yearlyRow('u2', 'Aura', 'Haiser', 1.0, true), null),
+      withDeadline(yearlyRow('u3', 'Nadja', 'Jacob', 3.5, true), '2027-06-30'),
+    ]);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+
+    const b = await banner();
+    expect(within(b).getByText('Aura Haiser: 1 Tag (ohne Frist)')).toBeInTheDocument();
     expect(within(b).getByText('Nadja Jacob: 3,5 Tage (bis 30.06.2027)')).toBeInTheDocument();
   });
 });
@@ -151,7 +175,7 @@ describe('AdminDashboard Jahresend-Warnung: Verfallsdatum und Zahlformat (Gesamt
 // Review F3 (#501): Seit der Banner allein am Server-Flag hängt, darf er beim
 // Umschalten des Jahres nicht mit der Liste des VORHERIGEN Jahres stehen bleiben —
 // weder solange die neue Anfrage läuft noch wenn sie scheitert. Sonst stünden die
-// Namen aus 2026 unter „verfallen bis 31.03.2026" für das gewählte Jahr 2025.
+// Namen aus 2026 unter „Frist: 31.03.2026" für das gewählte Jahr 2025.
 describe('AdminDashboard Jahresend-Warnung beim Jahreswechsel (#501, Review F3)', () => {
   function mockWithYear(onOtherYear: () => Promise<unknown>) {
     getMock.mockImplementation((url: string) => {

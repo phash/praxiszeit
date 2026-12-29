@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime, timezone, date, timedelta
+from decimal import Decimal
 import logging
 from app.core.hours_format import format_hours_hm
 from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
@@ -20,7 +21,7 @@ from app.schemas.change_request import (
 )
 from app.schemas.time_entry import TimeEntryResponse
 from app.routers.admin_helpers import (
-    _create_audit_log, _enrich_cr_response, _enrich_cr_responses, lock_user_row,
+    _create_audit_log, _enrich_cr_response, _enrich_cr_responses, ensure_vacation_costs, lock_user_row,
 )
 from app.routers.admin_users import _tenant_has_other_active_admin
 from app.routers.absences import CLOSURE_ABSENCE_DELETE_DETAIL
@@ -37,13 +38,12 @@ from app.services.calculation_service import (
     get_schedule_for_date, get_daily_target_for_date, get_vacation_account,
     counts_vacation_by_day_only, child_sick_cap, child_sick_days_used, half_special_day_weight,
     f1_clamp_for_day, user_wh_changes, vacation_day_contribution, _within_employment_window,
-    private_vacation_available_days,
 )
 from app.services import (
-    credit_override_service, presence_service, settings_service, special_days_service,
+    credit_override_service, presence_service, special_days_service,
     work_window_service,
 )
-from app.services.closure_split_service import rebook_freed_closure_days, resplit_year_closures
+from app.services.closure_split_service import rebook_freed_closure_days, resplit_after_budget_change
 from app.models.time_entry_audit_log import TimeEntryAuditLog
 from app.services import entry_guard_service, mixed_day_service, rest_time_service
 from app.routers import time_entries as _te
@@ -988,17 +988,8 @@ def review_change_request(
                 # Modus → jeder Tag kostet 1" verlangte dort einen Urlaubstag,
                 # den das Konto nie abzog.
                 days_needed = _vacation_day_contribution(db, cr_user, cr.proposed_date, False)
-                if days_needed > 1e-9:
-                    # R1-B2-E1: bei #314 an zählen umwandelbare Schließtage mit.
-                    available = private_vacation_available_days(db, cr_user, cr.proposed_date.year)
-                    if days_needed > available + 1e-9:
-                        raise HTTPException(
-                            status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=(
-                                f"Nicht genügend Urlaubstage für {cr.proposed_date.year} "
-                                f"({available:.1f} Tage verfügbar)"
-                            ),
-                        )
+                ensure_vacation_costs(
+                    db, cr_user, {cr.proposed_date: Decimal(str(days_needed))})
 
             new_absence = Absence(
                 user_id=cr.user_id,
@@ -1092,7 +1083,7 @@ def review_change_request(
             # genehmigtes UPDATE auf VACATION (insb. Typwechsel→VACATION oder
             # Datumswechsel) konnte das Budget überziehen. Tagebasiert
             # (#156/#167). Self-Exclude: geprüft wird der NETTO-Neuverbrauch
-            # (post − bisher schon gezählt) gegen den Rest des ZIEL-Jahres, damit
+            # (post − bisher schon gezählt) gegen die Grenze des ZIEL-Jahres, damit
             # ein reiner Zeit-Edit eines bestehenden Urlaubstags (net_new=0) nicht
             # an einem evtl. negativen Rest scheitert.
             _bud_user = db.query(User).filter(
@@ -1124,31 +1115,22 @@ def review_change_request(
                         status_code=status.HTTP_400_BAD_REQUEST,
                         detail="Kein gültiger Arbeitstag (soll-freier Sondertag) — es kann kein Urlaubstag gebucht werden.",
                     )
-                _target_year = _target_date.year
                 _post_days = _vacation_day_contribution(
                     db, _bud_user, _target_date, absence.half_day
                 )
                 _current_days = (
                     _vacation_day_contribution(db, _bud_user, absence.date, absence.half_day)
                     if (absence.type == AbsenceType.VACATION
-                        and absence.date.year == _target_year
                         # wie get_vacation_account: außerhalb des Fensters
                         # zählt die Zeile nicht, gibt also nichts frei
                         and _within_employment_window(_bud_user, absence.date))
                     else 0.0
                 )
-                _net_new = _post_days - _current_days
-                if _net_new > 1e-9:
-                    # R1-B2-E1: bei #314 an zählen umwandelbare Schließtage mit.
-                    _available = private_vacation_available_days(db, _bud_user, _target_year)
-                    if _net_new > _available + 1e-9:
-                        raise HTTPException(
-                            status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=(
-                                f"Nicht genügend Urlaubstage für {_target_year} "
-                                f"({_available:.1f} Tage verfügbar)"
-                            ),
-                        )
+                # #627: verschiebt der Antrag den Tag über den Jahreswechsel, zählt der
+                # frei werdende Tag im anderen Jahr mit.
+                ensure_vacation_costs(
+                    db, _bud_user, {_target_date: Decimal(str(_post_days))},
+                    freed_by_year={absence.date.year: Decimal(str(_current_days))})
 
             # Audit-Log für Absence-CR UPDATE (alte Werte sichern)
             audit = TimeEntryAuditLog(
@@ -1301,16 +1283,13 @@ def review_change_request(
 
     # Fix #5: re-split the affected years' Betriebsferien so closure days flip
     # VACATION<->OVERTIME after a VACATION-relevant approval — mirrors the direct
-    # booking / vacation-request paths. Toggle-gated; the main commit above made
+    # booking / vacation-request paths. Toggle-gated im Helfer; the main commit above made
     # the absence change visible to the budget snapshot inside resplit.
-    if _resplit_years and settings_service.get_bool_setting(
-        db, "closure_overtime_after_vacation", cr_tenant_id, False
-    ):
+    if _resplit_years:
         # antrag-21: die Genehmigung ist oben schon committet — ein Fehler im
         # Re-Split darf sie nicht als 500 („Fehler beim Genehmigen") melden.
         try:
-            for _yr in _resplit_years:
-                resplit_year_closures(db, cr_tenant_id, _yr)
+            resplit_after_budget_change(db, cr_tenant_id, _resplit_years, [cr.user_id])
             db.commit()
         except Exception:
             db.rollback()

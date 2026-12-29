@@ -17,6 +17,9 @@ from typing import Dict
 from app.services.settings_service import (
     SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD,
     SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD,
+    CARRYOVER_DEADLINE_ERROR,
+    VACATION_CARRYOVER_DEADLINE_DEFAULT,
+    parse_carryover_deadline,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,6 +44,7 @@ _ALLOWED_SETTINGS = {
     "child_sick_days_default",  # #376 Kind-krank-Default-Anspruch/Jahr (int, Default 15)
     SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD,
     SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD,
+    VACATION_CARRYOVER_DEADLINE_DEFAULT,  # #627 Frist für Vorjahresurlaub ("MM-TT", leer = keine)
 } | special_days_service.SETTING_KEYS
 
 # Settings whose value must be a boolean ("true"/"false").
@@ -174,6 +178,14 @@ def update_setting(
                 detail="Der Kind-krank-Anspruch muss eine ganze Zahl zwischen 0 und 366 Tagen sein.",
             )
         value = str(number)
+
+    # #627: steuert nur Hinweise, ändert keine Berechnung (kein #314-Re-Split).
+    if key == VACATION_CARRYOVER_DEADLINE_DEFAULT:
+        try:
+            month_day = parse_carryover_deadline(value)
+        except ValueError:
+            raise HTTPException(status_code=400, detail=CARRYOVER_DEADLINE_ERROR)
+        value = "{:02d}-{:02d}".format(*month_day) if month_day else ""
 
     # #371: validate + normalise shift_planning_weekdays (CSV of 0..6, 0=Mo).
     # At least one day; unique; stored sorted/deduped. Reject garbage with 400

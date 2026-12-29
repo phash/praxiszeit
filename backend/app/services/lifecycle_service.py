@@ -665,6 +665,7 @@ def _user_dict(db: Session, u: User) -> dict[str, Any]:
         # R2-D-01 / R4-B3-03: ergänzter Urlaub und Überträge je Jahr — dieselbe
         # Quelle wie der Art.-20-Export (``auth.export_my_data``).
         "vacation_supplements": vacation_supplement_export_rows(db, u),
+        "vacation_before_start": vacation_before_start_export_rows(db, u),  # #627
         "year_carryovers": year_carryover_export_rows(db, u),
         "overtime_payouts": overtime_payout_export_rows(db, u),
     }
@@ -680,6 +681,7 @@ def vacation_supplement_export_rows(db: Session, u: User) -> list[dict[str, Any]
         .filter(
             VacationSupplement.user_id == u.id,
             VacationSupplement.tenant_id == u.tenant_id,  # F-026
+            VacationSupplement.days != 0,  # 0 = Zeile trägt nur „Urlaub vor dem Start“
         )
         .order_by(VacationSupplement.year.asc())
         .all()
@@ -689,6 +691,30 @@ def vacation_supplement_export_rows(db: Session, u: User) -> list[dict[str, Any]
             "year": v.year,
             "days": float(v.days),
             "note": v.note,
+            "updated_at": v.updated_at.isoformat() if v.updated_at else None,
+        }
+        for v in rows
+    ]
+
+
+def vacation_before_start_export_rows(db: Session, u: User) -> list[dict[str, Any]]:
+    """#627: Urlaubstage je Jahr, die vor dem Start von PraxisZeit genommen wurden
+    (0 = geprüft, keine), für die Datenauszüge (Art. 15/20). F-026."""
+    from app.models import VacationSupplement
+    rows = (
+        db.query(VacationSupplement)
+        .filter(
+            VacationSupplement.user_id == u.id,
+            VacationSupplement.tenant_id == u.tenant_id,  # F-026
+            VacationSupplement.taken_before_days.isnot(None),
+        )
+        .order_by(VacationSupplement.year.asc())
+        .all()
+    )
+    return [
+        {
+            "year": v.year,
+            "taken_before_days": float(v.taken_before_days),
             "updated_at": v.updated_at.isoformat() if v.updated_at else None,
         }
         for v in rows
@@ -1001,6 +1027,8 @@ def _build_art15_meta() -> dict[str, Any]:
             "Soll-Arbeitszeiten (Arbeitszeit-Blöcke, Pause, Verlauf)",
             "nicht angerechnete Zeit und Anerkennungen",
             "Abwesenheiten (Urlaub, Krank, Sonderurlaub, Ueberstunden)",
+            "Überstundenkonto (Überträge aus dem Vorjahr, ausgezahlte Stunden je Monat mit Grund und Notiz)",
+            "Urlaubskonto (Überträge aus dem Vorjahr, ergänzter Urlaub, vor dem Start von PraxisZeit genommener Urlaub)",
             "Aenderungs- und Urlaubsantraege inkl. Begruendungen",
             "Audit-Log (Wer hat wann was geaendert)",
             "Authentifizierung (Passwort-Hash, ggf. TOTP-Status)",

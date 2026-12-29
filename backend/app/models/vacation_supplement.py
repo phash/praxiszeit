@@ -8,6 +8,12 @@ dem gesetzlichen Mindesturlaub“ (``statutory_vacation_shortfall``), der Wert i
 aber frei wählbar. Kein Feld der Vertragszeile (würde anteilig gekürzt und gälte
 im Folgejahr weiter) und kein ``YearCarryover`` (Übertrag aus dem Vorjahr mit
 Verfallsdatum, wird vom Jahresabschluss des Vorjahres überschrieben).
+
+``taken_before_days`` (#627, „Urlaub vor dem Start“): Tage, die die Person im Jahr
+schon vor dem Start von PraxisZeit genommen hatte — VERBRAUCH, kein Anspruch
+(``calculation_service.vacation_taken_before_days``). NULL = nicht geprüft, 0 =
+geprüft, nichts genommen. Eine Zeile mit ``days = 0`` trägt nur diese Angabe und
+ist kein ergänzter Urlaub.
 """
 import uuid
 
@@ -31,6 +37,7 @@ class VacationSupplement(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     year = Column(Integer, nullable=False)
     days = Column(Numeric(5, 2), nullable=False)
+    taken_before_days = Column(Numeric(5, 2), nullable=True)
     note = Column(String(500), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

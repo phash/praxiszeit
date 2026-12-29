@@ -77,7 +77,9 @@ def ref_app():
     from sqlalchemy import event, inspect
     import app.database as DB
     import app.main as M
+    from datetime import datetime, timezone
     from app.core.limiter import limiter
+    from app.models import User
     from app.services.holiday_service import invalidate_holiday_cache
 
     if DB.engine.url.get_backend_name() != "sqlite":
@@ -94,8 +96,13 @@ def ref_app():
     had_tables = bool(inspect(DB.engine).get_table_names())
     overrides = dict(M.app.dependency_overrides)
     M.app.dependency_overrides.clear()
+    def _created_now(_mapper, _connection, user):
+        # #627: das Anlegedatum entscheidet mit, ob ein Jahr vollständig erfasst ist — sonst echte Uhr.
+        user.created_at = datetime.combine(D.NOW.date(), D.NOW.time(), tzinfo=timezone.utc)
+
     event.listen(DB.engine, "do_execute", _skip_set_local)
     event.listen(DB.engine, "connect", _fast_sqlite)
+    event.listen(User, "before_insert", _created_now)
     DB.engine.dispose()
     mp = pytest.MonkeyPatch()
     try:
@@ -114,6 +121,7 @@ def ref_app():
         DB.engine.dispose()
         event.remove(DB.engine, "do_execute", _skip_set_local)
         event.remove(DB.engine, "connect", _fast_sqlite)
+        event.remove(User, "before_insert", _created_now)
         mp.undo()
         invalidate_holiday_cache()
         M.app.dependency_overrides.clear()
@@ -159,8 +167,9 @@ def test_random_scenarios_match_reference(ref_app, tmp_path):
 
 
 BUDGET_OPS = ["supp_add", "supp_change", "supp_remove", "vac_days", "vac_days_prev", "vac_days_delete", "carry",
+              "taken", "taken_remove",
               "carry_down", "closing", "closing_delete", "first_later", "last_set", "last_cross", "closed_contract"]
-BUDGET_FIRST_TOO = {"supp_add", "vac_days", "carry_down", "closing", "last_set"}   # zusätzlich „Budgetänderung zuerst“
+BUDGET_FIRST_TOO = {"supp_add", "vac_days", "carry_down", "closing", "last_set", "taken"}   # zusätzlich „Budgetänderung zuerst“
 
 
 def test_budget_resplit_orders_match_reference(ref_app, tmp_path):
@@ -276,6 +285,18 @@ def test_delete_carryover_restores_year_without_carry(ref_app, tmp_path, flag):
     run = _run(app, client, tmp_path, 68 + int(flag), dict(state="Bayern", flag314=flag))
     W.carry_delete(run, flag)
     _check(run, 10)
+
+
+@pytest.mark.parametrize("counts_as_vacation", [True, False])
+def test_fixed_month_free_special_day(ref_app, tmp_path, counts_as_vacation):
+    """BER §10.5: beim festen Monats-Soll schreibt der freie 24./31.12. die geplanten Stunden gut wie ein Feiertag."""
+    import window_cases as W
+    app, client = ref_app
+    W.RESULTS.clear()
+    free = ("free", 4, counts_as_vacation)
+    run = _run(app, client, tmp_path, 72 + int(counts_as_vacation), dict(state="Bayern", dec24=free, dec31=free))
+    W.fixed_month_free_special_day(run)
+    _check(run, 3)
 
 
 def test_first_work_day_before_oldest_row(ref_app, tmp_path):

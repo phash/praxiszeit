@@ -47,6 +47,17 @@ describe('OnboardingModal', () => {
     expect(screen.getByRole('button', { name: "Los geht's" })).toBeInTheDocument();
   });
 
+  it('sagt der Verwaltung, wo schon genommener Urlaub hingehört — Mitarbeitenden nicht', () => {
+    setUser({ onboarding_completed_at: null, role: 'admin' });
+    const { unmount } = render(<OnboardingModal />);
+    expect(screen.getByText('Start mitten im Jahr?')).toBeInTheDocument();
+    expect(screen.getByText(/„Urlaub nachtragen“/)).toBeInTheDocument();
+    unmount();
+    setUser({ onboarding_completed_at: null });
+    render(<OnboardingModal />);
+    expect(screen.queryByText('Start mitten im Jahr?')).toBeNull();
+  });
+
   it('R1-C-03: Dialog liegt in der Fokusfalle, Esc schließt ihn', () => {
     setUser({ onboarding_completed_at: null });
     render(<OnboardingModal />);

@@ -152,13 +152,15 @@ def test_admin_jahresuebersicht_ausserhalb_q4_ohne_warnung(db, test_user, test_a
 # (``calculation_service.vacation_carryover_deadline``).
 
 def test_verfallsdatum_regel():
+    # #627: ohne Frist der Praxis und ohne eigenes Datum gibt es keine Frist mehr
+    # (vorher fest 31.03.); vollständige Regel in test_627_carryover_deadline.py.
     from types import SimpleNamespace
     from app.services.calculation_service import vacation_carryover_deadline
 
     assert vacation_carryover_deadline(
-        SimpleNamespace(vacation_carryover_deadline=None), 2026) == dt.date(2027, 3, 31)
+        SimpleNamespace(vacation_carryover_deadline=None), 2026, None) is None
     assert vacation_carryover_deadline(
-        SimpleNamespace(vacation_carryover_deadline=dt.date(2027, 6, 30)), 2026) == dt.date(2027, 6, 30)
+        SimpleNamespace(vacation_carryover_deadline=dt.date(2027, 6, 30)), 2026, None) == dt.date(2027, 6, 30)
 
 
 def test_jahresuebersicht_liefert_das_verfallsdatum(db, test_user, test_admin, in_october):
@@ -169,7 +171,7 @@ def test_jahresuebersicht_liefert_das_verfallsdatum(db, test_user, test_admin, i
     r = _client(db, test_admin).get("/api/admin/reports/yearly-absences?year=2026")
     assert r.status_code == 200, r.text
     rows = {row["user_id"]: row for row in r.json()}
-    assert rows[str(test_user.id)]["carryover_deadline"] == "2027-03-31"
+    assert rows[str(test_user.id)]["carryover_deadline"] is None  # #627: keine Frist eingestellt
     assert rows[str(test_admin.id)]["carryover_deadline"] == "2027-06-30"
 
 

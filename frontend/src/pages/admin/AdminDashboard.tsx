@@ -13,13 +13,15 @@ import HandbookHint from '../../components/HandbookHint';
 import MonthSelector from '../../components/MonthSelector';
 import WeekSelector, { isoWeekMonday, weekLabel } from '../../components/WeekSelector';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { deHoursExact, formatHoursHM, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatMonthYearDe, formatFixedDe } from '../../utils/formatters';
+import { deHoursExact, formatHoursHM, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatMonthYearDe, formatFixedDe, formatIsoDateDe } from '../../utils/formatters';
 import type { WeeklyHoursChangeInPeriod } from '../../utils/formatters';
 import { submitWithBreakWaiver } from '../../utils/breakWaiverRetry';
 import { showArbzgWarnings, showResponseWarning } from '../../utils/arbzgWarnings';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import UpdateBanner from '../../components/UpdateBanner';
 import AutoClosedEntriesCard from '../../components/AutoClosedEntriesCard';
+import VacationStartNotice from '../../components/VacationStartNotice';
+import { CARRYOVER_DEADLINE_ANCHOR } from '../../components/CarryoverDeadlineCard';
 // Geteilt mit dem Änderungsprotokoll (`admin/AuditLog.tsx`) — dieselben
 // Audit-Zeilen, dieselbe Darstellung.
 import AuditValues from '../../components/AuditValues';
@@ -97,9 +99,10 @@ interface YearlyAbsences {
   track_hours?: boolean; // im gewählten Jahr; fehlt bei älterem Server = gezählt
   total_days: number;
   has_year_end_warning?: boolean; // #501: serverseitige Jahresend-Warnung (ab 1,0 Tagen, Q4)
-  // Gesamtreview B5: Verfallsdatum je Person (individuelle Frist oder 31.03. des
-  // Folgejahres) — dieselbe Regel wie im Mitarbeiter-Dashboard.
+  // Gesamtreview B5/#627: Frist je Person (eigenes Datum, sonst Frist der Praxis),
+  // null = keine Frist — dieselbe Regel wie im Mitarbeiter-Dashboard.
   carryover_deadline?: string | null;
+  taken_before_days?: number | null; // Urlaub vor dem Start von PraxisZeit, im Rest schon abgezogen
 }
 
 interface UserDetails {
@@ -337,10 +340,15 @@ export default function AdminDashboard() {
   };
 
   const [yearClosingOpen, setYearClosingOpen] = useState(false);
+  // Abschluss und Nachtrag im Abschluss-Dialog ändern, für wen die Angabe noch fehlt.
+  const [vacationStartKey, setVacationStartKey] = useState(0);
+  // #627: Vorjahr mit Daten ohne Jahresabschluss (kommt mit dem Stand des Hinweises oben).
+  const [previousYearOpen, setPreviousYearOpen] = useState<number | null>(null);
 
   // Der Übertrag ist Startwert des Überstundenkontos: auch die Monats-/Wochen-
   // übersicht auf derselben Seite zeigt danach andere Werte.
   const refreshAfterYearClosing = () => {
+    setVacationStartKey((k) => k + 1);
     fetchYearlyAbsences();
     fetchReport();
   };
@@ -685,10 +693,16 @@ export default function AdminDashboard() {
     </p>
   );
 
+  const takenBefore = yearlyReady ? yearlyAbsences.filter((e) => (e.taken_before_days ?? 0) > 0) : [];
+
   return (
     <div>
       {yearClosingOpen && (
-        <YearClosingDialog onClose={() => setYearClosingOpen(false)} onCreated={refreshAfterYearClosing} />
+        <YearClosingDialog
+          onClose={() => setYearClosingOpen(false)}
+          onCreated={refreshAfterYearClosing}
+          onVacationStartSaved={refreshAfterYearClosing}
+        />
       )}
       <ConfirmDialog
         isOpen={confirmState.isOpen}
@@ -705,6 +719,13 @@ export default function AdminDashboard() {
 
       {/* #540 (A1-04): automatisch geschlossene Einträge ohne tatsächliches Ende */}
       <AutoClosedEntriesCard />
+
+      {/* Start mitten im Jahr: fehlender Urlaub vor dem Start, oben, damit ihn niemand übersieht */}
+      <VacationStartNotice
+        refreshKey={vacationStartKey}
+        onSaved={() => { void fetchYearlyAbsences(); }}
+        onPreviousYearOpen={setPreviousYearOpen}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -1199,41 +1220,62 @@ export default function AdminDashboard() {
           </div>
         </div>
 
+        {previousYearOpen !== null && (
+          <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+            <p className="font-semibold text-gray-900">{`Bitte zuerst ${previousYearOpen} abschließen`}</p>
+            <p className="mt-1">
+              {`Für ${previousYearOpen} gibt es noch keinen Jahresabschluss. Der Resturlaub aus ${previousYearOpen} zählt bis dahin nur vorläufig.`}
+            </p>
+          </div>
+        )}
+
         {/* Year-end vacation warning banner. #501: Ob gewarnt wird (Q4 des
             laufenden Jahres, erst ab 1,0 offenen Tagen — Teilzeit-Bruchteile
             wandern ins Folgejahr), entscheidet der Server über dieselbe Regel
             wie im Mitarbeiter-Dashboard; hier wird NICHT mehr selbst gefiltert.
             Review F3: nur mit Daten des GEWÄHLTEN Jahres (yearlyReady) — beim
-            Umschalten stünden sonst die Namen des Vorjahres unter dem Verfallsdatum
+            Umschalten stünden sonst die Namen des Vorjahres unter der Frist
             des neu gewählten Jahres.
-            Gesamtreview B5: das Verfallsdatum kommt je Person vom Server
-            (individuelle Frist, sonst 31.03. des Folgejahres); die Resttage mit
-            deutschem Komma. */}
+            Gesamtreview B5/#627: die Frist kommt je Person vom Server (eigenes
+            Datum, sonst Frist der Praxis); null = keine Frist, ein fehlendes Feld
+            (älterer Server) = 31.03. des Folgejahres. PraxisZeit streicht nichts. */}
         {(() => {
           if (selectedYear === null) return null;
           const withRemaining = yearlyReady
             ? yearlyAbsences.filter(e => e.has_year_end_warning)
             : [];
           if (withRemaining.length === 0) return null;
-          const deadlineOf = (e: YearlyAbsences) =>
-            format(parseISO(e.carryover_deadline ?? `${selectedYear + 1}-03-31`), 'dd.MM.yyyy');
+          const deadlineOf = (e: YearlyAbsences): string | null => {
+            const iso = e.carryover_deadline === undefined ? `${selectedYear + 1}-03-31` : e.carryover_deadline;
+            return iso ? formatIsoDateDe(iso) : null;
+          };
           const deadlines = new Set(withRemaining.map(deadlineOf));
-          const commonDeadline = deadlines.size === 1 ? [...deadlines][0] : null;
+          const mixed = deadlines.size > 1;
+          const commonDeadline = mixed ? null : [...deadlines][0];
           return (
             <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl">
               <p className="font-semibold text-amber-800 mb-2">
-                ⚠️ Jahresend-Warnung: Offene Urlaubstage
+                Jahresend-Warnung: Offene Urlaubstage
               </p>
               <p className="text-sm text-amber-700 mb-3">
-                {commonDeadline
-                  ? `Folgende Mitarbeiter haben noch offene Urlaubstage, die bis ${commonDeadline} verfallen:`
-                  : 'Folgende Mitarbeiter haben noch offene Urlaubstage, die zum jeweils genannten Datum verfallen:'}
+                Folgende Mitarbeiter haben noch offene Urlaubstage.
+                {mixed && ' Die Frist steht je Person dabei.'}
+                {commonDeadline && ` Frist: ${commonDeadline}.`}
+                {' '}PraxisZeit streicht sie nicht automatisch.
+                {!mixed && !commonDeadline && (
+                  <>
+                    {' '}Es ist keine Frist eingestellt.{' '}
+                    <Link to={`/admin/settings#${CARRYOVER_DEADLINE_ANCHOR}`} className="font-medium underline text-amber-800 hover:text-amber-900">
+                      Frist einstellen
+                    </Link>
+                  </>
+                )}
               </p>
               <div className="flex flex-wrap gap-2">
                 {withRemaining.map(emp => (
                   <span key={emp.user_id} className="px-3 py-1 bg-amber-100 border border-amber-300 rounded-full text-sm font-medium text-amber-900">
                     {`${emp.first_name} ${emp.last_name}: ${formatDayCount(emp.remaining_vacation_days)}`
-                      + (commonDeadline ? '' : ` (bis ${deadlineOf(emp)})`)}
+                      + (mixed ? ` (${deadlineOf(emp) ? `bis ${deadlineOf(emp)}` : 'ohne Frist'})` : '')}
                   </span>
                 ))}
               </div>
@@ -1524,6 +1566,12 @@ export default function AdminDashboard() {
             )}
           </div>
         </div>
+        {takenBefore.length > 0 && (
+          <p className="mt-2 text-xs text-gray-600">
+            {`Im Resturlaub schon abgezogen: Urlaub vor dem Start von PraxisZeit (${takenBefore
+              .map((e) => `${e.last_name}, ${e.first_name}: ${formatDayCount(e.taken_before_days!)}`).join('; ')}).`}
+          </p>
+        )}
       </div>
 
       {/* Employee Detail Modal */}

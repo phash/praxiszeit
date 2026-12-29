@@ -8,7 +8,7 @@ Resturlaub negativ. Erwartung je Schreibweg: Zustand nach der Änderung = Zustan
 eines frischen Re-Splits (Ergebnis unabhängig von der Reihenfolge der Eingaben).
 """
 import uuid
-from datetime import date, time
+from datetime import date, datetime, time
 from decimal import Decimal
 
 import pytest
@@ -140,6 +140,9 @@ def test_closing_again_equals_delete_and_close(db, test_user, client, old, new):
 
 def test_changing_an_earlier_closing_names_the_later_ones(db, test_user, client):
     _setup(db, test_user, 2)
+    for user in db.query(User).all():  # von Anfang an erfasst (#627)
+        user.created_at = datetime(2024, 1, 2, 12)
+    db.commit()
     assert client.post("/api/admin/year-closing/2024").json()["warning"] is None
     assert client.post("/api/admin/year-closing/2025").json()["warning"] is None
     # wertgleich → kein Hinweis

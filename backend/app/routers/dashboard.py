@@ -14,7 +14,9 @@ from app.services.calculation_service import get_schedule_for_date, get_daily_ta
 from app.services.holiday_service import is_holiday
 from app.services.special_days_service import get_special_day_config, special_day_target
 from app.services.timezone_service import today_local, now_local
-from app.services.settings_service import SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD, get_bool_setting
+from app.services.settings_service import (
+    SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD, get_bool_setting, get_carryover_deadline_default,
+)
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -407,7 +409,7 @@ def get_absence_summary(
             ).quantize(Decimal('0.1'))
         )
 
-    vacation_days = float(calculation_service.get_vacation_account(db, current_user, year)['used_days'])
+    vacation_days = float(calculation_service.get_vacation_account(db, current_user, year)['booked_days'])
     sick = _days(AbsenceType.SICK)
     training = _days(AbsenceType.TRAINING)
     overtime = _days(AbsenceType.OVERTIME)
@@ -473,9 +475,10 @@ def get_vacation_account(
 
     account = calculation_service.get_vacation_account(db, target_user, year)
 
-    # Verfallsdatum: individuelle Frist oder 31.03. des Folgejahres — dieselbe
-    # Regel wie der Admin-Banner (Gesamtreview 1.20 B5).
-    carryover_deadline = calculation_service.vacation_carryover_deadline(target_user, year)
+    # #627: Frist der Person, sonst der Praxis, sonst keine — dieselbe Regel wie der
+    # Admin-Banner (Gesamtreview 1.20 B5).
+    practice_deadline = get_carryover_deadline_default(db, target_user.tenant_id)
+    carryover_deadline = calculation_service.vacation_carryover_deadline(target_user, year, practice_deadline)
 
     # Jahresend-Warnung (Q4 des laufenden Jahres, #501: erst ab einem ganzen
     # offenen Urlaubstag) — dieselbe Regel wie der Admin-Banner.
@@ -486,10 +489,20 @@ def get_vacation_account(
     planning = calculation_service.vacation_planning_figures(db, target_user, year, account)  # #585
     fields = {**account, **planning}
 
+    # #627: Urlaub aus dem Vorjahr (Übertrag oder voraussichtlicher Übertrag) bis zur Frist.
+    previous_deadline = calculation_service.vacation_carryover_deadline(target_user, year - 1, practice_deadline)
+    previous_open = calculation_service.previous_year_open_vacation_days(
+        db, target_user, year,
+        planning["carryover_days"] + planning["provisional_carryover_days"],
+        account["taken_before_days"], previous_deadline, today_local(),
+    )
+
     return VacationAccount(
         year=year,
         carryover_deadline=carryover_deadline,
         has_carryover_warning=has_warning,
+        previous_year_open_days=float(previous_open),
+        previous_year_deadline=previous_deadline,
         **fields
     )
 
