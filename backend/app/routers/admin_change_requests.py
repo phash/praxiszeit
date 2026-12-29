@@ -791,27 +791,14 @@ def review_change_request(
             _clamp_warn = work_window_service.clamp_warning(
                 db, _cr_user_te, cr.proposed_date, _r, for_employee=False,
             )
-            # #144 §4 ArbZG: mark the audit source as 'break_waiver' when this
-            # CR carries a documented break-exception, mirroring the direct path.
-            _create_audit_log(
-                db, entry.id, cr.user_id, current_user.id,
-                action="update", old_entry=entry,
-                new_entry={
-                    "date": cr.proposed_date,
-                    "start_time": eff_start,
-                    "end_time": eff_end,
-                    # antrag-02: der Schreibzweig unten behält bei None den gespeicherten
-                    # Wert — das Protokoll muss denselben Wert festhalten, nicht NULL.
-                    "break_minutes": (
-                        cr.proposed_break_minutes
-                        if cr.proposed_break_minutes is not None else entry.break_minutes
-                    ),
-                    "note": cr.proposed_note if cr.proposed_note is not None else entry.note,
-                },
-                source=BREAK_WAIVER_SOURCE if waiver_reason is not None else "change_request",
-                change_request_id=cr.id,
-                tenant_id=cr_tenant_id,
-            )
+            # Vorher-Stand sichern; protokolliert wird NACH dem Schreiben (unten).
+            _audit_before = {
+                "date": entry.date,
+                "start_time": entry.start_time,
+                "end_time": entry.end_time,
+                "break_minutes": entry.break_minutes,
+                "note": entry.note,
+            }
             # P18: VOR dem Überschreiben festhalten — nur ein ANDERES Ende als das
             # gespeicherte wirksame ist eine echte Korrektur; ein Antrag, der nur
             # Pause oder Notiz ändert, schickt das wirksame Ende unverändert mit
@@ -850,6 +837,19 @@ def review_change_request(
             # ohne Angabe bleibt der bestehende stehen.
             if cr.proposed_sunday_exception_reason is not None:
                 entry.sunday_exception_reason = cr.proposed_sunday_exception_reason
+            # §16 ArbZG: erst nach der Änderung — ``audit_stamps`` liest die
+            # Rohstempel des Nachher-Stands beim Hinzufügen der Zeile vom Eintrag.
+            # Vor dem Anerkennen (unten): das schreibt seine eigene Zeile, deren
+            # Vorher-Stand dieser Nachher-Stand ist.
+            # #144 §4 ArbZG: mark the audit source as 'break_waiver' when this
+            # CR carries a documented break-exception, mirroring the direct path.
+            _create_audit_log(
+                db, entry.id, cr.user_id, current_user.id,
+                action="update", old_entry=_audit_before, new_entry=entry,
+                source=BREAK_WAIVER_SOURCE if waiver_reason is not None else "change_request",
+                change_request_id=cr.id,
+                tenant_id=cr_tenant_id,
+            )
             # Spec 13.3 Schritte 2–6 im Genehmigungspfad (P21) — die Ankersperre
             # hält dieser Pfad schon (Anker vor Antrag vor Eintrag, P5).
             if grant_override:
