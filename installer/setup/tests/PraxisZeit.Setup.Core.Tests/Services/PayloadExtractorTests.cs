@@ -97,6 +97,13 @@ public class PayloadExtractorTests : IDisposable
         File.Exists(Path.Combine(targetDir, "logs", "old.log")).Should().BeFalse();
     }
 
+    // Progress<T> meldet ohne SynchronizationContext über den Thread-Pool: Reihenfolge und Zeitpunkt sind
+    // nicht garantiert, der letzte Wert war dann nicht immer 1.0 (Release-Bau 1.30.1).
+    private sealed class SyncProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
+    }
+
     [Fact]
     public async Task ExtractAsync_reports_progress()
     {
@@ -109,7 +116,7 @@ public class PayloadExtractorTests : IDisposable
         });
 
         var progressValues = new List<double>();
-        var progress = new Progress<double>(v => progressValues.Add(v));
+        var progress = new SyncProgress(progressValues.Add);
 
         await _extractor.ExtractAsync(zipPath, Path.Combine(_tempDir, "out"), isUpdate: false, progress);
 
