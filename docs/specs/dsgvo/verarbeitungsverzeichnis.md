@@ -1,7 +1,7 @@
 # Verarbeitungsverzeichnis nach Art. 30 DSGVO
 
 **Verantwortlicher:** [Name der Praxis / des Unternehmens]
-**Stand:** 2026-12 (PraxisZeit 1.29.0)
+**Stand:** 2026-12 (PraxisZeit 1.30.0)
 **Erstellt mit:** PraxisZeit-Zeiterfassungssystem
 
 ---
@@ -106,6 +106,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
 |----------------|-------------------|-----------------|------------------|
 | Zeiterfassungsdaten | **2 Jahre** | §16 Abs. 2 ArbZG | Anonymisierung nach Deaktivierung; Purge nach Ablauf der Frist |
 | Urlaubsdaten | 3 Jahre (steuerlich relevant) | §147 AO | Anonymisierung / Löschung nach Fristablauf |
+| Ausgezahlte Stunden, ergänzter Urlaub | wie Zeiterfassungs- bzw. Urlaubsdaten | §16 Abs. 2 ArbZG / §147 AO | Notiz bei Anonymisierung geleert; Zeilen mit der Endlöschung der Person |
 | Krankmeldungen | 2 Jahre (ArbZG) | §16 ArbZG | Anonymisierung nach Deaktivierung |
 | Audit-Log-Einträge | 2 Jahre | interne Policy | Manuelle Bereinigung nach Fristablauf |
 | Stammdaten (aktiver MA) | Für Dauer des Beschäftigungsverhältnisses | §26 BDSG | Deaktivierung bei Austritt |
@@ -123,6 +124,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
    - Abwesenheitsdaten bleiben (Typ, Stunden — sie tragen Saldo und Urlaubskonto der Aufbewahrungsjahre); Notiz und eigener Abwesenheitsgrund werden geleert (Sicherheitsaudit 2026-11-28, B-2)
    - Freitexte von Änderungs-/Urlaubsanträgen, Vertragshistorie und Änderungsprotokoll werden geleert, die Zeilen bleiben
    - Notiz des ergänzten Urlaubs wird geleert, Jahr und Tage bleiben (Urlaubskonto)
+   - Notiz der ausgezahlten Stunden wird geleert; Monat, Minuten und Grund bleiben (Überstundenkonto)
    - Zeiterfassungsdaten bleiben (ArbZG-Pflicht), aber ohne Personenbezug
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht
@@ -217,7 +219,7 @@ Wahrnehmung der Rechte").
 | 2026-05-26 | 1.3 | H2-Fix: `LicenseReadOnlyMiddleware` exempted DSGVO-Betroffenenrechts-Endpoints (Art. 16 PUT /api/auth/profile; Art. 17 anonymize/purge/request-deletion/cancel-deletion) via Method+Pattern-Allowlist — Lizenz ist kein Druckmittel gegen Art. 12 Abs. 2 mehr | Claude Opus 4.7 |
 | 2026-10 | 1.4 | PraxisZeit 1.20.0: Arbeitszeit-Blöcke als Vertragsdaten und im Verlauf; neue Kategorie „Anrechnung der Arbeitszeit" (`uncredited_minutes`, `credit_override`, `auto_closed`, `clamp_grace_minutes`); Rechtsgrundlage nach EuGH C-34/21 (§ 26 BDSG nur ergänzend); Hinweis zur automatisierten Anrechnung (Art. 22, Art. 13 Abs. 2 lit. f DSGVO) | Claude Opus 5.5 |
 | 2026-12 | 1.5 | PraxisZeit 1.29.0: Kategorie ergänzter Urlaub (`vacation_supplements`); Datenauszug mit ergänztem Urlaub und Jahresüberträgen; Passwortregel 10–128 Zeichen mit Liste gängiger Passwörter; Sitzung endet nach 12 h ohne Nutzung; `Cache-Control: no-store` für API-Antworten | Claude Opus 5.5 |
-| 2026-12 | 1.6 | Kategorie ausgezahlte Stunden (`overtime_payouts`: Monat, Minuten, Grund, Notiz), auch im Datenauszug | Claude Opus 5.6 |
+| 2026-12 | 1.6 | PraxisZeit 1.30.0: Kategorie ausgezahlte Stunden (`overtime_payouts`: Monat, Minuten, Grund, Notiz), auch im Datenauszug | Claude Opus 5.6 |
 
 ---
 

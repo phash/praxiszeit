@@ -1,10 +1,10 @@
 # ARC42 Architekturdokumentation – PraxisZeit
 
 > Erstellt nach dem arc42-Template (https://arc42.org/overview)
-> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.29.0 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
+> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.30.0 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
 >
 > Die Fassung 2.0 wurde aus dem Code-Stand 1.8.2 hergeleitet; Fassung 2.1 zieht Zahlen und Querschnittskonzepte
-> auf 1.29.0 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
+> auf 1.30.0 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
 > Sie ersetzt die ursprüngliche Fassung (v1.0, Februar 2026), die noch single-tenant war und
 > weder RLS, Lizenzierung, Native Installer noch den SaaS-Umbau kannte.
 
@@ -179,7 +179,7 @@ flowchart LR
 
 ### 1.5 Use-Case-Katalog
 
-Verdichteter Katalog (UC-Granularität, nicht jeder der rund 215 Endpoints einzeln). Rolle: 🟢 Mitarbeiter · 🔵 Admin · 🟣 Superadmin · ⚪ Public.
+Verdichteter Katalog (UC-Granularität, nicht jeder der rund 221 Endpoints einzeln). Rolle: 🟢 Mitarbeiter · 🔵 Admin · 🟣 Superadmin · ⚪ Public.
 
 | Bereich | Use Case | Rolle | Realisierung (Router/Endpoint, Auszug) |
 |---------|----------|-------|----------------------------------------|
@@ -226,7 +226,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der rund 215 Endpoints einze
 | Superadmin | Mandanten-Liste/Übersicht/Export | 🟣 | `GET /api/superadmin/tenants`, `/tenants-overview`, `/tenants/{id}/arbzg-export` |
 | Superadmin | MRR-Metriken / Cron-Jobs | 🟣 | `GET /api/superadmin/metrics/mrr`, `POST /cron/metrics-refresh`,`/cron/trial-check` |
 
-> Insgesamt rund **215 API-Endpoints** (Stand 1.29.0: 211 Routen-Dekoratoren) über 32 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
+> Insgesamt rund **221 API-Endpoints** (Stand 1.30.0: 217 Routen-Dekoratoren) über 32 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
 
 ---
 
@@ -342,7 +342,7 @@ models/        # User · TimeEntry · Absence · ChangeRequest · VacationReques
 
 schemas/       # Pydantic Request/Response
 
-routers/  (32 Module, rund 215 Endpoints)
+routers/  (32 Module, rund 221 Endpoints)
   auth · me · time_entries · absences · dashboard · holidays · change_requests · vacation_requests
   company_closures · journal · feedback · reports · import_xls · absence_reasons · reduced_days
   admin (Koordinator) → admin_users · admin_time_entries · admin_vacations · admin_change_requests
@@ -603,7 +603,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | ~~`workalendar` unmaintained (VULN-014)~~ | erledigt | durch `holidays` ersetzt (#270) |
 | `SERVE_FRONTEND` + Self-Signed → SW-Registrierung (#84) | Niedrig | Chrome-PWA-Limitierung dokumentiert |
 
-> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.29.0 **über 8000 Backend-Tests** (`pytest --collect-only`: 8076 in 439 Testdateien; SQLite-Suite plus 19 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 1700 Frontend-Vitest-Fälle in 158 Dateien / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
+> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.30.0 **über 8000 Backend-Tests** (`pytest --collect-only`: 8201 in 448 Testdateien; SQLite-Suite plus 23 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 2050 Frontend-Vitest-Fälle / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
 >
 > **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` prüft einen bewusst gebauten macOS-Tarball, nur noch von Hand (macOS wird seit 1.29.0 nicht mehr ausgeliefert). Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
 

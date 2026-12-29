@@ -141,7 +141,7 @@ test.describe('Jahresgruß für Verwaltungskonten', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Schließen', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    expect(seenCalls).toBe(1);
+    await expect.poll(() => seenCalls).toBe(1);
 
     // Ohne Neuladen weiter (ein Neuladen zeigte den Gruß wieder — der Server kennt ihn nicht).
     await s.page.evaluate(() => {

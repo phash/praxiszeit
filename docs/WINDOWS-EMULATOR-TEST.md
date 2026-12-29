@@ -303,7 +303,7 @@ Bestanden: `HP_FAILS=0`.
 | `SEED_ADMIN_LOGIN` / `SEED_USER_HTTP` / `SEED_TE1_HTTP` / `SEED_TE2_HTTP` / `SEED_ABS_HTTP` / `SEED_MA_LOGIN` | nur `update`: `200` / `201` / `201` / `201` / `201` / `200` (Testdaten auf der Vorgängerversion) |
 | `VERIFY_ADMIN_LOGIN` / `VERIFY_MA_LOGIN` | nur `update`: beide `200` nach dem Update |
 | `VERIFY_MA_TIME_ENTRIES_HTTP` | nur `update`: `200 seed_entries=2` |
-| `DATA_KEPT` | nur `update`: `ja` (je Phase sechs gültige Snapshot-Zeilen und `SNAP_PSQL_EXIT_*=0`, alle `SNAP_SEED`-Zeilen gleich `SNAP_VERIFY`; `DATA_time_entry_audit_logs` ist nur Hinweis — die Anmeldungen danach dürfen Zeilen anfügen). Ein leerer oder kaputter Snapshot ergibt `DATA_SNAPSHOT_UNGUELTIG …` und `nein` |
+| `DATA_KEPT` | nur `update`: `ja` (je Phase sechs gültige Snapshot-Zeilen und `SNAP_PSQL_EXIT_*=0`, alle `SNAP_SEED`-Zeilen gleich `SNAP_VERIFY`; `DATA_time_entry_audit_logs` ist nur Hinweis — die Anmeldungen danach dürfen Zeilen anfügen). Ein leerer oder kaputter Snapshot ergibt `DATA_SNAPSHOT_UNGUELTIG …` und `nein`; weniger als 2 `users`, 2 `time_entries` oder 1 `absences` im Seed-Snapshot ergeben `DATA_SEED_FEHLT …` und `nein` (dann `SEED_USER_HTTP`/`SEED_USER_BODY` ansehen) |
 | `===== DONE =====` | vorhanden (sonst ist der Lauf abgebrochen, nicht bestanden); `share/done.txt` existiert |
 
 ### Die Rechte-Blöcke

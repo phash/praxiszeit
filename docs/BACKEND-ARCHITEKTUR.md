@@ -2,8 +2,8 @@
 
 ## Router-Struktur
 
-> Stand 1.29.0: 32 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 211 Endpunkte in den
-> Routern (rund 215 mit den öffentlichen Endpunkten in `main.py`).
+> Stand 1.30.0: 32 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 217 Endpunkte in den
+> Routern (rund 221 mit den öffentlichen Endpunkten in `main.py`).
 
 Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 
