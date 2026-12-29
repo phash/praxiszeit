@@ -752,7 +752,7 @@ def explain(r1: RunResult, r2: RunResult, problems: List[str]) -> Optional[str]:
         return "X5"
     if "Jahresabschluss_2025" in ops and rest and all(" Urlaub 2026 " in p for p in rest) and any(
             "Jahresabschluss" in w for r in (r1, r2) for _, w in r.warnings):
-        return "X3"   # nur mit Hinweis — ohne Hinweis ist es ein Befund (R-RF-05)
+        return "X3"   # nur mit Hinweis — ohne Hinweis ist es ein Befund (R-RF-05, behoben)
     if ops & {"Feiertag_loeschen", "Bundesland_HH"} and rows and all(
             any(d in p for d in GAP_DATES) for p in rows) and any(
             "Feiertag" in w for r in (r1, r2) for _, w in r.warnings):
@@ -833,8 +833,6 @@ def test_every_op_succeeds_alone(monkeypatch):
 BOTH = (True, False)
 ON = (True,)
 KNOWN: Dict[frozenset, Tuple[str, Tuple[bool, ...]]] = {
-    # R-RF-05 (neu): Eintritt in ein abgeschlossenes Jahr verlegt → Übertrag veraltet, ohne Hinweis
-    frozenset({"Eintritt_vor_VE", "Jahresabschluss_2025"}): ("R-RF-05", BOTH),
     # R4-B1-03 (Privaturlaub): Privatzeilen außerhalb eines verkürzten Fensters bleiben stehen —
     # die Korrektur entfernt nur Schließtag-Zeilen (r4-G: private Abwesenheiten nicht anfassen)
     frozenset({"Austritt_vor_NE", "Urlaub_direkt_NE"}): ("R4-B1-03 (Privaturlaub)", BOTH),
@@ -851,6 +849,8 @@ FAST_PAIRS: List[Tuple[str, str]] = [
     # behoben in Runde 4, bleiben als Wächter: R4-B2-01, R4-B1-01, R4-B1-03
     ("BF_anlegen", "Eintritt_vor_NE"), ("BF_aendern", "Austritt_nach_NE"), ("Silvester_halb", "Austritt_nach_NE"),
     ("AZ_Stunden_VE", "Eintritt_vor_VE"), ("AZ_Stunden_NE", "Austritt_vor_NE"),
+    # R-RF-05 behoben: Eintritt in ein abgeschlossenes Jahr verlegt meldet den veralteten Übertrag
+    ("Eintritt_vor_VE", "Jahresabschluss_2025"),
     # R-RF-01 behoben: Arbeitszeit-Änderung bucht Betriebsferien an neu soll-tragenden Tagen
     ("BF_aendern", "AZ_Bloecke_TP"),
     # R-RF-02 behoben (Teilnahme aus entfernt künftige Schließtage, an bucht alle offenen Jahre)
