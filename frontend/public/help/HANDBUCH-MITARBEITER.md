@@ -90,7 +90,7 @@ Unter den Kacheln steht die Monatsübersicht, die neueste Zeile oben.
 
 1. Schalten Sie mit `Monat` und `Woche` um. Die Wochenansicht zeigt die letzten 8 Kalenderwochen; Ihre Wahl merkt sich der Browser.
 2. **Saldo** je Zeile: Ist minus Soll. So fällt sofort auf, wenn in einer Woche etwas fehlt – etwa ein vergessener Eintrag.
-3. **Überstunden kum.**: der Stand Ihres Überstundenkontos am Ende des Monats bzw. der Woche.
+3. **Überstunden kum.**: der Stand Ihres Überstundenkontos am Ende des Monats bzw. der Woche. Steht darunter „… ausgezahlt“, hat Ihre Praxis Ihnen diese Stunden bezahlt; sie sind vom Konto abgezogen, der Saldo des Monats bleibt.
 
 > **Gut zu wissen:** Wie sich Soll, Ist und Saldo zusammensetzen, steht unter [So rechnet PraxisZeit: Monatssoll und Saldo „bis heute“](SO-RECHNET-PRAXISZEIT.md#monatssaldo).
 
@@ -460,7 +460,7 @@ Klicken Sie in der Navigation auf `Profil`.
 1. `Bearbeiten`: Vorname, Nachname und E-Mail ändern und mit `Speichern` übernehmen. Auch interne Adressen wie name@praxis.local gehen. Ein Profilbild setzen Sie per Klick auf das runde Bild.
 2. **Passwort ändern** → `Ändern`, siehe unten.
 3. **Meine Arbeitszeit**: Ihre heute gültige Arbeitszeit, siehe unten.
-4. **Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** (`JSON herunterladen`): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen und ergänztem Urlaub.
+4. **Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** (`JSON herunterladen`): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen, ergänztem Urlaub und ausgezahlten Stunden.
 
 > **Gut zu wissen:** Benutzername, Rolle, Urlaubstage und Ihre Arbeitszeit legt die Verwaltung fest. Fehlt dort etwas oder stimmt es nicht, sprechen Sie sie an.
 

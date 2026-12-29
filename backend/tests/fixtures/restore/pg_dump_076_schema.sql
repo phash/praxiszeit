@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wYG4zKPGxBgOM0ioTgpaTLQneN5nmqdyzANQPfs3C1l9ZPVjKuQcqbJFfBwEv3E
+\restrict mwZcGTDW66AWeAzyMCszcenIaK9GnnTWogNWgjj3GASRnNPV70bagV3noPVu5d3
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -40,6 +40,7 @@ DROP POLICY IF EXISTS tenant_isolation ON public.shift_assignments;
 DROP POLICY IF EXISTS tenant_isolation ON public.security_events;
 DROP POLICY IF EXISTS tenant_isolation ON public.reduced_days;
 DROP POLICY IF EXISTS tenant_isolation ON public.public_holidays;
+DROP POLICY IF EXISTS tenant_isolation ON public.overtime_payouts;
 DROP POLICY IF EXISTS tenant_isolation ON public.locations;
 DROP POLICY IF EXISTS tenant_isolation ON public.impersonation_sessions;
 DROP POLICY IF EXISTS tenant_isolation ON public.error_logs;
@@ -79,6 +80,9 @@ ALTER TABLE IF EXISTS ONLY public.security_events DROP CONSTRAINT IF EXISTS secu
 ALTER TABLE IF EXISTS ONLY public.security_events DROP CONSTRAINT IF EXISTS security_events_subject_user_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reduced_days DROP CONSTRAINT IF EXISTS reduced_days_tenant_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.reduced_days DROP CONSTRAINT IF EXISTS reduced_days_created_by_fkey;
+ALTER TABLE IF EXISTS ONLY public.overtime_payouts DROP CONSTRAINT IF EXISTS overtime_payouts_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.overtime_payouts DROP CONSTRAINT IF EXISTS overtime_payouts_updated_by_fkey;
+ALTER TABLE IF EXISTS ONLY public.overtime_payouts DROP CONSTRAINT IF EXISTS overtime_payouts_tenant_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.locations DROP CONSTRAINT IF EXISTS locations_tenant_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.impersonation_sessions DROP CONSTRAINT IF EXISTS impersonation_sessions_tenant_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.impersonation_sessions DROP CONSTRAINT IF EXISTS impersonation_sessions_target_id_fkey;
@@ -170,6 +174,7 @@ DROP INDEX IF EXISTS public.ix_security_events_created_at;
 DROP INDEX IF EXISTS public.ix_public_holidays_year;
 DROP INDEX IF EXISTS public.ix_public_holidays_tenant_id;
 DROP INDEX IF EXISTS public.ix_public_holidays_date;
+DROP INDEX IF EXISTS public.ix_overtime_payouts_user_id;
 DROP INDEX IF EXISTS public.ix_locations_tenant_id;
 DROP INDEX IF EXISTS public.ix_impersonation_sessions_tenant_started;
 DROP INDEX IF EXISTS public.ix_impersonation_sessions_tenant_id;
@@ -218,6 +223,7 @@ ALTER TABLE IF EXISTS ONLY public.shift_plans DROP CONSTRAINT IF EXISTS uq_tenan
 ALTER TABLE IF EXISTS ONLY public.locations DROP CONSTRAINT IF EXISTS uq_tenant_location_name;
 ALTER TABLE IF EXISTS ONLY public.public_holidays DROP CONSTRAINT IF EXISTS uq_tenant_holiday_date;
 ALTER TABLE IF EXISTS ONLY public.reduced_days DROP CONSTRAINT IF EXISTS uq_reduced_days_tenant_date;
+ALTER TABLE IF EXISTS ONLY public.overtime_payouts DROP CONSTRAINT IF EXISTS uq_overtime_payouts_tenant_user_month;
 ALTER TABLE IF EXISTS ONLY public.absence_reasons DROP CONSTRAINT IF EXISTS uq_absence_reason_tenant_name;
 ALTER TABLE IF EXISTS ONLY public.time_entry_audit_logs DROP CONSTRAINT IF EXISTS time_entry_audit_logs_pkey;
 ALTER TABLE IF EXISTS ONLY public.time_entries DROP CONSTRAINT IF EXISTS time_entries_pkey;
@@ -237,6 +243,7 @@ ALTER TABLE IF EXISTS ONLY public.shift_assignments DROP CONSTRAINT IF EXISTS sh
 ALTER TABLE IF EXISTS ONLY public.security_events DROP CONSTRAINT IF EXISTS security_events_pkey;
 ALTER TABLE IF EXISTS ONLY public.reduced_days DROP CONSTRAINT IF EXISTS reduced_days_pkey;
 ALTER TABLE IF EXISTS ONLY public.public_holidays DROP CONSTRAINT IF EXISTS public_holidays_pkey;
+ALTER TABLE IF EXISTS ONLY public.overtime_payouts DROP CONSTRAINT IF EXISTS overtime_payouts_pkey;
 ALTER TABLE IF EXISTS ONLY public.locations DROP CONSTRAINT IF EXISTS locations_pkey;
 ALTER TABLE IF EXISTS ONLY public.impersonation_sessions DROP CONSTRAINT IF EXISTS impersonation_sessions_pkey;
 ALTER TABLE IF EXISTS ONLY public.error_logs DROP CONSTRAINT IF EXISTS error_logs_pkey;
@@ -268,6 +275,7 @@ DROP TABLE IF EXISTS public.shift_assignments;
 DROP TABLE IF EXISTS public.security_events;
 DROP TABLE IF EXISTS public.reduced_days;
 DROP TABLE IF EXISTS public.public_holidays;
+DROP TABLE IF EXISTS public.overtime_payouts;
 DROP TABLE IF EXISTS public.locations;
 DROP TABLE IF EXISTS public.impersonation_sessions;
 DROP TABLE IF EXISTS public.error_logs;
@@ -1004,6 +1012,30 @@ ALTER TABLE ONLY public.locations FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.locations OWNER TO praxiszeit;
 
 --
+-- Name: overtime_payouts; Type: TABLE; Schema: public; Owner: praxiszeit
+--
+
+CREATE TABLE public.overtime_payouts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    year integer NOT NULL,
+    month integer NOT NULL,
+    minutes integer NOT NULL,
+    booked_on date NOT NULL,
+    reason character varying(40) NOT NULL,
+    note character varying(500),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid
+);
+
+ALTER TABLE ONLY public.overtime_payouts FORCE ROW LEVEL SECURITY;
+
+
+ALTER TABLE public.overtime_payouts OWNER TO praxiszeit;
+
+--
 -- Name: public_holidays; Type: TABLE; Schema: public; Owner: praxiszeit
 --
 
@@ -1563,7 +1595,7 @@ COPY public.absences (id, user_id, date, type, hours, note, created_at, end_date
 --
 
 COPY public.alembic_version (version_num) FROM stdin;
-082_user_last_seen_notice
+083_overtime_payouts
 \.
 
 
@@ -1620,6 +1652,14 @@ COPY public.impersonation_sessions (id, tenant_id, impersonator_id, target_id, s
 --
 
 COPY public.locations (id, tenant_id, name, sort_order, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: overtime_payouts; Type: TABLE DATA; Schema: public; Owner: praxiszeit
+--
+
+COPY public.overtime_payouts (id, tenant_id, user_id, year, month, minutes, booked_on, reason, note, created_at, updated_at, updated_by) FROM stdin;
 \.
 
 
@@ -1872,6 +1912,14 @@ ALTER TABLE ONLY public.locations
 
 
 --
+-- Name: overtime_payouts overtime_payouts_pkey; Type: CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.overtime_payouts
+    ADD CONSTRAINT overtime_payouts_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: public_holidays public_holidays_pkey; Type: CONSTRAINT; Schema: public; Owner: praxiszeit
 --
 
@@ -2021,6 +2069,14 @@ ALTER TABLE ONLY public.time_entry_audit_logs
 
 ALTER TABLE ONLY public.absence_reasons
     ADD CONSTRAINT uq_absence_reason_tenant_name UNIQUE (tenant_id, name);
+
+
+--
+-- Name: overtime_payouts uq_overtime_payouts_tenant_user_month; Type: CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.overtime_payouts
+    ADD CONSTRAINT uq_overtime_payouts_tenant_user_month UNIQUE (tenant_id, user_id, year, month);
 
 
 --
@@ -2378,6 +2434,13 @@ CREATE INDEX ix_impersonation_sessions_tenant_started ON public.impersonation_se
 --
 
 CREATE INDEX ix_locations_tenant_id ON public.locations USING btree (tenant_id);
+
+
+--
+-- Name: ix_overtime_payouts_user_id; Type: INDEX; Schema: public; Owner: praxiszeit
+--
+
+CREATE INDEX ix_overtime_payouts_user_id ON public.overtime_payouts USING btree (user_id);
 
 
 --
@@ -3051,6 +3114,30 @@ ALTER TABLE ONLY public.locations
 
 
 --
+-- Name: overtime_payouts overtime_payouts_tenant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.overtime_payouts
+    ADD CONSTRAINT overtime_payouts_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES public.tenants(id);
+
+
+--
+-- Name: overtime_payouts overtime_payouts_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.overtime_payouts
+    ADD CONSTRAINT overtime_payouts_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: overtime_payouts overtime_payouts_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE ONLY public.overtime_payouts
+    ADD CONSTRAINT overtime_payouts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: reduced_days reduced_days_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: praxiszeit
 --
 
@@ -3345,6 +3432,12 @@ ALTER TABLE public.impersonation_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.locations ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: overtime_payouts; Type: ROW SECURITY; Schema: public; Owner: praxiszeit
+--
+
+ALTER TABLE public.overtime_payouts ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: public_holidays; Type: ROW SECURITY; Schema: public; Owner: praxiszeit
 --
 
@@ -3471,6 +3564,13 @@ CREATE POLICY tenant_isolation ON public.impersonation_sessions USING (((current
 --
 
 CREATE POLICY tenant_isolation ON public.locations USING (((current_setting('app.is_superadmin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.is_superadmin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+--
+-- Name: overtime_payouts tenant_isolation; Type: POLICY; Schema: public; Owner: praxiszeit
+--
+
+CREATE POLICY tenant_isolation ON public.overtime_payouts USING (((current_setting('app.is_superadmin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.is_superadmin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 --
@@ -3822,6 +3922,13 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.locations TO praxiszeit_app;
 
 
 --
+-- Name: TABLE overtime_payouts; Type: ACL; Schema: public; Owner: praxiszeit
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.overtime_payouts TO praxiszeit_app;
+
+
+--
 -- Name: TABLE public_holidays; Type: ACL; Schema: public; Owner: praxiszeit
 --
 
@@ -3986,5 +4093,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE praxiszeit IN SCHEMA public GRANT SELECT,INSER
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wYG4zKPGxBgOM0ioTgpaTLQneN5nmqdyzANQPfs3C1l9ZPVjKuQcqbJFfBwEv3E
+\unrestrict mwZcGTDW66AWeAzyMCszcenIaK9GnnTWogNWgjj3GASRnNPV70bagV3noPVu5d3
 

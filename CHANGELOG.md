@@ -2,11 +2,19 @@
 
 ## [Unreleased]
 
+> Eine Migration läuft beim ersten Start (`083_overtime_payouts`, neue, leere Tabelle). Ein
+> Schema-Downgrade bricht ab, sobald ausgezahlte Stunden eingetragen sind.
+
+### ✨ Neu
+
+- **„Stunden auszahlen“.** In der Benutzerverwaltung lässt sich je Person und Monat eintragen, wie viele Stunden ausgezahlt wurden. Sie werden vom Überstundenkonto abgezogen; Ist, Soll und Monatssaldo bleiben unverändert, weil die Stunden gearbeitet wurden. Gedacht vor allem für Minijobs mit Arbeitszeitkonto: Mehrstunden aus einem unvorhersehbaren Bedarf, die direkt bezahlt werden, landen so nicht auf dem Konto. Der Dialog schlägt das Plus des Monats vor, nennt die Obergrenze und warnt, wenn der Grund „Verdienstgrenze überschritten (Minijob)“ in mehr als zwei Monaten innerhalb von zwölf Monaten eingetragen ist. Die MiLoG-Hinweise (50 %, Monatszeit, 12-Monats-Frist) rechnen ohne die ausgezahlten Stunden. Dashboard, Monatsjournal, Admin-Dashboard und die Exporte (XLSX, ODS, PDF) nennen die ausgezahlten Stunden, sobald welche eingetragen sind; jede Änderung steht im Änderungsprotokoll. Ohne Eintrag ändert sich keine Zahl.
+
 ### 🐛 Behoben
 
 - **Verlauf der Arbeitszeit: Zeile „Korrigieren“ (#629).** Im Dialog „Arbeitszeit anpassen…“ lässt sich jetzt jede Zeile des Verlaufs berichtigen, nicht nur die früheste. Das Formular zeigt die Werte der Zeile, das Datum bleibt; Vorschau, Bestätigung und die Regeln für rückwirkende Verkürzungen gelten wie bei jeder Änderung, der frühere Stand steht im Änderungsprotokoll. Bisher meldete PraxisZeit für ein belegtes Datum nur „existiert bereits“.
 - **Zu wenig Urlaub nach einer Änderung der Arbeitstage vor Version 1.22.0 (#629).** Wer vor dem Update auf 1.22.0 z. B. von 4 auf 5 Arbeitstage gewechselt ist, konnte in dieser Verlaufszeile weiter den alten Urlaubsanspruch stehen haben (24 statt 30 Tage), weil der Dialog den Anspruch damals noch nicht kannte. Der Verlauf weist jetzt an solchen Zeilen darauf hin. **Bitte einmal prüfen:** Benutzerverwaltung → „Arbeitszeit anpassen…“ bei allen, deren Arbeitstage geändert wurden, bevor Ihre Praxis auf 1.22.0 oder neuer aktualisiert hat (1.22.0 erschien am 04.11.2026), und die falsche Zeile bei Bedarf mit „Korrigieren“ berichtigen. Falsch kann auch die Zeile vor dem Wechsel sein (wenn der Anspruch damals schon angepasst war); jüngere Zeilen mit dem alten Wert sind ebenfalls zu korrigieren. PraxisZeit ändert keinen Anspruch von selbst.
-
+- **Woche über den Jahreswechsel: Überstundenkonto stand auf dem Übertrag des neuen Jahres.** War der Übertrag für das neue Jahr schon vorhanden (früher Jahresabschluss oder Resturlaub von Hand), zeigten Wochenbericht und Wochenübersicht in den letzten Dezembertagen ihn statt des aktuellen Stands. Am 1. Januar zeigte der Jahressaldo 0:00 statt des Übertrags.
+- **Jahresreport „Classic“: „Vorjahr“ nennt den gespeicherten Übertrag.** Bisher wurde der Wert neu gerechnet und konnte der Zeile „Überstunden / Minusstunden“ widersprechen, etwa bei einem von Hand eingetragenen Übertrag.
 - **Wochenbericht: voraussichtlicher Saldo zum Jahresende fehlte in der Woche über den Jahreswechsel.** Endet die laufende Woche erst im neuen Jahr (z. B. 28.12.2026–03.01.2027), zeigte der Wochenbericht im Admin-Dashboard bis zum 31.12. den voraussichtlichen Überstundensaldo zum 31.12. nicht an, obwohl noch Freizeitausgleich geplant war. Monatsbericht und Mitarbeiter-Dashboard waren nicht betroffen; gespeicherte Daten und alle übrigen Zahlen ändern sich nicht.
 - **Monats- und Wochenauswahl: Pfeile springen nicht mehr.** Beim Wechsel vom aktuellen in einen anderen Zeitraum erschien „Heute“ und verschob die Pfeile unter dem Mauszeiger. Der Platz für „Heute“ ist jetzt immer reserviert; mehrfaches Zurückklicken geht ohne Nachfassen.
 

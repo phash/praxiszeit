@@ -31,7 +31,7 @@ from app.database import SessionLocal, set_superadmin_context
 from app.models import (
     User, TimeEntry, Absence, PublicHoliday, AbsenceType,
     WorkingHoursChange, ChangeRequest, CompanyClosure, ReducedDay,
-    VacationRequest, SystemSetting, YearCarryover, VacationSupplement,
+    VacationRequest, SystemSetting, YearCarryover, VacationSupplement, OvertimePayout,
     Workstation, ShiftPlan, ShiftSlot, ShiftAssignment, WorkstationQualification,
 )
 from app.models.absence import AbsenceReason
@@ -410,7 +410,7 @@ def _purge_users(db, usernames) -> None:
     db.query(VacationRequest).filter(VacationRequest.tenant_id == t, VacationRequest.reviewed_by.in_(ids)
                                      ).update({VacationRequest.reviewed_by: None}, synchronize_session=False)
     for model in (ChangeRequest, VacationRequest, WorkingHoursChange, TimeEntry, Absence, YearCarryover,
-                  VacationSupplement):
+                  VacationSupplement, OvertimePayout):
         db.query(model).filter(model.tenant_id == t, model.user_id.in_(ids)).delete(synchronize_session=False)
     # Konto-Vorgänge des Seeds (subject_user_id wäre sonst nur SET NULL: Wiederholung verdoppelte sie)
     db.query(SecurityEvent).filter(

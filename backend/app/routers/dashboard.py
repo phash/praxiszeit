@@ -199,6 +199,7 @@ def get_overtime_account(
                 target = entry.target
                 actual = entry.actual
                 cumulative = entry.cumulative
+                paid_out = entry.paid_out
             else:
                 # Months before the history range (e.g. before the first time
                 # entry / carryover in an untracked-or-empty case) — fall back to
@@ -207,6 +208,7 @@ def get_overtime_account(
                 target = calculation_service.get_monthly_target(db, current_user, current_year, current_month, up_to_date=cutoff)
                 actual = calculation_service.get_monthly_actual(db, current_user, current_year, current_month, up_to_date=cutoff)
                 cumulative = Decimal('0.00')
+                paid_out = Decimal('0')
             balance = actual - target
 
             history.append(OvertimeHistory(
@@ -215,7 +217,8 @@ def get_overtime_account(
                 target=target,
                 actual=actual,
                 balance=balance,
-                cumulative=cumulative
+                cumulative=cumulative,
+                paid_out_hours=float(paid_out.quantize(Decimal('0.01'))),
             ))
 
             # Move to next month
@@ -341,6 +344,7 @@ def get_weekly_overview(
             actual=float(week.actual),
             balance=float(week.balance),
             cumulative=float(week.cumulative),
+            paid_out_hours=float(week.paid_out.quantize(Decimal('0.01'))),
         ))
     return rows
 

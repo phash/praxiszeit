@@ -1166,6 +1166,7 @@ def export_my_data(
         # R3-E2-08 / R4-B3-03: dieselbe Quelle wie der Art.-15-Export.
         "urlaub_ergaenzt": lifecycle_service.vacation_supplement_export_rows(db, current_user),
         "uebertraege": lifecycle_service.year_carryover_export_rows(db, current_user),
+        "ausgezahlte_stunden": lifecycle_service.overtime_payout_export_rows(db, current_user),
     }
 
     return JSONResponse(

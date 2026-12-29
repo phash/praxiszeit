@@ -669,14 +669,21 @@ Monatssaldo = Monats-Ist − Monats-Soll
   eingetragener Überstunden-Übertrag zählt dann nicht (§12.1).
 
 ```
-Konto = Startwert + Σ (Monats-Ist − Monats-Soll)   über alle Monate bis (jahr, monat)
+Konto = Startwert + Σ (Monats-Ist − Monats-Soll − ausgezahlte Stunden)   über alle Monate bis (jahr, monat)
 ```
+
+Ausgezahlte Stunden („Stunden auszahlen“): §7.6.
 
 Der optionale `cutoff_date`-Parameter ist der **Saldo-Stichtag** (§7.4, #313) — Live-Anzeigen
 übergeben ihn, damit der laufende Monat nicht mit einem vollen Monats-Soll gegen ein
 unvollständiges Ist rechnet. `get_overtime_history_detailed`/`get_overtime_history` liefern
 dieselbe Kette **je Monat** (Soll/Ist/Konto in einem Pass) und sind bitgleich zu
 `get_monthly_target`/`get_monthly_actual`/`get_overtime_account` bei gleichem Stichtag.
+
+**Wochen** (`get_week_summaries`) nennen das Konto am Sonntag bzw. am Saldo-Stichtag. Reicht die Woche
+über den Jahreswechsel und liegt heute noch im alten Jahr, gilt bei Anzeige „bis heute“ der Stand des
+**Dezembers**: Ein schon vorhandener Übertrag fürs neue Jahr (früher Abschluss, Resturlaub von Hand)
+zählt erst ab dem 1. Januar.
 
 ### 7.3 Year-to-Date (JTD)
 
@@ -685,11 +692,12 @@ dieselbe Kette **je Monat** (Soll/Ist/Konto in einem Pass) und sind bitgleich zu
 — und addiert den Carryover des Jahres:
 
 ```
-JTD-Überstunden = JTD-Ist − JTD-Soll + carryover_hours(Jahr)
+JTD-Überstunden = JTD-Ist − JTD-Soll + carryover_hours(Jahr) − ausgezahlte Stunden(Jahr)
 ```
 
 Der Stichtag wirkt nur im **laufenden** Jahr. Für ein vergangenes **und** ein künftiges Jahr
 rechnet `get_ytd_summary` bis zum 31.12. (ein künftiges Jahr enthält damit dessen ganzes Soll).
+Liegt der Stichtag am 1. Januar noch im Vorjahr, ist das JTD-Konto der Übertrag des Jahres.
 
 ### 7.4 Saldo-Stichtag „bis heute" (#313)
 
@@ -763,6 +771,33 @@ die die Projektion nicht führt.
   `track_hours=True`-MA; die Spalte „Überstd. Jahresende" im Admin-Dashboard blendet sich
   außerdem komplett aus, sobald für keine/n MA ein Wert zurückkommt. Reine Anzeige-Gates —
   das Überstundenkonto selbst rechnet in beiden Fällen unverändert weiter.
+
+### 7.6 Ausgezahlte Stunden („Stunden auszahlen“)
+
+Die Verwaltung trägt je Person und Monat ein, wie viele Stunden ausgezahlt wurden (Tabelle
+`overtime_payouts`, Migration 083, ganze Minuten, Gesamtwert des Monats). Die Auszahlung senkt **nur**
+das Überstundenkonto (§7.2) und den Jahressaldo (§7.3). Monats-Ist, Monats-Soll und Monatssaldo
+bleiben unverändert, weil die Stunden gearbeitet wurden. Einzige Regel für Auswahl und Umrechnung:
+`calculation_service._payouts_by_month` (Aufruf meist über `payout_hours_by_month`).
+
+**Beispiel (Minijob, festes Monats-Soll 40 h):** November-Ist 52:05 h, Monatssaldo +12:05 h. Die
+12:05 h werden ausgezahlt → Monatssaldo weiter +12:05 h, Überstundenkonto unverändert gegenüber Oktober.
+
+- **Zeitpunkt:** Die Auszahlung zählt ab dem Monatsende (`booked_on`), im laufenden Monat ab dem
+  Vortag der Eingabe. Wochenstände mitten in einem vergangenen Monat bleiben dadurch unverändert.
+- **Obergrenze:** das Plus des Monats oder der Kontostand nach dem Monat, je nachdem, was größer ist,
+  jeweils ohne die schon eingetragene Auszahlung des Monats. Mehr lehnt PraxisZeit ab (400).
+- **Nur** laufender oder vergangener Monat und nur, wenn im Monat Stundenzählung galt.
+- **Abgeschlossenes Jahr oder Übertrag von Hand:** Eintragen geht, der Übertrag wird nicht neu
+  gerechnet (Hinweis). Das Konto beginnt beim jüngsten Übertrag (§7.2); eine Auszahlung für einen Monat
+  davor ändert es erst, wenn der Übertrag erneuert wird.
+- **Wochenansichten** nennen die Auszahlung in der Woche, in der das Konto sinkt.
+- **MiLoG (§10):** 50-%-Prüfung und „Monatszeit überschritten“ ziehen die Auszahlung des Monats vom
+  Plus ab; im 12-Monats-FIFO ist das Delta `Ist − Soll − ausgezahlt` (aus ungerundeten Monatswerten;
+  ein Rest unter einer Minute zählt als ausgeglichen).
+- **Grund „Verdienstgrenze überschritten (Minijob)“:** weiche Warnung, sobald ein
+  Zwölfmonatszeitraum mehr als zwei solche Monate enthält (§ 8 Abs. 1b SGB IV). Die Verdienstgrenze
+  selbst prüft PraxisZeit nicht (keine Lohndaten).
 
 ---
 
@@ -1318,7 +1353,7 @@ Opt-in je MA und Monat: `milog_working_time_account = true` im Vertrags-Snapshot
 agreed_monthly = agreed_monthly_hours des Monats laut Snapshot (Baustein 2a, §10.4, falls gesetzt)
                  sonst  get_weekly_hours_for_date(...) × 13/3   (52 Wochen / 12 Monate)
 
-Konto-Plusstunden = max(0, Monats-Ist − agreed_monthly)
+Konto-Plusstunden = max(0, Monats-Ist − agreed_monthly − ausgezahlte Stunden des Monats)   (§7.6)
 Warnung MILOG_ACCOUNT_50, wenn Konto-Plusstunden > agreed_monthly / 2
 ```
 
@@ -1339,7 +1374,7 @@ gefüttert):
 
 ```
 für jeden Monat (chronologisch):
-    Delta = Monats-Ist − Monats-Soll
+    Delta = Monats-Ist − Monats-Soll − ausgezahlte Stunden des Monats   (§7.6)
     Delta > 0 → neue „Einlage" (Alterung ab diesem Monat)
     Delta < 0 → verbraucht die ÄLTESTEN offenen Einlagen zuerst (FIFO)
 
@@ -1497,7 +1532,8 @@ Konto, Verlauf und Jahressaldo summieren die **ungerundeten** Monatswerte (bis 1
 gerundeten; Abweichung bis 0,005 h je Monat).
 
 **Weiche Warnung `MILOG_MONTHLY_EXCEEDED`**, wenn das Monats-Ist die vereinbarte Monatszeit
-übersteigt (reine Fix-Soll-Plausibilität, unabhängig von §10.2/§10.3).
+übersteigt, abzüglich der ausgezahlten Stunden des Monats (§7.6; reine Fix-Soll-Plausibilität,
+unabhängig von §10.2/§10.3).
 
 **Bekannte Grenze:** Fällt ein **ganzer Monat** aus (z. B. Urlaub/Krankheit über den ganzen
 Monat) und liegen die geplanten Tagesstunden deutlich unter der vereinbarten Monatszeit

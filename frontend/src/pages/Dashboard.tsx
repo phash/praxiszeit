@@ -50,6 +50,7 @@ interface OvertimeHistory {
   actual: number;
   balance: number;
   cumulative: number;
+  paid_out_hours?: number; // „Stunden auszahlen“: in cumulative abgezogen
 }
 
 interface OvertimeAccount {
@@ -70,6 +71,7 @@ interface WeeklyOverviewRow {
   actual: number;
   balance: number;
   cumulative: number;
+  paid_out_hours?: number; // „Stunden auszahlen“: in dieser Woche abgezogen
 }
 
 type OverviewMode = 'month' | 'week';
@@ -99,6 +101,7 @@ interface OverviewRow {
   actual: number;
   balance: number;
   cumulative: number;
+  paidOut?: number;
 }
 
 // #500: Monat/Woche-Auswahl pro Browser merken (wie `adminDashboardViewMode`).
@@ -129,6 +132,7 @@ interface YtdOvertime {
   actual_hours: number;
   overtime: number;
   carryover_hours: number;
+  paid_out_hours?: number;
 }
 
 interface NextVacation {
@@ -898,6 +902,7 @@ export default function Dashboard() {
               actual: w.actual,
               balance: w.balance,
               cumulative: w.cumulative,
+              paidOut: w.paid_out_hours,
             }))
           : overtimeAccount.history.slice().reverse().map((m) => ({
               key: `${m.year}-${m.month}`,
@@ -906,6 +911,7 @@ export default function Dashboard() {
               actual: m.actual,
               balance: m.balance,
               cumulative: m.cumulative,
+              paidOut: m.paid_out_hours,
             }));
         const weekPending = isWeek && weeklyOverview === null && !weeklyError;
         return (
@@ -987,6 +993,9 @@ export default function Dashboard() {
                           }`}>
                             {row.cumulative >= 0 ? '+' : ''}{formatHoursHM(row.cumulative)}h
                           </span>
+                          {!!row.paidOut && (
+                            <span className="block text-xs text-gray-500">{formatHoursHM(row.paidOut)}h ausgezahlt</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1051,6 +1060,11 @@ export default function Dashboard() {
                         {ytdOvertime.overtime >= 0 ? '+' : ''}{formatHoursHM(ytdOvertime.overtime)}h
                       </div>
                       <div className="text-sm text-gray-500 mt-1">Überstunden</div>
+                      {!!ytdOvertime.paid_out_hours && (
+                        <div className="text-xs text-gray-500">
+                          nach Auszahlung von {formatHoursHM(ytdOvertime.paid_out_hours)}h
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

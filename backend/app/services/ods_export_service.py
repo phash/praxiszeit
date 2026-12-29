@@ -484,6 +484,9 @@ def _monthly_sheet(doc, db, user, year, month, bold, normal, include_health_data
     table.addElement(summary_row("Saldo Monat:", float(summary_actual - summary_target)))
 
     overtime = calculation_service.get_overtime_account(db, user, year, month)
+    paid_out = calculation_service.payout_hours(db, user, year, month)
+    if paid_out:  # „Stunden auszahlen“, Parität zu XLSX/PDF
+        table.addElement(summary_row("Ausgezahlte Stunden Monat:", round(float(paid_out), 2)))
     table.addElement(summary_row("Überstunden kumuliert:", float(overtime)))
 
     vac = calculation_service.get_vacation_account(db, user, year, wh_changes=wh_changes)
@@ -522,6 +525,7 @@ def _yearly_overview_sheet(doc, db, users, year, bold, include_health_data: bool
         "Soll (Std)", "Ist (Std)", "Saldo (Std)",
         "Überstunden kum.", "Urlaub (Tage)", "Krank (Tage)",
         "Stundenänderungen",  # #415 — angehängt, keine Spaltenverschiebung
+        "Ausgezahlte Stunden",  # Parität zu XLSX
     ]
     table.addElement(_header_row(headers, bold))
 
@@ -568,6 +572,8 @@ def _yearly_overview_sheet(doc, db, users, year, bold, include_health_data: bool
         # DSGVO F-003: mask sick days unless health data explicitly requested (Art. 9)
         tr.addElement(_float_cell(sick_days) if include_health_data else _str_cell("–"))
         tr.addElement(_str_cell(format_weekly_hours_history(wh_segments)))
+        paid_out = float(calculation_service.payout_hours(db, user, year))
+        tr.addElement(_float_cell(paid_out) if paid_out else _str_cell(""))
         table.addElement(tr)
 
 
@@ -993,6 +999,9 @@ def _classic_sheet(doc, db, user, year, bold, include_health_data: bool = False)
         tr2.addElement(_float_cell(value))
         return tr2
 
+    paid_out = calculation_service.payout_hours(db, user, year)
+    if paid_out:  # „Stunden auszahlen“, Parität zu XLSX
+        table.addElement(summary_row("Ausgezahlte Stunden Jahr:", round(float(paid_out), 2)))
     table.addElement(summary_row("Überstunden kumuliert (Jahresende):", overtime))
     table.addElement(summary_row("Urlaub Budget (Std):", float(vac_acc["budget_hours"])))
     table.addElement(summary_row("Urlaub genommen (Std):", float(vac_acc["used_hours"])))

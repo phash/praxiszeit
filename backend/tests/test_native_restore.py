@@ -1474,7 +1474,7 @@ def test_funktionsrumpf_mit_on_conflict_do_nothing_geht_durch(srv, tmp_path):
 _FIXTURE_DUMP = Path(__file__).resolve().parent / "fixtures" / "restore" / "pg_dump_076_schema.sql"
 # Stand der Fixture (pg_dump 18.6 einer frisch migrierten, geleerten DB). Nach jeder
 # Funktions-/Schemaänderung ab 076 neu erzeugen und diese Revision nachziehen.
-_FIXTURE_REV = "082_user_last_seen_notice"
+_FIXTURE_REV = "083_overtime_payouts"
 
 
 def test_echter_pg_dump_der_aktuellen_datenbank_geht_durch(srv, tmp_path):
@@ -2053,4 +2053,12 @@ def test_migration_081_vacation_supplements_ist_in_den_restore_pruefungen(srv):
     assert "vacation_supplements" in srv.expected_db_tables(_VERSIONS, "081_vacation_supplements")
     assert "vacation_supplements" not in srv.expected_db_tables(_VERSIONS, "080_wh_change_rotation")
     rls = srv.expected_db_rls(_VERSIONS, "081_vacation_supplements")["vacation_supplements"]
+    assert rls["enable"] and rls["force"] and set(rls["policies"]) == {"tenant_isolation"}
+
+
+def test_migration_083_overtime_payouts_ist_in_den_restore_pruefungen(srv):
+    """„Stunden auszahlen“: Tabelle samt Zeilenschutz aus der Migration gelesen."""
+    assert "overtime_payouts" in srv.expected_db_tables(_VERSIONS, "083_overtime_payouts")
+    assert "overtime_payouts" not in srv.expected_db_tables(_VERSIONS, "082_user_last_seen_notice")
+    rls = srv.expected_db_rls(_VERSIONS, "083_overtime_payouts")["overtime_payouts"]
     assert rls["enable"] and rls["force"] and set(rls["policies"]) == {"tenant_isolation"}

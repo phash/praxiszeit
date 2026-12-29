@@ -1137,14 +1137,14 @@ class Run:
                              alt=[("gerundete_teile", F(R.q(i)) - F(R.q(s))),
                                   ("gerundete_teile_halbgerade", F(R.q(i, 2, R.ROUND_HALF_EVEN)) - F(R.q(s, 2, R.ROUND_HALF_EVEN)))] +
                              ([("kumuliert_gerundet", F(R.q(i)) - rs[0][1])] if rs else []))
-                    acc, pf2 = t.account(p, monday + timedelta(6), cut)
+                    acc, pf2 = t.week_account(p, monday, cut)
                     self.cmp("weekly.overtime_cumulative", p, k, row["overtime_cumulative"], acc,
                              note="fixmonat-angeschnitten" if pf2 else note,
-                             alt=self.fillalt(p, lambda: t.account(p, monday + timedelta(6), cut)[0]) +
-                             ([("fix_konto_ohne_vorgriff", t.account(p, monday + timedelta(6), cut, lookahead=False)[0])]
+                             alt=self.fillalt(p, lambda: t.week_account(p, monday, cut)[0]) +
+                             ([("fix_konto_ohne_vorgriff", t.week_account(p, monday, cut, lookahead=False)[0])]
                               if note else []) +
                              [(l_ + "+ohne_vorgriff", v_) for l_, v_ in
-                              self.fillalt(p, lambda: t.account(p, monday + timedelta(6), cut, lookahead=False)[0])])
+                              self.fillalt(p, lambda: t.week_account(p, monday, cut, lookahead=False)[0])])
         for y in (2024, 2025, 2026, 2027):
             rows = self.api.get("/admin/users-overview", year=y, include_inactive="true")
             for row in rows:
@@ -1229,17 +1229,17 @@ class Run:
             for row in wk:
                 mo = date.fromisoformat(row["week_start"])
                 s, i, pf = t.week_values(p, mo, cut)
-                acc, pf2 = t.account(p, mo + timedelta(6), cut)
+                acc, pf2 = t.week_account(p, mo, cut)
                 note = "fixmonat-angeschnitten" if (pf or pf2 or t.month_fixed(p, mo.year, mo.month)) else None
                 self.cmp("dash.week.target", p, str(mo), row["target"], s, note=note,
                          alt=self.roundalt(p, lambda: t.week_values(p, mo, cut)[0]) if note else None)
                 self.cmp("dash.week.actual", p, str(mo), row["actual"], i, note=note)
                 self.cmp("dash.week.cumulative", p, str(mo), row["cumulative"], acc, note=note,
-                         alt=self.fillalt(p, lambda: t.account(p, mo + timedelta(6), cut)[0]) +
-                         ([("fix_konto_ohne_vorgriff", t.account(p, mo + timedelta(6), cut, lookahead=False)[0])]
+                         alt=self.fillalt(p, lambda: t.week_account(p, mo, cut)[0]) +
+                         ([("fix_konto_ohne_vorgriff", t.week_account(p, mo, cut, lookahead=False)[0])]
                           if note else []) +
                          [(l_ + "+ohne_vorgriff", v_) for l_, v_ in
-                          self.fillalt(p, lambda: t.account(p, mo + timedelta(6), cut, lookahead=False)[0])])
+                          self.fillalt(p, lambda: t.week_account(p, mo, cut, lookahead=False)[0])])
             for y in (2025, 2026):
                 yt = ua.get("/dashboard/ytd-overtime", year=y)
                 s, i, ot, pf = t.ytd(p, y, cut)

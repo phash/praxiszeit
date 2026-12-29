@@ -217,6 +217,7 @@ export function CheatsheetAdmin() {
             </ul>
             <p className="text-sm text-gray-500 mt-1">Die Übersicht zeigt je MA Urlaubskonto und Überstundensaldo (JTD).</p>
             <p className="text-sm text-gray-500 mt-1">Liegt der Jahresurlaub unter dem gesetzlichen Mindesturlaub (z. B. nach Ein- oder Austritt), zeigt die Liste einen Hinweis mit Kennzeichen „Mindesturlaub"; „Urlaub ergänzen" trägt die fehlenden Tage für genau dieses Jahr ein (nur nach Bestätigung, protokolliert); ändern oder entfernen unter „Vorjahresübernahme" → „Ergänzter Urlaub". PraxisZeit warnt nur; der Anspruch bleibt unverändert.</p>
+            <p className="text-sm text-gray-500 mt-1">Werden Mehrstunden direkt bezahlt (z. B. im Minijob bei überschrittener Verdienstgrenze), tragen Sie sie über „Stunden auszahlen" je Monat ein: Nur das Überstundenkonto sinkt; Ist, Soll und Monatssaldo bleiben.</p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700 mb-1">Arbeitszeit ändern</p>

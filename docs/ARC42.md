@@ -204,6 +204,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der rund 215 Endpoints einze
 | Auswertung | Fehlende Buchungen (eigen / Team) | 🟢/🔵 | `GET /api/dashboard/missing-bookings`, `…/team` |
 | Benutzer | MA CRUD + Passwort + Übersicht + Löschkandidaten | 🔵 | `…/api/admin/users`, `/users-overview`, `/deletion-candidates`, `/set-password` |
 | Benutzer | Arbeitszeit-Änderung (historisch, Arbeitszeit-Blöcke, Wechsel alle N Wochen, mit Vorschau/Löschen) | 🔵 | `…/api/admin/users/{id}/working-hours-changes`, `/preview`, `/{change_id}/delete-preview`, `DELETE …/{change_id}` |
+| Benutzer | Stunden auszahlen (senkt nur das Überstundenkonto) | 🔵 | `GET …/api/admin/users/{id}/overtime-payouts`, `PUT`/`DELETE …/overtime-payouts/{year}/{month}`, `GET …/limit` |
 | Benutzer | Urlaub ergänzen (nach Hinweis „Mindesturlaub“) | 🔵 | `GET …/api/admin/users/{id}/vacation-supplements`, `PUT …/vacation-supplements/{year}`; Hinweise in `/users-overview` (`vacation_minimum_warnings`) |
 | Benutzer | Teamübersicht der Arbeitszeiten (lesend) | 🔵 | `GET /api/admin/team-schedule?date=` |
 | Organisation | Betriebsferien CRUD | 🔵 | `POST/PUT/DELETE /api/company-closures/...` (Ansicht 🟢) |
@@ -334,7 +335,7 @@ middleware/    # auth.py (get_current_user / require_admin / require_superadmin,
                # csrf.py · license.py (LicenseReadOnlyMiddleware) · static_serving.py (SecurityHeaders, SPA-Fallback, RequestSizeLimit)
 
 models/        # User · TimeEntry · Absence · ChangeRequest · VacationRequest · CompanyClosure
-               # WorkingHoursChange (Vertrags-Snapshot inkl. Blöcke + Wechsel) · YearCarryover · VacationSupplement
+               # WorkingHoursChange (Vertrags-Snapshot inkl. Blöcke + Wechsel) · YearCarryover · VacationSupplement · OvertimePayout
                # PublicHoliday · ReducedDay · AbsenceReason · TimeEntryAuditLog · SecurityEvent · ImpersonationSession
                # Location · Workstation · ShiftPlan · ShiftSlot · ShiftAssignment · WorkstationQualification
                # Tenant (+Billing/Lifecycle) · SystemSetting · ErrorLog · SignupToken · SignupAuditLog · StripeEvent · TenantInvoice
@@ -505,8 +506,8 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - `BETA_MODE=True` (Default) gated den kompletten Lizenz-Block; Frontend zeigt BETA-Badge. Fehler → Read-Only, nie Crash.
 
 ### 8.4 Datenbankmigrationen
-- **Alembic**, aktuell **81 Migrationen** (`001`…`081`, `version_num varchar(32)`-Limit beachten).
-- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren).
+- **Alembic**, aktuell **83 Migrationen** (`001`…`083`, `version_num varchar(32)`-Limit beachten).
+- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren) · `082` einmalige Hinweise (`users.last_seen_notice`) · `083` ausgezahlte Stunden (`overtime_payouts`; Downgrade bricht bei Einträgen ab)
 - Migrationen auf Host erstellen + committen **vor** Container-Rebuild; gegen Prod-DB-Kopie testen.
 
 ### 8.5 ArbZG-Compliance

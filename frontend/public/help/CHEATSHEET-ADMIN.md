@@ -348,6 +348,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 |--------|--------|--------------|
 | **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr. Jahr im Dialog wählen (nichts vorgewählt). Ein neuer Abschluss desselben Jahres ersetzt den alten vollständig |
 | **Löschen** | 🔴 Abschluss … löschen (nennt das Jahr) | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
+| **Stunden auszahlen** | Benutzerverwaltung → Symbol Geldschein „Stunden auszahlen“ → Monat, Stunden, Grund | Senkt nur das Überstundenkonto; Ist, Soll und Monatssaldo bleiben. Monat vor einem Übertrag (abgeschlossenes Jahr): Abschluss danach erneut ausführen. Minijob: höchstens zwei Überschreitungsmonate innerhalb von zwölf Monaten, mit der Lohnabrechnung klären. |
 | **Übertrag einer Person löschen** | Benutzerverwaltung → Vorjahresübernahme → „Übertrag ‹Jahr› löschen“ | Nur von Hand eingetragene Überträge (von vor 1.12.3: erst einmal speichern), mit Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist ein **Startpunkt** des Überstundenkontos zum 01.01. |
 
 **Wo:** Admin-Dashboard → Jahresübersicht → „Jahresabschluss“, Jahr im Dialog wählen (Löschen: Jahr in der Jahresübersicht wählen → „Abschluss löschen“)

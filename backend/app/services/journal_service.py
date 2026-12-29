@@ -379,6 +379,8 @@ def get_journal(
             "target_hours": float(monthly_target.quantize(Decimal("0.01"))),
             "balance": float(monthly_balance.quantize(Decimal("0.01"))),
             "not_credited_minutes_total": not_credited_total,
+            "paid_out_hours": float(
+                calculation_service.payout_hours(db, user, year, month).quantize(Decimal("0.01"))),
         },
         "yearly_overtime": float(yearly_overtime.quantize(Decimal("0.01"))),
         # #463: siehe JournalResponse — die Oberflaeche muss den Modus kennen,

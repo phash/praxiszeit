@@ -201,6 +201,8 @@ def test_53_wochen_antwort_unveraendert_zum_stand_vor_dem_umbau(db, seeded_user,
     import json
 
     rows = _client(db, seeded_user).get("/api/dashboard/weekly-overview?weeks=53").json()
+    # Feld seit „Stunden auszahlen“; ohne Auszahlung 0, die übrigen Zahlen bleiben gleich.
+    assert {row.pop("paid_out_hours") for row in rows} == {0.0}
     digest = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
     assert digest == _SNAPSHOT_SHA256[request.node.callspec.params["seeded_user"]]
 

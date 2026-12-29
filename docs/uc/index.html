@@ -54,9 +54,9 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
   <h1>PraxisZeit — Use-Case-Verzeichnis</h1>
   <div class="sub">Automatisch aus dem Code inventarisiert &amp; geprüft · Stand 2026-12-28</div>
   <div class="stats">
-    <div class="stat"><b>182</b><span>Use-Cases</span></div>
+    <div class="stat"><b>183</b><span>Use-Cases</span></div>
     <div class="stat"><b>10</b><span>Bereiche</span></div>
-    <div class="stat"><b>143</b><span>dokumentiert</span></div>
+    <div class="stat"><b>144</b><span>dokumentiert</span></div>
     <div class="stat"><b>39</b><span>nicht dokumentiert</span></div>
     <div class="stat"><b>7</b><span>Impl.-Abweichungen</span></div>
     <div class="stat"><b>0</b><span>Findings ≥ medium</span></div>
@@ -974,7 +974,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
           </div>
         </div>
     </section><section class="area" data-area="Admin-Benutzerverwaltung">
-      <h2>Admin-Benutzerverwaltung <span class="count">25</span></h2>
+      <h2>Admin-Benutzerverwaltung <span class="count">26</span></h2>
       <div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-01 benutzer anlegen userform sammelt stammdaten + flags; post /api/admin/users; username-eindeutigkeit pro tenant geprueft, lizenz-/seat-limit geprueft (check_employee_limit + check_seat_limit), passwort gehasht; user mit tenant_id angelegt; danach auto-enrollment in laufende/kuenftige betriebsferien (#290); optional anfangssaldo-carryover (#158) per separatem put. post /api/admin/users">
           <div class="uc-head">
             <code class="uc-id">ABV-01</code>
@@ -1349,6 +1349,21 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
             <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/users/VacationSupplementModal.tsx, VacationSupplementList.tsx (im CarryoverModal)</span></div>
             <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (FAQ „Wie ändere oder entferne ich ergänzten Urlaub“); docs/BERECHNUNGEN.md §8.1; GLOSSAR „Ergänzter Urlaub“</span></div>
             <div class="row"><span class="k">Regeln</span><span class="v">Tabelle vacation_supplements (Migration 081, RLS, F-026, purge_user); keine Gesundheitsangaben in der Notiz; Downgrade 081 bricht bei Daten ab</span></div>
+          </div>
+        </div><div class="uc" data-actor="Admin" data-area="Admin-Benutzerverwaltung" data-doc="1" data-impl="1" data-text="abv-26 stunden auszahlen / auszahlung ändern oder entfernen put …/overtime-payouts/{year}/{month} setzt den gesamtwert des monats in ganzen minuten (grund, notiz), delete entfernt ihn nach rückfrage; nur laufender oder vergangener monat mit stundenzählung, obergrenze = monatsplus oder kontostand nach dem monat. senkt nur das überstundenkonto; ist, soll und monatssaldo bleiben. weiche warnung ab dem dritten monat „verdienstgrenze überschritten (minijob)“ in zwölf monaten; protokoll „stunden ausgezahlt“. get /api/admin/users/{user_id}/overtime-payouts, get …/{year}/{month}/limit, put/delete /api/admin/users/{user_id}/overtime-payouts/{year}/{month}">
+          <div class="uc-head">
+            <code class="uc-id">ABV-26</code>
+            <span class="uc-title">Stunden auszahlen / Auszahlung ändern oder entfernen</span>
+            <span class="actor actor-admin">Admin</span>
+            <span class="badge ok">dokumentiert</span> <span class="badge ok">korrekt</span>
+          </div>
+          <div class="uc-body">
+            <div class="row"><span class="k">Auslöser</span><span class="v">Symbol „Stunden auszahlen“ in der Zeile der Person</span></div>
+            <div class="row"><span class="k">Ablauf</span><span class="v">PUT …/overtime-payouts/{year}/{month} setzt den Gesamtwert des Monats in ganzen Minuten (Grund, Notiz), DELETE entfernt ihn nach Rückfrage; nur laufender oder vergangener Monat mit Stundenzählung, Obergrenze = Monatsplus oder Kontostand nach dem Monat. Senkt nur das Überstundenkonto; Ist, Soll und Monatssaldo bleiben. Weiche Warnung ab dem dritten Monat „Verdienstgrenze überschritten (Minijob)“ in zwölf Monaten; Protokoll „Stunden ausgezahlt“.</span></div>
+            <div class="row"><span class="k">Endpoints</span><span class="v"><code>GET /api/admin/users/{user_id}/overtime-payouts, GET …/{year}/{month}/limit, PUT/DELETE /api/admin/users/{user_id}/overtime-payouts/{year}/{month}</code></span></div>
+            <div class="row"><span class="k">UI</span><span class="v">frontend/src/pages/admin/users/OvertimePayoutModal.tsx</span></div>
+            <div class="row"><span class="k">Doku</span><span class="v">HANDBUCH-ADMIN (FAQ „Wie trage ich ausgezahlte Stunden ein?“); docs/BERECHNUNGEN.md §7.6; GLOSSAR „Ausgezahlte Stunden“</span></div>
+            <div class="row"><span class="k">Regeln</span><span class="v">Tabelle overtime_payouts (Migration 083, RLS, F-026, purge_user); keine Gesundheitsangaben in der Notiz; keine Lohndaten; Downgrade 083 bricht bei Daten ab</span></div>
           </div>
         </div>
     </section><section class="area" data-area="Admin-Berichte &amp; Datenaustausch">
@@ -2838,7 +2853,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;padding:24px}
         </div>
     </section>
 </div>
-<footer>PraxisZeit UC-Inventar · 182 Use-Cases · generiert aus dem UC-Review-Workflow</footer>
+<footer>PraxisZeit UC-Inventar · 183 Use-Cases · generiert aus dem UC-Review-Workflow</footer>
 <script>
 const q=document.getElementById('q'),fa=document.getElementById('fActor'),far=document.getElementById('fArea'),fu=document.getElementById('fUndoc'),fi=document.getElementById('fImpl');
 function apply(){

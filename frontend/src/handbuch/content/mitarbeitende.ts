@@ -744,7 +744,7 @@ export const mitarbeitende: Handbook = {
           steps: [
             { n: 1, text: 'Schalten Sie mit [[Monat]] und [[Woche]] um. Die Wochenansicht zeigt die letzten 8 Kalenderwochen; Ihre Wahl merkt sich der Browser.' },
             { n: 2, text: '**Saldo** je Zeile: Ist minus Soll. So fällt sofort auf, wenn in einer Woche etwas fehlt – etwa ein vergessener Eintrag.' },
-            { n: 3, text: '**Überstunden kum.**: der Stand Ihres Überstundenkontos am Ende des Monats bzw. der Woche.' },
+            { n: 3, text: '**Überstunden kum.**: der Stand Ihres Überstundenkontos am Ende des Monats bzw. der Woche. Steht darunter „… ausgezahlt“, hat Ihre Praxis Ihnen diese Stunden bezahlt; sie sind vom Konto abgezogen, der Saldo des Monats bleibt.' },
           ],
         },
         {
@@ -1398,7 +1398,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: '[[Bearbeiten]]: Vorname, Nachname und E-Mail ändern und mit [[Speichern]] übernehmen. Auch interne Adressen wie name@praxis.local gehen. Ein Profilbild setzen Sie per Klick auf das runde Bild.' },
             { n: 2, text: '**Passwort ändern** → [[Ändern]], siehe unten.' },
             { n: 3, text: '**Meine Arbeitszeit**: Ihre heute gültige Arbeitszeit, siehe unten.' },
-            { n: 4, text: '**Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** ([[JSON herunterladen]]): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen und ergänztem Urlaub.' },
+            { n: 4, text: '**Weitere Einstellungen** (aufgeklappt): Zwei-Faktor-Authentifizierung, **Kalenderfarbe** für den Teamkalender und **Meine Daten exportieren** ([[JSON herunterladen]]): eine Datei mit Ihren Stammdaten, Zeiteinträgen, Abwesenheiten, Anträgen, Ihrem Änderungsprotokoll, Ihren Jahresüberträgen, ergänztem Urlaub und ausgezahlten Stunden.' },
           ],
         },
         {

@@ -188,9 +188,10 @@ const shots: ShotDef[] = [
       { n: 1, id: 'journal', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Monatsjournal anzeigen']" }, badge: 'left' },
       { n: 2, id: 'bearbeiten', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Bearbeiten']" }, badge: 'left' },
       { n: 3, id: 'arbeitszeit', locator: SARAH_HOURS, badge: 'right' },
-      { n: 4, id: 'deaktivieren', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Deaktivieren']" }, badge: 'left' },
+      { n: 4, id: 'auszahlen', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Stunden auszahlen']" }, badge: 'left' },
+      { n: 5, id: 'deaktivieren', locator: { css: "main tr:has-text('Klein, Sarah') button[title='Deaktivieren']" }, badge: 'left' },
     ],
-    alt: 'Aktionsspalte einer Person in der Benutzerverwaltung mit den Symbolen für Monatsjournal, Bearbeiten, Arbeitszeit und Deaktivieren',
+    alt: 'Aktionsspalte einer Person in der Benutzerverwaltung mit den Symbolen für Monatsjournal, Bearbeiten, Arbeitszeit, Stunden auszahlen und Deaktivieren',
   },
   {
     id: 'pl-neu-anlegen',
@@ -1547,7 +1548,8 @@ export const praxisleitung: Handbook = {
             { n: 1, text: '**Monatsjournal anzeigen** (Buch): jeder Tag des Monats mit Zeiteinträgen und Abwesenheiten. Hier tragen Sie auch an Wochenend- und Feiertagen ein.' },
             { n: 2, text: '**Bearbeiten** (Stift): Name, Rolle, E-Mail, Abteilung, Ein- und Austritt.' },
             { n: 3, text: '**Arbeitszeit & Wochenstunden** (Uhr): Arbeitszeit und Vertragsdaten mit Wirkungsdatum ändern.' },
-            { n: 4, text: '**Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über [[Inaktive anzeigen]] holen Sie sie mit „Reaktivieren“ zurück.' },
+            { n: 4, text: '**Stunden auszahlen** (Geldschein): ausgezahlte Stunden eines Monats vom Überstundenkonto abziehen.' },
+            { n: 5, text: '**Deaktivieren** (Person mit X): Die Person kann sich nicht mehr anmelden, ihre Daten bleiben erhalten. Über [[Inaktive anzeigen]] holen Sie sie mit „Reaktivieren“ zurück.' },
           ],
         },
         {
@@ -2446,7 +2448,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Neue Spalten hängt PraxisZeit immer hinten an – bestehende Auswertungen funktionieren weiter. Die **Zusammenfassung** je Person nennt Soll- und Ist-Stunden, Saldo Monat, Überstunden kumuliert, Urlaub und Nachtarbeitstage. ' +
+            'Neue Spalten hängt PraxisZeit immer hinten an – bestehende Auswertungen funktionieren weiter. Die **Zusammenfassung** je Person nennt Soll- und Ist-Stunden, Saldo Monat, Überstunden kumuliert, Urlaub und Nachtarbeitstage; wurden im Monat Stunden ausgezahlt, steht dort auch die Zeile „Ausgezahlte Stunden“. ' +
             'Bei fester Monatsarbeitszeit (Minijob-Modus) ist nur die Zusammenfassung verbindlich, denn das Monats-Soll ist dort nicht die Summe der Tage.',
         },
         {
@@ -2457,7 +2459,7 @@ export const praxisleitung: Handbook = {
           shot: 'pl-jahresreport',
           steps: [
             { n: 1, text: 'Tragen Sie unter **Jahr auswählen** das Jahr ein.' },
-            { n: 2, text: '**Classic Format** ([[Excel]] oder [[ODS]]): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert und Resturlaub.' },
+            { n: 2, text: '**Classic Format** ([[Excel]] oder [[ODS]]): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert, Resturlaub und, falls eingetragen, ausgezahlte Stunden.' },
             { n: 3, text: '**Detailliertes Format** ([[Excel]] oder [[ODS]]): jeder Tag des Jahres je Person, mit denselben Tagesspalten wie der Monatsreport. Die Erstellung dauert einige Sekunden.' },
           ],
         },
@@ -2767,6 +2769,35 @@ export const praxisleitung: Handbook = {
           text:
             '**Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; ' +
             'dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.',
+        },
+        {
+          kind: 'task',
+          id: 'stunden-auszahlen',
+          title: 'Wie trage ich ausgezahlte Stunden ein?',
+          intro:
+            'Werden Mehrstunden direkt bezahlt, sollen sie nicht auf dem Überstundenkonto bleiben. Das geht bei allen Mitarbeitenden mit Stundenzählung, nicht nur bei Minijobs.',
+          steps: [
+            { text: 'Klicken Sie in der [[Benutzerverwaltung]] in der Zeile der Person auf [[Stunden auszahlen]] (Symbol Geldschein).' },
+            { text: 'Wählen Sie den **Monat** und tragen Sie die ausgezahlten Stunden und Minuten ein. [[Plus des Monats übernehmen]] setzt genau die Mehrstunden dieses Monats ein. Darunter steht, wie viel höchstens auszahlbar ist.' },
+            { text: 'Wählen Sie den **Grund** und klicken Sie auf [[Auszahlung eintragen]]. Eine spätere Änderung ersetzt den Wert des Monats; mit [[Entfernen]] zählen die Stunden wieder zum Konto.' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Was sich ändert:** Nur das Überstundenkonto sinkt. Ist, Soll und Monatssaldo bleiben stehen, denn die Stunden wurden gearbeitet und gehören in den Nachweis. ' +
+            'Beispiel: Vereinbart sind 40 Stunden, gearbeitet wurden 52:05. Nach der Auszahlung von 12:05 steht der Monat weiter bei +12:05, das Überstundenkonto bleibt auf dem Stand des Vormonats. ' +
+            'Die Hinweise zu 50 %, Monatszeit und 12-Monats-Frist rechnen ohne die ausgezahlten Stunden. ' +
+            '**Abgeschlossenes Jahr:** Liegt der Monat vor einem Übertrag (aus dem [Jahresabschluss](#jahresabschluss-erstellen) oder von Hand eingetragen), bleibt das heutige Konto zunächst gleich. Führen Sie danach den Jahresabschluss erneut aus oder passen Sie den Übertrag an. ' +
+            'Bei Ausgeschiedenen ist der Austrittsmonat vorgewählt.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Verdienstgrenze im Minijob überschritten:** Das ist nur gelegentlich und unvorhersehbar erlaubt, etwa bei einer Krankheitsvertretung, in höchstens zwei Kalendermonaten innerhalb eines Zeitjahres und höchstens bis zum Doppelten der Grenze. ' +
+            'Wählen Sie dafür den Grund **Verdienstgrenze überschritten (Minijob)**: PraxisZeit warnt dann ab dem dritten Monat innerhalb von zwölf Monaten. Den Verdienst prüft PraxisZeit nicht. Klären Sie den Fall mit Ihrer Lohnabrechnung.',
         },
       ],
     },
@@ -3186,6 +3217,7 @@ export const praxisleitung: Handbook = {
             ['Arbeitszeit-Änderungen und Anerkennungen', 'je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“'],
             ['Pflicht-Pause-Ausnahmen', 'die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“)'],
             ['Überträge und Jahresabschluss', 'manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses'],
+            ['Ausgezahlte Stunden', '„Stunden ausgezahlt“ und „Auszahlung entfernt“ mit Monat, Stunden, Grund und Notiz (Quelle „Stunden ausgezahlt“)'],
             ['Ergänzter Urlaub', '„Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“)'],
             ['Einstellungen, Feiertage, verkürzte Tage', 'jede geänderte Einstellung mit altem und neuem Wert („Einstellung geändert“)'],
             ['Benutzerangaben mit Wirkung auf Auswertungen', '„Ausgenommen nach § 18 ArbZG“, „Nachtarbeitnehmer“, erster und letzter Arbeitstag („Benutzerangabe geändert“)'],
