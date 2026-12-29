@@ -301,7 +301,7 @@ export function CheatsheetAdmin() {
         </table>
         <p className="text-sm text-gray-500 mt-2">Mit Arbeitszeit-Blöcken rechnen die §3/§4-Sperren mit der <strong>angerechneten</strong> Zeit; zusätzlich (nie blockierend) Hinweise „laut Stempel": über die Lücke durchgestempelt ohne erfasste Pause (§4), Anwesenheit über 10 h am Tag bzw. 48 h in der Woche (§3).</p>
         <p className="text-sm text-gray-500 mt-1">Bericht „Höchstarbeitszeit und Pausenausnahmen": unter „Pause zu kurz" auch Tage mit mehr als 6 h am Stück (Spalte „Am Stück &gt; 6 h"). XLS-Import: höchstens 1000 Zeiteinträge je Datei; fehlende Pause zieht er je Tag ab (bei mehr als 6 h am Stück zuerst 15 Min.); lässt sie sich mit den Zeilen der Datei nicht abziehen, wird der Tag übersprungen.</p>
-        <p className="text-sm text-gray-500 mt-1">Änderungen in einem abgeschlossenen Jahr (auch an Zeiteinträgen) meldet PraxisZeit nur – danach den Übertrag prüfen bzw. den Jahresabschluss erneut ausführen.</p>
+        <p className="text-sm text-gray-500 mt-1">Vor dem Jahresabschluss fehlende Enden nachtragen: Ein Zeiteintrag ohne Ende zählt im Übertrag mit 0 Stunden, der Dialog nennt ihn. Änderungen in einem abgeschlossenen Jahr (auch an Zeiteinträgen und durch genehmigte Anträge) meldet PraxisZeit nur: Der Übertrag bleibt stehen, die Auswertungen des alten Jahres rechnen mit den geänderten Daten – danach den Übertrag prüfen bzw. den Jahresabschluss erneut ausführen.</p>
       </section>
 
       {/* Problem melden (#557) */}

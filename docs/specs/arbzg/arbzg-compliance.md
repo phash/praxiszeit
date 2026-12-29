@@ -187,7 +187,7 @@
 **Gesetzliche Regel:**
 - Mind. **15 beschäftigungsfreie Sonntage** pro Jahr pro Arbeitnehmer
 - Ersatzruhetag nach **Sonntagsarbeit** innerhalb **2 Wochen** (einschließlich des Beschäftigungstages)
-- Ersatzruhetag nach **Feiertagsarbeit** innerhalb **8 Wochen**
+- Ersatzruhetag nach **Feiertagsarbeit** innerhalb **8 Wochen** (einschließlich des Beschäftigungstages)
 - Ersatzruhetag unmittelbar in Verbindung mit einer Ruhezeit nach §5 (Abs. 4)
 
 ### Implementierungsstand
@@ -195,8 +195,8 @@
 | Anforderung | Status | Details |
 |-------------|--------|---------|
 | 15-freie-Sonntage Compliance | ✅ | `GET /api/admin/reports/sunday-summary` mit Grün/Rot-Bewertung + Frontend-Tabelle |
-| Ersatzruhetag-Tracking (2 Wochen, Sonntag) | ✅ | `GET /api/admin/reports/compensatory-rest` – prüft freien Tag innerhalb 14 Tage nach Sonntagsarbeit |
-| Ersatzruhetag-Tracking (8 Wochen, Feiertag) | ✅ | Selber Endpoint – 56-Tage-Fenster für Feiertagsarbeit |
+| Ersatzruhetag-Tracking (2 Wochen, Sonntag) | ✅ | `GET /api/admin/reports/compensatory-rest` – prüft freien Tag innerhalb von 14 Tagen einschließlich Beschäftigungstag |
+| Ersatzruhetag-Tracking (8 Wochen, Feiertag) | ✅ | Selber Endpoint – 56 Tage einschließlich Beschäftigungstag |
 | Frontend-Report | ✅ | Sektion „Ersatzruhetage §11 ArbZG" in Admin-Reports mit Verstoß-Tabelle |
 
 **Status: Vollständig konform** ✅

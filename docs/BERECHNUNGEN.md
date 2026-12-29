@@ -364,12 +364,29 @@ abgerundet; nicht für Personen nach § 18 ArbZG). Die
 Kalenderwoche `presence_weeks`); diesen Wert ändert keine Neukappung – außer bei automatisch
 geschlossenen Einträgen: ihre Anwesenheit zählt bis zum wirksamen Ende, und das verschiebt eine
 Neukappung mit (Auto-Close 08:00–18:15, neue Hülle bis 17:15 → Ende 17:15, Rohende 18:15, 60 Min
-weniger Anwesenheit).
+weniger Anwesenheit). Das Fenster umfasst genau 168 Tage einschließlich Stichtag (Stichtag
+29.12.2026 → ab 15.07.2026).
 
 **Nenner der Durchschnitte (§ 3 Satz 2, § 6 Abs. 2 ArbZG, Audit 2026-11-07 A1-13):**
-`reports.averaging_workdays` = Werktage Mo–Sa des Zeitraums, ohne Feiertage, ohne Tage mit
-`VACATION`/`SICK`/`TRAINING`/`OTHER`/`PAID_LEAVE`, nur im Beschäftigungsfenster — unabhängig vom
-Vertrag. Urlaub und Krankheit bleiben nach Art. 16 lit. b RL 2003/88/EG neutral (als 0-h-Werktag
+`reports.averaging_workdays` = Werktage Mo–Sa des Zeitraums, ohne Feiertage, nur im
+Beschäftigungsfenster — unabhängig vom Vertrag. Abwesenheiten
+(`VACATION`/`SICK`/`TRAINING`/`OTHER`/`PAID_LEAVE`) sind neutral, aber nur für die abwesende Zeit:
+
+```
+Werktag-Anteil = max(1 − abwesender Anteil, gearbeitete Minuten ÷ 480), mindestens 0, höchstens 1
+```
+
+Abwesender Anteil: ganzer Tag 1, halber Tag ½ (zwei Hälften = 1), mit Uhrzeit Dauer ÷ 8 h.
+Beispiele Dezember 2026 (25 Werktage):
+
+| Dienste und Urlaub | Rechnung | Ø je Werktag |
+|---|---|---|
+| 20 × 9 h, dazu 2 halbe Urlaubstage mit je 4 h Arbeit | 188 h ÷ 24 | 7,83 h, konform |
+| 15 × 10 h, dazu 10 halbe Urlaubstage mit je 4 h Arbeit | 190 h ÷ 20 | 9,50 h, Verstoß |
+| 13 × 10 h, dazu 12 ganze Urlaubstage mit je 0:30 h Arbeit | 136 h ÷ 13,75 | 9,89 h, Verstoß |
+
+Fiele der ganze Tag heraus, stünde die Arbeit nur im Zähler und der Schnitt wäre zu hoch; zählte er
+ganz, wirkte Urlaub wie ein Ausgleich. Urlaub und Krankheit bleiben nach Art. 16 lit. b RL 2003/88/EG neutral (als 0-h-Werktag
 verdünnten sie den Schnitt); Fortbildung ebenso, weil sie nicht als Zeiteintrag im Zähler steht.
 Nur der Freizeitausgleich (`OVERTIME`) bleibt ein 0-h-Werktag — er ist der Ausgleich selbst. Vorher Mo–Fr mit Tagessoll > 0, während
 Samstagsarbeit im Zähler stand (45 h in 5 Tagen = Ø 9 h statt 7,5 h; Teilzeit 3 × 10 h = Ø 10 h
@@ -389,8 +406,13 @@ Seite), keine Gesetzesvorgabe. Die Auswertung zeigt den Hinweis „Teiljahr“.
 `OTHER`/`OVERTIME`/`PAID_LEAVE` (so wird ein gewährter Ruhetag eingetragen) — und die Person sonst
 gearbeitet hätte: Tagessoll > 0 laut Snapshot oder an diesem Wochentag in mindestens 2 der 4
 Vorwochen gearbeitet. Jeder Ruhetag gleicht genau einen Sonn-/Feiertagseinsatz aus (Zuteilung je
-Ruhetag an den offenen Einsatz mit der frühesten Frist); Einsätze aus den letzten 8 Wochen des
-Vorjahres verbrauchen mit. Frist noch nicht vorbei → „Frist läuft", sonst Verstoß.
+Ruhetag an den offenen Einsatz mit der frühesten Frist). Zugeteilt wird fortlaufend ab dem ersten
+erfassten Einsatz der Person bis 8 Wochen nach Jahresende, gemeldet werden nur die Einsätze des
+Berichtsjahres. Ein Ruhetag steht damit in jedem Jahresbericht beim selben Einsatz: Dienst am
+25.12.2026 und am So 03.01.2027, einziger Ruhetag am 11.01.2027 → er gehört zum 03.01., der 25.12.
+ist nach Fristende ein Verstoß im Bericht 2026. Die Frist schließt den Einsatztag ein (§ 11 Abs. 3
+ArbZG): Sonntag Einsatztag + 13 Tage, Feiertag Einsatztag + 55 Tage (25.12.2026 → 18.02.2027).
+Frist noch nicht vorbei → „Frist läuft", sonst Verstoß.
 
 ### 4.2 Gutgeschriebene Abwesenheiten
 
@@ -653,6 +675,22 @@ maskiert — ein selbst benannter Grund kann sensibel sein (z. B. „Reha").
 ```
 Monatssaldo = Monats-Ist − Monats-Soll
 ```
+
+**Jahresreport „Classic“ (Excel)** stellt denselben Saldo anders dar
+(`calculation_service.classic_month_figures`, immer der volle Monat):
+
+```
+aktuelle Sollstunden = Sollstunden im Monat − Krank − Urlaub
+StundenSaldo         = (erbrachte Stunden + Gutschrift) − aktuelle Sollstunden = Monatssaldo
+```
+
+In „Sollstunden im Monat“ sind Sonstiges und bezahlte Freistellung schon abgezogen; im festen
+Monats-Soll (§10.5) steht dort das feste Monats-Soll. Die Gutschrift umfasst Fortbildung, im festen
+Monats-Soll auch Feiertage und bezahlte Freistellung. Ohne Krankheitsdaten bleibt Krank im Soll und
+in der Gutschrift; der Saldo ist gleich. Krank und Urlaub zählen mit dem Soll des Tages, nicht mit den
+gebuchten Stunden. Beispiel Dezember 2026, 40 h/Woche, 24.12. halber Tag mit Urlaub, 31.12. Arbeitstag,
+Feiertag 25.12.: 172 − 0 − 4 = 168 h. Der Resturlaub in Stunden und die Stundenspalten der ODS-Datei
+zeigen dagegen die gebuchten Stunden (8 h).
 
 ### 7.2 Kumuliertes Überstundenkonto
 
@@ -986,7 +1024,8 @@ im März Urlaub für Juli genehmigt, im Mai Kündigung zum 30.06. → Budget kor
 gekürzt, die fünf Juli-Tage aber weiter als verbraucht gezählt (Resturlaub 10 statt 15). Der
 Resturlaub ist die Grundlage der Urlaubsabgeltung (**§ 7 Abs. 4 BUrlG**, also Geld) und geht
 über den Jahresabschluss in den Übertrag. Ein Monat, für den kein Soll mehr entsteht, kann
-keinen Urlaub verbrauchen.
+keinen Urlaub verbrauchen. Dasselbe Fenster gilt für jede Tageszählung (`absence_days`), auch für
+Krank, Fortbildung, Überstundenausgleich, Sonstiges und bezahlte Freistellung.
 
 **Halbtags-Sondertag (24./31.12. als `half_day`, #394):** Fällt ein Urlaubstag auf einen
 solchen Tag, kostet er nur **0,5** statt 1,0 Urlaubstag — die tagesbasierte Zählung wendet
@@ -1585,7 +1624,9 @@ den Übertrag jeder aktiven Person — auch einen von Hand gepflegten, der danac
 gilt — und rechnet zusätzlich jede inzwischen deaktivierte Person neu, die im alten Abschluss stand
 (sonst bliebe deren alter Wert stehen). Das Jahr wird im Dialog ohne Vorauswahl gewählt; er nennt
 vorher die Zahl der Überträge des alten Abschlusses (`closing_carryover_count`) und der von Hand
-gepflegten (`manual_carryover_count`). Ersetzt wird nur derselbe Jahrgang: ein versehentlich
+gepflegten (`manual_carryover_count`), dazu die Zeiteinträge ohne Ende im gewählten Jahr
+(`open_entry_count`, `open_entries`). Sie zählen im Übertrag 0 h; der Abschluss wird deshalb nicht
+gesperrt, seine Antwort wiederholt den Hinweis. Ersetzt wird nur derselbe Jahrgang: ein versehentlich
 abgeschlossenes anderes Jahr bleibt, bis es gelöscht wird. Überträge von vor 1.12.3 tragen durch
 Migration 058 immer `year_closing`, auch von Hand eingetragene; sie zählen als Teil des alten
 Abschlusses und werden auch bei Deaktivierten ersetzt (alter Wert im Änderungsprotokoll). **Löschen**
@@ -1608,6 +1649,10 @@ Jahr wie ohne Übertrag: Urlaubsanspruch ohne die übertragenen Tage, Überstund
 Startpunkt. Protokollzeile `carryover_delete`, #314-Neuaufteilung des Jahres (§9.4), Warnung,
 wenn das Jahr selbst schon abgeschlossen ist.
 
+> **Was „abgeschlossen“ festhält:** nur den Übertrag. Er bleibt stehen, bis der Abschluss neu
+> erstellt wird. Die Auswertungen des alten Jahres (Berichte, Exporte, Journal, Jahresübersicht)
+> rechnen weiter mit den jeweils aktuellen Daten und können nach einer Änderung vom Übertrag abweichen.
+>
 > **Rückwirkende Änderungen an einem bereits abgeschlossenen Jahr** (z. B. Storno eines
 > genehmigten Urlaubs, Löschen einer Betriebsferien-Schließung) machen dessen Carryover
 > stale — PraxisZeit rechnet ihn **nicht automatisch neu** (das würde manuelle
@@ -1620,7 +1665,13 @@ wenn das Jahr selbst schon abgeschlossen ist.
 > für Zeiteinträge (MA/Admin anlegen, bearbeiten, löschen, Änderungsantrag, XLS-Import, Einzel- und
 > Sammel-Anerkennen) an einem Tag eines abgeschlossenen Jahres über
 > `mixed_day_service.closed_year_warning` (`warnings`, Admin-DELETE `{"warning"}`); das gilt auch für
-> die dabei neu geklemmte Misch-Tag-Gutschrift (R2-F-04). Neu gerechnet wird nichts. Ein **Bundesland-Wechsel**
+> die dabei neu geklemmte Misch-Tag-Gutschrift (R2-F-04). Ebenso warnen die Genehmigung von
+> Änderungsanträgen für Abwesenheiten (`warnings`, einzeln und gesammelt), die Genehmigung von
+> Urlaubsanträgen (`warning`) und ein geänderter erster oder letzter Arbeitstag, auch ohne
+> Betriebsferien — hier nur Jahre, in denen die Person einen Übertrag aus dem Abschluss hat oder die
+> das neue Beschäftigungsfenster berührt. Schließt PraxisZeit einen offenen Eintrag erst nach dem
+> Abschluss automatisch, steht der Hinweis in der Karte „Automatisch geschlossene Einträge“
+> (`findings`), solange der Übertrag vom Kontostand zum 31.12. abweicht. Neu gerechnet wird nichts. Ein **Bundesland-Wechsel**
 > (`PUT /admin/settings/holiday_state` → `holiday_service.resync_state`) erzeugt die
 > gesetzlichen Feiertage **aller** Jahre neu, für die der Mandant welche hatte (dazu laufendes
 > und nächstes Jahr), und warnt über das Feld `warning`, sobald sich die Feiertagsdaten eines
@@ -1672,7 +1723,8 @@ Angestellte)" (`exempt_from_arbzg`), die an der Stundenzählung nichts ändert.
   Aufzeichnung, nicht den Saldo). Bis 1.28.2 behielt eine Person, die **nie** Stunden zählte,
   das Ist der Stempelzeit (Saldo Monat +55,78 h neben „Überstunden kumuliert 0“).
 - Response trägt `track_hours: false`; die Admin-Übersicht zeigt in dieser Zeile „—“ statt
-  Soll, Ist, Saldo und Überstunden (ebenso die Kacheln im Detailfenster).
+  Soll, Ist, Saldo und Überstunden (ebenso die Kacheln im Detailfenster). In der Jahresübersicht
+  steht „—“ bei Überstunden, wenn im ganzen Jahr keine Stundenzählung galt.
 
 ### 12.2 Sondertage 24.12. / 31.12. (#146)
 
@@ -1729,8 +1781,9 @@ Jahren wird nur gewarnt.
 
 ### 12.3 Eintritt/Austritt (#193/#195)
 
-Tage **vor** `first_work_day` oder **nach** `last_work_day` tragen weder Soll noch Ist
-(`_within_employment_window`). Das gilt symmetrisch an allen Per-Tag-Schleifen (Monats-Soll,
+Tage **vor** `first_work_day` oder **nach** `last_work_day` tragen weder Soll noch Ist noch
+Abwesenheitstage (`_within_employment_window`). Ein Austrittsdatum räumt gebuchte Abwesenheiten nicht
+auf; Tage danach zählen in Monats-, Wochen- und Jahresübersicht und in den Jahresreports 0 (§8.2). Das gilt symmetrisch an allen Per-Tag-Schleifen (Monats-Soll,
 Überstundenkonto, JTD und Ist-Seite) **und** an der Betriebsferien-Buchung (#298, §9.1) →
 keine Phantom-Überstunden durch Einträge außerhalb des Fensters und keine Closure-Absence
 vor dem Eintritt.

@@ -322,7 +322,7 @@ const HINTS = {
     title: 'Abschluss und Übertrag',
     text:
       'Der Jahresabschluss übernimmt den Überstunden-Saldo zum 31.12. und den Resturlaub aller aktiven Mitarbeitenden ins Folgejahr. ' +
-      'Schließen Sie ein Jahr erst nach seinem Ende ab, wenn alle Anträge entschieden sind; das Jahr wählen Sie im Dialog. ' +
+      'Schließen Sie ein Jahr erst nach seinem Ende ab, wenn alle Anträge entschieden und fehlende Enden nachgetragen sind; das Jahr wählen Sie im Dialog. ' +
       'Ein erneuter Abschluss ersetzt den alten vollständig und überschreibt auch von Hand eingetragene Übernahmen.',
   },
 
