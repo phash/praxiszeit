@@ -16,6 +16,7 @@ from app.middleware.auth import get_current_user, require_admin
 from app.models import (
     SecurityEvent, SystemSetting, TimeEntry, TimeEntryAuditLog, User, UserRole, YearCarryover,
 )
+from app.models.change_request import ChangeRequest, ChangeRequestStatus, ChangeRequestType
 from app.models.error_log import ErrorLog
 from app.routers.admin_helpers import _create_audit_log
 from app.services import audit_chain_service
@@ -83,6 +84,25 @@ def _make_legacy_v2(db, row):
 
 # ── A2-3: Rohstempel ─────────────────────────────────────────────────────────
 
+def _assert_stamps_replaced(db, eid):
+    """06:00–18:00 (gekappt) wurde zu 09:00–15:00 ohne Kappung: die Zeile trägt
+    vorher die alten und nachher die geschriebenen Stempel."""
+    db.expire_all()
+    entry = db.query(TimeEntry).filter(TimeEntry.id == eid).one()
+    row = db.query(TimeEntryAuditLog).filter(
+        TimeEntryAuditLog.entry_ref == eid, TimeEntryAuditLog.action == "update").one()
+    assert (row.old_start_time, row.old_end_time) == (time(7, 45), time(16, 15))
+    assert (row.old_raw_start_time, row.old_raw_end_time) == (time(6, 0), time(18, 0))
+    assert (row.old_presence_end_time, row.old_uncredited_minutes) == (time(18, 0), 210)
+    assert (row.new_start_time, row.new_end_time) == (time(9, 0), time(15, 0))
+    assert (row.new_raw_start_time, row.new_raw_end_time) == (entry.raw_start_time, entry.raw_end_time)
+    assert row.new_raw_end_time != time(18, 0)
+    assert row.new_presence_end_time == time(15, 0)
+    assert row.new_uncredited_minutes == entry.uncredited_minutes == 0
+    assert audit_integrity.verify_row(row)
+    return row
+
+
 class TestRawStampsInAudit:
     def test_admin_delete_keeps_actual_stamps(self, admin_client, db, test_user):
         """Probe p8: 06:00–18:00, angerechnet 07:45–16:15. Nach dem Loeschen
@@ -119,6 +139,55 @@ class TestRawStampsInAudit:
         assert (row.old_raw_end_time, row.old_uncredited_minutes) == (time(18, 0), 210)
         assert (row.new_raw_end_time, row.new_uncredited_minutes) == (time(19, 0), 270)
         assert row.new_presence_end_time == time(19, 0)
+
+    def test_admin_put_records_new_stamps(self, admin_client, db, test_user):
+        """Die Korrektur der Verwaltung protokollierte VOR dem Schreiben: als
+        „nachher“ standen die alten Rohstempel in der Zeile."""
+        e = _entry(db, test_user)
+        eid = e.id
+        db.expire_all()
+        r = admin_client.put(f"/api/admin/time-entries/{eid}", json={
+            "start_time": "09:00", "end_time": "15:00", "break_minutes": 30})
+        assert r.status_code == 200, r.text
+        _assert_stamps_replaced(db, eid)
+
+    def test_approved_change_request_records_new_stamps(self, admin_client, db, test_user):
+        """Derselbe Fehler im Genehmigungspfad (UPDATE-Antrag)."""
+        e = _entry(db, test_user)
+        eid = e.id
+        cr = ChangeRequest(
+            tenant_id=DEFAULT_TENANT_ID, user_id=test_user.id, entry_kind="time_entry",
+            request_type=ChangeRequestType.UPDATE, status=ChangeRequestStatus.PENDING,
+            time_entry_id=eid, reason="Zeiten falsch",
+            original_date=e.date, original_start_time=e.start_time,
+            original_end_time=e.end_time, original_break_minutes=e.break_minutes,
+            original_note=e.note, original_uncredited_minutes=e.uncredited_minutes,
+            proposed_date=e.date, proposed_start_time=time(9, 0), proposed_end_time=time(15, 0),
+            proposed_break_minutes=30, proposed_note="korrigiert",
+        )
+        db.add(cr)
+        db.commit()
+        cid = cr.id
+        db.expire_all()
+        r = admin_client.post(f"/api/admin/change-requests/{cid}/review", json={"action": "approve"})
+        assert r.status_code == 200, r.text
+        row = _assert_stamps_replaced(db, eid)
+        assert (row.old_note, row.new_note) == ("Notdienst", "korrigiert")
+
+    def test_admin_note_only_keeps_stamps_on_both_sides(self, admin_client, db, test_user):
+        """Reine Notizkorrektur: vorher und nachher dieselben Stempel und Zeiten."""
+        e = _entry(db, test_user)
+        eid = e.id
+        db.expire_all()
+        r = admin_client.put(f"/api/admin/time-entries/{eid}", json={"note": "neu"})
+        assert r.status_code == 200, r.text
+        row = db.query(TimeEntryAuditLog).filter(
+            TimeEntryAuditLog.entry_ref == eid, TimeEntryAuditLog.action == "update").one()
+        assert (row.old_note, row.new_note) == ("Notdienst", "neu")
+        for f in ("start_time", "end_time", "raw_start_time", "raw_end_time",
+                  "presence_end_time", "uncredited_minutes"):
+            assert getattr(row, f"new_{f}") == getattr(row, f"old_{f}"), f
+        assert row.new_raw_end_time == time(18, 0)
 
     def test_auto_closed_presence_end_is_effective_end(self, db, test_user, test_admin):
         """Das synthetische 23:59 eines automatisch geschlossenen Eintrags ist

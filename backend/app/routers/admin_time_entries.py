@@ -690,20 +690,14 @@ def admin_update_time_entry(
                 "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
             )
 
-    # Create audit log before changing
-    _create_audit_log(
-        db, entry.id, entry.user_id, current_user.id,
-        action="update", old_entry=entry,
-        new_entry={
-            "date": update_date,
-            "start_time": eff_start,
-            "end_time": eff_end,
-            "break_minutes": update_break_minutes,
-            "note": entry_data.note if entry_data.note is not None else entry.note,
-        },
-        source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
-        tenant_id=current_user.tenant_id,
-    )
+    # Vorher-Stand sichern; protokolliert wird NACH dem Schreiben (unten).
+    _audit_before = {
+        "date": entry.date,
+        "start_time": entry.start_time,
+        "end_time": entry.end_time,
+        "break_minutes": entry.break_minutes,
+        "note": entry.note,
+    }
 
     # Apply only provided updates (always write clamped effective times).
     # Release-Review 1.16.0: ein Datumswechsel ändert das Soll-Fenster des Tages und
@@ -749,6 +743,16 @@ def admin_update_time_entry(
             entry.clamp_grace_minutes = _r.grace_minutes
     if _end_corrected:
         entry.auto_closed = False  # P18: tatsächliches Ende eingetragen
+    # §16 ArbZG: erst nach der Änderung — ``audit_stamps`` liest die Rohstempel des
+    # Nachher-Stands beim Hinzufügen der Zeile vom Eintrag. Davor protokolliert,
+    # standen dort die alten Stempel, und eine reine Notizänderung konnte neu
+    # gekappte Zeiten nennen, die nie gespeichert wurden.
+    _create_audit_log(
+        db, entry.id, entry.user_id, current_user.id,
+        action="update", old_entry=_audit_before, new_entry=entry,
+        source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
+        tenant_id=current_user.tenant_id,
+    )
     # R1-B2-E2: Misch-Tag — alter und neuer Tag (Datumswechsel) neu klemmen.
     mixed_day_service.reclamp_days(db, affected_user, [_prev_date, entry.date],
                                    changed_by=current_user.id, source="manual")

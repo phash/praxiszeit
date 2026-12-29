@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 🐛 Behoben
+
+- **Änderungsprotokoll: neue Stempel nach einer Korrektur durch die Verwaltung.** Änderte die Verwaltung die Zeiten eines Eintrags oder genehmigte sie einen Änderungsantrag dazu, speicherte das Protokoll als neue tatsächliche Stempel (Beginn, Ende, nicht angerechnete Minuten) noch die alten. Bei einer reinen Notizänderung konnte es außerdem Zeiten nennen, die nie gespeichert wurden. Zeiteinträge, Überstundenkonto und die alten Werte im Protokoll waren richtig. Bereits geschriebene Protokollzeilen bleiben, wie sie sind: Das Protokoll ist gegen nachträgliche Änderung geschützt.
+
 ## [1.30.0] - 2026-12-29
 
 > **Vor dem Update eine Datensicherung ziehen.** Eine Migration läuft beim ersten Start
