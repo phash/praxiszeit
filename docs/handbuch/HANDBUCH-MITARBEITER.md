@@ -299,6 +299,8 @@ Verlangt Ihre Praxis eine Genehmigung, tragen Sie den Urlaub wie oben ein. Nach 
 
 Vor jedem Antrag rechnet PraxisZeit aus, was er ändert – bei Urlaub, Überstundenausgleich, Fortbildung und Sonstigem ebenso wie bei Änderungs- und Löschanträgen. Klicken Sie im Formular auf `Weiter`. Noch ist nichts gesendet.
 
+![Dialog „Prüfen und absenden“ zu einem Urlaubsantrag: der Satz mit dem Ergebnis, darunter Urlaubskonto, dieser Antrag und „Danach verplanbar“, unten die Knöpfe „Zurück“ und „Antrag absenden“](img/ma-pruefen-absenden.webp)
+
 1. Der erste Satz nennt das Ergebnis, z. B. „Danach ist 2026 noch 1 Tag verplanbar.“ oder „Danach ist Ihr Überstundenkonto mit 4:00 h im Minus.“
 2. Darunter stehen die Zahlen: gezählte Tage, Urlaub je Jahr, Überstundenkonto. „Aus Betriebsferien frei“ sind Schließtage, die Ihre Praxis dafür als Überstundenausgleich statt als Urlaub bucht. Bei einem Änderungsantrag sehen Sie Ist-Zeit, Konto und Urlaub **vorher** und **danach** und die Zeiteinträge, die dabei gelöscht werden.
 3. `Zurück` führt ins Formular; Ihre Eingaben bleiben stehen.

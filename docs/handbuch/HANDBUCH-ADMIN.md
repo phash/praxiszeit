@@ -213,6 +213,8 @@ Klicken Sie in der `Benutzerverwaltung` in der Zeile der Person auf `Vorjahresü
 
 Haben Sie mitten im Jahr mit PraxisZeit begonnen, kennt das Programm den vorher genommenen Urlaub nicht, und der Resturlaub ist zu hoch. Fehlt die Angabe, steht im `Admin-Dashboard` und in der `Benutzerverwaltung` der Hinweis **PraxisZeit kennt den Urlaub vor dem Start nicht** mit der Zahl der betroffenen Personen. Klicken Sie dort auf `Urlaub nachtragen`. Am besten erledigen Sie das **vor dem Jahresabschluss**.
 
+![Dialog „Urlaub vor dem Start“ mit zwei Personen: Anspruch, in PraxisZeit gebuchte Tage, das Feld „Vor dem Start genommen (Tage)“ mit 12,5 bei Hanna Scholz und der Rest danach, unten „Übrige: nichts genommen (0)“ und „Speichern“](img/pl-urlaub-vor-dem-start.webp)
+
 1. Der Dialog listet alle Personen, bei denen die Angabe fehlt, mit Anspruch und dem Urlaub, der schon in PraxisZeit gebucht ist.
 2. **Vor dem Start genommen (Tage):** Tragen Sie je Person nur die Tage ein, die **nicht** in PraxisZeit stehen, halbe Tage mit Komma, z. B. 7,5. Schon gebuchte Tage zählen Sie nicht noch einmal. Rechts steht sofort der Rest danach.
 3. `Übrige: nichts genommen (0)` füllt alle leeren Felder mit 0.

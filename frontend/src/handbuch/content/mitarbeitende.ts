@@ -308,7 +308,6 @@ const shots: ShotDef[] = [
   // #628: Prüfschritt vor dem Absenden (Seed: Genehmigungspflicht an)
   {
     id: 'ma-pruefen-absenden',
-    pending: true,
     persona: 'maria',
     viewport: 'desktop',
     route: '/absences',

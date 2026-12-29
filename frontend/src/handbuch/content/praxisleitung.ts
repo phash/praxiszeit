@@ -842,7 +842,7 @@ const shots: ShotDef[] = [
       { n: 1, id: 'jahr', locator: { css: "div.fixed.inset-0:has(h3:has-text('Vorjahresübernahme')) >> select" }, badge: 'left' },
       { n: 2, id: 'ueberstunden', locator: { css: "div.fixed.inset-0:has(h3:has-text('Vorjahresübernahme')) >> input[type='number'] >> nth=0" }, badge: 'left' },
       { n: 3, id: 'resturlaub', locator: { css: "div.fixed.inset-0:has(h3:has-text('Vorjahresübernahme')) >> input[type='number'] >> nth=1" }, badge: 'left' },
-      { n: 4, id: 'speichern', locator: { css: "div.fixed.inset-0:has(h3:has-text('Vorjahresübernahme')) >> button:has-text('Speichern')" }, badge: 'left' },
+      { n: 4, id: 'speichern', locator: { css: "div.fixed.inset-0:has(h3:has-text('Vorjahresübernahme')) >> button:has(span:text-is('Speichern'))" }, badge: 'left' },
     ],
     alt: 'Dialog „Vorjahresübernahme“ von Maria Hoffmann: Auswahl des Jahres, Überstunden aus dem Vorjahr in Stunden, Resturlaub aus dem Vorjahr in Tagen und der Knopf „Speichern“',
   },
@@ -1174,7 +1174,6 @@ const shots: ShotDef[] = [
   // ── #627: Urlaub vor dem Start (zwei Personen ohne Angabe) ──
   {
     id: 'pl-urlaub-vor-dem-start',
-    pending: true,
     fixture: 'startjahr',
     persona: 'admin',
     viewport: 'desktop',
