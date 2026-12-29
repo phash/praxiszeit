@@ -1119,7 +1119,7 @@ group_claude() {
   # Review Task 13: local-ci fährt den Doku-Abgleich als Schritt 0, die
   # GitHub-Actions-Pipeline nicht — beide Aufzählungen müssen ihn nennen
   need "$f" 'All-in-one: `bash scripts/local-ci.sh` (Doku-Abgleich `scripts/check-doc-sync.sh all`,'
-  need "$f" 'Frontend, E2E, den Doku-Abgleich und die nativen Tests fährt der Workflow NICHT'
+  need "$f" 'Frontend, E2E und den Doku-Abgleich fährt der Workflow NICHT'
 }
 
 group_changelog() {
