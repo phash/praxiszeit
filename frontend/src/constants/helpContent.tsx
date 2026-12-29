@@ -21,7 +21,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li><span className="font-medium text-gray-700">Monatssaldo:</span> Ist minus Soll im laufenden Monat – das Soll zählt bis zum letzten abgeschlossenen Arbeitstag (heute, sobald Sie ausgestempelt haben). Grün = Mehrarbeit, Rot = Minusstunden.</li>
             <li><span className="font-medium text-gray-700">Überstundenkonto:</span> Kumulierter Saldo; darunter, falls geplant, der voraussichtliche Stand zum Jahresende nach bereits eingetragenem Freizeitausgleich.</li>
             <li><span className="font-medium text-gray-700">Urlaubskonto:</span> Resturlaub, Budget und genommene Tage im laufenden Jahr.</li>
-            <li><span className="font-medium text-gray-700">Urlaubscountdown:</span> Tage bis zum nächsten Urlaub oder zur nächsten Praxisschließung.</li>
+            <li><span className="font-medium text-gray-700">Urlaubscountdown:</span> Tage bis zum nächsten Urlaub oder zur nächsten Praxisschließung; während des Urlaubs „Dein Urlaub läuft!“.</li>
           </ul>
         </section>
         <section>
@@ -241,7 +241,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Schnellzugriff</h3>
           <ul className="space-y-1 text-sm text-gray-600">
             <li>Klick auf eine Zeile → Detailansicht (Zeiteinträge, Abwesenheiten, Änderungsprotokoll); dort Einträge anlegen und nicht angerechnete Zeit mit „Anerkennen" anrechnen</li>
-            <li>Karte „Automatisch geschlossene Einträge – Ende fehlt": vergessenes Ausstempeln mit §3/§4-Befunden – tatsächliches Ende im Monatsjournal eintragen oder den Antrag der Person prüfen</li>
+            <li>Karte „Automatisch geschlossene Einträge – Ende fehlt": vergessenes Ausstempeln mit §3/§4-Befunden – tatsächliches Ende im Monatsjournal eintragen oder den Antrag der Person prüfen; steht dort „Jahresabschluss … bereits erfolgt“, danach das Jahr erneut abschließen</li>
             <li>Links in der Sidebar führen zu allen Admin-Bereichen</li>
           </ul>
         </section>
@@ -329,7 +329,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Export-Typen</h3>
           <ul className="space-y-2 text-sm text-gray-600">
             <li><span className="font-medium text-gray-700">Monatsreport:</span> Tägliche Einträge aller MA für einen Monat, als Excel, ODS oder PDF. Ideal für die Gehaltsabrechnung.</li>
-            <li><span className="font-medium text-gray-700">Jahresreport Classic:</span> 12 Monate kompakt je Mitarbeiter:in, als Excel (Monate als Spalten) oder ODS (eine Zeile je Monat).</li>
+            <li><span className="font-medium text-gray-700">Jahresreport Classic:</span> 12 Monate kompakt je Mitarbeiter:in, als Excel (Monate als Spalten) oder ODS (eine Zeile je Monat). Der Saldo entspricht dem Monatsbericht für den ganzen Monat.</li>
             <li><span className="font-medium text-gray-700">Jahresreport Detailliert:</span> 365 Tage pro MA, für Steuerberater, als Excel oder ODS.</li>
           </ul>
           <p className="mt-2 text-sm text-gray-600">Monatsreport und Jahresreport Detailliert: Spalte „Nicht angerechnet (Min)" – gestempelte, nicht angerechnete Zeit vor, nach und zwischen den Arbeitszeit-Blöcken –, dahinter „Gestempelt (Von–Bis)", „Anwesenheit laut Stempel (Std)" und „Pausenausnahme (§4 ArbZG)". „Netto" ist die angerechnete Zeit. Der Jahresreport Classic (nur Monatswerte, keine Tageszeilen) hat diese Spalten nicht.</p>

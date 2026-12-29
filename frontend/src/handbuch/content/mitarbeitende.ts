@@ -709,7 +709,7 @@ export const mitarbeitende: Handbook = {
             { n: 2, text: '**Monatssaldo:** Soll und Ist des laufenden Monats. Das Soll zählt nur bis zum letzten abgeschlossenen Arbeitstag – heute zählt mit, sobald Sie ausgestempelt haben.' },
             { n: 3, text: '**Überstundenkonto:** Ihr kumulierter Saldo über alle Monate. Ist künftiger Überstundenausgleich gebucht, steht darunter „Voraussichtl. Überstunden zum Jahresende“ – sofern Ihre Praxis die Anzeige nicht abgeschaltet hat. Bei Minijobs kann ein gelber Hinweis zum Arbeitszeitkonto dazukommen; er sperrt nichts.' },
             { n: 4, text: '**Urlaubskonto:** Budget, genommene und verbleibende Urlaubstage.' },
-            { n: 5, text: '**Urlaubscountdown:** Tage bis zu Ihrem nächsten Urlaub oder zur nächsten Praxisschließung, an der Sie teilnehmen – das frühere Datum zählt.' },
+            { n: 5, text: '**Urlaubscountdown:** Tage bis zu Ihrem nächsten Urlaub oder zur nächsten Praxisschließung, an der Sie teilnehmen – das frühere Datum zählt. Hat der Urlaub schon begonnen, steht dort „Dein Urlaub läuft!“.' },
           ],
         },
         {

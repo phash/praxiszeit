@@ -73,7 +73,7 @@ def test_audit_scenario_two_sundays_without_rest_day_are_violations(db, test_use
     row = _row(_comp(db, test_admin), test_user)
     assert row["sunday_holiday_days_worked"] == 2
     assert [v["date"] for v in row["violations"]] == ["2026-10-04", "2026-10-11"]
-    assert row["violations"][0]["deadline"] == "2026-10-18"
+    assert row["violations"][0]["deadline"] == "2026-10-17"  # 14 Tage einschließlich So 04.10.
     assert row["compliant"] is False
 
 
@@ -122,12 +122,12 @@ def test_holiday_and_vacation_are_no_rest_days_but_other_absence_is(db, test_use
 
 
 def test_future_days_do_not_compensate_and_window_stays_open(db, test_user, test_admin):
-    _te(db, test_user, date(2026, 11, 1))           # Sonntag, Frist bis 15.11.
+    _te(db, test_user, date(2026, 11, 1))           # Sonntag, Frist bis 14.11.
     _week(db, test_user, date(2026, 11, 2))          # Mo–Fr gearbeitet, heute = 07.11.
     db.commit()
     row = _row(_comp(db, test_admin), test_user)
     assert row["violations"] == []
-    assert row["open"] == [{"date": "2026-11-01", "type": "sunday", "window_weeks": 2, "deadline": "2026-11-15"}]
+    assert row["open"] == [{"date": "2026-11-01", "type": "sunday", "window_weeks": 2, "deadline": "2026-11-14"}]
     assert row["compliant"] is True
 
 
@@ -147,8 +147,8 @@ def test_actual_pattern_counts_a_usual_saturday(db, test_user, test_admin):
 
 def test_prior_year_sunday_consumes_january_rest_day(db, test_user, test_admin):
     """Einsätze aus dem Vorjahr verbrauchen Ruhetage mit (werden aber nicht gemeldet)."""
-    _te(db, test_user, date(2025, 12, 28))  # So, Frist 11.01.
-    _te(db, test_user, date(2026, 1, 4))    # So, Frist 18.01.
+    _te(db, test_user, date(2025, 12, 28))  # So, Frist 10.01.
+    _te(db, test_user, date(2026, 1, 4))    # So, Frist 17.01.
     _week(db, test_user, date(2025, 12, 29))  # Mo–Fr gearbeitet; Mo 05.01. frei
     for d in (date(2026, 1, 6) + timedelta(days=i) for i in range(12)):
         if d.weekday() < 5:
@@ -226,8 +226,8 @@ def test_24_week_part_time_three_long_days(db, test_admin):
 def test_averaging_workdays_excludes_holiday_and_vacation(test_user):
     days = reports.averaging_workdays(
         test_user, date(2026, 10, 5), date(2026, 10, 11),
-        holiday_dates={date(2026, 10, 6)}, neutral_absence_dates={date(2026, 10, 7)})
-    assert days == 4  # Mo, Do, Fr, Sa — So nie, Feiertag und Urlaub nicht
+        holiday_dates={date(2026, 10, 6)}, absence_day_minutes={date(2026, 10, 7): 0, date(2026, 10, 8): 240})
+    assert days == 3.5  # Mo, ½ Do, Fr, Sa — So nie, Feiertag und ganzer Urlaubstag nicht
 
 
 # --- A1-14: Nachtarbeit Monatsdurchschnitt -----------------------------------------
@@ -436,7 +436,7 @@ def test_night_work_summary_logs_health_data_read(db, test_admin):
 def test_unsynced_next_year_new_year_is_no_rest_day(db, test_user, test_admin):
     """So 28.12.2025 gearbeitet, Mo–Mi und Fr gearbeitet, Do 01.01.2026 frei. Ohne
     Feiertagszeilen für 2026 galt der Neujahrstag als Ersatzruhetag. Mit den
-    berechneten Feiertagen ist er keiner → Verstoß (Frist 11.01.)."""
+    berechneten Feiertagen ist er keiner → Verstoß (Frist 10.01.)."""
     for d in (date(2025, 12, 29), date(2025, 12, 30), date(2025, 12, 31), date(2026, 1, 2)):
         _te(db, test_user, d)
     _te(db, test_user, date(2025, 12, 28))
@@ -451,3 +451,182 @@ def test_unsynced_next_year_new_year_is_no_rest_day(db, test_user, test_admin):
     db.commit()
     row = _row(reports.get_compensatory_rest(year=2025, db=db, current_user=test_admin), test_user)
     assert row["compensated"][0]["rest_day"] == "2026-01-01"
+
+
+# --- Auswertungen am Jahresende: § 11 über den Jahreswechsel, 168 Tage, neutrale Tage ---
+
+MARCH_2027 = date(2027, 3, 1)
+
+
+def _holidays(db, *days):
+    for d in days:
+        db.add(PublicHoliday(date=d, name=f"Feiertag {d:%d.%m.}", year=d.year, tenant_id=DEFAULT_TENANT_ID))
+
+
+def _christmas_duty(db, user, *, free=(), extra=()):
+    """Dienst am Fr 25.12.2026, danach alle Mo–Fr bis 26.02.2027 außer 01.01.
+    und ``free``; dazu ``extra`` (z. B. ein Sonntag)."""
+    _holidays(db, date(2026, 12, 25), date(2026, 12, 26), date(2027, 1, 1))
+    _te(db, user, date(2026, 12, 25))
+    d = date(2026, 12, 28)
+    while d <= date(2027, 2, 26):
+        if d.weekday() < 5 and d != date(2027, 1, 1) and d not in free:
+            _te(db, user, d)
+        d += timedelta(days=1)
+    for d in extra:
+        _te(db, user, d)
+    db.commit()
+
+
+def _comp_year(db, admin, user, year):
+    return _row(reports.get_compensatory_rest(year=year, db=db, current_user=admin), user)
+
+
+def test_january_rest_day_is_assigned_alike_in_both_years(db, test_user, test_admin, monkeypatch):
+    """Ein Ruhetag (Mo 11.01.2027) für zwei Einsätze (25.12.2026 und So 03.01.2027):
+    er gehört zur früheren Frist (03.01.), der 25.12. ist ein Verstoß im Bericht 2026.
+    Vorher bekam ihn im Bericht 2026 der 25.12., im Bericht 2027 der 03.01. — beide
+    Jahre „konform"."""
+    monkeypatch.setattr(reports, "today_local", lambda: MARCH_2027)
+    _christmas_duty(db, test_user, free=(date(2027, 1, 11),), extra=(date(2027, 1, 3),))
+    old, new = (_comp_year(db, test_admin, test_user, y) for y in (2026, 2027))
+    assert [v["date"] for v in old["violations"]] == ["2026-12-25"]
+    assert old["compensated"] == []
+    assert old["sunday_holiday_days_worked"] == 1  # Einsätze des Folgejahres verbrauchen, zählen aber nicht mit
+    assert new["violations"] == []
+    assert [(c["date"], c["rest_day"]) for c in new["compensated"]] == [("2027-01-03", "2027-01-11")]
+
+
+def test_backlog_from_before_november_reaches_next_year(db, test_user, test_admin, monkeypatch):
+    """Jeden Sonntag gearbeitet, eine Woche mit Ruhetag dahinter — bis auf den ersten:
+    seither gleicht jeder Ruhetag den Sonntag der VORwoche aus. Fällt im Januar ein
+    Ruhetag aus, fehlt er genau einem Einsatz. Ein Bericht 2027, der erst Anfang
+    November 2026 zu zählen beginnt, kannte den Rückstand nicht und zeigte „konform"."""
+    monkeypatch.setattr(reports, "today_local", lambda: MARCH_2027)
+    _holidays(db, date(2027, 1, 1))
+    sundays = [date(2026, 10, 4) + timedelta(weeks=i) for i in range(16)]  # bis 17.01.2027
+    for i, sun in enumerate(sundays):
+        _te(db, test_user, sun)
+        # Woche 1 und die Woche nach dem 10.01. ohne Ruhetag, sonst mittwochs frei
+        no_rest = i == 0 or sun == date(2027, 1, 10)
+        for k in range(1, 6):
+            d = sun + timedelta(days=k)
+            if d != date(2027, 1, 1) and (no_rest or k != 3):
+                _te(db, test_user, d)
+    db.commit()
+    old, new = (_comp_year(db, test_admin, test_user, y) for y in (2026, 2027))
+    assert old["violations"] == []
+    assert [v["date"] for v in new["violations"]] == ["2027-01-03"]
+    assert {c["rest_day"] for c in old["compensated"]}.isdisjoint(c["rest_day"] for c in new["compensated"])
+
+
+@pytest.mark.parametrize("free, compensated", [(date(2027, 2, 18), True), (date(2027, 2, 19), False)])
+def test_holiday_deadline_includes_the_day_of_work(db, test_user, test_admin, monkeypatch, free, compensated):
+    """§ 11 Abs. 3 ArbZG: 8 Wochen einschließlich des Beschäftigungstags —
+    Fr 25.12.2026 bis Do 18.02.2027; der 19.02. ist zu spät."""
+    monkeypatch.setattr(reports, "today_local", lambda: MARCH_2027)
+    _christmas_duty(db, test_user, free=(free,))
+    row = _comp_year(db, test_admin, test_user, 2026)
+    hits = row["compensated"] if compensated else row["violations"]
+    assert [(h["date"], h["deadline"]) for h in hits] == [("2026-12-25", "2027-02-18")]
+    assert row["compliant"] is compensated
+
+
+def test_24_week_window_is_exactly_168_days(db, test_user, test_admin):
+    """24 Wochen bis Di 29.12.2026 beginnen am Mi 15.07. — jeder Wochentag genau
+    24-mal. Vorher ab 14.07. (169 Tage, 25 Dienstage) und damit Ø 8,01 h."""
+    _holidays(db, date(2026, 10, 3), date(2026, 12, 25), date(2026, 12, 26))
+    d = date(2026, 7, 14)
+    while d <= date(2026, 12, 29):
+        if d.weekday() < 6 and d not in (date(2026, 10, 3), date(2026, 12, 25), date(2026, 12, 26)):
+            if d.weekday() == 1:
+                _te(db, test_user, d, time(8), time(18, 45), break_minutes=45)  # 10:00 h
+            else:
+                _te(db, test_user, d, time(8), time(16, 5), break_minutes=30)   # 7:35 h
+        d += timedelta(days=1)
+    db.commit()
+    rep = reports.get_24_week_averaging_period(end_date=date(2026, 12, 29), db=db, current_user=test_admin)
+    row = _row(rep, test_user)
+    assert (rep["window_start"], row["window_start"]) == ("2026-07-15", "2026-07-15")
+    assert (row["scheduled_work_days"], row["total_hours"], row["compliant"]) == (141, 1127.25, True)
+
+
+def _absence(db, user, d, type_=AbsenceType.VACATION, **kw):
+    db.add(Absence(user_id=user.id, tenant_id=DEFAULT_TENANT_ID, date=d, type=type_, hours=kw.pop("hours", 8), **kw))
+
+
+def _december_night_worker(db, admin, user, monkeypatch, *, absent, hours_long, long_days):
+    """Dezember 2026 (25 Werktage) eines Nachtarbeitnehmers: Abwesenheitstage ``absent``
+    = {Tag: (Arbeitsende ab 08:00, Absence-Felder)}, dazu ``long_days`` Dienste ab 03:00
+    zu je ``hours_long`` Stunden (30 Min Pause). Liefert (Dezemberzeile § 6, 24-Wochen-Zeile)."""
+    monkeypatch.setattr(reports, "today_local", lambda: date(2027, 1, 5))
+    user.is_night_worker = True
+    user.first_work_day = date(2026, 12, 1)
+    _holidays(db, date(2026, 12, 25), date(2026, 12, 26))
+    for d, (end, fields) in absent.items():
+        _te(db, user, d, time(8), end)
+        _absence(db, user, d, **fields)
+    days = [d for d in (date(2026, 12, 1) + timedelta(days=i) for i in range(31))
+            if d.weekday() < 6 and d not in absent and d not in (date(2026, 12, 25), date(2026, 12, 26))]
+    for d in days[:long_days]:
+        _te(db, user, d, time(3), time(3 + hours_long, 30), break_minutes=30)
+    db.commit()
+    row = _row(reports.get_night_work_summary(year=2026, db=db, current_user=admin), user)
+    avg = _row(reports.get_24_week_averaging_period(end_date=date(2026, 12, 31), db=db, current_user=admin), user)
+    return next(m for m in row["monthly"] if m["month"] == 12), avg
+
+
+HALF = {"half_day": True, "hours": 4}
+
+
+def test_half_vacation_day_counts_as_half_workday(db, test_user, test_admin, monkeypatch):
+    """20 Dienste zu 9 h und zwei halbe Urlaubstage mit je 4 h Arbeit: 188 h ÷ 24
+    Werktage = 7,83 h. Fielen die beiden Tage ganz aus dem Nenner, blieben ihre
+    Stunden im Zähler (188 ÷ 23 = 8,17 h, „Verstoß")."""
+    dec, avg = _december_night_worker(
+        db, test_admin, test_user, monkeypatch, hours_long=9, long_days=20,
+        absent={d: (time(12), HALF) for d in (date(2026, 12, 10), date(2026, 12, 17))})
+    # 3 der 25 Werktage ohne Dienst bleiben 0-h-Werktage.
+    assert (dec["workdays"], dec["total_hours"], dec["average_daily_hours"], dec["compliant"]) == (24, 188.0, 7.83, True)
+    assert (avg["scheduled_work_days"], avg["max_budget_hours"], avg["compliant"]) == (24, 192.0, True)
+
+
+def test_half_vacation_days_do_not_dilute_the_average(db, test_user, test_admin, monkeypatch):
+    """10 halbe Urlaubstage mit je 4 h Arbeit und 15 Dienste zu 10 h: 190 h ÷ 20 = 9,5 h.
+    Als volle Werktage gezählt, wirkte die Urlaubshälfte wie Ausgleich (190 ÷ 25 = 7,6 h)."""
+    halves = [date(2026, 12, d) for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14)]
+    dec, avg = _december_night_worker(
+        db, test_admin, test_user, monkeypatch, hours_long=10, long_days=15,
+        absent={d: (time(12), HALF) for d in halves})
+    assert (dec["workdays"], dec["total_hours"], dec["average_daily_hours"], dec["compliant"]) == (20, 190.0, 9.5, False)
+    assert (avg["scheduled_work_days"], avg["average_daily_hours"], avg["compliant"]) == (20, 9.5, False)
+
+
+def test_short_stamp_on_vacation_day_does_not_dilute_the_average(db, test_user, test_admin, monkeypatch):
+    """12 ganze Urlaubstage mit je 0:30 h Stempel und 13 Dienste zu 10 h: jeder Urlaubstag
+    zählt nur mit seiner Arbeit (30/480), 136 h ÷ 13,75 = 9,89 h statt 136 ÷ 25 = 5,44 h."""
+    stamped = [date(2026, 12, d) for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16)]
+    dec, avg = _december_night_worker(
+        db, test_admin, test_user, monkeypatch, hours_long=10, long_days=13,
+        absent={d: (time(8, 30), {"half_day": False}) for d in stamped})
+    assert (dec["workdays"], dec["total_hours"], dec["average_daily_hours"], dec["compliant"]) == (13.75, 136.0, 9.89, False)
+    assert (avg["scheduled_work_days"], avg["average_daily_hours"], avg["compliant"]) == (13.75, 9.89, False)
+
+
+def test_absence_day_counts_with_its_present_or_worked_part(db, test_user, test_admin):
+    """Woche 05.–10.10.2026 (Mo–Sa): ganzer Urlaubstag (Mo) 0, zwei halbe
+    Abwesenheiten zusammen (Di) 0, halber Tag mit 6 h Arbeit (Mi) 0,75, Fortbildung
+    08–10 Uhr (Do) 0,75, Krankheitstag mit 10 h Arbeit (Fr) höchstens 1, Sa 1."""
+    test_user.first_work_day = date(2026, 10, 5)
+    _absence(db, test_user, date(2026, 10, 5), half_day=False)
+    _absence(db, test_user, date(2026, 10, 6), half_day=True, hours=4)
+    _absence(db, test_user, date(2026, 10, 6), AbsenceType.SICK, half_day=True, hours=4)
+    _absence(db, test_user, date(2026, 10, 7), half_day=True, hours=4)
+    _te(db, test_user, date(2026, 10, 7), time(8), time(14))
+    _absence(db, test_user, date(2026, 10, 8), AbsenceType.TRAINING, half_day=False, hours=2,
+             start_time=time(8), end_time=time(10))
+    _absence(db, test_user, date(2026, 10, 9), AbsenceType.SICK, half_day=False, hours=0)
+    _te(db, test_user, date(2026, 10, 9), time(7), time(17))
+    db.commit()
+    rep = reports.get_24_week_averaging_period(end_date=date(2026, 10, 10), db=db, current_user=test_admin)
+    assert _row(rep, test_user)["scheduled_work_days"] == 3.5

@@ -115,7 +115,9 @@ Benutzerliste → Aktionsspalte → **„Deaktivieren"** (Person mit X); das **l
 | **Urlaub (Tage)** | Genommene Urlaubstage; der Resturlaub mit Ampel steht in der Jahresübersicht darunter |
 | **Krank (Tage)** | Kranktage im Monat – nur mit Haken „Krankheitstage anzeigen" (Art. 9 DSGVO, wird protokolliert) |
 
-„—" bei Soll/Ist/Saldo = im Zeitraum ohne Stundenzählung (Zeiteinträge bleiben sichtbar).
+„—" bei Soll/Ist/Saldo = im Zeitraum ohne Stundenzählung (Zeiteinträge bleiben sichtbar); ebenso bei Überstunden in der Jahresübersicht.
+
+**Jahresübersicht:** „Gesamt" = Summe aller Abwesenheitstage ohne Resturlaub, ohne den Haken „Krankheitstage anzeigen" auch ohne Krankheitstage. Tage außerhalb der Beschäftigung zählen nicht.
 
 Klick auf Pfeil → Detailansicht des Mitarbeiters
 
@@ -129,7 +131,7 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 | Bericht | Inhalt | Formate |
 |---------|--------|---------|
 | **Monatsreport** | Tägliche Einträge aller MA | Excel (.xlsx) + ODS (.ods) + PDF (.pdf) |
-| **Jahresreport Classic** | 12 Monate kompakt (Excel: Monate als Spalten, ODS: eine Zeile je Monat) | Excel (.xlsx) + ODS (.ods) |
+| **Jahresreport Classic** | 12 Monate kompakt (Excel: Monate als Spalten, ODS: eine Zeile je Monat); Saldo wie im Monatsbericht für den ganzen Monat | Excel (.xlsx) + ODS (.ods) |
 | **Jahresreport Detailliert** | 365 Tage, ~5s | Excel (.xlsx) + ODS (.ods) |
 
 **Exportieren:** Berichte → Typ & Zeitraum wählen → Format klicken (**PDF nur beim Monatsreport**)
@@ -307,8 +309,8 @@ Begründung: **mindestens 10 Zeichen** (überall).
 | **§5 Ruhezeitverstöße** | Fälle < 11h Ruhezeit | Sofort! Ursachen beseitigen |
 | **§6 Nachtarbeit** | MA mit ≥ 48 Nachtarbeitstagen/Jahr; Monats-Ø je Werktag für Nachtarbeitnehmer | Arbeitsmed. Untersuchung anbieten; Monats-Ø > 8 h |
 | **§11 Sonntagsarbeit** | Sonntage pro MA (Ziel: max. 37/Jahr) | Dienstplanung anpassen |
-| **§11 Ersatzruhetag** | Verstöße mit Datum, laufende Fristen; nur ein sonst gearbeiteter, freier Tag zählt (kein ohnehin freier Samstag), je Einsatz ein Ruhetag | Ausgleich: Sonntag 2 Wo / Feiertag 8 Wo, als „Sonstiges" eintragen |
-| **§3 24-Wochen-Durchschnitt** | Ø je Werktag (Mo–Sa ohne Feiertage/Urlaub/Krankheit/Fortbildung/Freistellung) | Ø > 8 h |
+| **§11 Ersatzruhetag** | Verstöße mit Datum, laufende Fristen; nur ein sonst gearbeiteter, freier Tag zählt (kein ohnehin freier Samstag), je Einsatz ein Ruhetag, auch über den Jahreswechsel | Ausgleich: Sonntag 2 Wo / Feiertag 8 Wo (Einsatztag zählt mit), als „Sonstiges" eintragen |
+| **§3 24-Wochen-Durchschnitt** | Ø je Werktag (Mo–Sa ohne Feiertage und ohne ganze Tage Urlaub/Krankheit/Fortbildung/Sonstiges/Freistellung; halber Abwesenheitstag = halber Werktag, Abwesenheitstag mit Arbeit mindestens gearbeitete Zeit ÷ 8 h; gilt auch für den Monats-Ø bei §6) | Ø > 8 h |
 | **§3/§4 Höchstarbeitszeit und Pausenausnahmen** | Tage > 10 h, Wochen > 48 h (laut Stempel), Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause oder mehr als 6 h am Stück ohne Pause (Spalte „Am Stück > 6 h") ohne anerkannte Ausnahme | Ursachen klären, dokumentieren |
 
 Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mit „Ausgeblendete Mitarbeitende einbeziehen".
@@ -336,8 +338,8 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 | Tagesarbeitszeit max. | **10 Stunden** | §3 |
 | Ruhezeit min. | **11 Stunden** | §5 |
 | Freie Sonntage min. | **15 pro Jahr** | §11 |
-| Ersatzruhetag (Sonntag) | **2 Wochen** | §11 |
-| Ersatzruhetag (Feiertag) | **8 Wochen** | §11 |
+| Ersatzruhetag (Sonntag) | **2 Wochen** einschließlich Einsatztag | §11 |
+| Ersatzruhetag (Feiertag) | **8 Wochen** einschließlich Einsatztag | §11 |
 | Aufbewahrungspflicht | **2 Jahre** | §16 |
 
 ---
@@ -346,14 +348,14 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 
 | Aktion | Button | Beschreibung |
 |--------|--------|--------------|
-| **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr. Jahr im Dialog wählen (nichts vorgewählt). Ein neuer Abschluss desselben Jahres ersetzt den alten vollständig |
+| **Erstellen** | 🟠 Jahresabschluss | Berechnet Überstunden-Saldo + Resturlaub aller aktiven MA und übernimmt sie ins Folgejahr. Jahr im Dialog wählen (nichts vorgewählt). Ein neuer Abschluss desselben Jahres ersetzt den alten vollständig. Vorher fehlende Enden nachtragen: Ein Zeiteintrag ohne Ende zählt mit 0 Stunden (der Dialog nennt Person und Datum) |
 | **Löschen** | 🔴 Abschluss … löschen (nennt das Jahr) | Entfernt die vom Abschluss erzeugten Übernahmen fürs Folgejahr unwiderruflich (von Hand eingetragene bzw. korrigierte bleiben) |
 | **Stunden auszahlen** | Benutzerverwaltung → Symbol Geldschein „Stunden auszahlen“ → Monat, Stunden, Grund | Senkt nur das Überstundenkonto; Ist, Soll und Monatssaldo bleiben. Monat vor einem Übertrag (abgeschlossenes Jahr): Abschluss danach erneut ausführen. Minijob: höchstens zwei Überschreitungsmonate innerhalb von zwölf Monaten, mit der Lohnabrechnung klären. |
 | **Übertrag einer Person löschen** | Benutzerverwaltung → Vorjahresübernahme → „Übertrag ‹Jahr› löschen“ | Nur von Hand eingetragene Überträge (von vor 1.12.3: erst einmal speichern), mit Rückfrage; danach rechnet das Jahr wie ohne Übertrag. Eine eingetragene 0 ist ein **Startpunkt** des Überstundenkontos zum 01.01. |
 
 **Wo:** Admin-Dashboard → Jahresübersicht → „Jahresabschluss“, Jahr im Dialog wählen (Löschen: Jahr in der Jahresübersicht wählen → „Abschluss löschen“)
 **Achtung:** Löschen betrifft **alle** Mitarbeiter und kann nicht rückgängig gemacht werden. Bestätigungsdialog lesen!
-**Änderungen in einem abgeschlossenen Jahr** (Zeiteinträge anlegen/ändern/löschen – auch per Antrag, Import, Anerkennen –, Feiertage, Sondertage, Betriebsferien, Urlaubsstorno): nur Hinweis „Jahresabschluss … bereits erfolgt — Carryover … ist nun veraltet, bitte Jahresabschluss erneut ausführen.", nie automatische Neuberechnung → Übertrag prüfen bzw. Abschluss erneut ausführen.
+**Änderungen in einem abgeschlossenen Jahr** (Zeiteinträge anlegen/ändern/löschen – auch per Antrag, Import, Anerkennen –, Feiertage, Sondertage, Betriebsferien, Urlaubsstorno, genehmigte Urlaubs- und Änderungsanträge, erster/letzter Arbeitstag): nur Hinweis „Jahresabschluss … bereits erfolgt — Carryover … ist nun veraltet, bitte Jahresabschluss erneut ausführen.", nie automatische Neuberechnung → Übertrag prüfen bzw. Abschluss erneut ausführen. Der Übertrag bleibt bis dahin stehen; die Auswertungen des alten Jahres rechnen mit den geänderten Daten.
 
 ---
 

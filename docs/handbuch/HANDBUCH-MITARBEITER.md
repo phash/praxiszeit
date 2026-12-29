@@ -73,7 +73,7 @@ Am PC steht die Navigation links. Auf dem Smartphone liegt sie unten am Bildschi
 2. **Monatssaldo:** Soll und Ist des laufenden Monats. Das Soll zählt nur bis zum letzten abgeschlossenen Arbeitstag – heute zählt mit, sobald Sie ausgestempelt haben.
 3. **Überstundenkonto:** Ihr kumulierter Saldo über alle Monate. Ist künftiger Überstundenausgleich gebucht, steht darunter „Voraussichtl. Überstunden zum Jahresende“ – sofern Ihre Praxis die Anzeige nicht abgeschaltet hat. Bei Minijobs kann ein gelber Hinweis zum Arbeitszeitkonto dazukommen; er sperrt nichts.
 4. **Urlaubskonto:** Budget, genommene und verbleibende Urlaubstage.
-5. **Urlaubscountdown:** Tage bis zu Ihrem nächsten Urlaub oder zur nächsten Praxisschließung, an der Sie teilnehmen – das frühere Datum zählt.
+5. **Urlaubscountdown:** Tage bis zu Ihrem nächsten Urlaub oder zur nächsten Praxisschließung, an der Sie teilnehmen – das frühere Datum zählt. Hat der Urlaub schon begonnen, steht dort „Dein Urlaub läuft!“.
 
 > **Gut zu wissen:** Stunden stehen als Stunden:Minuten, z. B. **8:30** für 8 Stunden 30 Minuten. Ein Minus wie **-2:15** heißt: weniger gearbeitet als das Soll. Grün sind Plusstunden, rot Minusstunden.
 

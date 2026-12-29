@@ -96,3 +96,5 @@ class NextVacationResponse(BaseModel):
     # (egal ob als Urlaub, Ueberstundenausgleich oder bezahlt frei gebucht).
     kind: Literal["vacation", "closure"] = "vacation"
     closure_name: Optional[str] = None
+    # Beginn liegt vor heute: „läuft“, nicht „beginnt heute“ (``days_until`` 0).
+    started: bool = False

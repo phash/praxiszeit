@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { format, parseISO } from 'date-fns';
+import { endOfMonth, format, parseISO } from 'date-fns';
 import { Link } from 'react-router-dom';
 import DialogFocusTrap from '../../components/DialogFocusTrap';
 import apiClient from '../../api/client';
@@ -26,6 +26,8 @@ import AuditValues from '../../components/AuditValues';
 import { AUDIT_SOURCE_LABELS } from '../../constants/auditSources';
 import EmployeeTimeEntryTable, { type EmployeeTimeEntry } from './EmployeeTimeEntryTable';
 import { editableEnd } from '../../utils/workBlocks';
+import { isValidYear, yearInput } from '../../utils/yearInput';
+import { ABSENCE_TYPE_BADGE_COLORS, ABSENCE_TYPE_DOT_COLORS, absenceTypeLabel, type AbsenceType } from '../../constants/absenceTypes';
 
 interface EmployeeReport {
   user_id: string;
@@ -64,7 +66,7 @@ type TimeEntry = EmployeeTimeEntry;
 // ausgeglichenes Konto aussähe. ``track_hours`` des Berichts gilt für den Zeitraum.
 const NO_HOURS_TITLE = 'Ohne Stundenzählung – kein Soll, Ist oder Saldo';
 
-function withoutHours(emp: EmployeeReport): boolean {
+function withoutHours(emp: { track_hours?: boolean }): boolean {
   return emp.track_hours === false;
 }
 
@@ -89,8 +91,10 @@ interface YearlyAbsences {
   sick_days: number;
   training_days: number;
   other_days: number;
+  paid_leave_days?: number;
   overtime_comp_days?: number;
   overtime_year: number;
+  track_hours?: boolean; // im gewählten Jahr; fehlt bei älterem Server = gezählt
   total_days: number;
   has_year_end_warning?: boolean; // #501: serverseitige Jahresend-Warnung (ab 1,0 Tagen, Q4)
   // Gesamtreview B5: Verfallsdatum je Person (individuelle Frist oder 31.03. des
@@ -118,6 +122,29 @@ function readViewMode(): 'month' | 'week' {
   }
 }
 
+/** Vorschlag für „Neuer Eintrag“: heute, in einem anderen Monat dessen letzter Tag. */
+function proposedEntryDate(month: string): string {
+  const today = format(new Date(), 'yyyy-MM-dd');
+  return today.startsWith(month) ? today : format(endOfMonth(parseISO(`${month}-01`)), 'yyyy-MM-dd');
+}
+
+const YEAR_HINT = 'Bitte ein Jahr zwischen 2000 und 2100 eingeben.';
+
+/** Hinweis statt alter Zahlen, wenn der Abruf für den gewählten Zeitraum scheitert. */
+function LoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <p className="text-sm text-red-600">{text}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg text-sm transition"
+      >
+        Erneut laden
+      </button>
+    </div>
+  );
+}
 
 // calc-13: Die Berichte liefern Listen; die Zahl ausgeblendeter Personen mit Daten
 // im Zeitraum steht im Antwortkopf (wie `hidden_with_data_count` der ArbZG-Berichte).
@@ -146,14 +173,16 @@ export default function AdminDashboard() {
   // #159: leitende MA (§18) verzerren den Schnitt — standardmäßig aus dem Ø ausschließen.
   const [includeExemptInAvg, setIncludeExemptInAvg] = useState(false);
   const [yearlyAbsences, setYearlyAbsences] = useState<YearlyAbsences[]>([]);
-  // #501/Review F3: Jahr, zu dem `yearlyAbsences` gehört. Beim Umschalten bleibt
-  // die alte Liste stehen, bis die neue Antwort da ist (oder für immer, wenn die
-  // Anfrage scheitert) — der Jahresend-Banner darf sie nur fürs eigene Jahr zeigen.
-  const [yearlyAbsencesYear, setYearlyAbsencesYear] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [yearlyLoading, setYearlyLoading] = useState(true);
+  // #501/Review F3: Abruf-Adresse, zu der `report` bzw. `yearlyAbsences` gehört.
+  // Beim Umschalten bleibt die alte Liste im Zustand stehen, bis die neue Antwort
+  // da ist (oder für immer, wenn die Anfrage scheitert) — gezeigt wird sie nur,
+  // solange sie zur gewählten Ansicht passt, sonst Ladeanzeige bzw. Fehlerhinweis.
+  const [loadedReportUrl, setLoadedReportUrl] = useState<string | null>(null);
+  const [failedReportUrl, setFailedReportUrl] = useState<string | null>(null);
+  const [loadedYearlyUrl, setLoadedYearlyUrl] = useState<string | null>(null);
+  const [failedYearlyUrl, setFailedYearlyUrl] = useState<string | null>(null);
   const [currentMonth, setCurrentMonth] = useState(format(new Date(), 'yyyy-MM'));
-  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+  const [currentYear, setCurrentYear] = useState<number | ''>(new Date().getFullYear());
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeReport | null>(null);
   // #329: the detail modal is always MONTH-scoped (entries/audit/absences by month).
   // In week view the clicked row holds WEEK figures, so the summary cards read this
@@ -163,6 +192,7 @@ export default function AdminDashboard() {
   const [employeeTimeEntries, setEmployeeTimeEntries] = useState<TimeEntry[]>([]);
   const [employeeAbsences, setEmployeeAbsences] = useState<Absence[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailFailed, setDetailFailed] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const toast = useToast();
   const { confirmState, confirm, handleConfirm, handleCancel } = useConfirm();
@@ -202,33 +232,60 @@ export default function AdminDashboard() {
     try { localStorage.setItem('adminDashboardViewMode', mode); } catch { /* Speicher gesperrt: nur Komfort */ }
   };
 
-  // Bei Wochenwechsel auch den Monat mitführen, damit die Mitarbeiter-Detailansicht
-  // (monatsbasiert) zum betrachteten Zeitraum passt.
+  // Monat der Mitarbeiter-Detailansicht (monatsbasiert): in der Wochenansicht der
+  // des Montags. Abgeleitet statt nur beim Blättern mitgeführt — sonst zeigte das
+  // Fenster beim ersten Öffnen am 01.01. (KW 53) den leeren Januar.
+  const detailMonth = viewMode === 'week' ? currentWeek.slice(0, 7) : currentMonth;
+
+  // Bei Wochenwechsel auch den Monat mitführen, damit ein Wechsel zur Monatsansicht
+  // beim betrachteten Zeitraum bleibt.
   const handleWeekChange = (mondayIso: string) => {
     setCurrentWeek(mondayIso);
     setCurrentMonth(mondayIso.slice(0, 7));
   };
 
+  const healthParam = showHealthData ? '&include_health_data=true' : '';
+  const reportUrl = viewMode === 'week'
+    ? `/admin/reports/weekly?week_start=${currentWeek}${healthParam}&soll_basis=${sollBasis}`
+    : `/admin/reports/monthly?month=${currentMonth}${healthParam}&soll_basis=${sollBasis}`;
+  const reportReady = loadedReportUrl === reportUrl;
+  const reportFailed = !reportReady && failedReportUrl === reportUrl;
+  const reportLoading = !reportReady && !reportFailed;
+
+  // Erst ein vollständig eingetipptes Jahr löst einen Abruf aus (calc-10).
+  const selectedYear = isValidYear(currentYear) ? currentYear : null;
+  const yearlyUrl = selectedYear === null
+    ? null
+    : `/admin/reports/yearly-absences?year=${selectedYear}${healthParam}`;
+  const yearlyReady = yearlyUrl !== null && loadedYearlyUrl === yearlyUrl;
+  const yearlyFailed = yearlyUrl !== null && !yearlyReady && failedYearlyUrl === yearlyUrl;
+
+  // Refs: ein Nachladen aus einem älteren Ablauf (Speichern, Löschen) holt immer
+  // den gerade gezeigten Zeitraum, nicht den vom Beginn des Ablaufs.
+  const reportUrlRef = useRef(reportUrl);
   useEffect(() => {
+    reportUrlRef.current = reportUrl;
     fetchReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, currentMonth, currentWeek, showHealthData, sollBasis]);
+  }, [reportUrl]);
 
   useEffect(() => {
     // Re-fetch des offenen Mitarbeiters bei Monatswechsel. selectedEmployee ist
     // bewusst KEINE Dependency: die Auswahl löst ihren eigenen Fetch aus, hier als
     // Dep ergänzt würde es doppelt fetchen. Der Effect erfasst das aktuelle
-    // selectedEmployee (läuft nur bei currentMonth-Änderung).
+    // selectedEmployee (läuft nur bei Änderung des Detailmonats).
     if (selectedEmployee) {
       fetchEmployeeDetails(selectedEmployee);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentMonth]);
+  }, [detailMonth]);
 
+  const yearlyUrlRef = useRef(yearlyUrl);
   useEffect(() => {
+    yearlyUrlRef.current = yearlyUrl;
     fetchYearlyAbsences();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentYear, showHealthData]);
+  }, [yearlyUrl]);
 
   // C-2: Out-of-order-Schutz bei schnellem Monatswechsel (Last-Write-Wins).
   const reportSeq = useRef(0);
@@ -236,11 +293,9 @@ export default function AdminDashboard() {
   // refreshReportAndDetailSummary liest daraus im Monatsmodus die Modal-Kacheln.
   const fetchReport = async (): Promise<EmployeeReport[] | null> => {
     const seq = ++reportSeq.current;
+    const url = reportUrlRef.current;
+    setFailedReportUrl(null);
     try {
-      const hp = showHealthData ? '&include_health_data=true' : '';
-      const url = viewMode === 'week'
-        ? `/admin/reports/weekly?week_start=${currentWeek}${hp}&soll_basis=${sollBasis}`
-        : `/admin/reports/monthly?month=${currentMonth}${hp}&soll_basis=${sollBasis}`;
       const response = await apiClient.get(url);
       if (seq !== reportSeq.current) return null;
       // #382: guard against a non-array 200 body (auth/proxy edge) — the render
@@ -248,12 +303,14 @@ export default function AdminDashboard() {
       const rows: EmployeeReport[] = Array.isArray(response.data) ? response.data : [];
       setReport(rows);
       setHiddenReport(hiddenCountFromHeaders(response.headers));
+      setLoadedReportUrl(url);
       return rows;
     } catch (error) {
-      if (seq === reportSeq.current) toast.error('Fehler beim Laden des Berichts');
+      if (seq === reportSeq.current) {
+        setFailedReportUrl(url);
+        toast.error('Fehler beim Laden des Berichts');
+      }
       return null;
-    } finally {
-      if (seq === reportSeq.current) setLoading(false);
     }
   };
 
@@ -261,19 +318,21 @@ export default function AdminDashboard() {
   const yearlySeq = useRef(0);
   const fetchYearlyAbsences = async () => {
     const seq = ++yearlySeq.current;
-    const year = currentYear;
+    const url = yearlyUrlRef.current;
+    setFailedYearlyUrl(null);
+    if (url === null) return; // Jahr noch nicht vollständig eingetippt
     try {
-      const hp = showHealthData ? '&include_health_data=true' : '';
-      const response = await apiClient.get(`/admin/reports/yearly-absences?year=${year}${hp}`);
+      const response = await apiClient.get(url);
       if (seq !== yearlySeq.current) return;
       // #382: same guard — yearlyAbsences.filter/.map run unconditionally in render.
       setYearlyAbsences(Array.isArray(response.data) ? response.data : []);
       setHiddenYearly(hiddenCountFromHeaders(response.headers));
-      setYearlyAbsencesYear(year);
+      setLoadedYearlyUrl(url);
     } catch (error) {
-      if (seq === yearlySeq.current) toast.error('Fehler beim Laden der Jahresübersicht');
-    } finally {
-      if (seq === yearlySeq.current) setYearlyLoading(false);
+      if (seq === yearlySeq.current) {
+        setFailedYearlyUrl(url);
+        toast.error('Fehler beim Laden der Jahresübersicht');
+      }
     }
   };
 
@@ -286,17 +345,17 @@ export default function AdminDashboard() {
     fetchReport();
   };
 
-  const handleDeleteYearClosing = () => {
+  const handleDeleteYearClosing = (year: number) => {
     confirm({
-      title: `Jahresabschluss ${currentYear} löschen`,
-      message: `Alle Übernahmen (Überstunden + Resturlaub) für ${currentYear + 1}, die durch den Jahresabschluss ${currentYear} erzeugt wurden, werden unwiderruflich gelöscht.\n\nDies betrifft alle Mitarbeiter. Von Hand eingetragene Übernahmen für ${currentYear + 1} bleiben erhalten.\n\nWirklich löschen?`,
+      title: `Jahresabschluss ${year} löschen`,
+      message: `Alle Übernahmen (Überstunden + Resturlaub) für ${year + 1}, die durch den Jahresabschluss ${year} erzeugt wurden, werden unwiderruflich gelöscht.\n\nDies betrifft alle Mitarbeiter. Von Hand eingetragene Übernahmen für ${year + 1} bleiben erhalten.\n\nWirklich löschen?`,
       confirmLabel: 'Jahresabschluss löschen',
       variant: 'danger',
       onConfirm: async () => {
         try {
-          const res = await apiClient.delete(`/admin/year-closing/${currentYear}`);
+          const res = await apiClient.delete(`/admin/year-closing/${year}`);
           const count = res.data.deleted_count || 0;
-          toast.success(`Jahresabschluss ${currentYear} gelöscht: ${count} Übernahmen für ${currentYear + 1} entfernt`);
+          toast.success(`Jahresabschluss ${year} gelöscht: ${count} Übernahmen für ${year + 1} entfernt`);
           showResponseWarning(toast, res?.data); // R3-B2-01
           refreshAfterYearClosing();
         } catch (error: any) {
@@ -311,25 +370,32 @@ export default function AdminDashboard() {
   // pendet — die langsamere Antwort würde sonst die Detaildaten des falschen
   // Monats setzen. Last-Write-Wins über detailSeq.
   const detailSeq = useRef(0);
+  // Person und Monat des offenen Fensters. Speichern, Löschen und Anerkennen merken
+  // sich beim Klick ihren eigenen Schlüssel und schreiben nach einem Wechsel nichts
+  // mehr in das Fenster der anderen Person.
+  const shownDetail = useRef<string | null>(null);
+  const detailKey = (userId: string) => `${userId}|${detailMonth}`;
   const fetchEmployeeDetails = async (employee: EmployeeReport) => {
     const seq = ++detailSeq.current;
+    shownDetail.current = detailKey(employee.user_id);
     setSelectedEmployee(employee);
     // Month mode: the clicked row IS the monthly row. Week mode: fetch the month
     // row so the modal's Soll/Ist/Saldo cards match its monthly header + entry list.
     setDetailSummary(viewMode === 'week' ? null : employee);
+    setDetailFailed(false);
     setDetailLoading(true);
     try {
-      const [year] = currentMonth.split('-');
+      const [year] = detailMonth.split('-');
 
       if (viewMode === 'week') {
-        const hp = showHealthData ? '&include_health_data=true' : '';
         const monthly = await apiClient.get(
-          `/admin/reports/monthly?month=${currentMonth}${hp}&soll_basis=${sollBasis}`,
+          `/admin/reports/monthly?month=${detailMonth}${healthParam}&soll_basis=${sollBasis}`,
         );
         if (seq !== detailSeq.current) return;
-        setDetailSummary(
-          monthly.data.find((r: EmployeeReport) => r.user_id === employee.user_id) ?? employee,
-        );
+        // Fehlt die Person im Monat (z. B. Eintritt am 01.01. in KW 53), bleiben die
+        // Kacheln leer — die Wochenwerte gehören nicht unter die Monatsüberschrift.
+        const monthlyRows: EmployeeReport[] = Array.isArray(monthly.data) ? monthly.data : []; // #382
+        setDetailSummary(monthlyRows.find((r) => r.user_id === employee.user_id) ?? null);
       }
 
       // Fetch user details
@@ -341,7 +407,7 @@ export default function AdminDashboard() {
       const entriesResponse = await apiClient.get('/time-entries', {
         params: {
           user_id: employee.user_id,
-          month: currentMonth
+          month: detailMonth
         }
       });
       if (seq !== detailSeq.current) return;
@@ -360,7 +426,10 @@ export default function AdminDashboard() {
       // Fetch audit log
       fetchAuditForUser(employee.user_id);
     } catch (error) {
-      if (seq === detailSeq.current) toast.error('Fehler beim Laden der Mitarbeiterdaten');
+      if (seq === detailSeq.current) {
+        setDetailFailed(true);
+        toast.error('Fehler beim Laden der Mitarbeiterdaten');
+      }
     } finally {
       if (seq === detailSeq.current) setDetailLoading(false);
     }
@@ -378,13 +447,12 @@ export default function AdminDashboard() {
     const employee = selectedEmployee;
     const seq = detailSeq.current;
     const reportRows = fetchReport();
-    if (!employee) return;
+    if (!employee || shownDetail.current !== detailKey(employee.user_id)) return;
     let monthlyRows: EmployeeReport[] | null;
     if (viewMode === 'week') {
       try {
-        const hp = showHealthData ? '&include_health_data=true' : '';
         const monthly = await apiClient.get(
-          `/admin/reports/monthly?month=${currentMonth}${hp}&soll_basis=${sollBasis}`,
+          `/admin/reports/monthly?month=${detailMonth}${healthParam}&soll_basis=${sollBasis}`,
         );
         monthlyRows = Array.isArray(monthly.data) ? monthly.data : null; // #382
       } catch {
@@ -400,6 +468,8 @@ export default function AdminDashboard() {
   };
 
   const closeDetail = () => {
+    shownDetail.current = null;
+    detailSeq.current++; // laufende Antworten gehören zum geschlossenen Fenster
     setSelectedEmployee(null);
     setDetailSummary(null);
     setSelectedUserDetails(null);
@@ -411,18 +481,42 @@ export default function AdminDashboard() {
   };
 
   const fetchAuditForUser = async (userId: string) => {
+    const seq = detailSeq.current;
     setAuditLoading(true);
     try {
       // #284: only real changes (create/update/delete) belong in the per-employee
       // change log — access/system events (e.g. DSGVO read-access markers written
       // on every open) otherwise piled up here, rendered as phantom "Gelöscht".
-      const response = await apiClient.get(`/admin/audit-log?user_id=${userId}&month=${currentMonth}&changes_only=true`);
+      const response = await apiClient.get(`/admin/audit-log?user_id=${userId}&month=${detailMonth}&changes_only=true`);
+      if (seq !== detailSeq.current) return;
       setAuditLog(Array.isArray(response.data) ? response.data : []); // #382
     } catch (error) {
-      toast.error('Fehler beim Laden des Audit-Logs');
+      if (seq === detailSeq.current) toast.error('Fehler beim Laden des Audit-Logs');
     } finally {
-      setAuditLoading(false);
+      if (seq === detailSeq.current) setAuditLoading(false);
     }
+  };
+
+  // Nach Speichern, Löschen, Anerkennen: Einträge, Abwesenheiten und Protokoll des
+  // Fensters (nur, wenn es noch dieselbe Person zeigt), dazu Monatsbericht samt
+  // Kacheln (Ist, Saldo, Urlaub/Krank) und Jahresübersicht (C-2).
+  const reloadAfterEntryChange = async (employee: EmployeeReport) => {
+    const isShown = () => shownDetail.current === detailKey(employee.user_id);
+    if (isShown()) {
+      const entriesResponse = await apiClient.get('/time-entries', {
+        params: { user_id: employee.user_id, month: detailMonth },
+      });
+      if (isShown()) setEmployeeTimeEntries(Array.isArray(entriesResponse.data) ? entriesResponse.data : []); // #382
+    }
+    if (isShown()) {
+      const absencesResponse = await apiClient.get('/absences', {
+        params: { user_id: employee.user_id, year: detailMonth.split('-')[0] },
+      });
+      if (isShown()) setEmployeeAbsences(Array.isArray(absencesResponse.data) ? absencesResponse.data : []); // #382
+    }
+    if (isShown()) fetchAuditForUser(employee.user_id);
+    void refreshReportAndDetailSummary();
+    fetchYearlyAbsences();
   };
 
   const handleAdminEditEntry = (entry: TimeEntry) => {
@@ -476,23 +570,11 @@ export default function AdminDashboard() {
         });
         toast.success('Abwesenheit erstellt');
       }
-      setEditingEntryId(null);
-      setShowNewEntryForm(false);
-      // Refresh entries
-      const entriesResponse = await apiClient.get('/time-entries', {
-        params: { user_id: selectedEmployee.user_id, month: currentMonth }
-      });
-      setEmployeeTimeEntries(Array.isArray(entriesResponse.data) ? entriesResponse.data : []); // #382
-      // Refresh absences
-      const absencesResponse = await apiClient.get('/absences', {
-        params: { user_id: selectedEmployee.user_id, year: currentMonth.split('-')[0] }
-      });
-      setEmployeeAbsences(Array.isArray(absencesResponse.data) ? absencesResponse.data : []); // #382
-      fetchAuditForUser(selectedEmployee.user_id);
-      // C-2: Monatsbericht (Ist, Saldo, Urlaub/Krank), Modal-Kacheln + Jahresübersicht
-      // aktualisieren, damit die Zusammenfassung sofort die Mutation widerspiegelt.
-      void refreshReportAndDetailSummary();
-      fetchYearlyAbsences();
+      if (shownDetail.current === detailKey(selectedEmployee.user_id)) {
+        setEditingEntryId(null);
+        setShowNewEntryForm(false);
+      }
+      await reloadAfterEntryChange(selectedEmployee);
     } catch (error: any) {
       toast.error(getErrorMessage(error, 'Fehler beim Speichern'));
     }
@@ -505,17 +587,7 @@ export default function AdminDashboard() {
   const reloadEmployeeEntries = async () => {
     if (!selectedEmployee) return;
     try {
-      const entriesResponse = await apiClient.get('/time-entries', {
-        params: { user_id: selectedEmployee.user_id, month: currentMonth },
-      });
-      setEmployeeTimeEntries(Array.isArray(entriesResponse.data) ? entriesResponse.data : []); // #382
-      const absencesResponse = await apiClient.get('/absences', {
-        params: { user_id: selectedEmployee.user_id, year: currentMonth.split('-')[0] },
-      });
-      setEmployeeAbsences(Array.isArray(absencesResponse.data) ? absencesResponse.data : []); // #382
-      fetchAuditForUser(selectedEmployee.user_id);
-      void refreshReportAndDetailSummary();
-      fetchYearlyAbsences();
+      await reloadAfterEntryChange(selectedEmployee);
     } catch {
       toast.error('Fehler beim Laden der Mitarbeiterdaten');
     }
@@ -532,16 +604,7 @@ export default function AdminDashboard() {
           const delRes = await apiClient.delete(`/admin/time-entries/${entryId}`);
           toast.success('Eintrag gelöscht');
           showResponseWarning(toast, delRes?.data); // abgeschlossenes Jahr (R2-F-04)
-          if (selectedEmployee) {
-            const entriesResponse = await apiClient.get('/time-entries', {
-              params: { user_id: selectedEmployee.user_id, month: currentMonth }
-            });
-            setEmployeeTimeEntries(Array.isArray(entriesResponse.data) ? entriesResponse.data : []); // #382
-            fetchAuditForUser(selectedEmployee.user_id);
-          }
-          // C-2: Monatsbericht (samt Modal-Kacheln) + Jahresübersicht aktualisieren.
-          void refreshReportAndDetailSummary();
-          fetchYearlyAbsences();
+          if (selectedEmployee) await reloadAfterEntryChange(selectedEmployee);
         } catch (error) {
           toast.error('Fehler beim Löschen');
         }
@@ -560,7 +623,8 @@ export default function AdminDashboard() {
   };
 
   // Filter and sort report
-  const filteredAndSortedReport = report
+  const periodRows = reportReady ? report : [];
+  const filteredAndSortedReport = periodRows
     .filter(emp => {
       if (!filterText) return true;
       const searchLower = filterText.toLowerCase();
@@ -593,20 +657,33 @@ export default function AdminDashboard() {
     (e) => e.projected_year_end_overtime != null,
   );
 
-  const totalEmployees = report.length;
+  const totalEmployees = periodRows.length;
   // #159: Ø Saldo wahlweise ohne leitende Angestellte (Default) — verhindert
   // dass wenige MA mit vielen Stunden den Schnitt verzerren.
   // Finding 14 (Review 2026-07-14): track_hours=false-MA (#191, kein Soll/Ist)
   // haben immer Saldo 0 → IMMER aus dem Schnitt ausschließen (unabhängig vom
   // "Leitende MA einrechnen"-Toggle, der nur exempt_from_arbzg steuert), sonst
   // verwässern sie den Durchschnitt Richtung 0.
-  const exemptCount = report.filter((emp) => emp.exempt_from_arbzg).length;
-  const avgRows = report.filter(
+  const exemptCount = periodRows.filter((emp) => emp.exempt_from_arbzg).length;
+  const avgRows = periodRows.filter(
     (emp) => emp.track_hours !== false && (includeExemptInAvg || !emp.exempt_from_arbzg)
   );
   const avgBalance = avgRows.length > 0
     ? avgRows.reduce((sum, emp) => sum + emp.balance, 0) / avgRows.length
     : 0;
+
+  // Vertragsangaben im Detailfenster aus der Monatszeile, wenn es sie gibt (#329).
+  const monthRow = detailSummary ?? selectedEmployee;
+  const yearlyErrorText = `Die Jahresübersicht ${selectedYear} konnte nicht geladen werden.`;
+  const reportErrorText = `Der Bericht konnte nicht geladen werden (${
+    viewMode === 'week' ? weekLabel(currentWeek) : formatMonthYearDe(currentMonth)
+  }).`;
+  // Kacheln ohne Werte des gewählten Zeitraums: Zustand statt einer Zahl.
+  const tilePlaceholder = reportReady ? null : (
+    <p className={`text-base ${reportFailed ? 'text-red-600' : 'text-gray-500'}`}>
+      {reportFailed ? 'Nicht geladen' : 'Wird geladen…'}
+    </p>
+  );
 
   return (
     <div>
@@ -636,25 +713,25 @@ export default function AdminDashboard() {
             <h3 className="text-sm font-medium text-gray-600">Mitarbeitende</h3>
             <Users className="text-primary" size={24} />
           </div>
-          <p className="text-3xl font-bold text-gray-900">{totalEmployees}</p>
+          {tilePlaceholder ?? <p className="text-3xl font-bold text-gray-900">{totalEmployees}</p>}
         </div>
 
         <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-gray-600">Ø Saldo ({viewMode === 'week' ? 'Woche' : 'Monat'})</h3>
             <TrendingUp
-              className={avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}
+              className={!reportReady ? 'text-gray-400' : avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}
               size={24}
             />
           </div>
-          {avgRows.length === 0 ? (
+          {tilePlaceholder ?? (avgRows.length === 0 ? (
             <p className="text-3xl font-bold text-gray-400" title="Keine Mitarbeitenden in der Berechnung">—</p>
           ) : (
             <p className={`text-3xl font-bold ${avgBalance >= 0 ? 'text-green-700' : 'text-red-600'}`}>
               {avgBalance >= 0 ? '+' : ''}
               {formatHoursHM(avgBalance)}
             </p>
-          )}
+          ))}
           {exemptCount > 0 && (
             <>
               <p className="text-xs text-gray-400 mt-0.5">
@@ -735,7 +812,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <HiddenStaffHint count={hiddenReport} />
+      <HiddenStaffHint count={reportReady ? hiddenReport : 0} />
 
       {/* Employee Table */}
       <div className="bg-white rounded-xl shadow-xs border border-gray-200 overflow-hidden">
@@ -876,10 +953,16 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {loading ? (
+              {reportLoading ? (
                 <tr>
                   <td colSpan={9} className="px-6 py-8 text-center">
                     <LoadingSpinner text="Lade Daten..." />
+                  </td>
+                </tr>
+              ) : reportFailed ? (
+                <tr>
+                  <td colSpan={9} className="px-6 py-8">
+                    <LoadError text={reportErrorText} onRetry={() => { void fetchReport(); }} />
                   </td>
                 </tr>
               ) : filteredAndSortedReport.length === 0 ? (
@@ -968,9 +1051,13 @@ export default function AdminDashboard() {
 
         {/* Mobile Cards */}
         <div className="lg:hidden">
-          {loading ? (
+          {reportLoading ? (
             <div className="p-6 flex justify-center">
               <LoadingSpinner text="Lade Daten..." />
+            </div>
+          ) : reportFailed ? (
+            <div className="p-6">
+              <LoadError text={reportErrorText} onRetry={() => { void fetchReport(); }} />
             </div>
           ) : filteredAndSortedReport.length === 0 ? (
             <div className="p-6 text-center text-gray-500">
@@ -1058,7 +1145,7 @@ export default function AdminDashboard() {
 
       {/* Yearly Absences Overview */}
       <div className="mt-8">
-        <HiddenStaffHint count={hiddenYearly} />
+        <HiddenStaffHint count={yearlyReady ? hiddenYearly : 0} />
         {/* R1-C-01: Kopfzeile bricht auf Handy/Tablet um statt abzuschneiden */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
@@ -1071,10 +1158,11 @@ export default function AdminDashboard() {
               id="year-select"
               type="number"
               value={currentYear}
-              onChange={(e) => setCurrentYear(parseInt(e.target.value))}
-              min="2020"
-              max="2030"
+              onChange={(e) => setCurrentYear(yearInput(e.target.value))}
+              min="2000"
+              max="2100"
               aria-label="Jahr"
+              aria-invalid={selectedYear === null}
               className="px-4 py-2 border border-gray-300 rounded-lg"
             />
             <button
@@ -1087,15 +1175,16 @@ export default function AdminDashboard() {
               <span className="hidden sm:inline">Jahresabschluss</span>
             </button>
             <button
-              onClick={handleDeleteYearClosing}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition"
-              title={`Jahresabschluss ${currentYear} löschen`}
-              aria-label={`Jahresabschluss ${currentYear} löschen`}
+              onClick={() => { if (selectedYear !== null) handleDeleteYearClosing(selectedYear); }}
+              disabled={selectedYear === null}
+              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50"
+              title={selectedYear === null ? 'Jahresabschluss löschen' : `Jahresabschluss ${selectedYear} löschen`}
+              aria-label={selectedYear === null ? 'Jahresabschluss löschen' : `Jahresabschluss ${selectedYear} löschen`}
             >
               <Trash2 size={20} aria-hidden="true" />
               <span>
                 <span className="hidden sm:inline">Abschluss </span>
-                {currentYear}
+                {selectedYear}
                 <span className="hidden sm:inline"> löschen</span>
               </span>
             </button>
@@ -1114,19 +1203,20 @@ export default function AdminDashboard() {
             laufenden Jahres, erst ab 1,0 offenen Tagen — Teilzeit-Bruchteile
             wandern ins Folgejahr), entscheidet der Server über dieselbe Regel
             wie im Mitarbeiter-Dashboard; hier wird NICHT mehr selbst gefiltert.
-            Review F3: nur mit Daten des GEWÄHLTEN Jahres — beim Umschalten (Anfrage
-            läuft oder scheitert) stünden sonst die Namen des Vorjahres unter dem
-            Verfallsdatum des neu gewählten Jahres.
+            Review F3: nur mit Daten des GEWÄHLTEN Jahres (yearlyReady) — beim
+            Umschalten stünden sonst die Namen des Vorjahres unter dem Verfallsdatum
+            des neu gewählten Jahres.
             Gesamtreview B5: das Verfallsdatum kommt je Person vom Server
             (individuelle Frist, sonst 31.03. des Folgejahres); die Resttage mit
             deutschem Komma. */}
         {(() => {
-          const withRemaining = yearlyAbsencesYear === currentYear
+          if (selectedYear === null) return null;
+          const withRemaining = yearlyReady
             ? yearlyAbsences.filter(e => e.has_year_end_warning)
             : [];
           if (withRemaining.length === 0) return null;
           const deadlineOf = (e: YearlyAbsences) =>
-            format(parseISO(e.carryover_deadline ?? `${currentYear + 1}-03-31`), 'dd.MM.yyyy');
+            format(parseISO(e.carryover_deadline ?? `${selectedYear + 1}-03-31`), 'dd.MM.yyyy');
           const deadlines = new Set(withRemaining.map(deadlineOf));
           const commonDeadline = deadlines.size === 1 ? [...deadlines][0] : null;
           return (
@@ -1157,72 +1247,97 @@ export default function AdminDashboard() {
             <table className="w-full">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Urlaub</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-blue-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-blue-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Resturlaub</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-blue-400"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-blue-400"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Krank</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-red-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Fortbildung</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-orange-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-orange-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>ÜStd.-Ausgl.</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-purple-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-purple-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                    <span className="flex items-center justify-end space-x-1">
+                      <span>Sonstiges</span>
+                      <span className={`inline-block shrink-0 w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.other}`}></span>
+                    </span>
+                  </th>
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                    <span className="flex items-center justify-end space-x-1">
+                      <span>Bez. Freistellung</span>
+                      <span className={`inline-block shrink-0 w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.paid_leave}`}></span>
+                    </span>
+                  </th>
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Überstunden</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-green-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-green-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Gesamt</th>
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                    Gesamt
+                    {!showHealthData && <span className="block normal-case font-normal">ohne Krankheitstage</span>}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {yearlyLoading ? (
+                {selectedYear === null ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center">
+                    <td colSpan={10} className="px-6 py-8 text-center text-gray-600">{YEAR_HINT}</td>
+                  </tr>
+                ) : yearlyFailed ? (
+                  <tr>
+                    <td colSpan={10} className="px-6 py-8">
+                      <LoadError text={yearlyErrorText} onRetry={() => { void fetchYearlyAbsences(); }} />
+                    </td>
+                  </tr>
+                ) : !yearlyReady ? (
+                  <tr>
+                    <td colSpan={10} className="px-6 py-8 text-center">
                       <LoadingSpinner text="Lade Daten..." />
                     </td>
                   </tr>
                 ) : yearlyAbsences.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={10} className="px-6 py-4 text-center text-gray-500">
                       Keine Daten verfügbar
                     </td>
                   </tr>
                 ) : (
                   yearlyAbsences.map((emp) => (
                     <tr key={emp.user_id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                      <td className="px-2 xl:px-3 py-4 text-sm font-medium text-gray-900">
                         {emp.last_name}, {emp.first_name}
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                           {formatFixedDe(emp.vacation_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           emp.remaining_vacation_days > 5
                             ? 'bg-green-100 text-green-800'
                             : emp.remaining_vacation_days > 0
@@ -1232,29 +1347,41 @@ export default function AdminDashboard() {
                           {formatFixedDe(emp.remaining_vacation_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
                           {showHealthData ? `${formatFixedDe(emp.sick_days, 1)} Tage` : '—'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
                           {formatFixedDe(emp.training_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                           {formatFixedDe(emp.overtime_comp_days ?? 0, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          emp.overtime_year >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                        }`}>
-                          {emp.overtime_year >= 0 ? '+' : ''}{formatHoursHM(emp.overtime_year)}
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.other}`}>
+                          {formatFixedDe(emp.other_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm font-bold text-gray-900">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.paid_leave}`}>
+                          {formatFixedDe(emp.paid_leave_days ?? 0, 1)} Tage
+                        </span>
+                      </td>
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        {withoutHours(emp) ? <NoHours /> : (
+                          <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            emp.overtime_year >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {emp.overtime_year >= 0 ? '+' : ''}{formatHoursHM(emp.overtime_year)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm font-bold whitespace-nowrap text-gray-900">
                         {formatFixedDe(emp.total_days, 1)} Tage
                       </td>
                     </tr>
@@ -1266,7 +1393,13 @@ export default function AdminDashboard() {
 
           {/* Mobile Cards */}
           <div className="lg:hidden">
-            {yearlyLoading ? (
+            {selectedYear === null ? (
+              <div className="p-6 text-center text-gray-600">{YEAR_HINT}</div>
+            ) : yearlyFailed ? (
+              <div className="p-6">
+                <LoadError text={yearlyErrorText} onRetry={() => { void fetchYearlyAbsences(); }} />
+              </div>
+            ) : !yearlyReady ? (
               <div className="p-6 flex justify-center">
                 <LoadingSpinner text="Lade Daten..." />
               </div>
@@ -1282,9 +1415,13 @@ export default function AdminDashboard() {
                       <p className="font-semibold text-gray-900">
                         {emp.last_name}, {emp.first_name}
                       </p>
-                      <span className="text-sm font-bold text-gray-900">
-                        {formatFixedDe(emp.total_days, 1)} Tage
-                      </span>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-gray-900">
+                          <span className="font-normal text-gray-600">Gesamt</span>{' '}
+                          <span>{formatFixedDe(emp.total_days, 1)} Tage</span>
+                        </p>
+                        {!showHealthData && <p className="text-xs text-gray-500">ohne Krankheitstage</p>}
+                      </div>
                     </div>
 
                     {/* Absence Badges */}
@@ -1347,16 +1484,38 @@ export default function AdminDashboard() {
 
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
+                          <span className={`inline-block w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.other}`}></span>
+                          <span className="text-sm text-gray-600">Sonstiges</span>
+                        </div>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.other}`}>
+                          {formatFixedDe(emp.other_days, 1)} Tage
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span className={`inline-block w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.paid_leave}`}></span>
+                          <span className="text-sm text-gray-600">Bez. Freistellung</span>
+                        </div>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.paid_leave}`}>
+                          {formatFixedDe(emp.paid_leave_days ?? 0, 1)} Tage
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
                           <span className={`inline-block w-3 h-3 rounded-full ${
-                            emp.overtime_year >= 0 ? 'bg-green-500' : 'bg-red-500'
+                            withoutHours(emp) ? 'bg-gray-300' : emp.overtime_year >= 0 ? 'bg-green-500' : 'bg-red-500'
                           }`}></span>
                           <span className="text-sm text-gray-600">Überstunden</span>
                         </div>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          emp.overtime_year >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                        }`}>
-                          {emp.overtime_year >= 0 ? '+' : ''}{formatHoursHM(emp.overtime_year)}
-                        </span>
+                        {withoutHours(emp) ? <NoHours /> : (
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            emp.overtime_year >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`}>
+                            {emp.overtime_year >= 0 ? '+' : ''}{formatHoursHM(emp.overtime_year)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1394,7 +1553,7 @@ export default function AdminDashboard() {
                     {selectedEmployee.last_name}, {selectedEmployee.first_name}
                   </h2>
                   <p className="text-sm opacity-90">
-                    {formatMonthYearDe(currentMonth)} - Details
+                    {formatMonthYearDe(detailMonth)} - Details
                   </p>
                 </div>
                 <button
@@ -1413,10 +1572,15 @@ export default function AdminDashboard() {
                 <div className="py-8 flex justify-center">
                   <LoadingSpinner text="Lade Details..." />
                 </div>
+              ) : detailFailed ? (
+                <LoadError
+                  text="Die Details konnten nicht geladen werden."
+                  onRetry={() => { void fetchEmployeeDetails(selectedEmployee); }}
+                />
               ) : (
                 <div className="space-y-6">
                   {/* User Info Section */}
-                  {selectedUserDetails && (
+                  {selectedUserDetails && monthRow && (
                     <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
                       <h3 className="font-semibold text-gray-900 mb-3 flex items-center space-x-2">
                         <Briefcase size={18} className="text-primary" />
@@ -1448,10 +1612,10 @@ export default function AdminDashboard() {
                         </div>
                         <div>
                           <p className="text-gray-500 mb-1">Wochenstunden</p>
-                          <p className="text-gray-900">{deHoursExact(selectedEmployee.weekly_hours)} Std.</p>
-                          {formatWeeklyHoursChanges(selectedEmployee.weekly_hours_changes, selectedEmployee.weekly_hours_rotation) && (
+                          <p className="text-gray-900">{deHoursExact(monthRow.weekly_hours)} Std.</p>
+                          {formatWeeklyHoursChanges(monthRow.weekly_hours_changes, monthRow.weekly_hours_rotation) && (
                             <p className="text-xs text-amber-700 mt-0.5">
-                              {formatWeeklyHoursChanges(selectedEmployee.weekly_hours_changes, selectedEmployee.weekly_hours_rotation)}
+                              {formatWeeklyHoursChanges(monthRow.weekly_hours_changes, monthRow.weekly_hours_rotation)}
                             </p>
                           )}
                         </div>
@@ -1472,7 +1636,14 @@ export default function AdminDashboard() {
                   {/* Summary Cards — month-scoped (matches the modal's monthly header
                       + entry list); #329: detailSummary holds the monthly row in week view. */}
                   {(() => {
-                    const summary = detailSummary ?? selectedEmployee;
+                    const summary = detailSummary;
+                    if (!summary) {
+                      return (
+                        <p className="text-sm text-gray-600">
+                          Für {formatMonthYearDe(detailMonth)} gibt es keine Soll- und Ist-Werte dieser Person.
+                        </p>
+                      );
+                    }
                     return (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="bg-gray-50 rounded-lg p-4">
@@ -1522,7 +1693,7 @@ export default function AdminDashboard() {
                           setShowNewEntryForm(true);
                           setEditingEntryId(null);
                           setEntryForm({
-                            date: format(new Date(), 'yyyy-MM-dd'),
+                            date: proposedEntryDate(detailMonth),
                             start_time: '08:00',
                             end_time: '17:00',
                             break_minutes: 0,
@@ -1669,26 +1840,10 @@ export default function AdminDashboard() {
                                 <td className="px-4 py-2 text-sm">
                                   <span
                                     className={`px-2 py-1 rounded text-xs font-medium ${
-                                      absence.type === 'vacation'
-                                        ? 'bg-blue-100 text-blue-800'
-                                        : absence.type === 'sick'
-                                        ? 'bg-red-100 text-red-800'
-                                        : absence.type === 'training'
-                                        ? 'bg-orange-100 text-orange-800'
-                                        : absence.type === 'overtime'
-                                        ? 'bg-purple-100 text-purple-800'
-                                        : 'bg-gray-100 text-gray-800'
+                                      ABSENCE_TYPE_BADGE_COLORS[absence.type as AbsenceType] ?? 'bg-gray-100 text-gray-800'
                                     }`}
                                   >
-                                    {absence.type === 'vacation'
-                                      ? 'Urlaub'
-                                      : absence.type === 'sick'
-                                      ? 'Krank'
-                                      : absence.type === 'training'
-                                      ? 'Fortbildung (außer Haus)'
-                                      : absence.type === 'overtime'
-                                      ? 'Überstundenausgleich'
-                                      : 'Sonstiges'}
+                                    {absence.type === 'paid_leave' ? 'Bez. Freistellung' : absenceTypeLabel(absence.type)}
                                   </span>
                                 </td>
                                 <td className="px-4 py-2 text-sm">{formatHoursHM(absence.hours)} h</td>

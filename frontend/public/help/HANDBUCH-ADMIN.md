@@ -91,8 +91,9 @@ Klicken Sie in der Navigation auf `Admin-Dashboard`. Die Monatsübersicht zeigt 
 | Außerdem auf dem Admin-Dashboard | Bedeutung |
 | --- | --- |
 | **Ø Saldo** | Durchschnitt der Salden des gewählten Monats oder der Woche. Personen ohne Stundenzählung zählen nie mit, nach § 18 ArbZG ausgenommene nur mit dem Haken `Leitende MA einrechnen` (er erscheint nur, wenn es solche Personen gibt). |
-| **„—“ bei Soll, Ist und Saldo** | Die Person hatte im gewählten Zeitraum keine Stundenzählung. Ihre Zeiteinträge bleiben gespeichert und stehen im Detailfenster, im Monatsjournal und in den Exporten; Ist und Saldo gibt es für sie nicht. |
+| **„—“ bei Soll, Ist und Saldo** | Die Person hatte im gewählten Zeitraum keine Stundenzählung. Ihre Zeiteinträge bleiben gespeichert und stehen im Detailfenster, im Monatsjournal und in den Exporten; Ist und Saldo gibt es für sie nicht. In der Jahresübersicht steht „—“ bei Überstunden, wenn im ganzen Jahr keine Stundenzählung galt. |
 | `Krankheitstage anzeigen` | Ohne den Haken steht bei „Krank“ ein Strich. Mit dem Haken zeigen Monats- und Jahresübersicht die Krankheitstage; jeder Abruf wird protokolliert (Art. 9 DSGVO). |
+| Karte **„Automatisch geschlossene Einträge – Ende fehlt“** | Einträge der letzten 90 Tage, bei denen das Ausstempeln fehlte. Tragen Sie das tatsächliche Ende im Monatsjournal ein oder prüfen Sie den Antrag der Person. Steht dort „Jahresabschluss … bereits erfolgt“, stimmt der Übertrag nicht mehr mit dem Konto überein: Schließen Sie das Jahr danach erneut ab. |
 | Hinweis „Neue Version … verfügbar“ | erscheint bei nativer Installation unter Windows und Linux, sobald es ein Update gibt, mit dem Link `Zur Downloadseite`. Unter Docker ist die Prüfung nicht eingerichtet; sehen Sie dort selbst nach. |
 
 <a id="mitarbeiter-details-ansehen"></a>
@@ -102,8 +103,8 @@ Klicken Sie im Admin-Dashboard am Ende der Zeile auf den Pfeil.
 
 ![Detailansicht von Maria Hoffmann im Admin-Dashboard mit Benutzerinformationen, Soll, Ist, Saldo und der Liste ihrer Zeiteinträge](/help/img/pl-mitarbeiter-details.webp)
 
-1. Oben stehen Benutzerinformationen sowie Soll, Ist, Saldo und Überstunden kum. des gewählten Monats.
-2. `Neuer Eintrag` legt für die Person einen Zeiteintrag oder eine Abwesenheit an (Krank, Fortbildung, Überstundenausgleich oder Sonstiges). Urlaub tragen Sie unter `Abwesenheiten` ein.
+1. Oben stehen Benutzerinformationen sowie Soll, Ist, Saldo und Überstunden kum. des gewählten Monats. In der Wochenansicht zeigt das Fenster den Monat, in dem der Montag der Woche liegt.
+2. `Neuer Eintrag` legt für die Person einen Zeiteintrag oder eine Abwesenheit an (Krank, Fortbildung, Überstundenausgleich oder Sonstiges). Vorgeschlagen wird der heutige Tag, in einem anderen Monat dessen letzter Tag – prüfen Sie das Datum vor dem Speichern. Urlaub tragen Sie unter `Abwesenheiten` ein.
 3. In der Liste der Zeiteinträge bearbeiten (Stift) oder löschen (Papierkorb) Sie einzelne Einträge. Ist Zeit nicht angerechnet, steht hier auch `Anerkennen`.
 
 <a id="arbeitszeiten-im-team"></a>
@@ -513,7 +514,7 @@ Ja – auf der Seite „Änderungsanträge“ im Filter `Offen`.
 2. Einzelne Anträge markieren oder abwählen Sie über das Kästchen an der Karte.
 3. Klicken Sie auf **… genehmigen** bzw. **… ablehnen**. Sind Anrechnungsanträge dabei, nennt der Knopf ihre Zahl („2 genehmigen, davon 1 mit Anerkennen“) und fragt vor dem Absenden nach; diese werden dann anerkannt.
 
-> **Gut zu wissen:** Einen Anrechnungsantrag ohne Anerkennen zu genehmigen geht nur einzeln. Hinweise wie bei der Einzel-Genehmigung (Kappung, Wochen- oder Nachtarbeitszeit) erscheinen auch hier, jeweils mit dem Namen der Person. Prüfen Sie Anträge zeitnah, damit die Salden aktuell bleiben.
+> **Gut zu wissen:** Einen Anrechnungsantrag ohne Anerkennen zu genehmigen geht nur einzeln. Hinweise wie bei der Einzel-Genehmigung (Kappung, Wochen- oder Nachtarbeitszeit) erscheinen auch hier, jeweils mit dem Namen der Person. Der Hinweis auf einen veralteten Jahresabschluss gilt der ganzen Praxis und erscheint einmal ohne Namen. Prüfen Sie Anträge zeitnah, damit die Salden aktuell bleiben.
 
 <a id="abwesenheiten-betriebsferien"></a>
 ## Abwesenheiten & Betriebsferien
@@ -662,8 +663,10 @@ Weiter unten auf derselben Seite: **Jahresreport exportieren**. Krankheitsdaten 
 ![Berichte & Export, Jahresreport: Jahr auswählen und die beiden Formate „Classic“ und „Detailliert“ mit je einem Knopf für Excel und ODS](/help/img/pl-jahresreport.webp)
 
 1. Tragen Sie unter **Jahr auswählen** das Jahr ein.
-2. **Classic Format** (`Excel` oder `ODS`): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert, Resturlaub und, falls eingetragen, ausgezahlte Stunden.
+2. **Classic Format** (`Excel` oder `ODS`): je Person ein Blatt mit den 12 Monatswerten – Soll, Ist, Saldo, Urlaub und Krankheit in Stunden, Überstunden kumuliert, Resturlaub und, falls eingetragen, ausgezahlte Stunden. Der Saldo entspricht dem Monatsbericht für den ganzen Monat.
 3. **Detailliertes Format** (`Excel` oder `ODS`): jeder Tag des Jahres je Person, mit denselben Tagesspalten wie der Monatsreport. Die Erstellung dauert einige Sekunden.
+
+> **Gut zu wissen:** **Classic Format lesen:** Die Excel-Datei zieht Krank und Urlaub vom Soll ab; „erbrachte Stunden + Gutschrift“ minus „aktuelle Sollstundenzahl“ ergibt den Saldo. Fortbildung steckt in der Gutschrift, Sonstiges und bezahlte Freistellung sind im Soll schon abgezogen. Ohne Krankheitsdaten steckt Krankheit im Soll und in der Gutschrift, ohne eigens genannt zu werden. Die ODS-Datei zeigt Soll und Ist wie der Monatsbericht. Der Saldo ist in beiden Dateien gleich. Am halben oder verkürzten 24./31.12. zieht die Excel-Datei Urlaub und Krank nur mit dem Soll dieses Tages ab (bei 8 Stunden Tagessoll und halbem Tag 4 Stunden). Die Stundenspalten der ODS-Datei und der Resturlaub in Stunden nennen die gebuchten 8 Stunden.
 
 > **Achtung:** **Aufbewahrung (§ 16 ArbZG):** Exportieren Sie regelmäßig, mindestens jährlich, und bewahren Sie die Dateien **2 Jahre** sicher auf. Das PDF-Format gibt es nur für den Monatsreport.
 
@@ -676,8 +679,8 @@ Weiter unten auf derselben Seite: **Jahresreport exportieren**. Krankheitsdaten 
 | --- | --- |
 | Ruhezeitprüfung | § 5: mindestens 11 Stunden Ruhezeit zwischen zwei Arbeitstagen (Mindestruhezeit einstellbar) |
 | Sonntagsarbeit §11 ArbZG | gearbeitete und freie Sonntage – mindestens 15 Sonntage im Jahr müssen frei sein; bei Eintritt oder Austritt im Jahr zählen nur die Sonntage im Beschäftigungszeitraum, und die Mindestzahl gilt anteilig (aufgerundet, Hinweis „Teiljahr“) |
-| Nachtarbeit §6 ArbZG | Nachtarbeitstage und Nachtarbeitnehmer, mit Monatsdurchschnitt je Werktag |
-| Ersatzruhetage §11 ArbZG | Ersatzruhetag innerhalb von 2 Wochen nach Sonntags- und 8 Wochen nach Feiertagsarbeit |
+| Nachtarbeit §6 ArbZG | Nachtarbeitstage und Nachtarbeitnehmer, mit Monatsdurchschnitt je Werktag (Werktage zählen wie beim 24-Wochen-Durchschnitt) |
+| Ersatzruhetage §11 ArbZG | Ersatzruhetag innerhalb von 2 Wochen nach Sonntags- und 8 Wochen nach Feiertagsarbeit; der Einsatztag zählt mit (Dienst am 25.12.2026: Frist bis 18.02.2027). Ein Ruhetag gleicht genau einen Einsatz aus, auch über den Jahreswechsel |
 | 24-Wochen-Durchschnitt §3 ArbZG | höchstens 8 Stunden je Werktag im Schnitt über 24 Wochen |
 | Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG | Tage über 10 Stunden, Wochen über 48 Stunden, Pausenausnahmen und zu kurze Pausen |
 
@@ -694,9 +697,9 @@ Auf der Seite „Berichte \& Export“ im Abschnitt **24-Wochen-Durchschnitt §3
 
 ![Auswertung „24-Wochen-Durchschnitt §3 ArbZG“ zum Stichtag: je Person Durchschnitt angerechnet und laut Stempel je Werktag, Summen, Wochen über 48 Stunden, Tage über 8 Stunden und Status](/help/img/pl-arbzg-24wochen.webp)
 
-1. **Stichtag** (Standard heute): ausgewertet werden die 24 Wochen bis zu diesem Tag.
+1. **Stichtag** (Standard heute): ausgewertet werden die 24 Wochen (168 Tage) bis einschließlich dieses Tages.
 2. Klicken Sie auf `Prüfen`. Über der Tabelle stehen der Zeitraum und, falls jemand die Grenze überschreitet, die Zahl der nicht konformen Mitarbeitenden.
-3. **Ø angerechnet / Werktag** und **Status** rechnen mit der angerechneten Zeit, geteilt durch die Werktage – Montag bis Samstag ohne Feiertage und ohne Tage mit Urlaub, Krankheit, Fortbildung, Sonstiges oder Freistellung. **Anwesenheit laut Stempel** ist die gestempelte Zeit abzüglich Pausen; liegt ihr Schnitt über 8 Stunden, ist sie rot hervorgehoben.
+3. **Ø angerechnet / Werktag** und **Status** rechnen mit der angerechneten Zeit, geteilt durch die Werktage – Montag bis Samstag ohne Feiertage und ohne Tage mit Urlaub, Krankheit, Fortbildung, Sonstiges oder Freistellung (ganztägig). Ein halber Abwesenheitstag zählt als halber Werktag, ein Abwesenheitstag mit Arbeit mindestens mit der gearbeiteten Zeit (8 Stunden = 1 Werktag). **Anwesenheit laut Stempel** ist die gestempelte Zeit abzüglich Pausen; liegt ihr Schnitt über 8 Stunden, ist sie rot hervorgehoben.
 
 <a id="arbzg-hoechstarbeitszeit"></a>
 ### Wo sehe ich lange Tage und dokumentierte Pausenausnahmen?
@@ -949,12 +952,12 @@ Im Bereich **Farben** unter `Einstellungen`: je Typ eine Farbe – Arbeit/Anwese
 <a id="jahresabschluss"></a>
 ## Jahresabschluss
 
-*Zum Jahreswechsel berechnet PraxisZeit für alle aktiven Mitarbeitenden den **Überstunden-Saldo zum 31.12.** und den **Resturlaub** und trägt beides als **Übernahme** ins Folgejahr ein. Diesen Schritt lösen Sie selbst aus – am besten, wenn alle Anträge für das Jahr entschieden sind. Wie der Übertrag entsteht: [So rechnet PraxisZeit: Jahresabschluss](SO-RECHNET-PRAXISZEIT.md#jahresabschluss).*
+*Zum Jahreswechsel berechnet PraxisZeit für alle aktiven Mitarbeitenden den **Überstunden-Saldo zum 31.12.** und den **Resturlaub** und trägt beides als **Übernahme** ins Folgejahr ein. Diesen Schritt lösen Sie selbst aus – am besten, wenn alle Anträge für das Jahr entschieden sind und bei keinem Zeiteintrag das Ende fehlt. Wie der Übertrag entsteht: [So rechnet PraxisZeit: Jahresabschluss](SO-RECHNET-PRAXISZEIT.md#jahresabschluss).*
 
 <a id="jahresuebersicht"></a>
 ### Wo finde ich den Jahresabschluss?
 
-Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresübersicht** mit Urlaubs- und Krankheitstagen aller Mitarbeitenden – und den Knöpfen für den Abschluss.
+Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresübersicht** mit den Abwesenheitstagen aller Mitarbeitenden, den Überstunden und den Knöpfen für den Abschluss.
 
 ![Jahresübersicht auf dem Admin-Dashboard: Jahr 2026 mit den Knöpfen Jahresabschluss, Abschluss 2026 löschen und Berichte, darunter die gelbe Jahresend-Warnung und die Tabelle mit Urlaub, Resturlaub, Krank und Überstunden](/help/img/pl-jahresuebersicht.webp)
 
@@ -962,7 +965,8 @@ Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresüber
 2. Der orangefarbene Knopf `Jahresabschluss` öffnet den Abschluss; das Jahr wählen Sie dort im Dialog, siehe [Jahresabschluss erstellen](#jahresabschluss-erstellen).
 3. Der rote Knopf `Abschluss … löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
 4. Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.
-5. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.
+5. **Gesamt** ist die Summe aus Urlaub, Krank, Fortbildung, Überstundenausgleich, Sonstiges und Bez. Freistellung, ohne Resturlaub. Ohne den Haken `Krankheitstage anzeigen` sind Krankheitstage nicht enthalten; dann steht dort „ohne Krankheitstage“. Tage vor dem ersten und nach dem letzten Arbeitstag zählen nicht.
+6. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.
 
 > **Gut zu wissen:** **Kleine Reste lösen keine Warnung aus:** Bruchteile unter einem Tag – typisch bei Teilzeit, etwa 0,3 oder 0,5 Tage – lassen sich nicht als ganzer Tag nehmen und werden im Folgejahr üblicherweise mit weiteren Bruchteilen zusammengelegt. In der Tabelle, im Urlaubskonto und beim Jahresabschluss zählen sie unverändert mit. Das Verfallsdatum ist in der Regel der 31.03. des Folgejahres, sonst die für die Person hinterlegte Frist; bei unterschiedlichen Fristen steht das Datum hinter jedem Namen. Dieselbe Schwelle und dasselbe Datum gelten für den Hinweis im Urlaubskonto auf dem Dashboard der Mitarbeitenden.
 
@@ -975,8 +979,9 @@ Klicken Sie in der Jahresübersicht auf `Jahresabschluss`. Im Dialog wählen Sie
 
 1. **Welches Jahr abschließen?** Wählen Sie das Jahr, das zu Ende gegangen ist – im Januar 2027 also 2026. Vorgewählt ist nichts, damit nicht versehentlich das laufende Jahr abgeschlossen wird. Angeboten werden das laufende Jahr und die fünf davor.
 2. Lesen Sie den Text zum gewählten Jahr: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. Gibt es für das Jahr schon einen Abschluss, nennt der Dialog ihn: **Der neue ersetzt ihn vollständig.** Er nennt auch, wie viele Übernahmen von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.
-3. Mit `Abbrechen` geschieht nichts.
-4. Mit dem Knopf `Jahresabschluss … erstellen`, der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
+3. **Fehlt bei einem Zeiteintrag das Ende,** nennt der Dialog Person, Datum und Beginn. Brechen Sie dann ab und tragen Sie das Ende nach (heute: ausstempeln), sonst zählt der Eintrag im Übertrag mit 0 Stunden. Der Abschluss ist trotzdem möglich und wiederholt den Hinweis.
+4. Mit `Abbrechen` geschieht nichts.
+5. Mit dem Knopf `Jahresabschluss … erstellen`, der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
 
 | PraxisZeit berechnet | Bedeutung im Folgejahr |
 | --- | --- |
@@ -1015,7 +1020,7 @@ Für einzelne Personen, etwa beim Start mit PraxisZeit oder nach einer Korrektur
 5. **Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag \<Jahr\> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Abschluss löschen** im Admin-Dashboard. Ein Übertrag, den Sie vor Version 1.12.3 von Hand eingetragen haben, gilt als Jahresabschluss-Übertrag: speichern Sie ihn einmal unverändert, dann erscheint der Knopf.
 6. Darunter steht der Abschnitt **Ergänzter Urlaub** – siehe [Ergänzten Urlaub ändern oder entfernen](#urlaub-ergaenzt-aendern).
 
-> **Achtung:** **Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage, ein angelegter, geänderter oder gelöschter Zeiteintrag (auch per Änderungsantrag, Import oder Anerkennen) –, meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.
+> **Achtung:** **Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage, ein genehmigter Urlaubs- oder Änderungsantrag, ein geänderter erster oder letzter Arbeitstag, ein angelegter, geänderter oder gelöschter Zeiteintrag (auch per Import oder Anerkennen) –, meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. Fest ist nur der **Übertrag**: Er bleibt stehen, bis Sie den Abschluss neu erstellen. Die Auswertungen des alten Jahres rechnen weiter mit den geänderten Daten und können deshalb vom Übertrag abweichen. Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.
 
 <a id="import"></a>
 ## Import

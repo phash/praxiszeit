@@ -83,6 +83,7 @@ def closed_year_warning(db: Session, tenant_id, days: Iterable[date]) -> Optiona
     """R2-F-04: ein Zeiteintrags-Schreibweg an einem Tag eines abgeschlossenen
     Jahres ändert Ist (und über ``reclamp_days`` die Gutschrift einer
     Abwesenheit am Misch-Tag) — der eingefrorene Übertrag ist dann veraltet.
+    Ebenso die Genehmigung eines Abwesenheits-Änderungsantrags.
     Nur melden, nie neu rechnen (Fix #5); ``None`` ohne abgeschlossenes Jahr."""
     years = {d.year for d in days if d is not None}
     if not years:

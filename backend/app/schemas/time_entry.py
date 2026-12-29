@@ -203,7 +203,7 @@ class AutoClosedEntryResponse(BaseModel):
     start_time: time          # gestempelter Beginn (Rohstempel)
     end_time: Optional[time]  # wirksames Ende des Auto-Close
     net_hours: float
-    findings: List[str] = []  # §3/§4-Befunde (live)
+    findings: List[str] = []  # §3/§4-Befunde (live), ggf. „Übertrag veraltet“
     pending_change_request: bool = False
 
     @field_serializer('id', 'user_id')

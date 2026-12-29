@@ -72,12 +72,12 @@ def test_other_tenant_entries_do_not_count(_db_session, employee_user, admin_cli
 def test_presence_weeks_ascending_and_edge_week_only_with_days_in_window(
     _db_session, employee_user, admin_client,
 ):
-    """Fenster 19.12.2025 (Fr) bis 05.06.2026: die Randwoche 2025-W51 zählt nur den
-    Freitag im Fenster, der Donnerstag davor fällt heraus; Wochen aufsteigend über
+    """Fenster 20.12.2025 (Sa) bis 05.06.2026 (168 Tage): die Randwoche 2025-W51 zählt
+    nur den Samstag im Fenster, der Freitag davor fällt heraus; Wochen aufsteigend über
     den Jahreswechsel, offene Einträge zählen nicht."""
     from datetime import date
-    _add(_db_session, employee_user, date(2025, 12, 18), time(8), time(18))   # vor dem Fenster
-    _add(_db_session, employee_user, date(2025, 12, 19), time(8), time(12))   # 2025-W51
+    _add(_db_session, employee_user, date(2025, 12, 19), time(8), time(18))   # vor dem Fenster
+    _add(_db_session, employee_user, date(2025, 12, 20), time(8), time(12))   # 2025-W51
     _add(_db_session, employee_user, MON, time(8), time(17), break_minutes=60)  # 2026-W23
     _add(_db_session, employee_user, date(2026, 1, 2), time(7), time(9))      # 2026-W01
     _add(_db_session, employee_user, MON + timedelta(days=1), time(8), None)   # offen

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookCheck } from 'lucide-react';
+import { AlertTriangle, BookCheck } from 'lucide-react';
 import apiClient from '../../api/client';
 import DialogFocusTrap from '../../components/DialogFocusTrap';
 import HandbookHint from '../../components/HandbookHint';
 import { useToast } from '../../contexts/ToastContext';
 import { showResponseWarning } from '../../utils/arbzgWarnings';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { formatIsoDateDe, pluralDe } from '../../utils/formatters';
 import { yearClosingMessage, yearClosingYears } from '../../utils/yearClosingTexts';
 
 interface YearClosingDialogProps {
@@ -19,6 +20,8 @@ interface YearClosingPreview {
   is_open_year: boolean;
   manual_carryover_count: number;
   closing_carryover_count: number;
+  /** Zeiteinträge ohne Ende im Jahr — sie zählen im Übertrag 0 h. */
+  open_entries?: { user_name: string; date: string; start_time: string }[];
 }
 
 /**
@@ -52,6 +55,7 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
 
   // Nur die Vorschau des gewählten Jahres zählt — nie eine verspätete Antwort.
   const ready = preview !== null && preview.year === year;
+  const openEntries = ready ? preview.open_entries ?? [] : [];
 
   const submit = async () => {
     if (!ready || busy.current) return;
@@ -66,7 +70,7 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
       );
       const count = res.data?.employees?.length || 0;
       toast.success(`Jahresabschluss ${preview.year} erstellt: ${count} Mitarbeiter übernommen nach ${preview.year + 1}`);
-      showResponseWarning(toast, res?.data); // R3-B2-01: Betriebsferien neu aufgeteilt
+      showResponseWarning(toast, res?.data); // Einträge ohne Ende, Betriebsferien neu aufgeteilt (R3-B2-01)
       onCreated();
       onClose();
     } catch (e: unknown) {
@@ -120,6 +124,26 @@ export default function YearClosingDialog({ onClose, onCreated }: YearClosingDia
           <div id="year-closing-text" aria-live="polite" className="mt-4 text-sm text-gray-700 whitespace-pre-line">
             {ready && yearClosingMessage(preview)}
             {year !== null && !ready && !error && 'Prüfe das Jahr …'}
+          </div>
+          <div aria-live="polite">
+            {openEntries.length > 0 && (
+              <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="flex items-start gap-2 font-semibold">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {`${pluralDe(openEntries.length, 'Zeiteintrag', 'Zeiteinträge')} ohne Ende in ${year}`}
+                </p>
+                <p className="mt-1">
+                  Bitte zuerst ausstempeln oder das Ende nachtragen. Ohne Ende zählen diese Einträge im Übertrag mit 0 Stunden.
+                </p>
+                <ul className="mt-2 list-disc pl-5">
+                  {openEntries.map((e) => (
+                    <li key={`${e.user_name}-${e.date}-${e.start_time}`}>
+                      {`${e.user_name}: ${formatIsoDateDe(e.date)} ab ${e.start_time}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
           {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
           <div className="mt-6 flex flex-wrap justify-end gap-3">

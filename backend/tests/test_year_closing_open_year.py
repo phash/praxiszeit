@@ -58,7 +58,8 @@ def test_preview_counts_manual_carryovers(db, default_tenant, admin, emp):
     fut = c.get(f"/api/admin/year-closing/{year + 1}/preview")
     _app.dependency_overrides.clear()
     assert cur == {"year": year, "next_year": year + 1, "is_open_year": True,
-                   "manual_carryover_count": 1, "closing_carryover_count": 1}
+                   "manual_carryover_count": 1, "closing_carryover_count": 1,
+                   "open_entry_count": 0, "open_entries": []}
     assert past["is_open_year"] is False and past["manual_carryover_count"] == 0
     assert past["closing_carryover_count"] == 0
     assert fut.status_code == 400

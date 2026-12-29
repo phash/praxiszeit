@@ -10,7 +10,7 @@ Lesestellen filterten nur nach ``user_id``:
 - ``calculation_service``: die in CLAUDE.md als Restschuld gefuehrten
   ``TimeEntry``-/``YearCarryover``-Abfragen in ``get_overtime_account``,
   ``get_overtime_history_detailed``, ``get_ytd_summary``, dazu
-  ``get_range_actual``, ``get_monthly_worked_hours`` und ``get_vacation_account``
+  ``get_range_actual``, ``classic_month_figures`` und ``get_vacation_account``
 
 Wie in ``test_audit_20260731_nachzuege.py``: Die SQLite-Suite kennt kein RLS.
 Eine Zeile, die auf dieselbe ``user_id`` zeigt, aber die ``tenant_id`` eines
@@ -112,10 +112,10 @@ def test_range_actual_ignores_foreign_entries(db, pair):
             == calculation_service.get_range_actual(db, ctl, start, end) == 8)
 
 
-def test_monthly_worked_hours_ignores_foreign_entries(db, pair):
+def test_classic_month_figures_ignore_foreign_entries(db, pair):
     user, ctl = pair
-    assert (calculation_service.get_monthly_worked_hours(db, user, 2026, 3)
-            == calculation_service.get_monthly_worked_hours(db, ctl, 2026, 3))
+    assert (calculation_service.classic_month_figures(db, user, 2026, 3)
+            == calculation_service.classic_month_figures(db, ctl, 2026, 3))
 
 
 def test_overtime_account_ignores_foreign_rows(db, pair):

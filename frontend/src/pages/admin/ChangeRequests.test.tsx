@@ -83,6 +83,33 @@ describe('<AdminChangeRequests /> Sammel-Genehmigung (#486)', () => {
   });
 });
 
+describe('<AdminChangeRequests /> Sammel-Genehmigung im abgeschlossenen Jahr', () => {
+  it('zeigt den gleichlautenden Hinweis auf den Übertrag einmal ohne Namen, andere Warnungen je Person', async () => {
+    const closed = 'Jahresabschluss 2026 bereits erfolgt — Carryover 2027 ist nun veraltet, bitte Jahresabschluss erneut ausführen.';
+    const childSick = 'Kind-krank-Jahresanspruch überschritten: 16 von 15 Tagen.';
+    mockApi([
+      pendingCr,
+      { ...pendingCr, id: 'cr2', user_first_name: 'Petra', user_last_name: 'Schulz' },
+      { ...pendingCr, id: 'cr3', user_first_name: 'Jonas', user_last_name: 'Weber' },
+    ]);
+    postMock.mockResolvedValue({
+      data: {
+        succeeded: 3, failed: 0,
+        items: [
+          { request_id: 'cr1', status: 'approved', warnings: [closed] },
+          { request_id: 'cr2', status: 'approved', warnings: [closed, `CHILD_SICK_LIMIT: ${childSick}`] },
+          { request_id: 'cr3', status: 'approved', warnings: [closed] },
+        ],
+      },
+    });
+    render(<AdminChangeRequests />);
+    fireEvent.click(await screen.findByText('Alle 3 auswählen'));
+    fireEvent.click(screen.getByRole('button', { name: '3 genehmigen' }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(2));
+    expect(toast.warning.mock.calls.map((c) => c[0])).toEqual([`Petra Schulz: ${childSick}`, closed]);
+  });
+});
+
 describe('<AdminChangeRequests /> Sammel-Genehmigung mit Anrechnungsanträgen (Gesamtreview PR2, Fund 4)', () => {
   const creditPending = {
     ...pendingCr, id: 'cr9', request_type: 'update', time_entry_id: 'te9',

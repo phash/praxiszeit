@@ -844,6 +844,12 @@ def _absence_export_label(absence, type_map: dict, reason_names: dict, include_h
     return type_map.get(absence.type.value, absence.type.value), True
 
 
+def absence_hours_text(absence) -> str:
+    """Stunden hinter der Abwesenheitsart einer Tageszeile („8.25h") — eine
+    Rundung für Excel, ODS und PDF."""
+    return f"{round(float(absence.hours), 2)}h"
+
+
 def night_worker_export_value(user, include_health_data: bool) -> str:
     """A2-11: DIE Regel für das Kennzeichen „Nachtarbeitnehmer (§ 6 Abs. 2)" in
     allen Datei-Exporten (XLSX Monat/Jahr/klassisch, ODS ebenso, PDF-Kopfzeile).
@@ -1124,7 +1130,7 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
                     absence, absence_type_map, reason_names, include_health_data)
                 if show_note and absence.note:
                     note_parts.append(absence.note)
-                abw_parts.append(f"{type_name} ({round(float(absence.hours), 2)}h)")
+                abw_parts.append(f"{type_name} ({absence_hours_text(absence)})")
             sheet.cell(row=row, column=9).value = neutralize_spreadsheet_formula(" | ".join(abw_parts))  # custom-reason label = user text → neutralisieren
             if note_parts:
                 sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(" | ".join(note_parts))
@@ -1774,7 +1780,7 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
                     absence, absence_type_map, reason_names, include_health_data)
                 if show_note and absence.note:
                     note_parts.append(absence.note)
-                abw_parts.append(f"{type_name} ({round(float(absence.hours), 2)}h)")
+                abw_parts.append(f"{type_name} ({absence_hours_text(absence)})")
             sheet.cell(row=row, column=9).value = neutralize_spreadsheet_formula(" | ".join(abw_parts))  # custom-reason label = user text → neutralisieren
             if note_parts:
                 sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(" | ".join(note_parts))
@@ -1961,13 +1967,10 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     Create classic yearly overview sheet for one employee.
     Format: Months as columns, compact overview with running balances.
 
-    #377 Baustein 2b — bekannte Grenze: dieser klassische Kompaktbericht baut auf
-    dem Brutto-Soll-Modell ({Arbeit, Krank, Urlaub} pro Monat, Per-Tag-Soll) auf
-    und ist für `use_fixed_monthly_target`-MA NICHT modus-korrekt (das feste
-    Monats-Soll + die Feiertags-/Fehltags-Gutschrift passen nicht in dieses
-    Layout). Für Minijob-Konten mit festem Monats-Soll den Standard-Export
-    (`generate_yearly_report`/`_yearly_employee_sheet`) nutzen — der ist
-    modus-korrekt. Eine Anpassung des Legacy-Formats ist bewusst offen.
+    Zeilen 7–12 kommen aus ``calculation_service.classic_month_figures``: das
+    Schema „Soll − Krank − Urlaub“ bleibt, der StundenSaldo ist für jede Person
+    der Saldo des Monatsberichts (auch bei Fortbildung, Freistellung, festem
+    Monats-Soll und ohne Stundenzählung).
     """
     sheet = wb.create_sheet(title=safe_sheet_title(user.last_name, wb.sheetnames))
 
@@ -2052,7 +2055,7 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     sheet.cell(row=8, column=1).value = "minus Krank  Std."
     sheet.cell(row=9, column=1).value = "minus Urlaub  Std."
     sheet.cell(row=10, column=1).value = "aktuelle Sollstundenzahl"
-    sheet.cell(row=11, column=1).value = "erbrachte Stunden"
+    sheet.cell(row=11, column=1).value = "erbrachte Stunden + Gutschrift"
     sheet.cell(row=12, column=1).value = "StundenSaldo"
     sheet.cell(row=13, column=1).value = "Jan.- Monatsende"
     sheet.cell(row=14, column=1).value = "Überstunden / Minusstunden"
@@ -2061,6 +2064,21 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
 
     for row in range(6, 17):
         sheet.cell(row=row, column=1).font = normal_font
+
+    # Was in den Zeilen 7, 8/9 und 11 steckt. Der Text hängt nur vom Haken
+    # „Gesundheitsdaten“ ab, nie von der Person (Art. 9: Krank nicht ableitbar).
+    credited = "Fortbildung" if include_health_data else "Fortbildung und Krankheit (hier nicht getrennt ausgewiesen)"
+    for row, text in enumerate((
+        "Sollstunden im Monat: Sonstiges und bezahlte Freistellung sind schon abgezogen. "
+        "Bei festem Monats-Soll steht hier das feste Monats-Soll.",
+        f"Erbrachte Stunden + Gutschrift: gearbeitete Stunden plus {credited}; "
+        "bei festem Monats-Soll auch Feiertage und bezahlte Freistellung.",
+        "StundenSaldo = Saldo im Monatsbericht für den ganzen Monat.",
+        f"{'Krank und Urlaub' if include_health_data else 'Urlaub'}: so viele Stunden, wie der Tag Soll hat "
+        "(am halben 24.12. die Hälfte). Der Resturlaub in Stunden zieht die gebuchten Stunden ab.",
+    ), start=19):
+        sheet.cell(row=row, column=1).value = text
+        sheet.cell(row=row, column=1).font = Font(size=9, italic=True)
 
     # #150/Fix #4: das kumulative Überstundenkonto je Monat (Row 14) EINMAL als
     # Single-Pass holen, statt get_overtime_account pro Monat zu rufen (jede
@@ -2072,9 +2090,8 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
 
     # Fix #7: das Urlaubskonto hängt nur an (user, year) und ist über alle 12
     # Monate identisch — EINMAL vor der Schleife berechnen statt pro Monat.
-    # #449: kein wh_changes-Preload — dieses Blatt ist die bewusst unangetastete
-    # Legacy-Ausnahme (siehe _create_employee_classic_sheet-Docstring/CLAUDE.md).
-    vacation_account = calculation_service.get_vacation_account(db, user, year)
+    wh_changes = calculation_service.user_wh_changes(db, user)
+    vacation_account = calculation_service.get_vacation_account(db, user, year, wh_changes=wh_changes)
 
     # „Stunden auszahlen“: erklärt Zeile 14 (Konto); nur, wenn etwas ausgezahlt wurde.
     payouts = calculation_service.payout_hours_by_month(db, user)
@@ -2096,78 +2113,29 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
         sheet.cell(row=6, column=col).value = working_days
         sheet.cell(row=6, column=col).alignment = center_align
 
-        # Row 7: GROSS target hours (all working days). The explicit "minus Krank
-        # / minus Urlaub" rows below reduce it — traditional Stundenkonto layout.
-        # NOT get_monthly_target (which already nets vacation out → using it here
-        # double-subtracted vacation and produced a phantom +Saldo).
-        target_hours = calculation_service.get_gross_monthly_target(db, user, year, month)
-        sheet.cell(row=7, column=col).value = float(target_hours)
-        sheet.cell(row=7, column=col).number_format = '0.0'
-        sheet.cell(row=7, column=col).alignment = right_align
-
-        # Row 8: Sick hours
-        # F-026: explicit tenant filter (belt-and-suspenders on top of RLS)
-        sick_absences = db.query(Absence).filter(
-            Absence.user_id == user.id,
-            Absence.tenant_id == user.tenant_id,
-            Absence.type == AbsenceType.SICK,
-            date_in_month(Absence.date, year, month)
-        ).all()
-        # #198: gefenstert wie das Ist (Row 11 = get_monthly_worked_hours, #195).
-        # Sonst verschoebe eine out-of-window-SICK-Absence den adjusted_target
-        # (Row 10 = target − sick − vacation), ohne die Ist-Seite zu beruehren.
-        sick_hours = sum(float(a.hours) for a in sick_absences
-                         if calculation_service._within_employment_window(user, a.date))
-        real_sick = sick_hours  # kept for the masked-case credit on Row 11
-        if include_health_data:
-            sheet.cell(row=8, column=col).value = sick_hours
-            sheet.cell(row=8, column=col).number_format = '0.0'
-        else:
-            sheet.cell(row=8, column=col).value = "–"
-            sick_hours = 0  # not subtracted from soll when masked (Art. 9)
-        sheet.cell(row=8, column=col).alignment = right_align
-
-        # Row 9: Vacation hours
-        # F-026: explicit tenant filter (belt-and-suspenders on top of RLS)
-        vacation_absences = db.query(Absence).filter(
-            Absence.user_id == user.id,
-            Absence.tenant_id == user.tenant_id,
-            Absence.type == AbsenceType.VACATION,
-            date_in_month(Absence.date, year, month)
-        ).all()
-        # #198: gefenstert wie Ist + sick (Row 10/11-Konsistenz).
-        vacation_hours = sum(float(a.hours) for a in vacation_absences
-                             if calculation_service._within_employment_window(user, a.date))
-        sheet.cell(row=9, column=col).value = vacation_hours
-        sheet.cell(row=9, column=col).number_format = '0.0'
-        sheet.cell(row=9, column=col).alignment = right_align
-
-        # Row 10: Adjusted target (Target - Sick - Vacation)
-        adjusted_target = float(target_hours) - sick_hours - vacation_hours
-        sheet.cell(row=10, column=col).value = adjusted_target
-        sheet.cell(row=10, column=col).number_format = '0.0'
-        sheet.cell(row=10, column=col).alignment = right_align
-
-        # Row 11: hours physically WORKED (no credited sick/training), paired with
-        # the gross-minus-absences adjusted target so the balance equals the
-        # canonical Ist − Soll for the {Arbeit, Krank, Urlaub} model this classic
-        # format represents. When health data is masked, Krank is NOT subtracted
-        # above; credit it to the worked side instead so the masked Saldo stays
-        # correct AND Krank is never derivable from the displayed cells (Art. 9).
-        # NOTE: TRAINING / OTHER / PAID_LEAVE / OVERTIME are not modelled by this
-        # 2-row layout — use the standard report for richer absence mixes.
-        actual_hours = float(calculation_service.get_monthly_worked_hours(db, user, year, month))
-        if not include_health_data:
-            actual_hours += real_sick
-        sheet.cell(row=11, column=col).value = actual_hours
-        sheet.cell(row=11, column=col).number_format = '0.0'
-        sheet.cell(row=11, column=col).alignment = right_align
-
-        # Row 12: Monthly balance (worked − adjusted target = canonical Ist − Soll)
-        monthly_balance = float(actual_hours) - adjusted_target
-        sheet.cell(row=12, column=col).value = monthly_balance
-        sheet.cell(row=12, column=col).number_format = '0.0'
-        sheet.cell(row=12, column=col).alignment = right_align
+        # Zeilen 7–12: Soll und Ist des Monatsberichts im Schema „Soll − Krank −
+        # Urlaub“. Ohne Gesundheitsdaten bleibt Krank im Soll UND als Gutschrift im
+        # Ist stehen: Saldo gleich, Krank aus keiner Zelle ableitbar (Art. 9).
+        figures = calculation_service.classic_month_figures(db, user, year, month, wh_changes=wh_changes)
+        sick_hours = figures.sick_hours if include_health_data else Decimal('0')
+        adjusted_target = figures.gross_target - sick_hours - figures.vacation_hours
+        actual_hours = figures.worked + figures.sick_hours - sick_hours
+        monthly_balance = actual_hours - adjusted_target
+        for row, value in (
+            (7, figures.gross_target),
+            (8, sick_hours if include_health_data else None),
+            (9, figures.vacation_hours),
+            (10, adjusted_target),
+            (11, actual_hours),
+            (12, monthly_balance),
+        ):
+            cell = sheet.cell(row=row, column=col)
+            cell.alignment = right_align
+            if value is None:
+                cell.value = "–"
+            else:
+                cell.value = float(value)
+                cell.number_format = '0.0'
 
         # Apply color coding to balance
         if monthly_balance > 0:
@@ -2198,6 +2166,8 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
                 Absence.type == AbsenceType.VACATION,
                 date_in_year_up_to_month(Absence.date, year, month),
             ).all()
+            # gefenstert wie remaining_hours im Dezember
+            if calculation_service._within_employment_window(user, a.date)
         )
         # Jahresend-Spalte: den autoritativen remaining_hours-Wert aus
         # get_vacation_account nehmen — er beruecksichtigt die Sondertags-Abzuege
@@ -2234,8 +2204,7 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     # Beurteilung (wie vom Fund gefordert), ob dieser klassische Jahresbericht
     # die Zahl ueberhaupt sinnvoll ausweisen KANN: für eine gleichmässige
     # Woche ja — die Division bleibt ein einzelner, in sich stimmiger
-    # "aktueller" Tageswert (byte-identisch zu vorher, s. Docstring oben:
-    # dieselbe bewusste Brutto-Legacy-Beschränkung wie beim #377-Fix-Modus).
+    # "aktueller" Tageswert (byte-identisch zu vorher).
     # Für einen TAGESPLAN-MA dagegen nicht: die Division (Summe ÷ Anzahl Tage)
     # wäre ein arithmetisches Mittel, das mit KEINEM einzelnen Wochentag
     # übereinstimmt (Mo 8 / Di 5 / Mi 4 → 5,67 h — kein Tag hat 5,67 h) und
@@ -2251,10 +2220,9 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
     # use_daily_schedule``/``user.hours_monday…friday`` werden hier bewusst
     # LIVE von der Mitarbeiter-Zeile gelesen — eine benannte Ausnahme von der
     # BACKEND-ARCHITEKTUR.md-Regel "nie live lesen, immer get_schedule_for_date"
-    # (#431). Diese Ecke gehört zum klassischen Kompaktbericht (siehe Docstring
-    # oben: ausdrücklich als Legacy-Format geführt, #377-Grenze bereits dort
-    # dokumentiert) und zeigt den HEUTIGEN Vertragszustand, nicht den für das
-    # Berichtsjahr historisch aufgelösten. Bei einem Moduswechsel im
+    # (#431). Diese Ecke gehört zum klassischen Kompaktbericht und zeigt den
+    # HEUTIGEN Vertragszustand, nicht den für das Berichtsjahr historisch
+    # aufgelösten. Bei einem Moduswechsel im
     # Berichtsjahr zeigt die Ecke also den aktuellen Tagesplan über einem
     # vergangenen Jahr — akzeptierte Einschränkung eines Legacy-Blatts, kein
     # Bug. Für den historisch korrekten Wert: ``generate_yearly_report``/
@@ -2279,7 +2247,7 @@ def _create_employee_classic_sheet(wb: Workbook, db: Session, user: User, year: 
         sheet.cell(row=6, column=18).number_format = '0.0'
 
     # Set column widths
-    sheet.column_dimensions['A'].width = 28
+    sheet.column_dimensions['A'].width = 32
     sheet.column_dimensions['B'].width = 12
     for col in range(3, 15):
         sheet.column_dimensions[get_column_letter(col)].width = 11
@@ -2611,7 +2579,7 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
                         absence, absence_type_map, reason_names, include_health_data)
                     if show_note and absence.note:
                         note_parts.append(absence.note)
-                    abw_parts.append(f"{type_name} ({float(absence.hours):.1f}h)")
+                    abw_parts.append(f"{type_name} ({absence_hours_text(absence)})")
                 abw = " | ".join(abw_parts)
                 # ersetzt evtl. Eintrags-Bemerkung wie zuvor — die § 4-Ausnahme bleibt (A2-4)
                 bem = " | ".join(p for p in [waiver_bem] + note_parts if p)

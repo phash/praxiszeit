@@ -110,8 +110,9 @@ export default function VacationApprovals() {
     pendingIds.current.add(id);
     setBusyId(id);
     try {
-      await apiClient.post(`/admin/vacation-requests/${id}/review`, { action: 'approve' });
+      const res = await apiClient.post(`/admin/vacation-requests/${id}/review`, { action: 'approve' });
       toast.success('Antrag genehmigt');
+      showResponseWarning(toast, res?.data); // Fix #5: Tage in einem abgeschlossenen Jahr
       fetchRequests();
     } catch (error: any) {
       toast.error(getErrorMessage(error, 'Fehler beim Genehmigen'));

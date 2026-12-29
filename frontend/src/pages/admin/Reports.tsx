@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { Download, Calendar, FileText, Clock, AlertTriangle, ChevronDown, ChevronUp, Sun } from 'lucide-react';
 import apiClient from '../../api/client';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { useToast } from '../../contexts/ToastContext';
-import { formatHoursHM, parseHours } from '../../utils/formatters';
+import { formatDecimalDe, formatHoursHM, parseHours } from '../../utils/formatters';
 import { getBlobErrorMessage } from '../../utils/errorMessage';
+import { isValidYear, yearInput } from '../../utils/yearInput';
 
 interface RestViolation {
   day1_date: string;
@@ -229,17 +230,11 @@ function HiddenToggle({ checked, onChange, id }: { checked: boolean; onChange: (
 
 const MONTH_NAMES_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-// calc-10: Jahresfelder der ArbZG-Auswertungen — geleert ergibt '' statt NaN.
-function yearInput(raw: string): number | '' {
-  const n = parseInt(raw, 10);
-  return Number.isNaN(n) ? '' : n;
-}
-const isValidYear = (y: number | ''): boolean => typeof y === 'number' && y >= 2000 && y <= 2100;
 const isValidMinRest = (h: number | ''): boolean => typeof h === 'number' && h >= 1 && h <= 24;
 
 export default function Reports() {
   const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState<number | ''>(new Date().getFullYear());
   const [loading, setLoading] = useState(false);
   const toast = useToast();
 
@@ -287,94 +282,122 @@ export default function Reports() {
   const [expandedLimits, setExpandedLimits] = useState<Record<string, boolean>>({});
   const [restHidden, setRestHidden] = useState<number>(0);
 
+  // Ändert sich die Auswahl, während die Prüfung läuft, gehört die Antwort zur
+  // alten Auswahl: sie stünde als falsche Entwarnung neben dem neuen Jahr. Je
+  // Karte eine Folgenummer; `discard…` leert das Ergebnis und verwirft die
+  // laufende Anfrage (Ergebnis, Meldung und „Prüfe...“).
+  const requestSeq = useRef({ rest: 0, sunday: 0, night: 0, compRest: 0, average: 0, limits: 0 });
+  const startRequest = (card: keyof typeof requestSeq.current) => {
+    const seq = ++requestSeq.current[card];
+    return () => seq === requestSeq.current[card];
+  };
+  const discardRest = () => { requestSeq.current.rest++; setRestLoading(false); setRestViolations(null); };
+  const discardSunday = () => { requestSeq.current.sunday++; setSundayLoading(false); setSundaySummary(null); };
+  const discardNight = () => { requestSeq.current.night++; setNightLoading(false); setNightSummary(null); };
+  const discardCompRest = () => { requestSeq.current.compRest++; setCompRestLoading(false); setCompRest(null); };
+  const discardAverage = () => { requestSeq.current.average++; setAvgLoading(false); setAvgReport(null); };
+  const discardLimits = () => { requestSeq.current.limits++; setLimitsLoading(false); setLimitsReport(null); };
+
   const checkRestViolations = async () => {
+    const isCurrent = startRequest('rest');
     setRestLoading(true);
     try {
       const params = new URLSearchParams({ year: String(restYear), min_rest_hours: String(minRestHours) });
       if (restMonth) params.set('month', String(restMonth));
       if (reportIncludeHidden) params.set('include_hidden', 'true');
       const res = await apiClient.get(`/admin/reports/rest-time-violations?${params}`);
+      if (!isCurrent()) return;
       setRestViolations(res.data.violations);
       setRestHidden(res.data.hidden_with_data_count ?? 0);
       if (res.data.total_violations === 0) {
         toast.success('Keine Ruhezeitverstöße gefunden');
       }
     } catch {
-      toast.error('Fehler beim Laden der Ruhezeitprüfung');
+      if (isCurrent()) toast.error('Fehler beim Laden der Ruhezeitprüfung');
     } finally {
-      setRestLoading(false);
+      if (isCurrent()) setRestLoading(false);
     }
   };
 
   const checkSundaySummary = async () => {
+    const isCurrent = startRequest('sunday');
     setSundayLoading(true);
     try {
       const res = await apiClient.get(`/admin/reports/sunday-summary?year=${sundayYear}${hiddenParam}`);
+      if (!isCurrent()) return;
       setSundaySummary(res.data);
       if (res.data.non_compliant_count === 0) {
         toast.success('Alle Mitarbeitenden erfüllen die §11 ArbZG Anforderung (≥15 freie Sonntage)');
       }
     } catch {
-      toast.error('Fehler beim Laden der Sonntagsauswertung');
+      if (isCurrent()) toast.error('Fehler beim Laden der Sonntagsauswertung');
     } finally {
-      setSundayLoading(false);
+      if (isCurrent()) setSundayLoading(false);
     }
   };
 
   const checkNightWork = async () => {
+    const isCurrent = startRequest('night');
     setNightLoading(true);
     try {
       const res = await apiClient.get(`/admin/reports/night-work-summary?year=${nightYear}${hiddenParam}`);
+      if (!isCurrent()) return;
       setNightSummary(res.data);
       if (res.data.nachtarbeitnehmer_count === 0) {
         toast.success('Keine Nachtarbeitnehmer (≥48 Nachtschichten) gefunden');
       }
     } catch {
-      toast.error('Fehler beim Laden der Nachtarbeits-Auswertung');
+      if (isCurrent()) toast.error('Fehler beim Laden der Nachtarbeits-Auswertung');
     } finally {
-      setNightLoading(false);
+      if (isCurrent()) setNightLoading(false);
     }
   };
 
   const checkCompensatoryRest = async () => {
+    const isCurrent = startRequest('compRest');
     setCompRestLoading(true);
     try {
       const res = await apiClient.get(`/admin/reports/compensatory-rest?year=${compRestYear}${hiddenParam}`);
+      if (!isCurrent()) return;
       setCompRest(res.data);
       if (res.data.total_violations === 0) {
         toast.success('Alle Ersatzruhetag-Anforderungen (§11 ArbZG) sind erfüllt');
       }
     } catch {
-      toast.error('Fehler beim Laden der Ersatzruhetag-Prüfung');
+      if (isCurrent()) toast.error('Fehler beim Laden der Ersatzruhetag-Prüfung');
     } finally {
-      setCompRestLoading(false);
+      if (isCurrent()) setCompRestLoading(false);
     }
   };
 
   const checkAverage = async () => {
+    const isCurrent = startRequest('average');
     setAvgLoading(true);
     try {
       const res = await apiClient.get(`/admin/reports/24-week-average?end_date=${avgEndDate}${hiddenParam}`);
+      if (!isCurrent()) return;
       setAvgReport(res.data);
     } catch {
-      toast.error('Fehler beim Laden des 24-Wochen-Durchschnitts');
+      if (isCurrent()) toast.error('Fehler beim Laden des 24-Wochen-Durchschnitts');
     } finally {
-      setAvgLoading(false);
+      if (isCurrent()) setAvgLoading(false);
     }
   };
 
   const checkLimits = async () => {
+    const isCurrent = startRequest('limits');
     setLimitsLoading(true);
     try {
       const params = new URLSearchParams({ year: String(limitsYear) });
       if (limitsMonth) params.set('month', String(limitsMonth));
       if (reportIncludeHidden) params.set('include_hidden', 'true');
       const res = await apiClient.get(`/admin/reports/arbzg-limits?${params}`);
+      if (!isCurrent()) return;
       setLimitsReport(res.data);
     } catch {
-      toast.error('Fehler beim Laden der Auswertung (§3/§4 ArbZG)');
+      if (isCurrent()) toast.error('Fehler beim Laden der Auswertung (§3/§4 ArbZG)');
     } finally {
-      setLimitsLoading(false);
+      if (isCurrent()) setLimitsLoading(false);
     }
   };
 
@@ -534,11 +557,18 @@ export default function Reports() {
                 id="yearly-export-year"
                 type="number"
                 value={selectedYear}
-                onChange={(e) => setSelectedYear(parseInt(e.target.value) || new Date().getFullYear())}
-                min="2020"
-                max="2050"
+                onChange={(e) => setSelectedYear(yearInput(e.target.value))}
+                min="2000"
+                max="2100"
+                aria-invalid={!isValidYear(selectedYear)}
+                aria-describedby={isValidYear(selectedYear) ? undefined : 'yearly-export-year-hint'}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary"
               />
+              {!isValidYear(selectedYear) && (
+                <p id="yearly-export-year-hint" className="mt-1 text-sm text-gray-600">
+                  Bitte ein Jahr zwischen 2000 und 2100 eingeben.
+                </p>
+              )}
             </div>
           </div>
 
@@ -595,7 +625,7 @@ export default function Reports() {
               <div className="flex gap-2">
                 <button
                   onClick={handleYearlyClassicExport}
-                  disabled={loading}
+                  disabled={loading || !isValidYear(selectedYear)}
                   className="flex-1 bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg flex items-center justify-center space-x-2 transition disabled:opacity-50"
                 >
                   <Download size={18} />
@@ -603,7 +633,7 @@ export default function Reports() {
                 </button>
                 <button
                   onClick={handleYearlyClassicExportOds}
-                  disabled={loading}
+                  disabled={loading || !isValidYear(selectedYear)}
                   className="flex-1 bg-white hover:bg-gray-50 text-primary border border-primary px-4 py-2 rounded-lg flex items-center justify-center space-x-2 transition disabled:opacity-50"
                 >
                   <Download size={18} />
@@ -631,7 +661,7 @@ export default function Reports() {
               <div className="flex gap-2">
                 <button
                   onClick={handleYearlyExport}
-                  disabled={loading}
+                  disabled={loading || !isValidYear(selectedYear)}
                   className="flex-1 bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg flex items-center justify-center space-x-2 transition disabled:opacity-50"
                 >
                   <Download size={18} />
@@ -639,7 +669,7 @@ export default function Reports() {
                 </button>
                 <button
                   onClick={handleYearlyExportOds}
-                  disabled={loading}
+                  disabled={loading || !isValidYear(selectedYear)}
                   className="flex-1 bg-white hover:bg-gray-50 text-primary border border-primary px-4 py-2 rounded-lg flex items-center justify-center space-x-2 transition disabled:opacity-50"
                 >
                   <Download size={18} />
@@ -661,8 +691,8 @@ export default function Reports() {
         <HiddenToggle id="report-hidden" checked={reportIncludeHidden} onChange={(v) => {
           setReportIncludeHidden(v);
           // calc-10: Ergebnisse gehören zur alten Auswahl → verwerfen.
-          setRestViolations(null); setSundaySummary(null); setNightSummary(null);
-          setCompRest(null); setLimitsReport(null); setAvgReport(null);
+          discardRest(); discardSunday(); discardNight();
+          discardCompRest(); discardAverage(); discardLimits();
         }} />
       </div>
 
@@ -678,12 +708,12 @@ export default function Reports() {
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
             <label htmlFor="rest-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input id="rest-year" type="number" value={restYear} onChange={e => { setRestYear(yearInput(e.target.value)); setRestViolations(null); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+            <input id="rest-year" type="number" value={restYear} onChange={e => { setRestYear(yearInput(e.target.value)); discardRest(); }}
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <div>
             <label htmlFor="rest-month" className="block text-sm font-medium text-gray-700 mb-1">Monat (optional)</label>
-            <select id="rest-month" value={restMonth} onChange={e => { setRestMonth(e.target.value ? parseInt(e.target.value) : ''); setRestViolations(null); }}
+            <select id="rest-month" value={restMonth} onChange={e => { setRestMonth(e.target.value ? parseInt(e.target.value) : ''); discardRest(); }}
               className="px-3 py-2 border border-gray-300 rounded-lg">
               <option value="">Ganzes Jahr</option>
               {Array.from({ length: 12 }, (_, i) => (
@@ -695,7 +725,7 @@ export default function Reports() {
           </div>
           <div>
             <label htmlFor="rest-min-hours" className="block text-sm font-medium text-gray-700 mb-1">Mindestruhezeit (h)</label>
-            <input id="rest-min-hours" type="number" value={minRestHours} onChange={e => { setMinRestHours(e.target.value === '' ? '' : parseHours(e.target.value)); setRestViolations(null); }}
+            <input id="rest-min-hours" type="number" value={minRestHours} onChange={e => { setMinRestHours(e.target.value === '' ? '' : parseHours(e.target.value)); discardRest(); }}
               step="0.5" min="1" max="24" className="px-3 py-2 border border-gray-300 rounded-lg w-24" />
           </div>
           <button onClick={checkRestViolations} disabled={restLoading || !isValidYear(restYear) || !isValidMinRest(minRestHours)}
@@ -774,8 +804,8 @@ export default function Reports() {
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
             <label htmlFor="sunday-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input id="sunday-year" type="number" value={sundayYear} onChange={e => { setSundayYear(yearInput(e.target.value)); setSundaySummary(null); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+            <input id="sunday-year" type="number" value={sundayYear} onChange={e => { setSundayYear(yearInput(e.target.value)); discardSunday(); }}
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <button onClick={checkSundaySummary} disabled={sundayLoading || !isValidYear(sundayYear)}
             className="bg-yellow-700 hover:bg-yellow-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
@@ -869,8 +899,8 @@ export default function Reports() {
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
             <label htmlFor="night-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input id="night-year" type="number" value={nightYear} onChange={e => { setNightYear(yearInput(e.target.value)); setNightSummary(null); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+            <input id="night-year" type="number" value={nightYear} onChange={e => { setNightYear(yearInput(e.target.value)); discardNight(); }}
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <button onClick={checkNightWork} disabled={nightLoading || !isValidYear(nightYear)}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
@@ -927,8 +957,9 @@ export default function Reports() {
                 <h3 className="text-sm font-semibold text-gray-900 mb-1">Monatsdurchschnitt für Nachtarbeitnehmer (§ 6 Abs. 2 ArbZG)</h3>
                 <p className="text-xs text-gray-600 mb-2">
                   Über 8 Stunden darf die Arbeitszeit nur verlängert werden, wenn im Kalendermonat im Durchschnitt 8 Stunden
-                  je Werktag (Mo–Sa ohne Feiertage und ohne Tage mit Urlaub, Krankheit, Fortbildung oder Freistellung) nicht
-                  überschritten werden. Es erscheinen nur vergangene Monate mit Arbeit.
+                  je Werktag (Mo–Sa ohne Feiertage und ohne ganze Tage mit Urlaub, Krankheit, Fortbildung, Sonstigem oder Freistellung) nicht
+                  überschritten werden. Ein halber Abwesenheitstag zählt als halber Werktag, ein Abwesenheitstag mit Arbeit
+                  mindestens mit der gearbeiteten Zeit (8 Stunden = 1 Werktag). Es erscheinen nur vergangene Monate mit Arbeit.
                 </p>
                 <div className="overflow-x-auto">
                   <table aria-label="Monatsdurchschnitt Nachtarbeitnehmer" className="w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
@@ -947,7 +978,7 @@ export default function Reports() {
                         <tr key={`${emp.user_id}-${m.month}`} className={m.compliant === false ? 'bg-red-50' : ''}>
                           <td className="px-4 py-2 text-gray-900">{emp.first_name} {emp.last_name}</td>
                           <td className="px-4 py-2 text-gray-700">{MONTH_NAMES_DE[m.month - 1]}</td>
-                          <td className="px-4 py-2 text-right text-gray-700">{m.workdays}</td>
+                          <td className="px-4 py-2 text-right text-gray-700">{formatDecimalDe(m.workdays)}</td>
                           <td className="px-4 py-2 text-right text-gray-700">{m.workdays ? formatHoursHM(m.average_daily_hours) : '–'}</td>
                           <td className={`px-4 py-2 text-right ${m.presence_average > 8 ? 'text-red-700 font-medium' : 'text-gray-700'}`}>
                             {m.workdays ? formatHoursHM(m.presence_average) : '–'}
@@ -977,7 +1008,7 @@ export default function Reports() {
           <h2 className="text-xl font-semibold">Ersatzruhetage §11 ArbZG</h2>
         </div>
         <p className="text-sm text-gray-600 mb-4">
-          Nach <strong>Sonntagsarbeit</strong>: Ersatzruhetag innerhalb <strong>2 Wochen</strong>. Nach <strong>Feiertagsarbeit</strong>: Ersatzruhetag innerhalb <strong>8 Wochen</strong>.
+          Nach <strong>Sonntagsarbeit</strong>: Ersatzruhetag innerhalb <strong>2 Wochen</strong>. Nach <strong>Feiertagsarbeit</strong>: Ersatzruhetag innerhalb <strong>8 Wochen</strong> (der Einsatztag zählt mit).
           Als Ersatzruhetag zählt nur ein Tag (Mo–Sa), an dem die Person sonst gearbeitet hätte und der frei war –
           ohne Zeiteintrag, kein Feiertag, kein Urlaub und keine Krankheit. Ein gewährter Ersatzruhetag wird als
           Abwesenheit „Sonstiges“ (oder „Überstundenausgleich“ bzw. „Bez. Freistellung“) eingetragen. Ein Ruhetag gleicht genau einen Einsatz aus.
@@ -985,8 +1016,8 @@ export default function Reports() {
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
             <label htmlFor="comp-rest-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input id="comp-rest-year" type="number" value={compRestYear} onChange={e => { setCompRestYear(yearInput(e.target.value)); setCompRest(null); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+            <input id="comp-rest-year" type="number" value={compRestYear} onChange={e => { setCompRestYear(yearInput(e.target.value)); discardCompRest(); }}
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <button onClick={checkCompensatoryRest} disabled={compRestLoading || !isValidYear(compRestYear)}
             className="bg-orange-700 hover:bg-orange-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
@@ -1063,8 +1094,10 @@ export default function Reports() {
         </div>
         <p className="text-sm text-gray-600 mb-4">
           Über 24 Wochen darf die Arbeitszeit im Durchschnitt <strong>8 Stunden je Werktag</strong> nicht
-          überschreiten. Werktage sind Montag bis Samstag ohne Feiertage und ohne Tage mit Urlaub, Krankheit,
-          Fortbildung oder Freistellung (Überstundenausgleich zählt mit), nur im Beschäftigungszeitraum – auch für Teilzeitkräfte. „Ø angerechnet“ und der Status rechnen mit der angerechneten Zeit. Daneben steht die{' '}
+          überschreiten. Werktage sind Montag bis Samstag ohne Feiertage und ohne ganze Tage mit Urlaub, Krankheit,
+          Fortbildung, Sonstigem oder Freistellung (Überstundenausgleich zählt mit), nur im Beschäftigungszeitraum – auch für Teilzeitkräfte.
+          Ein halber Abwesenheitstag zählt als halber Werktag, ein Abwesenheitstag mit Arbeit mindestens mit der
+          gearbeiteten Zeit (8 Stunden = 1 Werktag). „Ø angerechnet“ und der Status rechnen mit der angerechneten Zeit. Daneben steht die{' '}
           <strong>Anwesenheit laut Stempel</strong> (abzüglich erfasster Pausen): Sie ändert sich nicht, wenn die
           Anrechnung später neu berechnet wird, und die Grenze gilt für die tatsächliche Arbeitszeit.
         </p>
@@ -1079,7 +1112,7 @@ export default function Reports() {
                 setAvgEndDate(e.target.value);
                 // Fund 22: das Ergebnis gehört zum alten Stichtag — nicht neben
                 // dem neuen Datum stehen lassen.
-                setAvgReport(null);
+                discardAverage();
               }}
               className="px-3 py-2 border border-gray-300 rounded-lg"
             />
@@ -1189,12 +1222,12 @@ export default function Reports() {
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
             <label htmlFor="limits-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
-            <input id="limits-year" type="number" value={limitsYear} onChange={e => { setLimitsYear(yearInput(e.target.value)); setLimitsReport(null); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2050" />
+            <input id="limits-year" type="number" value={limitsYear} onChange={e => { setLimitsYear(yearInput(e.target.value)); discardLimits(); }}
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <div>
             <label htmlFor="limits-month" className="block text-sm font-medium text-gray-700 mb-1">Monat (optional)</label>
-            <select id="limits-month" value={limitsMonth} onChange={e => { setLimitsMonth(e.target.value ? parseInt(e.target.value) : ''); setLimitsReport(null); }}
+            <select id="limits-month" value={limitsMonth} onChange={e => { setLimitsMonth(e.target.value ? parseInt(e.target.value) : ''); discardLimits(); }}
               className="px-3 py-2 border border-gray-300 rounded-lg">
               <option value="">Ganzes Jahr</option>
               {MONTH_NAMES_DE.map((name, i) => <option key={i + 1} value={i + 1}>{name}</option>)}

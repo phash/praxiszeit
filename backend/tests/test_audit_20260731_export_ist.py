@@ -28,12 +28,15 @@ XLSX-Monatsblatt, XLSX-Jahres-Mitarbeiterblatt, PDF-Monat, ODS-Monatsblatt.
 Besonders deutlich im XLSX-Jahresbericht: die Jahresuebersicht und das
 Mitarbeiterblatt im SELBEN Workbook nannten unterschiedliche Ist-Zahlen.
 
-**Nicht angeglichen — der klassische Jahresbericht** (``generate_yearly_report_classic``).
-Er ist ein bewusst anderes, aelteres Brutto-Modell {Arbeit, Krank, Urlaub}: dort
-wird Krank vom SOLL abgezogen (Zeile „minus Krank Std.") statt dem Ist
-gutgeschrieben, und Zeile 11 zeigt ausdruecklich die physisch GEARBEITETEN
-Stunden (``get_monthly_worked_hours``). In sich stimmig, nur nach einem anderen
-Modell — ein Angleichen wuerde ihn zerstoeren. Der Kontrolltest unten pinnt das.
+**Klassischer Jahresbericht** (``generate_yearly_report_classic``): bis 1.30.0
+bewusst NICHT angeglichen (eigenes Brutto-Modell {Arbeit, Krank, Urlaub}). Diese
+Entscheidung ist aufgehoben: das Modell kannte Fortbildung, Sonstiges, bezahlte
+Freistellung, festes Monats-Soll, halbe Sondertage und Personen ohne
+Stundenzaehlung nicht, der StundenSaldo widersprach deshalb dem Konto im selben
+Blatt und dem Monatsbericht. Das Schema mit den Abzugszeilen Krank und Urlaub
+ist geblieben, die Zahlen stammen jetzt aus ``get_monthly_target``/
+``get_monthly_actual`` (``calculation_service.classic_month_figures``). Voller
+Abgleich je Personentyp und Monat: ``test_classic_report_balance.py``.
 """
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -119,7 +122,7 @@ def test_fixture_actually_produces_a_credit(db, credited_month):
     Abwesenheit — die Gleichung hielt dort auch ohne die Gutschrift.
     """
     target, actual = _expect_month(db, credited_month)
-    worked = cs.get_monthly_worked_hours(db, credited_month, 2026, 1)
+    worked = sum(e.net_hours for e in db.query(TimeEntry).filter(TimeEntry.user_id == credited_month.id))
     assert worked == 8, "genau ein gestempelter 8-h-Tag"
     assert actual == 24, "8 h gestempelt + 8 h Krank + 8 h Fortbildung"
     assert actual - worked == 16, "16 h Gutschrift muessen den Unterschied machen"
@@ -228,46 +231,27 @@ def test_pdf_monthly_summary_includes_credit(db, credited_month):
 
 
 # --------------------------------------------------------------------------
-# Kontrollen: was NICHT angefasst werden durfte
+# Kontrollen: Klassiker und Tageszeilen
 # --------------------------------------------------------------------------
 
-def test_classic_yearly_report_keeps_gross_model(db, credited_month):
-    """Der klassische Jahresbericht bleibt beim Brutto-Modell.
-
-    Zeile „Gearbeitete Std." zeigt weiterhin die physisch gestempelten 8 h und
-    NICHT die 24 h aus ``get_monthly_actual`` — dort wird Krank ueber die Zeile
-    „minus Krank Std." vom Soll abgezogen statt dem Ist gutgeschrieben. Ein
-    Angleichen wuerde beides zaehlen.
+@pytest.mark.parametrize("health, soll_abzug_krank, ist", [(True, 8, 16), (False, "–", 24)])
+def test_classic_yearly_report_keeps_layout_with_report_balance(db, credited_month, health, soll_abzug_krank, ist):
+    """Das Schema bleibt: Krank steht in der Zeile „minus Krank Std." und dann
+    NICHT noch einmal in den erbrachten Stunden (8 h gearbeitet + 8 h
+    Fortbildung = 16). Ohne Gesundheitsdaten steckt es ungenannt im Ist (24 h),
+    damit der Saldo stimmt und Krank nicht ableitbar ist (Art. 9). Saldo in
+    beiden Faellen = Monatsbericht; doppelt gezaehlt wird nichts.
     """
     from app.services.export_service import generate_yearly_report_classic
 
-    result = generate_yearly_report_classic(db, 2026, tenant_id=DEFAULT_TENANT_ID)
-    result.seek(0)
-    wb = load_workbook(result, read_only=True)
-    ws = next(wb[n] for n in wb.sheetnames if credited_month.last_name in n)
-    labels = {}
-    for row in ws.iter_rows(values_only=False):
-        if row[0].value and isinstance(row[0].value, str):
-            labels[row[0].value.strip()] = row
-    worked_label = next((k for k in labels if "erbrachte Stunden" in k), None)
-    assert worked_label, f"Zeile mit erbrachten Stunden nicht gefunden: {list(labels)}"
+    ws = load_workbook(generate_yearly_report_classic(
+        db, 2026, include_health_data=health, tenant_id=DEFAULT_TENANT_ID)).worksheets[0]
     # Spalte 1 = Beschriftung, Spalte 2 = "Übertrag Vorjahr", Spalte 3 = Januar.
-    jan = labels[worked_label][2].value
-    # 8 h gestempelt + 8 h Krank. Das Krank kommt hier NICHT aus der
-    # Ist-Gutschrift, sondern aus der Art.-9-Maskierung: ohne
-    # ``include_health_data`` wird Krank nicht vom Soll abgezogen (Zeile „minus
-    # Krank Std." zeigt „–") und stattdessen der Arbeitsseite gutgeschrieben,
-    # damit der Saldo stimmt und Krank aus keiner sichtbaren Zelle ableitbar
-    # ist. Die 8 h FORTBILDUNG fehlen bewusst — das 2-Zeilen-Layout modelliert
-    # nur {Arbeit, Krank, Urlaub}.
-    assert jan == pytest.approx(16.0), (
-        "der Klassiker bleibt beim Brutto-Modell (8 h gearbeitet + 8 h "
-        f"maskiertes Krank), nicht get_monthly_actual (24 h) — erhalten: {jan}"
-    )
-    _, actual = _expect_month(db, credited_month)
-    assert jan != pytest.approx(float(actual)), (
-        "der Klassiker darf NICHT auf get_monthly_actual angeglichen werden"
-    )
+    jan = {str(r[0].value).strip(): r[2].value for r in ws.iter_rows(max_row=17) if r[0].value}
+    target, actual = _expect_month(db, credited_month)
+    assert jan["minus Krank  Std."] == soll_abzug_krank
+    assert jan["erbrachte Stunden + Gutschrift"] == ist
+    assert jan["StundenSaldo"] == pytest.approx(float(actual - target))
 
 
 def test_daily_rows_still_show_stamped_time(db, credited_month):
