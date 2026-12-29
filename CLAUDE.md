@@ -124,7 +124,7 @@ cd frontend && npm test                                          # Vitest Utils-
 
 #### Fachregeln je Bereich (`.claude/rules/`)
 
-Claude Code lädt eine Regeldatei erst, wenn eine passende Datei gelesen wird (`paths:` im Kopf). **Bei Planung, Review oder Auskunft ohne Dateizugriff die passende Datei zuerst selbst lesen; Subagents den Pfad in den Auftrag schreiben.** Neue Regel in die passende Datei, nicht hierher; `scripts/check-doc-sync.sh claude` prüft beide Orte.
+Claude Code lädt eine Regeldatei erst, wenn eine passende Datei gelesen wird (`paths:` im Kopf). **Bei Planung, Review oder Auskunft ohne Dateizugriff die passende Datei zuerst selbst lesen; Subagents den Pfad in den Auftrag schreiben.** Neue Regel in die passende Datei, nicht hierher; neues Modul unter `backend/app/{routers,services,models,schemas}` → in `paths:` der neun Rechenregeln oder in `OHNE_RECHENREGELN` (`check-doc-sync.sh`) eintragen, Ausnahmen mit `!` wirken in `paths:` nicht; `scripts/check-doc-sync.sh claude` prüft beide Orte.
 
 | Datei | Inhalt |
 |---|---|
