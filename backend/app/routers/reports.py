@@ -8,8 +8,9 @@ from decimal import Decimal
 from io import BytesIO
 from datetime import date, timedelta
 from calendar import monthrange
+from fractions import Fraction
 from urllib.parse import quote
-from app.core.input_guard import DATE_RANGE_DETAIL, date_in_range as date_in_plausible_range
+from app.core.input_guard import DATE_MIN, DATE_RANGE_DETAIL, date_in_range as date_in_plausible_range
 from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.database import get_db
 from app.models import User, Absence, AbsenceType, TimeEntry, TimeEntryAuditLog
@@ -443,6 +444,11 @@ def get_yearly_absences(
         ).all()
         absences_by_type: dict = {}
         for a in all_absences:
+            # Nur Tage im Beschäftigungsfenster — wie ``_period_absences`` und die
+            # Urlaubsspalte (get_vacation_account); ein Austrittsdatum räumt
+            # bestehende Abwesenheiten nicht auf.
+            if not calculation_service._within_employment_window(user, a.date):
+                continue
             absences_by_type.setdefault(a.type, []).append(a)
 
         # Finding 2 (Review 2026-07-14): ALL day columns — including vacation —
@@ -500,6 +506,9 @@ def get_yearly_absences(
             # Gesamtreview 1.20 B5: das Verfallsdatum des Banners kommt aus den
             # Daten (individuelle Frist), nicht hart „31.03." im Frontend.
             carryover_deadline=calculation_service.vacation_carryover_deadline(user, year),
+            # §12.1: ohne Stundenzählung im ganzen Jahr zeigt die Oberfläche „—".
+            track_hours=calculation_service.tracks_hours_in_range(
+                db, user, date(year, 1, 1), date(year, 12, 31)),
         ))
 
     # L-2: Übersicht erfolgreich gebaut -> health_data_read-Audit festschreiben.
@@ -767,9 +776,9 @@ def _holiday_dates(db: Session, tenant_id, start: date, end: date) -> set:
     }
 
 
-# Abwesenheiten, die einen Werktag aus dem Durchschnitts-Nenner nehmen (§ 3/§ 6):
+# Abwesenheiten, deren Zeit aus dem Durchschnitts-Nenner fällt (§ 3/§ 6):
 # Urlaub, Krankheit, Fortbildung, Sonstiges/unbezahlt, bezahlte Freistellung —
-# jede ganztägige Abwesenheit außer dem Freizeitausgleich. Art. 16 lit. b
+# jede Abwesenheit außer dem Freizeitausgleich. Art. 16 lit. b
 # RL 2003/88/EG: Urlaubs- und Krankheitszeiten bleiben bei der Berechnung des
 # Durchschnitts unberücksichtigt; als 0-h-Werktag verdünnten sie den Schnitt
 # (Fix-Runde Audit 2026-11-07: 2 Wochen krank + 10-h-Tage sonst ergaben „konform").
@@ -782,42 +791,68 @@ _NEUTRAL_ABSENCE_TYPES = (
 )
 
 
-def _neutral_absence_dates(db: Session, user, start: date, end: date) -> set:
+_WORKDAY_MINUTES = 8 * 60  # § 3 Satz 1 / § 6 Abs. 2: Budget eines Werktags
+
+
+def _absence_day_minutes(db: Session, user, start: date, end: date, entries: list) -> dict:
+    """{Tag: Minuten}, mit denen ein Abwesenheitstag (``_NEUTRAL_ABSENCE_TYPES``) statt
+    480 in den Nenner der Durchschnitte eingeht.
+
+    Neutral ist nur die abwesende Zeit: ganzer Tag 480 Minuten, halber Tag 240, mit
+    Uhrzeit ihre Dauer (½ Urlaub + ½ Krank = ganzer Tag). Der Rest bleibt Werktag.
+    Gearbeitete Zeit (``entries``, die Einträge des Zählers) zählt mindestens mit sich
+    selbst, sonst stünde sie nur im Zähler. Beide Richtungen sind damit gedeckt: der
+    freie Teil eines Urlaubstags gleicht keine Mehrarbeit aus, und ein kurzer Einsatz am
+    Urlaubstag hebt den Schnitt nicht."""
+    absent: dict = {}
+    for a in db.query(Absence).filter(
+        Absence.user_id == user.id,
+        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
+        Absence.date >= start,
+        Absence.date <= end,
+        Absence.type.in_(_NEUTRAL_ABSENCE_TYPES),
+    ).all():
+        if a.half_day is True:
+            minutes = _WORKDAY_MINUTES // 2
+        elif a.start_time is not None and a.end_time is not None:
+            minutes = max(0, (a.end_time.hour - a.start_time.hour) * 60 + a.end_time.minute - a.start_time.minute)
+        else:
+            minutes = _WORKDAY_MINUTES
+        absent[a.date] = absent.get(a.date, 0) + minutes
+    worked: dict = {}
+    for e in entries:
+        worked[e.date] = worked.get(e.date, 0) + e.net_minutes
     return {
-        a.date
-        for a in db.query(Absence).filter(
-            Absence.user_id == user.id,
-            Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
-            Absence.date >= start,
-            Absence.date <= end,
-            Absence.type.in_(_NEUTRAL_ABSENCE_TYPES),
-        ).all()
+        d: max(_WORKDAY_MINUTES - minutes, min(_WORKDAY_MINUTES, worked.get(d, 0)), 0)
+        for d, minutes in absent.items()
     }
 
 
-def averaging_workdays(user, start: date, end: date, holiday_dates: set, neutral_absence_dates: set) -> int:
+def averaging_workdays(user, start: date, end: date, holiday_dates: set, absence_day_minutes: dict) -> Fraction:
     """A1-13 (Audit 2026-11-07): Nenner der Durchschnitte nach § 3 Satz 2 und
-    § 6 Abs. 2 ArbZG = WERKTAGE (Mo–Sa) im Zeitraum, ohne Feiertage, ohne Tage
-    mit ganztägiger Abwesenheit außer Freizeitausgleich (``_NEUTRAL_ABSENCE_TYPES``:
-    Urlaub, Krankheit, Fortbildung, Sonstiges, bezahlte Freistellung) und nur im
-    Beschäftigungszeitraum.
+    § 6 Abs. 2 ArbZG = WERKTAGE (Mo–Sa) im Zeitraum, ohne Feiertage und nur im
+    Beschäftigungszeitraum. Tage mit Abwesenheit außer Freizeitausgleich
+    (``_NEUTRAL_ABSENCE_TYPES``: Urlaub, Krankheit, Fortbildung, Sonstiges, bezahlte
+    Freistellung) zählen anteilig nach ``_absence_day_minutes``: ganztägig ohne
+    Arbeit 0, ein halber Tag ½.
+
+    Bruch statt Fließkomma, damit der Vergleich mit der Grenze minutengenau bleibt.
 
     Bis dahin zählte der Nenner nur Mo–Fr mit Soll > 0, während Samstagsarbeit
     im Zähler stand: 45 h in 5 Tagen ergaben Ø 9 h („Verstoß"), gesetzlich sind
     es Ø 7,5 h je Werktag. Das Gesetz rechnet „werktäglich" — unabhängig vom
     Vertrag; deshalb zählt der Samstag auch für Teilzeit- und Mo–Fr-Kräfte."""
-    days = 0
+    minutes = 0
     d = start
     while d <= end:
         if (
             d.weekday() < 6
             and d not in holiday_dates
-            and d not in neutral_absence_dates
             and calculation_service._within_employment_window(user, d)
         ):
-            days += 1
+            minutes += absence_day_minutes.get(d, _WORKDAY_MINUTES)
         d += timedelta(days=1)
-    return days
+    return Fraction(minutes, _WORKDAY_MINUTES)
 
 
 @router.get("/rest-time-violations")
@@ -1006,7 +1041,7 @@ def get_night_work_summary(
         is_nachtarbeitnehmer = night_days_count >= threshold
         monthly = []
         if user.is_night_worker or is_nachtarbeitnehmer:
-            neutral = _neutral_absence_dates(db, user, year_start, year_end)
+            absence_minutes = _absence_day_minutes(db, user, year_start, year_end, entries)
             for m in range(1, 13):
                 m_start, m_end = date(year, m, 1), date(year, m, monthrange(year, m)[1])
                 m_entries = [e for e in entries if m_start <= e.date <= m_end]
@@ -1014,23 +1049,23 @@ def get_night_work_summary(
                 # „0 h ✓ Konform" für Dezember liest sich wie ein Nachweis.
                 if not m_entries or m_start > today:
                     continue
-                workdays = averaging_workdays(user, m_start, m_end, holiday_dates, neutral)
+                workdays = averaging_workdays(user, m_start, m_end, holiday_dates, absence_minutes)
                 # #592: in ganzen Minuten (net_minutes), Grenzvergleich ohne Fließkomma-Rest
                 credited_minutes = sum(e.net_minutes for e in m_entries)
                 credited = credited_minutes / 60.0
                 presence = sum(work_window_service.presence_minutes(e) for e in m_entries) / 60.0
-                avg = credited / workdays if workdays else 0.0
-                presence_avg = presence / workdays if workdays else 0.0
+                avg = float(credited / workdays) if workdays else 0.0
+                presence_avg = float(presence / workdays) if workdays else 0.0
                 monthly.append({
                     "month": m,
-                    "workdays": workdays,
+                    "workdays": round(float(workdays), 2),
                     "total_hours": round(credited, 2),
                     "average_daily_hours": round(avg, 2),
                     "presence_hours": round(presence, 2),
                     "presence_average": round(presence_avg, 2),
                     # Arbeit nur an Sonn-/Feiertagen o. Ä. (kein Werktag im
                     # Nenner): kein Urteil statt „konform" mit Ø 0.
-                    "compliant": (credited_minutes <= NIGHT_WORKER_MONTHLY_LIMIT * 60 * workdays + 1e-6)
+                    "compliant": (credited_minutes <= int(NIGHT_WORKER_MONTHLY_LIMIT * 60) * workdays)
                                  if workdays else None,
                 })
 
@@ -1059,7 +1094,8 @@ def get_night_work_summary(
     }
 
 
-# § 11 Abs. 3 ArbZG: Ersatzruhetag binnen 2 Wochen (Sonntag) bzw. 8 Wochen (Feiertag).
+# § 11 Abs. 3 ArbZG: Ersatzruhetag binnen 2 Wochen (Sonntag) bzw. 8 Wochen (Feiertag),
+# jeweils EINSCHLIESSLICH des Beschäftigungstags: Frist = Einsatztag + 13 bzw. + 55.
 _SUNDAY_WINDOW_DAYS = 14
 _HOLIDAY_WINDOW_DAYS = 56
 # Abwesenheiten, mit denen ein Ersatzruhetag GEWÄHRT werden kann: das Handbuch
@@ -1110,6 +1146,7 @@ def get_compensatory_rest(
     §11 ArbZG: Compensatory rest day tracking.
     After Sunday work → 1 free day within 2 weeks.
     After holiday work → 1 free day within 8 weeks.
+    Both periods include the day of work itself (§ 11 Abs. 3).
 
     A1-01 (Audit 2026-11-07): ein Ersatzruhetag ist ein Tag, an dem die Person
     SONST GEARBEITET HÄTTE und nicht gearbeitet hat (§ 11 Abs. 3 ArbZG). Bis
@@ -1129,21 +1166,23 @@ def get_compensatory_rest(
 
     Jeder Ruhetag gleicht genau EINEN Sonn-/Feiertag aus (nicht zwei
     aufeinanderfolgende Sonntage mit demselben Montag): Zuteilung je Ruhetag
-    an den offenen Einsatz mit der frühesten Frist (optimal). Einsätze aus den
-    letzten 8 Wochen des Vorjahres verbrauchen Ruhetage mit, werden aber nicht
-    gemeldet. Läuft die Frist noch (Frist ≥ heute), steht der Einsatz unter
-    ``open`` statt unter ``violations``.
+    an den offenen Einsatz mit der frühesten Frist (optimal). Zugeteilt wird
+    fortlaufend ab dem ersten erfassten Einsatz der Person bis 8 Wochen nach
+    Jahresende; gemeldet werden nur die Einsätze des Jahres. So steht ein Ruhetag
+    in jedem Jahresbericht beim selben Einsatz — vorher ließ der Bericht die
+    Einsätze des Folgejahres (und den Rückstand von vor November) weg, und ein
+    fehlender Ruhetag im Januar verschwand aus beiden Jahren. Läuft die Frist
+    noch (Frist ≥ heute), steht der Einsatz unter ``open`` statt ``violations``.
     """
     year_start, year_end = date(year, 1, 1), date(year, 12, 31)
     users, hidden = _arbzg_users(db, current_user.tenant_id, year_start, year_end, include_hidden)
     today = today_local()
 
-    # Einsätze ab 8 Wochen vor Jahresbeginn (Verbraucher), Ruhetage bis 8 Wochen
-    # nach Jahresende, Muster 4 Wochen davor.
-    consumer_start = year_start - timedelta(days=_HOLIDAY_WINDOW_DAYS)
+    # Ruhetage bis 8 Wochen nach Jahresende; Einsätze, Muster und Feiertage ab
+    # Beginn der Aufzeichnungen (kein fester Vorlauf: ein Rückstand kann beliebig
+    # weit zurückreichen, z. B. bei Dienst an jedem Sonntag).
     range_end = year_end + timedelta(days=_HOLIDAY_WINDOW_DAYS)
-    data_start = consumer_start - timedelta(weeks=_PATTERN_WEEKS)
-    holiday_dates = _holiday_dates(db, current_user.tenant_id, data_start, range_end)
+    holiday_dates = _holiday_dates(db, current_user.tenant_id, DATE_MIN, range_end)
     holiday_dates |= _unsynced_next_year_holidays(db, current_user.tenant_id, year, range_end)
     wh_by_user = calculation_service.wh_changes_by_user(db, current_user.tenant_id, [u.id for u in users])
     result = []
@@ -1153,22 +1192,20 @@ def get_compensatory_rest(
             continue  # RPT-12: §18-Leitende konsistent ausnehmen
         wh_changes = wh_by_user.get(user.id, [])
         worked_dates = {
-            e.date
-            for e in db.query(TimeEntry).filter(
+            d
+            for (d,) in db.query(TimeEntry.date).filter(
                 TimeEntry.tenant_id == user.tenant_id,  # F-026
                 TimeEntry.user_id == user.id,
-                TimeEntry.date >= data_start,
                 TimeEntry.date <= range_end,
-            ).all()
+            ).distinct()
         }
         absence_types: dict = {}
-        for a in db.query(Absence).filter(
+        for d, absence_type in db.query(Absence.date, Absence.type).filter(
             Absence.tenant_id == user.tenant_id,  # F-026
             Absence.user_id == user.id,
-            Absence.date >= consumer_start,
             Absence.date <= range_end,
-        ).all():
-            absence_types.setdefault(a.date, set()).add(a.type)
+        ):
+            absence_types.setdefault(d, set()).add(absence_type)
 
         def would_work(d: date) -> bool:
             schedule = calculation_service.get_schedule_for_date(db, user, d, wh_changes=wh_changes)
@@ -1197,35 +1234,38 @@ def get_compensatory_rest(
         # Einsätze an Sonn-/Feiertagen (je Datum einmal), mit Frist.
         items = []
         for d in sorted(worked_dates):
-            if d < consumer_start or d > year_end:
-                continue
             is_sun = d.weekday() == 6
             if not (is_sun or d in holiday_dates):
                 continue
             window = _SUNDAY_WINDOW_DAYS if is_sun else _HOLIDAY_WINDOW_DAYS
             items.append({"date": d, "type": "sunday" if is_sun else "holiday",
-                          "deadline": d + timedelta(days=window), "window_days": window})
+                          "deadline": d + timedelta(days=window - 1), "window_days": window})
 
         # Zuteilung: je Ruhetag (chronologisch) an den offenen Einsatz mit der
         # frühesten Frist, dessen Fenster den Tag enthält.
-        assigned: dict = {}
-        if items:
-            d = items[0]["date"] + timedelta(days=1)
-            last = max(i["deadline"] for i in items)
-            while d <= last:
-                pending = [i for i in items if id(i) not in assigned and i["date"] < d <= i["deadline"]]
-                if pending and is_rest_day(d):
-                    best = min(pending, key=lambda i: (i["deadline"], i["date"]))
-                    assigned[id(best)] = d
-                d += timedelta(days=1)
+        assigned: dict = {}  # Einsatzdatum → Ruhetag
+        pending: list = []
+        upcoming = iter(items)
+        following = next(upcoming, None)
+        d = items[0]["date"] if items else today
+        while d < today and (pending or following):
+            if following and following["date"] < d:
+                pending.append(following)
+                following = next(upcoming, None)
+            pending = [i for i in pending if i["deadline"] >= d]
+            if pending and is_rest_day(d):
+                best = min(pending, key=lambda i: (i["deadline"], i["date"]))
+                assigned[best["date"]] = d
+                pending.remove(best)
+            d += timedelta(days=1)
 
-        reported = [i for i in items if i["date"] >= year_start]
+        reported = [i for i in items if year_start <= i["date"] <= year_end]
         violations, open_items, compensated = [], [], []
         for i in reported:
             entry = {"date": i["date"].isoformat(), "type": i["type"], "window_weeks": i["window_days"] // 7,
                      "deadline": i["deadline"].isoformat()}
-            if id(i) in assigned:
-                compensated.append({**entry, "rest_day": assigned[id(i)].isoformat()})
+            if i["date"] in assigned:
+                compensated.append({**entry, "rest_day": assigned[i["date"]].isoformat()})
             elif i["deadline"] >= today:
                 open_items.append(entry)
             else:
@@ -1269,9 +1309,9 @@ def get_24_week_averaging_period(
     to the allowed budget (8h × Werktage).
 
     A1-13 (Audit 2026-11-07): ``scheduled_work_days`` (Name aus Kompatibilität)
-    sind die WERKTAGE Mo–Sa des Fensters ohne Feiertage, ohne ganztägige
-    Abwesenheit außer Freizeitausgleich, nur im Beschäftigungszeitraum
-    (``averaging_workdays``). Vorher Mo–Fr mit Soll > 0 (M-ARB2) — der Nenner
+    sind die WERKTAGE Mo–Sa des Fensters ohne Feiertage, nur im
+    Beschäftigungszeitraum; Abwesenheiten außer Freizeitausgleich zählen nicht,
+    halbe Tage ½ (``averaging_workdays``, zwei Nachkommastellen). Vorher Mo–Fr mit Soll > 0 (M-ARB2) — der Nenner
     passte nicht zum Zähler (Samstagsarbeit) und nicht zum Gesetz
     („werktäglich"), Teilzeitkräfte mit drei langen Tagen standen fälschlich als
     Verstoß da.
@@ -1284,7 +1324,8 @@ def get_24_week_averaging_period(
         # business-logic "today" stichtage (Dashboard, YTD, vacation warnings).
         # date.today() rolled the §3 24-week window by a day between 00:00–02:00 CET.
         end_date = today_local()
-    start_date = end_date - timedelta(weeks=24)
+    # 24 Wochen = 168 Tage EINSCHLIESSLICH Stichtag (jeder Wochentag genau 24-mal).
+    start_date = end_date - timedelta(weeks=24) + timedelta(days=1)
 
     users, hidden = _arbzg_users(db, current_user.tenant_id, start_date, end_date, include_hidden)
     result = []
@@ -1326,19 +1367,19 @@ def get_24_week_averaging_period(
             for key, minutes in sorted(presence_by_week.items())
         ]
 
-        # A1-13: Werktage (Mo–Sa) ohne Feiertage und ohne ganztägige Abwesenheit
+        # A1-13: Werktage (Mo–Sa) ohne Feiertage und ohne die Zeit der Abwesenheiten
         # außer Freizeitausgleich (_NEUTRAL_ABSENCE_TYPES, Art. 16 lit. b
         # RL 2003/88/EG). #193: nur im Beschäftigungsfenster —
         # Tage vor Eintritt / nach Austritt dürfen den Durchschnitt einer
         # Neueinstellung nicht verdünnen.
         scheduled_days = averaging_workdays(
             user, start_date, end_date, holiday_dates,
-            _neutral_absence_dates(db, user, start_date, end_date),
+            _absence_day_minutes(db, user, start_date, end_date, entries),
         )
 
-        max_budget = 8.0 * scheduled_days
-        average = (total_hours / scheduled_days) if scheduled_days else 0.0
-        presence_average = (presence_hours / scheduled_days) if scheduled_days else 0.0
+        max_budget = float(8 * scheduled_days)
+        average = float(total_hours / scheduled_days) if scheduled_days else 0.0
+        presence_average = float(presence_hours / scheduled_days) if scheduled_days else 0.0
 
         # Count days where the employee exceeded 8h — these are the days
         # that actually consume the averaging budget.
@@ -1359,7 +1400,7 @@ def get_24_week_averaging_period(
             "window_start": start_date.isoformat(),
             "window_end": end_date.isoformat(),
             "total_hours": round(total_hours, 2),
-            "scheduled_work_days": scheduled_days,
+            "scheduled_work_days": round(float(scheduled_days), 2),
             "max_budget_hours": round(max_budget, 2),
             "average_daily_hours": round(average, 2),
             "days_over_8h": over_8h_count,

@@ -14,7 +14,7 @@ from datetime import date
 
 import pytest
 
-from app.models import Absence, AbsenceType, CompanyClosure
+from app.models import Absence, AbsenceType, CompanyClosure, PublicHoliday
 from app.routers import absences as absences_router
 from tests.conftest import DEFAULT_TENANT_ID
 
@@ -190,3 +190,86 @@ def test_fremde_zeilen_zaehlen_nicht_zur_spanne(db, test_user, test_admin):
     res = _next(db, test_user)
     assert res.date == date(2026, 10, 6)
     assert res.end_date == date(2026, 10, 6)
+
+
+# Laufender Privaturlaub: „läuft“ statt jeden Tag „beginnt heute“.
+
+
+def _booking(db, user, start, end, days):
+    """Eine Zeitraumbuchung: eine Zeile je Arbeitstag, alle mit demselben ``end_date``."""
+    for d in days:
+        db.add(Absence(user_id=user.id, tenant_id=DEFAULT_TENANT_ID, date=d, end_date=end,
+                       type=AbsenceType.VACATION, hours=8.0))
+    db.commit()
+
+
+WINTER = [date(2026, 12, d) for d in (28, 29, 30, 31)] + [date(2027, 1, d) for d in (4, 5, 6, 7, 8)]
+
+
+@pytest.mark.parametrize("today,first,days,started", [
+    (date(2026, 12, 25), date(2026, 12, 28), 3, False),
+    (date(2026, 12, 28), date(2026, 12, 28), 0, False),  # beginnt heute
+    (date(2026, 12, 30), date(2026, 12, 30), 0, True),
+    (date(2027, 1, 1), date(2027, 1, 1), 0, True),       # Feiertag mitten im Urlaub
+    (date(2027, 1, 8), date(2027, 1, 8), 0, True),
+])
+def test_laufender_urlaub(db, test_user, monkeypatch, today, first, days, started):
+    monkeypatch.setattr(absences_router, "today_local", lambda: today)
+    db.add(PublicHoliday(date=date(2027, 1, 1), name="Neujahr", year=2027, tenant_id=DEFAULT_TENANT_ID))
+    _booking(db, test_user, WINTER[0], WINTER[-1], WINTER)
+    res = _next(db, test_user)
+    assert (res.kind, res.date, res.days_until, res.started) == ("vacation", first, days, started)
+    assert res.end_date == WINTER[-1]
+
+
+def test_vorzeitig_beendeter_urlaub_laeuft_nicht_mehr(db, test_user, monkeypatch):
+    """Resttage gelöscht: das alte ``end_date`` zählt nicht, der nächste Urlaub schon."""
+    monkeypatch.setattr(absences_router, "today_local", lambda: date(2026, 12, 30))
+    _booking(db, test_user, WINTER[0], WINTER[-1], WINTER[:2])
+    _booking(db, test_user, date(2027, 2, 1), date(2027, 2, 5), [date(2027, 2, 1)])
+    res = _next(db, test_user)
+    assert res.date == date(2027, 2, 1) and res.started is False
+
+
+JULY = [date(2026, 7, d) for d in (6, 7, 8, 9, 10)]  # Mo–Fr
+
+
+@pytest.mark.parametrize("moved_to,today,first,days", [
+    # nach hinten: der Rest der Buchung ist vorbei, es zählt der verschobene Tag
+    (date(2026, 9, 14), date(2026, 7, 15), date(2026, 9, 14), 61),
+    # nach vorn: der Urlaub selbst beginnt erst am 06.07.
+    (date(2026, 7, 1), date(2026, 7, 2), date(2026, 7, 6), 4),
+    (date(2026, 7, 1), date(2026, 7, 6), date(2026, 7, 6), 0),
+])
+def test_verschobener_tag_macht_keinen_laufenden_urlaub(db, test_user, monkeypatch, moved_to, today, first, days):
+    """Ein genehmigter Änderungsantrag verschiebt den 10.07.; ``end_date`` bleibt stehen."""
+    monkeypatch.setattr(absences_router, "today_local", lambda: today)
+    _booking(db, test_user, JULY[0], JULY[-1], JULY[:4] + [moved_to])
+    res = _next(db, test_user)
+    assert (res.date, res.days_until, res.started) == (first, days, False)
+    # „Ab 14.09. Bis 10.07.“ gibt es nicht.
+    assert res.end_date == (JULY[-1] if first <= JULY[-1] else None)
+
+
+def test_verschobener_tag_hinter_krankem_urlaubsende(db, test_user, monkeypatch):
+    """10.07. krank, sein Urlaubstag auf Mo 13.07. verschoben: am Sa 11.07. ist die
+    Buchung (Ende 10.07.) vorbei, obwohl kein Arbeitstag dazwischen liegt."""
+    monkeypatch.setattr(absences_router, "today_local", lambda: date(2026, 7, 11))
+    _booking(db, test_user, JULY[0], JULY[-1], JULY[:4] + [date(2026, 7, 13)])
+    _absence(db, test_user, date(2026, 7, 10), AbsenceType.SICK)
+    res = _next(db, test_user)
+    assert (res.date, res.started) == (date(2026, 7, 13), False)
+
+
+def test_krankheit_mitten_im_urlaub_unterbricht_ihn_nicht(db, test_user, monkeypatch):
+    monkeypatch.setattr(absences_router, "today_local", lambda: date(2026, 7, 9))
+    _booking(db, test_user, JULY[0], JULY[-1], [d for d in JULY if d != date(2026, 7, 8)])
+    _absence(db, test_user, date(2026, 7, 8), AbsenceType.SICK)
+    assert _next(db, test_user).started is True
+
+
+def test_laufende_schliessung_ist_begonnen(db, test_user, test_admin):
+    c = _closure(db, test_admin, date(2026, 9, 21), date(2026, 10, 2))
+    for d in (date(2026, 9, 25), date(2026, 9, 29)):
+        _absence(db, test_user, d, AbsenceType.OVERTIME, c)
+    assert _next(db, test_user).started is True

@@ -287,3 +287,6 @@ class EmployeeYearlyAbsences(BaseModel):
     # Frist oder 31.03. des Folgejahres (calculation_service.vacation_carryover_deadline,
     # dieselbe Regel wie VacationAccount.carryover_deadline).
     carryover_deadline: Optional[date] = None
+    # Zählt die Person an irgendeinem Tag des Jahres Stunden
+    # (calculation_service.tracks_hours_in_range)? False → Überstunden „—" statt „+0:00".
+    track_hours: bool = True

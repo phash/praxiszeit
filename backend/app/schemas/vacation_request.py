@@ -110,4 +110,7 @@ class VacationRequestResponse(BaseModel):
     reviewer_first_name: Optional[str] = None
     reviewer_last_name: Optional[str] = None
 
+    # Fix #5: nur nach der Genehmigung — Tage in einem abgeschlossenen Jahr.
+    warning: Optional[str] = None
+
     model_config = ConfigDict(from_attributes=True)

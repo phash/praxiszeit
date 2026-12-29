@@ -21,6 +21,7 @@ from app.services import calculation_service, special_days_service
 from app.services.arbzg_utils import is_night_work
 from app.services.date_filters import date_in_month, date_in_year
 from app.services.export_service import (
+    absence_hours_text,
     absence_day_target,  # Release-Review 1.16.0
     single_user_selection,  # #596
     export_users,  # Release-Review 1.16.0
@@ -123,7 +124,7 @@ def _absence_cell_parts(day_absences, reason_names, include_health_data):
     labels, notes = [], []
     for a in day_absences:
         label, show_note = _absence_export_label(a, ABSENCE_LABELS, reason_names, include_health_data)
-        labels.append(f"{label} ({float(a.hours):.1f}h)")
+        labels.append(f"{label} ({absence_hours_text(a)})")
         if show_note and a.note:
             notes.append(a.note)
     return " | ".join(labels), " | ".join(notes)
@@ -914,6 +915,9 @@ def _classic_sheet(doc, db, user, year, bold, include_health_data: bool = False)
     ).all()
     absence_hours_by_month_type: dict = {}
     for a in year_absences:
+        # Beschäftigungsfenster wie Soll, Ist und Urlaubskonto (und Classic-Excel).
+        if not calculation_service._within_employment_window(user, a.date):
+            continue
         key = (a.date.month, a.type)
         absence_hours_by_month_type[key] = absence_hours_by_month_type.get(key, 0.0) + float(a.hours)
 

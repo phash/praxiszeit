@@ -10,7 +10,7 @@ from app.services.timezone_service import LOCAL_TZ, now_local as _now_local, tod
 from app.database import get_db
 from app.models import (
     User, TimeEntry, UserRole, TimeEntryAuditLog,
-    ChangeRequest, ChangeRequestType, ChangeRequestStatus,
+    ChangeRequest, ChangeRequestType, ChangeRequestStatus, YearCarryover,
 )
 from app.services import settings_service, milog_service, calculation_service, presence_service, special_days_service
 from app.services import entry_guard_service, mixed_day_service, rest_time_service
@@ -438,6 +438,25 @@ def uncorrected_auto_closed(db: Session, *, tenant_id, user_id=None, since: date
         ).all()
     }
     return [(e, e.id in pending) for e in entries]
+
+
+def stale_carryover_hint(db: Session, owner: User, year: int) -> Optional[str]:
+    """Hinweis für die Verwaltungsliste „automatisch geschlossen“: der Übertrag der
+    Person aus dem Jahresabschluss ``year`` weicht vom heutigen Kontostand ab — das
+    automatische Ende kam nach dem Abschluss dazu. Verglichen wird der Wert, damit der
+    Hinweis nach einem erneuten Abschluss verschwindet. Nur melden (Fix #5)."""
+    row = db.query(YearCarryover.overtime_hours).filter(
+        YearCarryover.tenant_id == owner.tenant_id,  # F-026
+        YearCarryover.user_id == owner.id,
+        YearCarryover.year == year + 1,
+        YearCarryover.source == "year_closing",
+    ).first()
+    if row is None:
+        return None
+    account = calculation_service.get_overtime_account(db, owner, year, 12)
+    if abs(float(account) - float(row[0])) < 0.01:  # Spalte trägt zwei Stellen
+        return None
+    return calculation_service.closed_year_warning_text([year])
 
 
 def _auto_closed_for_clock_status(db: Session, user: User, today: date) -> list:

@@ -143,6 +143,7 @@ interface NextVacation {
   // gebucht). Fehlt bei aelteren Backends → Urlaub.
   kind?: 'vacation' | 'closure';
   closure_name?: string | null;
+  started?: boolean; // Beginn liegt vor heute: „läuft“ statt „beginnt heute“
 }
 
 interface TeamAbsence {
@@ -242,6 +243,8 @@ export default function Dashboard() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [partialFailure, setPartialFailure] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Jahr, zu dem die Jahreszahlen geladen wurden (über Mitternacht offene Seite).
+  const [loadedYear, setLoadedYear] = useState(() => new Date().getFullYear());
   const [showDetails, setShowDetails] = useState(false);
   // #500: Übersicht Monat ↔ Woche (wie im Admin-Dashboard, #329).
   const [overviewMode, setOverviewMode] = useState<OverviewMode>(readOverviewMode);
@@ -289,6 +292,7 @@ export default function Dashboard() {
       setLoadFailed(false);
       try {
         const currentYear = new Date().getFullYear();
+        setLoadedYear(currentYear);
         // calc-04: allSettled — ein ausgefallener Nebenendpunkt (Team-Abwesenheiten,
         // nächster Urlaub …) darf Soll/Ist/Saldo nicht mit abräumen.
         const [dashboardRes, overtimeRes, vacationRes, teamAbsencesRes, absenceSummaryRes, nextVacationRes, ytdRes] =
@@ -391,6 +395,14 @@ export default function Dashboard() {
   useEffect(() => {
     if (stampVersion === 0 || !trackHours) return;
 
+    // Erster Stempel im neuen Jahr: Urlaub, Krank und Jahresübersicht stammen noch
+    // aus dem alten Jahr → alles neu laden statt nur die Salden.
+    if (new Date().getFullYear() !== loadedYear) {
+      setYearlyAbsences(null);
+      setReloadKey((k) => k + 1);
+      return;
+    }
+
     let cancelled = false;
     // calc-04: allSettled — jede Quelle einzeln übernehmen, ein Ausfall hält
     // die übrigen Karten nicht auf dem alten Stand.
@@ -414,6 +426,8 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
+    // loadedYear ist bewusst keine Abhängigkeit: das Neuladen setzt es selbst.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stampVersion, trackHours, setClockStatus]);
 
   if (loading) {
@@ -846,6 +860,8 @@ export default function Dashboard() {
                   ? nextVacation.days_until === 0
                     ? 'Die Praxisschließung hat begonnen!'
                     : `Noch ${nextVacation.days_until === 1 ? '1 Tag' : `${nextVacation.days_until} Tage`} bis zur Praxisschließung`
+                  : nextVacation.started
+                  ? 'Dein Urlaub läuft!'
                   : nextVacation.days_until === 0
                   ? 'Heute beginnt dein Urlaub!'
                   : `Noch ${nextVacation.days_until === 1 ? '1 Tag' : `${nextVacation.days_until} Tage`}`}
@@ -858,12 +874,15 @@ export default function Dashboard() {
                 {nextVacation.kind === 'closure' && nextVacation.closure_name && (
                   <p className="font-medium text-text-primary">{nextVacation.closure_name}</p>
                 )}
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Ab:</span>
-                  <span className="font-medium">
-                    {format(new Date(nextVacation.date + 'T00:00:00'), 'dd.MM.yyyy', { locale: de })}
-                  </span>
-                </div>
+                {/* Läuft er schon, meldet der Server als Datum heute, nicht den Beginn. */}
+                {!nextVacation.started && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Ab:</span>
+                    <span className="font-medium">
+                      {format(new Date(nextVacation.date + 'T00:00:00'), 'dd.MM.yyyy', { locale: de })}
+                    </span>
+                  </div>
+                )}
                 {nextVacation.end_date && (
                   <div className="flex justify-between">
                     <span className="text-gray-600">Bis:</span>
@@ -1032,7 +1051,7 @@ export default function Dashboard() {
           {/* Yearly Overview */}
           {(yearlyAbsences || (trackHours && ytdOvertime)) && (
             <div className="bg-surface rounded-2xl shadow-card border border-border p-6 mb-8">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Jahresübersicht {new Date().getFullYear()}</h2>
+              <h2 className="text-xl font-bold text-gray-900 mb-6">Jahresübersicht {loadedYear}</h2>
 
               {/* YTD Overtime Summary */}
               {trackHours && ytdOvertime && (

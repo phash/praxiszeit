@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.schemas.validators import PlausibleDate  # Audit 2026-12 (R1-E2-03)
 from app.services.date_filters import date_in_year, date_in_month, parse_year_month
 from typing import List, Optional
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from app.services.timezone_service import today_local
 from app.database import get_db
@@ -332,6 +332,38 @@ def get_team_upcoming_absences(
     return team_absences
 
 
+def _vacation_is_running(db: Session, user: User, next_row: Absence, today: date) -> bool:
+    """Hat der Urlaub von ``next_row`` (nächster Urlaubstag ab ``today``) schon begonnen?
+
+    Jede Zeile einer Zeitraumbuchung trägt dasselbe ``end_date``. Ein genehmigter
+    Änderungsantrag verschiebt einzelne Tage, lässt ``end_date`` aber stehen: deshalb
+    muss der nächste Tag noch in der Buchung liegen, und zwischen ihm und dem letzten
+    früheren Tag darf kein Arbeitstag ohne Abwesenheit sein (Feiertag, Wochenende und
+    Krankheit unterbrechen den Urlaub nicht)."""
+    if next_row.end_date is None or next_row.date > next_row.end_date:
+        return False
+    previous = db.query(func.max(Absence.date)).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.type == AbsenceType.VACATION,
+        Absence.closure_id.is_(None),
+        Absence.date < today,
+        Absence.end_date == next_row.end_date,
+    ).scalar()
+    if previous is None:
+        return False
+    absent = {d for (d,) in db.query(Absence.date).filter(
+        Absence.tenant_id == user.tenant_id,  # F-026
+        Absence.user_id == user.id,
+        Absence.date > previous,
+        Absence.date < next_row.date,
+    ).all()}
+    between = calculation_service.request_workday_candidates(
+        db, user.tenant_id, previous + timedelta(days=1), next_row.date - timedelta(days=1))
+    return not calculation_service.absence_booking_dates(
+        db, user, [d for d in between if d not in absent], AbsenceType.VACATION)
+
+
 @router.get("/next-vacation", response_model=Optional[NextVacationResponse])
 def get_next_vacation(
     db: Session = Depends(get_db),
@@ -367,7 +399,10 @@ def get_next_vacation(
         Absence.date >= today,
     ).order_by(Absence.date.asc()).first()
 
-    if next_closure_row and (not next_vacation or next_closure_row[0].date <= next_vacation.date):
+    vacation_started = next_vacation is not None and _vacation_is_running(db, current_user, next_vacation, today)
+    vacation_start = today if vacation_started else (next_vacation.date if next_vacation else None)
+
+    if next_closure_row and (not next_vacation or next_closure_row[0].date <= vacation_start):
         closure_absence, closure = next_closure_row
         # Release-Review 1.19.2: die Spanne kommt aus den GEBUCHTEN Tagen der
         # Person, nicht aus closure.start_date/end_date — sonst zaehlte eine im
@@ -389,17 +424,19 @@ def get_next_vacation(
             days_until=(start - today).days,
             kind="closure",
             closure_name=closure.name,
+            started=first_booked < today,
         )
 
     if not next_vacation:
         return None
 
-    days_until = (next_vacation.date - today).days
-
     return NextVacationResponse(
-        date=next_vacation.date,
-        end_date=next_vacation.end_date,
-        days_until=days_until
+        date=vacation_start,
+        # Per Änderungsantrag hinter das Ende der Buchung verschobener Tag: kein „Bis“ davor.
+        end_date=(next_vacation.end_date
+                  if next_vacation.end_date and next_vacation.end_date >= next_vacation.date else None),
+        days_until=(vacation_start - today).days,
+        started=vacation_started,
     )
 
 

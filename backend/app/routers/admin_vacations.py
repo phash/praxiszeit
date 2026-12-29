@@ -322,7 +322,11 @@ def review_vacation_request(
         db.commit()
         db.refresh(vr)
 
-    return _enrich_vr_response(vr, db)
+    response = _enrich_vr_response(vr, db)
+    # Fix #5: Tage in einem abgeschlossenen Jahr → Übertrag veraltet, nur melden.
+    response.warning = calculation_service.stale_year_closing_warning(
+        db, current_user.tenant_id, {d.year for d in booked_dates})
+    return response
 
 
 @router.patch("/vacation-requests/{request_id}", response_model=VacationRequestResponse)

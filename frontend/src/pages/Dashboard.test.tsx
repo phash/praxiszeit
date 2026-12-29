@@ -144,6 +144,15 @@ describe('Dashboard Urlaubscountdown mit Praxisschliessung (#476)', () => {
     expect(screen.queryByText('Heute beginnt dein Urlaub!')).not.toBeInTheDocument();
   });
 
+  it('nennt einen laufenden Urlaub laufend, nicht „Heute beginnt“', async () => {
+    withNextVacation({ date: '2026-12-30', end_date: '2027-01-08', days_until: 0, kind: 'vacation', started: true });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByText('Dein Urlaub läuft!')).toBeInTheDocument();
+    expect(screen.queryByText('Ab:')).not.toBeInTheDocument(); // der Server nennt heute, nicht den Beginn
+    expect(screen.getByText('08.01.2027')).toBeInTheDocument();
+    expect(screen.queryByText('Heute beginnt dein Urlaub!')).not.toBeInTheDocument();
+  });
+
   it('laesst den Urlaubsfall unveraendert (auch ohne kind aus aelterem Backend)', async () => {
     withNextVacation({ date: '2026-10-05', days_until: 7 });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
@@ -726,5 +735,39 @@ describe('Dashboard Abwesenheitskachel und Teilausfälle', () => {
     fail = false;
     fireEvent.click(btn);
     await waitFor(() => expect(screen.getByText('Urlaubskonto')).toBeInTheDocument());
+  });
+});
+
+// Prüfung zum Jahresende 2026: über Mitternacht offene Seite.
+describe('Dashboard über den Jahreswechsel offen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T20:00:00'));
+  });
+  afterEach(() => {
+    act(() => useUIStore.setState({ stampVersion: 0 }));
+    vi.useRealTimers();
+  });
+
+  it('lädt nach dem ersten Stempeln im neuen Jahr alles neu statt 2026 unter 2027 zu zeigen', async () => {
+    const orig = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string, cfg?: { params?: { year?: number } }) => {
+      if (url !== '/dashboard/absence-summary') return orig(url);
+      const days = cfg?.params?.year === 2026 ? 28 : 1;
+      return Promise.resolve({ data: {
+        year: cfg?.params?.year, vacation_days: days, sick_days: 0, training_days: 0, overtime_days: 0,
+        other_days: 0, paid_leave_days: 0, total_days: days,
+      } });
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Details anzeigen/ }));
+    expect(await screen.findByText('Jahresübersicht 2026')).toBeInTheDocument();
+
+    vi.setSystemTime(new Date('2027-01-01T06:00:00'));
+    act(() => useUIStore.getState().notifyStampChange());
+
+    expect(await screen.findByText('Jahresübersicht 2027')).toBeInTheDocument();
+    expect(getMock).toHaveBeenCalledWith('/dashboard/absence-summary', { params: { year: 2027 } });
+    expect(screen.queryByText('28,0')).toBeNull();
   });
 });

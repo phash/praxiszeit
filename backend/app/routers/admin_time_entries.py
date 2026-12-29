@@ -25,7 +25,7 @@ from app.routers.time_entries import (
     _calculate_daily_net_hours, _calculate_weekly_net_hours,
     MAX_DAILY_HOURS_HARD, MAX_DAILY_HOURS_WARN, MAX_NIGHT_WORKER_DAILY_WARN, MAX_WEEKLY_HOURS_WARN,
     BREAK_WAIVER_SOURCE, _assert_within_employment_window,
-    auto_close_findings, uncorrected_auto_closed, ENTRY_NOT_FOUND,
+    auto_close_findings, stale_carryover_hint, uncorrected_auto_closed, ENTRY_NOT_FOUND,
 )
 from app.routers import time_entries as _te
 from app.schemas.time_entry import AutoClosedEntryResponse
@@ -116,14 +116,19 @@ def list_auto_closed_entries(
         ).all()
     } if rows else {}
     out = []
+    stale: dict = {}  # (Person, Jahr) → Hinweis: je Jahr nur einmal rechnen
     for e, has_pending in rows:
         owner = users.get(e.user_id)
+        key = (e.user_id, e.date.year)
+        if owner and key not in stale:
+            stale[key] = stale_carryover_hint(db, owner, e.date.year)
         out.append(AutoClosedEntryResponse(
             id=e.id, user_id=e.user_id,
             user_name=f"{owner.first_name} {owner.last_name}" if owner else "",
             date=e.date, start_time=e.raw_start_time or e.start_time, end_time=e.end_time,
             net_hours=float(e.net_hours),
-            findings=auto_close_findings(db, owner, e) if owner else [],
+            findings=(auto_close_findings(db, owner, e) + ([stale[key]] if stale[key] else [])
+                      if owner else []),
             pending_change_request=has_pending,
         ))
     return out

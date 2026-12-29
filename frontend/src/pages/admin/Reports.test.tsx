@@ -277,6 +277,29 @@ describe('<Reports /> ArbZG-Auswertungen (Audit 2026-11-07)', () => {
     expect(within(c).getByText(/Kennzeichen „Nachtarbeitnehmer“ beim Benutzer noch nicht gesetzt/)).toBeInTheDocument();
   });
 
+  it('Nachtarbeit: anteilige Werktage mit Komma, beide Karten erklären halbe Tage', async () => {
+    getMock.mockResolvedValue({
+      data: {
+        year: 2026, nachtarbeitnehmer_threshold: 48, nachtarbeitnehmer_count: 1, hidden_with_data_count: 0,
+        employees: [{
+          user_id: 'u1', first_name: 'Nina', last_name: 'Nacht', night_work_days: 50,
+          is_nachtarbeitnehmer: true, nachtarbeitnehmer_threshold: 48, by_month: [],
+          flag_missing: false, monthly_violation_count: 1,
+          monthly: [{ month: 12, workdays: 13.75, total_hours: 136, average_daily_hours: 9.89,
+            presence_hours: 136, presence_average: 9.89, compliant: false }],
+        }],
+      },
+    });
+    render(<Reports />);
+    const c = card('Nachtarbeit §6 ArbZG');
+    fireEvent.click(within(c).getByRole('button', { name: /Auswerten/ }));
+    const table = await within(c).findByRole('table', { name: 'Monatsdurchschnitt Nachtarbeitnehmer' });
+    expect(within(table).getByText('13,75')).toBeInTheDocument();
+    expect(within(c).getByText(/halber Abwesenheitstag zählt als halber Werktag/)).toBeInTheDocument();
+    expect(within(card('24-Wochen-Durchschnitt §3 ArbZG')).getByText(/halber Abwesenheitstag zählt als halber Werktag/)).toBeInTheDocument();
+    expect(within(card('Ersatzruhetage §11 ArbZG')).getByText(/der Einsatztag zählt mit/)).toBeInTheDocument();
+  });
+
   it('Nachtarbeit: Monat ohne Werktag ohne Urteil (Fix-Runde)', async () => {
     getMock.mockResolvedValue({
       data: {

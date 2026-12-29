@@ -2383,10 +2383,11 @@ def _fixed_month_cumulative_series(
 
 def _range_target_by_day(
     db: Session, user: User, start: date, end: date, up_to_date: Optional[date],
-    wh_changes: List[WorkingHoursChange],
+    wh_changes: List[WorkingHoursChange], *, ignore_vacation: bool = False,
 ) -> Decimal:
     """Tagesrechnung des Solls über ``[start, end]`` (ungerundet) — der Pfad
-    ohne festes Monats-Soll von :func:`get_range_target`."""
+    ohne festes Monats-Soll von :func:`get_range_target`. ``ignore_vacation``
+    lässt Urlaub außer Acht (:func:`get_gross_monthly_target`)."""
     # F-033: sargable date range.
     holidays = db.query(PublicHoliday).filter(
         date_in_range(PublicHoliday.date, start, end),
@@ -2400,6 +2401,8 @@ def _range_target_by_day(
         date_in_range(Absence.date, start, end),
         Absence.type.notin_([AbsenceType.TRAINING, AbsenceType.SICK, AbsenceType.OVERTIME]),
     ).all()
+    if ignore_vacation:
+        absences = [a for a in absences if a.type != AbsenceType.VACATION]
     # Fix #1: half-day-aware map (full day → skip, half day → halve Soll).
     absence_half_map = _soll_reducing_absence_half_map(absences)
     # F1 (1.18.0): erfasste Arbeitszeit auf Ganztags-Abwesenheitstagen (nur dann
@@ -2498,25 +2501,7 @@ def _range_actual(
                  and tracked_on(entry.date)), start=Decimal('0'))
 
     # Training and sick hours count as actual worked hours (außer Haus / §3 EntgFG).
-    credited_absences = db.query(Absence).filter(
-        Absence.user_id == user.id,
-        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
-        Absence.type.in_([AbsenceType.TRAINING, AbsenceType.SICK]),
-        date_in_range(Absence.date, start, end),
-    ).all()
-    # Audit 2026-07-31 (Fund K): die Gutschrift folgt der Soll-Struktur des Tages
-    # — Wochenende/Feiertag 0, Sondertag/verkürzter Tag über ``special_day_target``.
-    # Siehe :func:`credit_day_weight`. Ohne solche Abwesenheit im Zeitraum ist der
-    # Kontext leer und es entsteht keine zusaetzliche Query.
-    credit_holidays, credit_cfgs = _credited_day_context(db, user, credited_absences)
-    credited_hours = sum((_weighted_credit(a.hours,
-                                           _credit_weight(db, user, a.date, credit_holidays,
-                                                          credit_cfgs.get(a.date.year),
-                                                          wh_changes=wh_changes))
-                          for a in credited_absences
-                          if _within_employment_window(user, a.date)
-                          and (up_to_date is None or a.date <= up_to_date)
-                          and tracked_on(a.date)), Decimal('0'))
+    credited_hours = _range_credited_hours(db, user, start, end, up_to_date, wh_changes, tracked_on)
 
     # #377 Baustein 2b: fester Monats-Soll-Modus — Feiertage/VACATION/PAID_LEAVE
     # auf geplanten Tagen schreiben dem Ist die geplanten Stunden gut (statt
@@ -2539,6 +2524,35 @@ def _range_actual(
 
     result = Decimal(str(total)) + credited_hours + fixed_credit
     return result if exact else result.quantize(Decimal('0.01'))
+
+
+def _range_credited_hours(
+    db: Session, user: User, start: date, end: date, up_to_date: Optional[date],
+    wh_changes: List[WorkingHoursChange], tracked_on,
+    types: tuple = (AbsenceType.TRAINING, AbsenceType.SICK),
+) -> Decimal:
+    """Ist-Gutschrift der Abwesenheiten ``types`` in ``[start, end]`` (ungerundet):
+    nur im Beschäftigungsfenster, bis zum Stichtag und an Tagen mit
+    Stundenzählung (``tracked_on``)."""
+    credited_absences = db.query(Absence).filter(
+        Absence.user_id == user.id,
+        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
+        Absence.type.in_(types),
+        date_in_range(Absence.date, start, end),
+    ).all()
+    # Audit 2026-07-31 (Fund K): die Gutschrift folgt der Soll-Struktur des Tages
+    # — Wochenende/Feiertag 0, Sondertag/verkürzter Tag über ``special_day_target``.
+    # Siehe :func:`credit_day_weight`. Ohne solche Abwesenheit im Zeitraum ist der
+    # Kontext leer und es entsteht keine zusaetzliche Query.
+    credit_holidays, credit_cfgs = _credited_day_context(db, user, credited_absences)
+    return sum((_weighted_credit(a.hours,
+                                 _credit_weight(db, user, a.date, credit_holidays,
+                                                credit_cfgs.get(a.date.year),
+                                                wh_changes=wh_changes))
+                for a in credited_absences
+                if _within_employment_window(user, a.date)
+                and (up_to_date is None or a.date <= up_to_date)
+                and tracked_on(a.date)), Decimal('0'))
 
 
 def get_monthly_target(
@@ -2590,64 +2604,77 @@ def _monthly_exact(
             _range_actual(db, user, first, last, up_to_date, wh_changes, exact=True))
 
 
-def get_gross_monthly_target(db: Session, user: User, year: int, month: int) -> Decimal:
-    """Gross monthly target — like get_monthly_target but WITHOUT subtracting the
-    soll-reducing absence days (VACATION/OTHER/PAID_LEAVE). Weekend, holiday,
-    employment-window (#193) and ``special_day_target`` (Sondertag/verkürzter Tag) are still applied.
+def get_gross_monthly_target(
+    db: Session, user: User, year: int, month: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> Decimal:
+    """Monats-Soll VOR Abzug des Urlaubs — sonst wie :func:`get_monthly_target`
+    (Sonstiges und bezahlte Freistellung sind also schon abgezogen). Im festen
+    Monats-Soll senkt Urlaub das Soll nicht, dort sind beide Werte gleich.
 
-    Used ONLY by the classic yearly report, which presents the traditional
-    "Brutto-Soll − Krank − Urlaub = bereinigtes Soll" layout: the explicit
-    "minus" rows are the ones that reduce the soll there, so row 7 must be the
-    gross value (get_monthly_target already nets vacation/other/paid_leave out).
-
-    Teil A (Task 8): days without hours tracking contribute 0 through
-    :func:`get_daily_target_for_date` (snapshot of the day).
+    Nur für den Jahresreport „Classic“ (:func:`classic_month_figures`), der den
+    Urlaub in einer eigenen Zeile abzieht.
     """
-    # #431: EIN Preload für die Monatsschleife (Muster wie get_range_target).
-    wh_changes = user_wh_changes(db, user)
+    if wh_changes is None:  # #431: EIN Preload für die Monatsschleife
+        wh_changes = user_wh_changes(db, user)
     # Nie Stunden gezählt → ``Decimal('0')`` wie vor Teil A (F900).
     if not _ever_tracks_hours(db, user, wh_changes):
         return Decimal('0')
-    holiday_dates = {h.date for h in db.query(PublicHoliday).filter(
-        date_in_month(PublicHoliday.date, year, month),
-        PublicHoliday.tenant_id == user.tenant_id,
-    ).all()}
-    special_day_config = special_days_service.get_special_day_config(db, user.tenant_id, year)
-
-    _, last_day = monthrange(year, month)
-    gross = Decimal('0')
-    for day in range(1, last_day + 1):
-        d = date(year, month, day)
-        if d.weekday() >= 5:
-            continue
-        if not _within_employment_window(user, d):
-            continue
-        if d in holiday_dates:
-            continue
-        schedule = get_schedule_for_date(db, user, d, wh_changes=wh_changes)
-        daily_target = get_daily_target_for_date(user, d, schedule)
-        daily_target = special_days_service.special_day_target(d, daily_target, special_day_config)
-        gross += daily_target
-
-    return gross.quantize(Decimal('0.01'))
+    if month_contract(db, user, year, month, wh_changes).fixed_mode:
+        return get_monthly_target(db, user, year, month, wh_changes=wh_changes)
+    return _range_target_by_day(
+        db, user, date(year, month, 1), month_end(year, month), None, wh_changes, ignore_vacation=True,
+    ).quantize(Decimal('0.01'))
 
 
-def get_monthly_worked_hours(db: Session, user: User, year: int, month: int) -> Decimal:
-    """Hours physically WORKED (Σ net_hours of time entries, employment-windowed)
-    — WITHOUT the credited TRAINING/SICK hours that get_monthly_actual adds.
+class ClassicMonth(NamedTuple):
+    """Ein Monat des Jahresreports „Classic“ (Excel). Es gilt immer
+    ``(worked − (gross_target − sick_hours − vacation_hours))`` =
+    :func:`get_monthly_balance`."""
 
-    Used by the classic yearly report's "erbrachte Stunden" row, whose
-    traditional gross-model balance compares worked-only against the
-    absence-reduced soll. NOT a substitute for get_monthly_actual anywhere else.
+    gross_target: Decimal    # Soll vor Abzug von Krank und Urlaub
+    sick_hours: Decimal      # Krank, mit dem Soll des Tages gewichtet
+    vacation_hours: Decimal  # was der Urlaub vom Soll nimmt (fest: dem Ist gutschreibt)
+    worked: Decimal          # gearbeitet + Gutschriften außer Krank und Urlaub
+
+
+def classic_month_figures(
+    db: Session, user: User, year: int, month: int,
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+) -> ClassicMonth:
+    """Soll und Ist des Monatsberichts, umsortiert in das Schema „Soll − Krank −
+    Urlaub = aktuelle Sollstunden; erbrachte Stunden − aktuelle Sollstunden =
+    Saldo“.
+
+    Keine zweite Saldorechnung: Ausgangspunkt sind :func:`get_monthly_target` und
+    :func:`get_monthly_actual`. Krank steht dort als Gutschrift im Ist, Urlaub
+    fehlt im Soll (bzw. steht beim festen Monats-Soll als Gutschrift im Ist) —
+    beide wandern hier mit genau diesem Betrag in ihre Abzugszeile. Damit gelten
+    Tagesgewicht am 24./31.12., Feiertage, Beschäftigungsfenster und
+    Stundenzählung von selbst.
     """
-    entries = db.query(TimeEntry).filter(
-        TimeEntry.tenant_id == user.tenant_id,  # F-026
-        TimeEntry.user_id == user.id,
-        date_in_month(TimeEntry.date, year, month),
-    ).all()
-    total = sum((entry.net_hours for entry in entries
-                 if _within_employment_window(user, entry.date)), start=Decimal('0'))
-    return Decimal(str(total)).quantize(Decimal('0.01'))
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)
+    target = get_monthly_target(db, user, year, month, wh_changes=wh_changes)
+    actual = get_monthly_actual(db, user, year, month, wh_changes=wh_changes)
+    first, last = date(year, month, 1), month_end(year, month)
+
+    gross = get_gross_monthly_target(db, user, year, month, wh_changes=wh_changes)
+    vacation = gross - target
+    if month_contract(db, user, year, month, wh_changes).fixed_mode:
+        # Anteil des Urlaubs an fixed_month_credit; der Rest (Feiertage, bezahlte
+        # Freistellung) bleibt als Gutschrift im Ist.
+        without_vacation = _fixed_month_absence_hours(
+            db, user, year, month, _FIXED_PAID_CREDIT_TYPES - {AbsenceType.VACATION},
+            None, include_holidays=True, wh_changes=wh_changes)
+        vacation = (fixed_month_credit(db, user, year, month, wh_changes=wh_changes)
+                    - without_vacation).quantize(Decimal('0.01'))
+        actual -= vacation
+
+    sick = _range_credited_hours(
+        db, user, first, last, None, wh_changes, _tracked_day_predicate(db, user, wh_changes),
+        types=(AbsenceType.SICK,)).quantize(Decimal('0.01'))
+    return ClassicMonth(gross, sick, vacation, actual - sick)
 
 
 def month_end(year: int, month: int) -> date:
@@ -3603,6 +3630,10 @@ def absence_days(db: Session, user: User, absences: list,
     Reports — NICHT die naive Σh ÷ Ø-Tagessoll (die für ungleichmäßige Tagespläne
     bzw. Halbtage falsch ist).
 
+    Tage außerhalb des Beschäftigungsfensters zählen 0, wie im Urlaubskonto: ein
+    Austrittsdatum räumt gebuchte Abwesenheiten nicht auf, die Jahresübersichten
+    zählten sie sonst mit, der Monatsbericht nicht.
+
     Teil A (Task 8): jeder Abwesenheitstag zählt im Modus SEINES Tages
     (:func:`counts_vacation_by_day_only` laut Snapshot); die Verlaufszeilen
     werden einmal geladen, falls der Aufrufer sie nicht mitgibt."""
@@ -3627,6 +3658,8 @@ def absence_days(db: Session, user: User, absences: list,
         return vacation_day_weight(d, hol, cfg)
 
     for a in absences:
+        if not _within_employment_window(user, a.date):
+            continue
         weight = _weight(a.date)
         if weight <= 0:
             continue

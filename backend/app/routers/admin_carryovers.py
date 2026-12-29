@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.database import get_db
-from app.models import OvertimePayout, User, VacationSupplement, YearCarryover
+from app.models import OvertimePayout, TimeEntry, User, VacationSupplement, YearCarryover
 from app.middleware.auth import require_admin
 from app.routers.admin_helpers import lock_user_row
 from app.schemas.overtime_payout import (
@@ -517,6 +517,51 @@ def _join_hints(*hints: Optional[str]) -> Optional[str]:
     return " ".join(h for h in hints if h) or None
 
 
+def _closing_users(db: Session, tenant_id, year: int):
+    """Personen, die der Abschluss von ``year`` rechnet: Aktive und Deaktivierte, die
+    im alten Abschluss standen."""
+    closed_before = db.query(YearCarryover.user_id).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.year == year + 1,
+        YearCarryover.source == "year_closing",
+    )
+    return db.query(User).filter(
+        User.tenant_id == tenant_id,  # F-026
+        or_(User.is_active == True, User.id.in_(closed_before)),
+    )
+
+
+def _open_entries(db: Session, tenant_id, year: int) -> list:
+    """``(User, TimeEntry)`` je Eintrag ohne Ende im Jahr — er zählt im Übertrag 0 h."""
+    users = {u.id: u for u in _closing_users(db, tenant_id, year).all()}
+    entries = db.query(TimeEntry).filter(
+        TimeEntry.tenant_id == tenant_id,  # F-026
+        TimeEntry.end_time.is_(None),
+        TimeEntry.date >= date(year, 1, 1),
+        TimeEntry.date <= date(year, 12, 31),
+    ).order_by(TimeEntry.date, TimeEntry.start_time).all()
+    return [(users[e.user_id], e) for e in entries if e.user_id in users]
+
+
+OPEN_ENTRIES_MAX_LISTED = 5
+
+
+def _open_entries_warning(year: int, rows: list) -> Optional[str]:
+    if not rows:
+        return None
+    named = ", ".join(
+        f"{u.first_name} {u.last_name} ({e.date.strftime('%d.%m.%Y')})"
+        for u, e in rows[:OPEN_ENTRIES_MAX_LISTED]
+    )
+    if len(rows) > OPEN_ENTRIES_MAX_LISTED:
+        named += f" und {len(rows) - OPEN_ENTRIES_MAX_LISTED} weitere"
+    count = "1 Zeiteintrag" if len(rows) == 1 else f"{len(rows)} Zeiteinträge"
+    return (
+        f"{count} ohne Ende in {year}, im Übertrag mit 0 h gerechnet: {named}. Bitte ausstempeln "
+        f"bzw. das Ende nachtragen und den Jahresabschluss erneut ausführen."
+    )
+
+
 def _assert_year_closable(year: int) -> bool:
     """calc-01 (R35): returns True when ``year`` is the still-running year.
 
@@ -543,12 +588,19 @@ def preview_year_closing(
 ):
     """Read-only facts for the confirm dialog of the year closing."""
     is_open = _assert_year_closable(year)
+    open_entries = _open_entries(db, current_user.tenant_id, year)
     return {
         "year": year,
         "next_year": year + 1,
         "is_open_year": is_open,
         "manual_carryover_count": _manual_carryover_count(db, current_user.tenant_id, year + 1),
         "closing_carryover_count": _closing_carryover_count(db, current_user.tenant_id, year + 1),
+        "open_entry_count": len(open_entries),
+        "open_entries": [
+            {"user_name": f"{u.first_name} {u.last_name}", "date": e.date.isoformat(),
+             "start_time": e.start_time.strftime("%H:%M")}
+            for u, e in open_entries
+        ],
     }
 
 
@@ -643,21 +695,13 @@ def create_year_closing(
     # tagebasiert Urlaub (Pro-rata + Vortrag). create_year_closing liefert für sie
     # Überstunden = 0 und den korrekten Resturlaub-Vortrag; ohne sie ginge ihr
     # Resturlaub beim Jahreswechsel verloren.
-    closed_before = db.query(YearCarryover.user_id).filter(
-        YearCarryover.tenant_id == current_user.tenant_id,  # F-026
-        YearCarryover.year == year + 1,
-        YearCarryover.source == "year_closing",
-    )
-    users = db.query(User).filter(
-        or_(User.is_active == True, User.id.in_(closed_before)),
-        User.tenant_id == current_user.tenant_id,
-    ).all()
+    users = _closing_users(db, current_user.tenant_id, year).all()
 
     # Erneuter Abschluss: Solange das Jahr als abgeschlossen galt, blieb seine #314-
     # Aufteilung bei Budgetänderungen liegen (z. B. korrigierter Urlaubsanspruch, #629).
     # Vor dem Rechnen nachziehen — sonst andere Zahlen als „löschen und neu abschließen“.
     own_hint = None
-    if closed_before.first() is not None:
+    if _closing_carryover_count(db, current_user.tenant_id, year + 1):
         own_hint = resplit_after_budget_change(db, current_user.tenant_id, {year}, include_closed=True)
     values_before = _closing_values(db, current_user.tenant_id, year + 1)
 
@@ -672,13 +716,14 @@ def create_year_closing(
     later = None
     if _closing_values(db, current_user.tenant_id, year + 1) != values_before:
         later = _later_closings_warning(db, current_user.tenant_id, year)
+    open_hint = _open_entries_warning(year, _open_entries(db, current_user.tenant_id, year))
     db.commit()
 
     return {
         "year": year,
         "next_year": year + 1,
         "employees": results,
-        "warning": _join_hints(own_hint, hint, later),
+        "warning": _join_hints(open_hint, own_hint, hint, later),
     }
 
 

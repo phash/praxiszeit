@@ -409,15 +409,21 @@ export default function AdminChangeRequests() {
       // #486: Die Sammel-Route liefert je Antrag dieselben Warnungen wie die
       // Einzel-Genehmigung (Kappung, §3/§6, Kind krank). Mit dem Namen davor,
       // damit bei zehn Anträgen klar ist, welcher gemeint ist.
+      // Der Hinweis auf den veralteten Übertrag gilt der ganzen Praxis und ist je
+      // Antrag gleich: einmal ohne Namen am Ende statt eines Stapels.
+      const isClosedYearHint = (w: string) => /^Jahresabschl(uss|üsse) .* bereits erfolgt/.test(w);
+      const closedYearHints = new Set<string>();
       for (const item of items ?? []) {
         if (!item.warnings?.length) continue;
+        item.warnings.filter(isClosedYearHint).forEach((w) => closedYearHints.add(w));
         const cr = requests.find(r => r.id === item.request_id);
         const name = cr ? `${cr.user_first_name ?? ''} ${cr.user_last_name ?? ''}`.trim() : '';
         showArbzgWarnings(
           { warning: (message, duration) => toast.warning(name ? `${name}: ${message}` : message, duration) },
-          item.warnings,
+          item.warnings.filter((w) => !isClosedYearHint(w)),
         );
       }
+      closedYearHints.forEach((hint) => toast.warning(hint));
       setSelectedIds(new Set());
       setBulkRejectMode(false);
       setBulkRejectionReason('');

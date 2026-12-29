@@ -1,4 +1,4 @@
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import AdminDashboard from './AdminDashboard';
@@ -7,6 +7,7 @@ const getMock = vi.fn();
 const postMock = vi.fn();
 const putMock = vi.fn();
 const deleteMock = vi.fn();
+const toastError = vi.fn();
 vi.mock('../../api/client', () => ({
   default: {
     get: (...args: unknown[]) => getMock(...args),
@@ -22,7 +23,7 @@ vi.mock('../../api/client', () => ({
 }));
 
 vi.mock('../../contexts/ToastContext', () => ({
-  useToast: () => ({ error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+  useToast: () => ({ error: (...a: unknown[]) => toastError(...a), success: vi.fn(), info: vi.fn(), warning: vi.fn() }),
 }));
 
 function yearlyRow(id: string, first: string, last: string, remaining: number, warn: boolean) {
@@ -45,6 +46,7 @@ function mockEndpoints(yearly: unknown[]) {
 
 beforeEach(() => {
   getMock.mockReset();
+  toastError.mockReset();
   postMock.mockReset();
   postMock.mockResolvedValue({ data: {} });
   putMock.mockReset();
@@ -178,14 +180,14 @@ describe('AdminDashboard Jahresend-Warnung beim Jahreswechsel (#501, Review F3)'
   });
 
   it('blendet den Banner aus, wenn die Anfrage für das neue Jahr scheitert', async () => {
-    mockWithYear(() => Promise.reject(new Error('422')));
+    mockWithYear(() => Promise.reject(new Error('500')));
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
     await screen.findByText(/Jahresend-Warnung: Offene Urlaubstage/);
 
-    fireEvent.change(screen.getByLabelText('Jahr'), { target: { value: '202' } });
+    fireEvent.change(screen.getByLabelText('Jahr'), { target: { value: '2025' } });
 
     await waitFor(() =>
-      expect(getMock).toHaveBeenCalledWith(expect.stringMatching(/yearly-absences\?year=202$/)),
+      expect(getMock).toHaveBeenCalledWith(expect.stringMatching(/yearly-absences\?year=2025$/)),
     );
     await waitFor(() => expect(screen.queryByText(/Jahresend-Warnung/)).not.toBeInTheDocument());
   });
@@ -626,5 +628,360 @@ describe('AdminDashboard Fokus sichtbar (R3-C-03)', () => {
       expect(row).toHaveAttribute('tabindex', '0');
       expect(row).toHaveClass('focus-visible:outline-2', 'focus-visible:outline-solid', 'focus-visible:outline-primary');
     });
+  });
+});
+
+// Prüfung zum Jahresende 2026: nach dem Wechsel von Jahr, Monat oder Woche dürfen
+// nie die Zahlen des alten Zeitraums unter der neuen Überschrift stehen.
+describe('AdminDashboard Zeitraumwechsel ohne alte Zahlen (Jahresende 2026)', () => {
+  type Deferred = { resolve: (rows: unknown[]) => void; reject: () => void };
+
+  function monthRow(target: number, actual: number) {
+    return {
+      user_id: 'u1', first_name: 'Petra', last_name: 'Schulz', weekly_hours: 40,
+      target_hours: target, actual_hours: actual, balance: actual - target, overtime_cumulative: actual - target,
+      vacation_used_hours: 0, vacation_used_days: 0, sick_hours: 0, sick_days: 0,
+    };
+  }
+
+  /** `open`: URL-Teile, deren Antwort der Test selbst auslöst. */
+  function mockPeriods(rows: Record<string, unknown[]>, open: string[] = []) {
+    const deferred: Record<string, Deferred> = {};
+    getMock.mockImplementation((url: string) => {
+      const pending = open.find((part) => url.includes(part));
+      if (pending) {
+        return new Promise((resolve, reject) => {
+          deferred[pending] = { resolve: (data) => resolve({ data }), reject: () => reject(new Error('500')) };
+        });
+      }
+      const hit = Object.keys(rows).find((part) => url.includes(part));
+      if (hit) return Promise.resolve({ data: rows[hit] });
+      if (url.startsWith('/admin/users/')) {
+        return Promise.resolve({ data: { id: 'u1', username: 'pschulz', email: null, role: 'employee', vacation_days: 30, track_hours: true } });
+      }
+      return Promise.resolve({ data: [] });
+    });
+    return deferred;
+  }
+
+  const rowName = 'Details für Schulz, Petra anzeigen';
+  const card = (dialog: HTMLElement, label: string) =>
+    within(dialog).getByText(label, { selector: 'p' }).nextElementSibling?.textContent;
+  const urls = (part: string) => getMock.mock.calls.filter((c) => String(c[0]).includes(part));
+  const yearField = () => screen.getByLabelText('Jahr') as HTMLInputElement;
+
+  beforeEach(() => vi.setSystemTime(new Date('2027-01-04T18:00:00')));
+  afterEach(() => localStorage.removeItem('adminDashboardViewMode'));
+
+  it('Monatswechsel: Ladeanzeige statt der Januarzeile, danach die Dezemberwerte auch im Detailfenster', async () => {
+    const deferred = mockPeriods({ 'monthly?month=2027-01': [monthRow(8, 9)] }, ['monthly?month=2026-12']);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    await screen.findAllByRole('button', { name: rowName });
+    expect(screen.getAllByText('+1:00').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }));
+    await waitFor(() => expect(deferred['monthly?month=2026-12']).toBeDefined());
+    expect(screen.queryByRole('button', { name: rowName })).toBeNull();
+    expect(screen.queryByText('+1:00')).toBeNull(); // auch nicht in der Kachel „Ø Saldo“
+    expect(screen.getAllByText('Lade Daten...').length).toBeGreaterThan(0);
+
+    deferred['monthly?month=2026-12'].resolve([monthRow(176, 170)]);
+    fireEvent.click((await screen.findAllByRole('button', { name: rowName }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Dezember 2026 - Details');
+    await waitFor(() => expect(card(dialog, 'Soll')).toBe('176:00'));
+    expect(card(dialog, 'Ist')).toBe('170:00');
+  });
+
+  it('Monatswechsel scheitert: Fehlerhinweis statt alter Zeilen, „Erneut laden“ holt sie nach', async () => {
+    const deferred = mockPeriods({ 'monthly?month=2027-01': [monthRow(8, 9)] }, ['monthly?month=2026-12']);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    await screen.findAllByRole('button', { name: rowName });
+    fireEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }));
+    await waitFor(() => expect(deferred['monthly?month=2026-12']).toBeDefined());
+    deferred['monthly?month=2026-12'].reject();
+
+    expect((await screen.findAllByText(/Der Bericht konnte nicht geladen werden/)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: rowName })).toBeNull();
+    expect(screen.queryByText('+1:00')).toBeNull();
+
+    mockPeriods({ 'monthly?month=2026-12': [monthRow(176, 170)] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Erneut laden' })[0]);
+    expect((await screen.findAllByRole('button', { name: rowName })).length).toBe(2);
+    expect(screen.queryByText(/Der Bericht konnte nicht geladen werden/)).toBeNull();
+  });
+
+  it('Umschalten Woche → Monat: keine Wochenzeile als Monatswert', async () => {
+    localStorage.setItem('adminDashboardViewMode', 'week');
+    const deferred = mockPeriods({ '/weekly?': [monthRow(40, 41)] }, ['monthly?month=2027-01']);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    await screen.findAllByRole('button', { name: rowName });
+    fireEvent.click(screen.getByRole('button', { name: 'Monat' }));
+    await waitFor(() => expect(deferred['monthly?month=2027-01']).toBeDefined());
+    expect(screen.queryByRole('button', { name: rowName })).toBeNull();
+    expect(screen.queryByText('40:00')).toBeNull();
+  });
+
+  it('Wochenansicht: scheitert die Monatszeile, zeigt das Detailfenster einen Fehler statt der Wochenwerte', async () => {
+    localStorage.setItem('adminDashboardViewMode', 'week');
+    const deferred = mockPeriods({ '/weekly?': [monthRow(40, 41)] }, ['/monthly?']);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole('button', { name: rowName }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(deferred['/monthly?']).toBeDefined());
+    deferred['/monthly?'].reject();
+    expect(await within(dialog).findByText(/Die Details konnten nicht geladen werden/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('40:00')).toBeNull();
+    expect(within(dialog).queryByText('Keine Zeiteinträge vorhanden')).toBeNull();
+  });
+
+  it('Wochenansicht: fehlt die Person im Monat, stehen dort keine Wochenwerte', async () => {
+    localStorage.setItem('adminDashboardViewMode', 'week');
+    mockPeriods({ '/weekly?': [monthRow(40, 41)], '/monthly?': [] });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole('button', { name: rowName }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(/keine Soll- und Ist-Werte/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('40:00')).toBeNull();
+  });
+
+  it('KW 53 am 01.01.2027: das Detailfenster zeigt den Monat der gezeigten Woche', async () => {
+    vi.setSystemTime(new Date('2027-01-01T10:00:00'));
+    localStorage.setItem('adminDashboardViewMode', 'week');
+    mockPeriods({ '/weekly?': [monthRow(40, 32)], 'monthly?month=2026-12': [monthRow(176, 170)] });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    expect((await screen.findAllByText(/KW 53/)).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole('button', { name: rowName }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Dezember 2026 - Details')).toBeInTheDocument();
+    await waitFor(() => expect(card(dialog, 'Soll')).toBe('176:00'));
+    expect(getMock).toHaveBeenCalledWith('/time-entries', { params: { user_id: 'u1', month: '2026-12' } });
+    expect(urls('monthly?month=2027-01')).toHaveLength(0);
+  });
+
+  it('Jahreswechsel: Ladeanzeige bzw. Fehlerhinweis statt der Zahlen des alten Jahres', async () => {
+    const deferred = mockPeriods(
+      { 'yearly-absences?year=2027': [yearlyRow('u1', 'Petra', 'Schulz', 30, false)] },
+      ['yearly-absences?year=2026'],
+    );
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    expect((await screen.findAllByText('30,0 Tage')).length).toBe(2);
+    fireEvent.change(yearField(), { target: { value: '2026' } });
+    await waitFor(() => expect(deferred['yearly-absences?year=2026']).toBeDefined());
+    expect(screen.queryByText('30,0 Tage')).toBeNull();
+    expect(screen.getAllByText('Lade Daten...').length).toBeGreaterThan(0);
+
+    deferred['yearly-absences?year=2026'].reject();
+    expect((await screen.findAllByText(/Die Jahresübersicht 2026 konnte nicht geladen werden/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('30,0 Tage')).toBeNull();
+  });
+
+  it('Jahr eintippen: genau ein Abruf, keine Fehlermeldung, Löschknopf bis dahin gesperrt', async () => {
+    getMock.mockImplementation((url: string) => {
+      const year = Number(/yearly-absences\?year=([^&]*)/.exec(url)?.[1]);
+      if (url.includes('yearly-absences') && !(year >= 2000 && year <= 2100)) return Promise.reject(new Error('422'));
+      return Promise.resolve({ data: [] });
+    });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    await waitFor(() => expect(urls('yearly-absences')).toHaveLength(1));
+
+    for (const value of ['', '2', '20', '202']) {
+      fireEvent.change(yearField(), { target: { value } });
+      await act(async () => {});
+      expect(yearField().value).toBe(value);
+      expect(yearField()).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('button', { name: 'Jahresabschluss löschen' })).toBeDisabled();
+      expect(screen.getAllByText(/Jahr zwischen 2000 und 2100/).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText(/NaN/)).toBeNull();
+    fireEvent.change(yearField(), { target: { value: '2026' } });
+    expect(screen.getByRole('button', { name: 'Jahresabschluss 2026 löschen' })).toBeEnabled();
+    await waitFor(() => expect(urls('yearly-absences')).toHaveLength(2));
+    expect(urls('yearly-absences?year=2026')).toHaveLength(1);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('nennt bezahlte Freistellung im Detailfenster beim Namen, nicht „Sonstiges“', async () => {
+    const orig = { 'monthly?': [monthRow(176, 170)] };
+    mockPeriods(orig);
+    const base = getMock.getMockImplementation()!;
+    getMock.mockImplementation((url: string) => (url === '/absences'
+      ? Promise.resolve({ data: [
+          { id: 'a1', date: '2026-12-28', type: 'paid_leave', hours: 8 },
+          { id: 'a2', date: '2026-12-21', type: 'other', hours: 8 },
+        ] })
+      : base(url)));
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole('button', { name: rowName }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Bez. Freistellung')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Sonstiges')).toHaveLength(1);
+  });
+
+  it('„Neuer Eintrag“ schlägt ein Datum im gezeigten Monat vor', async () => {
+    mockPeriods({ 'monthly?': [monthRow(176, 170)] });
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    const proposedDate = async () => {
+      fireEvent.click((await screen.findAllByRole('button', { name: rowName }))[0]);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(await within(dialog).findByRole('button', { name: 'Neuer Eintrag' }));
+      const value = (within(dialog).getByLabelText('Datum') as HTMLInputElement).value;
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+      return value;
+    };
+    expect(await proposedDate()).toBe('2027-01-04');
+    fireEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }));
+    expect(await proposedDate()).toBe('2026-12-31');
+  });
+});
+
+describe('AdminDashboard Jahresübersicht: Aufschlüsselung und Stundenzählung (Jahresende 2026)', () => {
+  const row = {
+    ...yearlyRow('u1', 'Petra', 'Schulz', 2, false),
+    vacation_days: 28, training_days: 2, other_days: 1, paid_leave_days: 3, total_days: 34,
+  };
+
+  it('zeigt Sonstiges und Bez. Freistellung in Tabelle und Handy-Karte, damit Gesamt aufgeht', async () => {
+    mockEndpoints([row]);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    // je einmal in Tabelle und Karte
+    expect(await screen.findAllByText('34,0 Tage')).toHaveLength(2);
+    expect(screen.getAllByText('3,0 Tage')).toHaveLength(2);
+    expect(screen.getAllByText('1,0 Tage')).toHaveLength(2);
+    expect(screen.getAllByText('Bez. Freistellung')).toHaveLength(2);
+    expect(screen.getAllByText('Sonstiges')).toHaveLength(2);
+  });
+
+  it('sagt bei ausgeblendeten Krankheitstagen, dass Gesamt sie nicht enthält', async () => {
+    mockEndpoints([row]);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    await screen.findAllByText('34,0 Tage');
+    expect(screen.getAllByText('ohne Krankheitstage')).toHaveLength(2);
+    fireEvent.click(screen.getByLabelText(/Krankheitstage anzeigen/));
+    await screen.findAllByText('34,0 Tage');
+    expect(screen.queryByText('ohne Krankheitstage')).toBeNull();
+  });
+
+  it('Personen ohne Stundenzählung: „—“ statt grünem +0:00; fehlendes Feld gilt als gezählt', async () => {
+    mockEndpoints([
+      { ...yearlyRow('u1', 'Petra', 'Schulz', 2, false), track_hours: false },
+      yearlyRow('u2', 'Jana', 'Berg', 2, false),
+    ]);
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    expect(await screen.findAllByText('+0:00')).toHaveLength(2); // nur Jana Berg: Tabelle und Karte
+    expect(screen.getAllByLabelText(/Ohne Stundenzählung/)).toHaveLength(2);
+  });
+});
+
+describe('AdminDashboard Nachladen nach Speichern, Löschen, Anerkennen: Fenster gewechselt', () => {
+  const row = (id: string, first: string, last: string) => ({
+    user_id: id, first_name: first, last_name: last, weekly_hours: 40,
+    target_hours: 160, actual_hours: id === 'u1' ? 150 : 170, balance: 0, overtime_cumulative: 0,
+    vacation_used_hours: 0, vacation_used_days: 0, sick_hours: 0, sick_days: 0,
+  });
+  const entry = (id: string, start: string, note: string) => ({
+    id, date: '2026-10-05', start_time: start, end_time: '19:00:00', raw_start_time: '07:00:00', raw_end_time: '19:00:00',
+    break_minutes: 0, note, uncredited_minutes: 0, not_credited_minutes: 60, auto_closed: false, net_hours: 8, credit_override: false,
+  });
+  /** Antwort, die der Test selbst auslöst. */
+  let release: (() => void) | null = null;
+  let holdEntries = false;
+  const held = <T,>(value: T) => new Promise<T>((resolve) => { release = () => resolve(value); });
+
+  function mockTwoPeople() {
+    release = null;
+    holdEntries = false;
+    getMock.mockImplementation((url: string, config?: { params?: { user_id?: string } }) => {
+      const user = config?.params?.user_id;
+      if (url.startsWith('/admin/reports/monthly')) {
+        return Promise.resolve({ data: [row('u1', 'Petra', 'Schulz'), row('u2', 'Jonas', 'Weber')] });
+      }
+      if (url.startsWith('/admin/users/')) {
+        return Promise.resolve({ data: { id: url.slice(-2), username: 'x', email: null, role: 'employee', vacation_days: 30, track_hours: true } });
+      }
+      if (url === '/time-entries') {
+        const data = [user === 'u1' ? entry('e1', '08:00:00', 'Eintrag Petra') : entry('e2', '09:00:00', 'Eintrag Jonas')];
+        return user === 'u1' && holdEntries ? held({ data }) : Promise.resolve({ data });
+      }
+      if (url === '/absences') {
+        return Promise.resolve({ data: [{ id: `a-${user}`, date: '2026-10-06', type: 'sick', hours: 8, note: user === 'u1' ? 'Notiz Petra' : 'Notiz Jonas' }] });
+      }
+      if (url.startsWith('/admin/audit-log')) {
+        return Promise.resolve({ data: [{
+          id: `l-${url}`, action: 'update', created_at: '2026-10-07T08:00:00Z', changed_by: 'x', changed_by_first_name: 'Vera', changed_by_last_name: 'Verwaltung',
+          source: 'manual', new_note: url.includes('user_id=u1') ? 'Protokoll Petra' : 'Protokoll Jonas',
+        }] });
+      }
+      return Promise.resolve({ data: [] });
+    });
+  }
+
+  async function open(name: string, note: string) {
+    fireEvent.click((await screen.findAllByRole('button', { name: `Details für ${name} anzeigen` }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText(note);
+    return dialog;
+  }
+
+  async function switchToJonas(dialog: HTMLElement) {
+    await waitFor(() => expect(release).not.toBeNull());
+    fireEvent.click(within(dialog).getAllByRole('button', { name: /schließen/i })[0]);
+    const jonas = await open('Weber, Jonas', 'Eintrag Jonas');
+    await within(jonas).findByText(/Protokoll Jonas/);
+    return jonas;
+  }
+
+  async function expectOnlyJonas(dialog: HTMLElement) {
+    const reports = () => getMock.mock.calls.filter((c) => String(c[0]).includes('/reports/monthly')).length;
+    const before = reports();
+    await act(async () => { release!(); });
+    // Bericht und Jahresübersicht laden trotzdem neu.
+    await waitFor(() => expect(reports()).toBeGreaterThan(before));
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(within(dialog).queryByText(/Petra/)).toBeNull();
+    expect(within(dialog).getByText('Eintrag Jonas')).toBeInTheDocument();
+    expect(within(dialog).getByText('Notiz Jonas')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Protokoll Jonas/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Ist', { selector: 'p' }).nextElementSibling?.textContent).toBe('170:00');
+  }
+
+  async function openPetra() {
+    mockTwoPeople();
+    render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
+    return open('Schulz, Petra', 'Eintrag Petra');
+  }
+
+  it('Speichern: späte PUT-Antwort schreibt nichts in das Fenster der anderen Person', async () => {
+    const petra = await openPetra();
+    putMock.mockImplementation(() => held({ data: { warnings: [] } }));
+    fireEvent.click(within(petra).getByRole('button', { name: 'Eintrag vom 05.10.2026 bearbeiten' }));
+    fireEvent.click(within(petra).getByRole('button', { name: 'Speichern' }));
+    const jonas = await switchToJonas(petra);
+    // Ein dort geöffnetes Formular bleibt stehen.
+    fireEvent.click(within(jonas).getByRole('button', { name: 'Eintrag vom 05.10.2026 bearbeiten' }));
+    await act(async () => { release!(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(within(jonas).getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
+    fireEvent.click(within(jonas).getByRole('button', { name: 'Abbrechen' }));
+    expect(within(jonas).queryByText(/Petra/)).toBeNull();
+    expect(within(jonas).getByText('Eintrag Jonas')).toBeInTheDocument();
+    expect(within(jonas).getByText(/Protokoll Jonas/)).toBeInTheDocument();
+    expect(within(jonas).getByText('Ist', { selector: 'p' }).nextElementSibling?.textContent).toBe('170:00');
+  });
+
+  it('Löschen: späte Einträge der ersten Person werden verworfen', async () => {
+    const petra = await openPetra();
+    holdEntries = true;
+    fireEvent.click(within(petra).getByRole('button', { name: 'Eintrag vom 05.10.2026 löschen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    await expectOnlyJonas(await switchToJonas(petra));
+  });
+
+  it('Anerkennen: späte Einträge der ersten Person werden verworfen', async () => {
+    const petra = await openPetra();
+    holdEntries = true;
+    fireEvent.click(within(petra).getByRole('button', { name: 'Anerkennen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zeit anerkennen' }));
+    await expectOnlyJonas(await switchToJonas(petra));
   });
 });

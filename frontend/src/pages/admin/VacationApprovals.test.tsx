@@ -79,3 +79,13 @@ describe('<VacationApprovals /> Ladezustand (abw-13)', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Antrag genehmigt'));
   });
 });
+
+describe('<VacationApprovals /> abgeschlossenes Jahr', () => {
+  it('zeigt nach dem Genehmigen den Hinweis auf den veralteten Übertrag', async () => {
+    mockApi([{ ...base, id: 'vr1', date: '2099-12-30', days: 1 }]);
+    postMock.mockResolvedValue({ data: { warning: 'Jahresabschluss 2099 bereits erfolgt' } });
+    render(<VacationApprovals />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Jahresabschluss 2099 bereits erfolgt'));
+  });
+});

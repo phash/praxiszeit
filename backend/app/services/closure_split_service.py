@@ -7,12 +7,12 @@ re-split WITHOUT importing the router — which would risk a circular import.
 ``_resplit_year_closures`` so its existing call sites keep working.
 """
 from datetime import date, timedelta
-from typing import Dict, Iterable, Optional, Set
+from typing import Dict, Iterable, List, Optional, Set
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.models import User, Absence, AbsenceType, PublicHoliday, CompanyClosure
+from app.models import User, Absence, AbsenceType, PublicHoliday, CompanyClosure, YearCarryover
 from app.services import calculation_service, settings_service, special_days_service
 
 
@@ -407,6 +407,24 @@ def window_diff_years(years: Iterable[int], old: dict, new: dict) -> Set[int]:
     return out
 
 
+def _stale_years_for_window_change(db: Session, tenant_id, user: User, old: dict, new: dict) -> List[int]:
+    """Abgeschlossene Jahre, deren Übertrag das geänderte Fenster veraltet — unabhängig
+    von Betriebsferien. Ohne eigenen Übertrag aus dem Abschluss zählt ein Jahr nur, wenn
+    das neue Fenster es berührt (sonst meldete jeder nachgetragene Eintritt auch die
+    Jahre, die ohne die Person abgeschlossen wurden)."""
+    own = {row[0] - 1 for row in db.query(YearCarryover.year).filter(
+        YearCarryover.tenant_id == tenant_id,  # F-026
+        YearCarryover.user_id == user.id,
+        YearCarryover.source == "year_closing",
+    ).all()}
+    first, last = new.get('first_work_day'), new.get('last_work_day')
+    changed = window_diff_years(calculation_service.all_closed_years(db, tenant_id), old, new)
+    return sorted(
+        y for y in changed
+        if y in own or ((first is None or first.year <= y) and (last is None or last.year >= y))
+    )
+
+
 def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: dict, new: dict,
                                       acting_user: User) -> Optional[str]:
     """R4-B2-01 / R4-B1-03: Betriebsferien einem verschobenen Beschäftigungsfenster
@@ -503,7 +521,7 @@ def rebook_closures_for_window_change(db: Session, tenant_id, user: User, old: d
             f"{_days(len(outside))}."
         )
     stale = calculation_service.closed_year_warning_text(
-        sorted(window_diff_years(closed, old, new)))
+        _stale_years_for_window_change(db, tenant_id, user, old, new))
     if stale:
         parts.append(stale)
     return " ".join(parts) or None
