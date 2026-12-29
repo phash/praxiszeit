@@ -1247,56 +1247,56 @@ export default function AdminDashboard() {
             <table className="w-full">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Urlaub</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-blue-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-blue-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Resturlaub</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-blue-400"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-blue-400"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Krank</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-red-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Fortbildung</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-orange-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-orange-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>ÜStd.-Ausgl.</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-purple-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-purple-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Sonstiges</span>
-                      <span className={`inline-block w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.other}`}></span>
+                      <span className={`inline-block shrink-0 w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.other}`}></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Bez. Freistellung</span>
-                      <span className={`inline-block w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.paid_leave}`}></span>
+                      <span className={`inline-block shrink-0 w-3 h-3 rounded-full ${ABSENCE_TYPE_DOT_COLORS.paid_leave}`}></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     <span className="flex items-center justify-end space-x-1">
                       <span>Überstunden</span>
-                      <span className="inline-block w-3 h-3 rounded-full bg-green-500"></span>
+                      <span className="inline-block shrink-0 w-3 h-3 rounded-full bg-green-500"></span>
                     </span>
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-2 xl:px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">
                     Gesamt
                     {!showHealthData && <span className="block normal-case font-normal">ohne Krankheitstage</span>}
                   </th>
@@ -1328,16 +1328,16 @@ export default function AdminDashboard() {
                 ) : (
                   yearlyAbsences.map((emp) => (
                     <tr key={emp.user_id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                      <td className="px-2 xl:px-3 py-4 text-sm font-medium text-gray-900">
                         {emp.last_name}, {emp.first_name}
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                           {formatFixedDe(emp.vacation_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           emp.remaining_vacation_days > 5
                             ? 'bg-green-100 text-green-800'
                             : emp.remaining_vacation_days > 0
@@ -1347,41 +1347,41 @@ export default function AdminDashboard() {
                           {formatFixedDe(emp.remaining_vacation_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
                           {showHealthData ? `${formatFixedDe(emp.sick_days, 1)} Tage` : '—'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
                           {formatFixedDe(emp.training_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                           {formatFixedDe(emp.overtime_comp_days ?? 0, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.other}`}>
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.other}`}>
                           {formatFixedDe(emp.other_days, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.paid_leave}`}>
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
+                        <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${ABSENCE_TYPE_BADGE_COLORS.paid_leave}`}>
                           {formatFixedDe(emp.paid_leave_days ?? 0, 1)} Tage
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right text-sm">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm">
                         {withoutHours(emp) ? <NoHours /> : (
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             emp.overtime_year >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                           }`}>
                             {emp.overtime_year >= 0 ? '+' : ''}{formatHoursHM(emp.overtime_year)}
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-right text-sm font-bold text-gray-900">
+                      <td className="px-2 xl:px-3 py-4 text-right text-sm font-bold whitespace-nowrap text-gray-900">
                         {formatFixedDe(emp.total_days, 1)} Tage
                       </td>
                     </tr>

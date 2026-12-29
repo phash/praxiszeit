@@ -709,7 +709,7 @@ export default function Reports() {
           <div>
             <label htmlFor="rest-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
             <input id="rest-year" type="number" value={restYear} onChange={e => { setRestYear(yearInput(e.target.value)); discardRest(); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <div>
             <label htmlFor="rest-month" className="block text-sm font-medium text-gray-700 mb-1">Monat (optional)</label>
@@ -805,7 +805,7 @@ export default function Reports() {
           <div>
             <label htmlFor="sunday-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
             <input id="sunday-year" type="number" value={sundayYear} onChange={e => { setSundayYear(yearInput(e.target.value)); discardSunday(); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <button onClick={checkSundaySummary} disabled={sundayLoading || !isValidYear(sundayYear)}
             className="bg-yellow-700 hover:bg-yellow-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
@@ -900,7 +900,7 @@ export default function Reports() {
           <div>
             <label htmlFor="night-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
             <input id="night-year" type="number" value={nightYear} onChange={e => { setNightYear(yearInput(e.target.value)); discardNight(); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <button onClick={checkNightWork} disabled={nightLoading || !isValidYear(nightYear)}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
@@ -1017,7 +1017,7 @@ export default function Reports() {
           <div>
             <label htmlFor="comp-rest-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
             <input id="comp-rest-year" type="number" value={compRestYear} onChange={e => { setCompRestYear(yearInput(e.target.value)); discardCompRest(); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2030" />
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <button onClick={checkCompensatoryRest} disabled={compRestLoading || !isValidYear(compRestYear)}
             className="bg-orange-700 hover:bg-orange-800 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition disabled:opacity-50">
@@ -1223,7 +1223,7 @@ export default function Reports() {
           <div>
             <label htmlFor="limits-year" className="block text-sm font-medium text-gray-700 mb-1">Jahr</label>
             <input id="limits-year" type="number" value={limitsYear} onChange={e => { setLimitsYear(yearInput(e.target.value)); discardLimits(); }}
-              className="px-3 py-2 border border-gray-300 rounded-lg" min="2020" max="2050" />
+              className="px-3 py-2 border border-gray-300 rounded-lg" min="2000" max="2100" />
           </div>
           <div>
             <label htmlFor="limits-month" className="block text-sm font-medium text-gray-700 mb-1">Monat (optional)</label>
