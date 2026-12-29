@@ -388,6 +388,8 @@ und Probe noch einmal und schreibt erst dann `===== DONE =====`.
 
 ## Fallstricke
 
+- **btrfs (CachyTop):** Den Zielordner der Plattenkopie vorher mit `chattr +C` anlegen und mit `cp --reflink=auto`
+  kopieren, sonst bricht die Kopie mit „failed to clone“ ab.
 - **`.bat` müssen CRLF sein.** `.gitattributes` erzwingt das (`*.bat text eol=crlf`),
   und `build-release.sh` prüft es im Paket. Mit LF findet `cmd.exe` keine
   Sprungmarken, mehrzeilige `()`-Blöcke brechen — und zwar lautlos, mit einer
