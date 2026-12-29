@@ -1,6 +1,6 @@
 # Stunden- und Urlaubsberechnung – PraxisZeit
 
-> **Stand: Dezember 2026 · App-Version 1.30.0** (Blockmodell seit App-Version 1.20.0)
+> **Stand: Dezember 2026 · App-Version 1.30.1** (Blockmodell seit App-Version 1.20.0)
 > Diese Doku beschreibt **exakt**, wie PraxisZeit Soll-, Ist-, Überstunden- und
 > Urlaubswerte berechnet. Alle Formeln sind aus
 > [`backend/app/services/calculation_service.py`](../backend/app/services/calculation_service.py)

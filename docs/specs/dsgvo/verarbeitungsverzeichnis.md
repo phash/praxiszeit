@@ -1,7 +1,7 @@
 # Verarbeitungsverzeichnis nach Art. 30 DSGVO
 
 **Verantwortlicher:** [Name der Praxis / des Unternehmens]
-**Stand:** 2026-12 (PraxisZeit 1.30.0)
+**Stand:** 2026-12 (PraxisZeit 1.30.1)
 **Erstellt mit:** PraxisZeit-Zeiterfassungssystem
 
 ---

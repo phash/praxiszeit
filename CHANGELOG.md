@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.30.1] - 2026-12-29
 
 > **Vor dem Update eine Datensicherung ziehen.** Eine Migration läuft beim ersten Start
 > (`084_vacation_taken_before`, eine neue, leere Spalte). Ein Schema-Downgrade auf 1.30.0 bricht ab,

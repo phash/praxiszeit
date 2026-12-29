@@ -1,10 +1,10 @@
 # ARC42 Architekturdokumentation – PraxisZeit
 
 > Erstellt nach dem arc42-Template (https://arc42.org/overview)
-> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.30.0 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
+> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.30.1 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
 >
 > Die Fassung 2.0 wurde aus dem Code-Stand 1.8.2 hergeleitet; Fassung 2.1 zieht Zahlen und Querschnittskonzepte
-> auf 1.30.0 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
+> auf 1.30.1 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
 > Sie ersetzt die ursprüngliche Fassung (v1.0, Februar 2026), die noch single-tenant war und
 > weder RLS, Lizenzierung, Native Installer noch den SaaS-Umbau kannte.
 
@@ -605,7 +605,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | ~~`workalendar` unmaintained (VULN-014)~~ | erledigt | durch `holidays` ersetzt (#270) |
 | `SERVE_FRONTEND` + Self-Signed → SW-Registrierung (#84) | Niedrig | Chrome-PWA-Limitierung dokumentiert |
 
-> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.30.0 **über 8000 Backend-Tests** (`pytest --collect-only`: 8201 in 448 Testdateien; SQLite-Suite plus 23 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 2050 Frontend-Vitest-Fälle / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
+> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.30.1 **über 8000 Backend-Tests** (`pytest --collect-only`: 8201 in 448 Testdateien; SQLite-Suite plus 23 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 2050 Frontend-Vitest-Fälle / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
 >
 > **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` prüft einen bewusst gebauten macOS-Tarball, nur noch von Hand (macOS wird seit 1.29.0 nicht mehr ausgeliefert). Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
 

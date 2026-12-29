@@ -3,7 +3,7 @@
 **Repo:** https://github.com/phash/praxiszeit
 **Stack:** React 19 + TypeScript + Tailwind 4 / FastAPI (Python 3.12) + PostgreSQL 18
 **Deployment:** Docker Compose (Entwicklung/Prod) ODER Native Installer (Kundenserver)
-**Aktuelle Version:** 1.30.0 (Stand 2026-12-29)
+**Aktuelle Version:** 1.30.1 (Stand 2026-12-29)
 **Lizenz/Updates:** ausgeliefert über [pzweb](https://github.com/phash/pzweb) — `praxiszeit.mr-development.de` (Shop) + `updates.mr-development.de` (Update-Server)
 
 > Regeln in Kurzform (Regel · Helfer/Datei · Test · Grund). Hintergrund, Fallgeschichten und ausführlicher Wortlaut: [docs/CLAUDE-HISTORIE.md](docs/CLAUDE-HISTORIE.md).
@@ -203,7 +203,7 @@ Claude Code lädt eine Regeldatei erst, wenn eine passende Datei gelesen wird (`
 |-------|-------|
 | **Hintergrund zu diesen Regeln (Fallgeschichten, Review-/Audit-Funde, Wortlaut vor der Verdichtung)** | [docs/CLAUDE-HISTORIE.md](docs/CLAUDE-HISTORIE.md) |
 | **Glossar (Stunden vs. Tage, Soll/Ist/Urlaub/Überstunden — verbindliche Begriffe)** | [docs/GLOSSAR.md](docs/GLOSSAR.md) |
-| **Use-Case-Verzeichnis (183 UCs, durchsuchbar, Doku-/Impl-Status)** | [docs/uc/index.html](docs/uc/index.html) ([README](docs/uc/README.md)) |
+| **Use-Case-Verzeichnis (185 UCs, durchsuchbar, Doku-/Impl-Status)** | [docs/uc/index.html](docs/uc/index.html) ([README](docs/uc/README.md)) |
 | Deployment & Prod | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Infrastruktur (Docker, nginx, Caddy, Mail, Monitoring) | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) |
 | Backend-Architektur (Router, Services, Patterns) | [docs/BACKEND-ARCHITEKTUR.md](docs/BACKEND-ARCHITEKTUR.md) |
