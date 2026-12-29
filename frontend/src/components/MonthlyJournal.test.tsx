@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import { format } from 'date-fns';
 import MonthlyJournal, { isJournalData } from './MonthlyJournal';
 import { AUTO_CLOSED_HINT } from '../utils/creditOverride';
+import { confirmRequest, postWithPreview } from '../test/requestPreview';
 
 // #382: clicking a user opens the journal. A non-journal 200 body (e.g. an HTML
 // login page returned in the auth-edge after a token_version-invalidated
@@ -16,7 +17,7 @@ const deleteMock = vi.fn();
 vi.mock('../api/client', () => ({
   default: {
     get: (...args: unknown[]) => getMock(...args),
-    post: (...args: unknown[]) => postMock(...args),
+    post: (...args: unknown[]) => postWithPreview(postMock)(...args),
     put: (...args: unknown[]) => putMock(...args),
     delete: (...args: unknown[]) => deleteMock(...args),
   },
@@ -398,7 +399,8 @@ describe('<MonthlyJournal /> Eintragen an Wochenend-/Feiertagen (#479)', () => {
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), {
       target: { value: 'KV-Dienst' },
     });
-    fireEvent.click(screen.getByText('Absenden'));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
 
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', expect.objectContaining({
       request_type: 'create',
@@ -503,7 +505,8 @@ describe('<MonthlyJournal /> Eintragen an Wochenend-/Feiertagen (#479)', () => {
     // antrag-06: das Antragsformular verlangt die Begründung der Person — kein
     // erfundener Standardtext mehr.
     fireEvent.change(await screen.findByLabelText(/Begründung/), { target: { value: 'doppelt gestempelt' } });
-    fireEvent.click(screen.getByText('Antrag stellen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
 
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests', expect.objectContaining({
       request_type: 'delete', time_entry_id: 'e2', reason: 'doppelt gestempelt',
@@ -583,7 +586,8 @@ describe('<MonthlyJournal /> automatisch geschlossener Eintrag (P18)', () => {
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), {
       target: { value: 'Pause nachgetragen' },
     });
-    fireEvent.click(screen.getByText('Absenden'));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', expect.objectContaining({
       request_type: 'update', time_entry_id: 'te-auto', proposed_end_time: '18:15',
     })));
@@ -720,7 +724,8 @@ describe('<MonthlyJournal /> §10-Ausnahmegrund (#485)', () => {
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), {
       target: { value: 'Dienst nachgetragen' },
     });
-    fireEvent.click(screen.getByText('Absenden'));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
 
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', expect.objectContaining({
       proposed_date: '2026-06-04',
@@ -745,10 +750,12 @@ describe('<MonthlyJournal /> §10-Ausnahmegrund (#485)', () => {
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), {
       target: { value: 'Dienst nachgetragen' },
     });
-    fireEvent.click(screen.getByText('Absenden'));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     const waiver = await screen.findByLabelText('Pflicht-Pause war nicht möglich – Begründung');
     fireEvent.change(waiver, { target: { value: 'Notfall, keine Vertretung da' } });
-    fireEvent.click(screen.getByText('Absenden'));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
 
     await waitFor(() => expect(postMock).toHaveBeenLastCalledWith('/change-requests/', expect.objectContaining({
       break_waiver_reason: 'Notfall, keine Vertretung da',
@@ -869,7 +876,8 @@ describe('<MonthlyJournal /> Anrechnung beantragen (Spec P21)', () => {
     });
     const journalCalls = () => getMock.mock.calls.filter(c => String(c[0]).includes('/journal')).length;
     const before = journalCalls();
-    fireEvent.click(screen.getByRole('button', { name: 'Antrag stellen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests', expect.objectContaining({
       request_type: 'update', time_entry_id: 'te1', proposed_date: '2026-06-01',
       proposed_start_time: '07:00', proposed_end_time: '19:00', request_credit_override: true,
@@ -1018,7 +1026,8 @@ describe('<MonthlyJournal /> Löschung einer vergangenen Abwesenheit beantragen 
     fireEvent.click(await screen.findByTitle('Löschung beantragen: Krank'));
     const dialog = await screen.findByRole('dialog', { name: 'Änderungsantrag: Löschung beantragen' });
     fireEvent.change(within(dialog).getByLabelText(/Begründung/), { target: { value: 'War im Dienst' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Antrag stellen' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', {
       request_type: 'delete', entry_kind: 'absence', absence_id: 'a1', reason: 'War im Dienst',
     }));
@@ -1067,7 +1076,8 @@ describe('<MonthlyJournal /> Löschung einer vergangenen Abwesenheit beantragen 
     fireEvent.click(await screen.findByTitle('Löschung beantragen: Fortbildung'));
     const dialog = await screen.findByRole('dialog', { name: 'Änderungsantrag: Löschung beantragen' });
     fireEvent.change(within(dialog).getByLabelText(/Begründung/), { target: { value: 'War im Dienst' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Antrag stellen' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', expect.objectContaining({
       absence_id: 'a2',
     })));
@@ -1100,7 +1110,8 @@ describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 20
     expect(screen.queryByPlaceholderText('Stunden')).toBeNull();
     fireEvent.click(screen.getByTitle('Speichern'));
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'War krank' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', {
       request_type: 'create', entry_kind: 'absence', reason: 'War krank', proposed_date: '2026-06-03',
       proposed_absence_type: 'sick', proposed_absence_hours: 5, reason_id: null,
@@ -1115,7 +1126,8 @@ describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 20
     fireEvent.change(screen.getByLabelText('Art des Eintrags'), { target: { value: 'overtime' } });
     fireEvent.click(screen.getByTitle('Speichern'));
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'Ausgleich' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/',
       expect.objectContaining({ proposed_absence_type: 'overtime', proposed_absence_hours: 0 })));
   });
@@ -1133,11 +1145,13 @@ describe('<MonthlyJournal /> vergessene Abwesenheit beantragen (Doku-Prüfung 20
     fireEvent.change(bis, { target: { value: '15:00' } });
     fireEvent.click(screen.getByTitle('Speichern'));
     fireEvent.change(screen.getByPlaceholderText('Begründung eingeben (Pflicht)'), { target: { value: 'Vergessen' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     expect(await screen.findByText(/begründen Sie dies unten/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Art des Eintrags'), { target: { value: 'sick' } });
     expect(screen.queryByText(/begründen Sie dies unten/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Absenden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenLastCalledWith('/change-requests/',
       expect.objectContaining({ entry_kind: 'absence', proposed_absence_type: 'sick' })));
   });

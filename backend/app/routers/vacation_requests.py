@@ -10,9 +10,12 @@ from app.database import get_db
 from app.models import User, UserRole, Absence, AbsenceType, TimeEntryAuditLog, WorkingHoursChange
 from app.models.vacation_request import VacationRequest, VacationRequestStatus
 from app.middleware.auth import get_current_user
-from app.schemas.vacation_request import VacationRequestCreate, VacationRequestResponse, VacationRequestUpdate
+from app.schemas.vacation_request import (
+    VacationRequestCreate, VacationRequestPreview, VacationRequestPreviewCreate, VacationRequestResponse,
+    VacationRequestUpdate,
+)
 from app.services.timezone_service import today_local
-from app.services import settings_service
+from app.services import request_impact_service, settings_service
 from app.services.closure_split_service import rebook_freed_closure_days, resplit_after_budget_change
 # #219: single shared VR-enricher (was duplicated here as a per-item N+1 copy of
 # admin_vacations._enrich_vr_responses). _enrich = thin single-item alias.
@@ -25,6 +28,7 @@ from app.routers.absences import _MASKED_ABSENCE_TYPES, OVERTIME_HOURS_DETAIL, _
 router = APIRouter(prefix="/api/vacation-requests", tags=["vacation-requests"])
 
 VR_NOT_FOUND = "Urlaubsantrag nicht gefunden"
+ONLY_PENDING_EDIT_DETAIL = "Nur offene Anträge können bearbeitet werden"
 
 
 def _mask_health_data(request: Request, responses: list) -> list:
@@ -77,6 +81,69 @@ def _assert_request_range_allowed(
             # api-01: ohne Art — unter Impersonation (#514) verriet sie sonst
             # Gesundheitsdaten (Art. 9), und der englische Enum-Wert stand im Toast.
             detail=f"Am {existing.date.strftime('%d.%m.%Y')} existiert bereits eine Abwesenheit.",
+        )
+
+
+def _ensure_request_allowed(
+    db: Session, target_user: User, acting_user: User, start: date, end: date,
+    absence_type: str, hours: float, half_day: bool, *, check_range: bool, exclude_id=None,
+) -> None:
+    """ALLE Prüfungen vor dem Stellen eines Antrags — EINE Quelle für Anlegen,
+    Bearbeiten und Vorschau (#628). Nur lesend; ``exclude_id`` = der Antrag, der gerade
+    bearbeitet wird; ``check_range`` wie in :func:`_assert_request_range_allowed`."""
+    if end < start:
+        raise HTTPException(status_code=400, detail="Enddatum muss nach dem Startdatum liegen")
+    # Bound the range: an approved request books an absence per workday AND
+    # overwrites time entries on those days — an unbounded span is a data-loss
+    # amplifier and never a legitimate single request.
+    if (end - start).days > 366:
+        raise HTTPException(status_code=400, detail="Der Zeitraum darf maximal ein Jahr umfassen")
+    # Release-Review 1.18.2: dieselbe Einzeltag-Regel wie im Create-Schema
+    # (``validate_half_day_single_day``), hier gegen den EFFEKTIVEN Zustand.
+    # Ohne sie kam ein halber Tag über den Bearbeiten-Dialog zu einem Zeitraum,
+    # und die Genehmigung buchte JEDEN Werktag als halben Tag: 5 freie Tage für
+    # 2,5 Urlaubstage, an jedem Tag ein halbes Tagessoll unabgedeckt.
+    if half_day and end != start:
+        raise HTTPException(status_code=400, detail="Halbe Tage sind nur für Einzeltage möglich")
+    if target_user.first_work_day and start < target_user.first_work_day:
+        raise HTTPException(status_code=400, detail="Datum liegt vor dem ersten Arbeitstag")
+    if target_user.last_work_day and end > target_user.last_work_day:
+        raise HTTPException(status_code=400, detail="Datum liegt nach dem letzten Arbeitstag")
+
+    _assert_request_range_allowed(
+        db, target_user, acting_user, start, end, absence_type, hours, check_range=check_range)
+
+    # Überschneidung mit einem anderen offenen Antrag (doppeltes Absenden).
+    pending = db.query(VacationRequest).filter(
+        VacationRequest.user_id == target_user.id,
+        VacationRequest.tenant_id == target_user.tenant_id,  # F-026
+        VacationRequest.status == VacationRequestStatus.PENDING.value,
+        VacationRequest.date <= end,
+    )
+    if exclude_id is not None:
+        pending = pending.filter(VacationRequest.id != exclude_id)
+    for e in pending.all():
+        e_end = e.end_date if e.end_date else e.date
+        if e_end >= start:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Offener Urlaubsantrag für Zeitraum {e.date}–{e_end} existiert bereits",
+            )
+
+    if absence_type == "vacation":
+        from app.services import calculation_service
+        # #196: tagebasiert prüfen. Kandidaten-Tage (Feiertage + 'free'-Sondertage raus,
+        # AC-11/F-10) und Kosten (0-h-Tage raus R1-3, Modus je Datum #431,
+        # Halbtags-Sondertag 0,5 #394) kommen aus denselben Helfern wie die
+        # Genehmigung und die Anzeige „Arbeitstage" (#496). Nur Jahre mit
+        # Kosten > 0 (Gesamtreview 1.20 B5, Nachzug).
+        year_cache: dict = {}
+        candidates = calculation_service.request_workday_candidates(
+            db, target_user.tenant_id, start, end, year_cache=year_cache)
+        ensure_vacation_budget(
+            db, target_user, candidates, half_day,
+            wh_changes=calculation_service.user_wh_changes(db, target_user),  # F-026
+            year_cache=year_cache,
         )
 
 
@@ -199,69 +266,10 @@ def apply_vacation_request_patch(
     if no_change:
         return _enrich(vr, db)
 
-    effective_end = new_end_date if new_end_date else new_date
-    if effective_end < new_date:
-        raise HTTPException(status_code=400, detail="Enddatum muss nach dem Startdatum liegen")
-    # Same bound as the POST path: an approved request overwrites time entries
-    # per workday — a PATCH must not be able to silently extend to an unbounded span.
-    if (effective_end - new_date).days > 366:
-        raise HTTPException(status_code=400, detail="Der Zeitraum darf maximal ein Jahr umfassen")
-    # Release-Review 1.18.2: dieselbe Einzeltag-Regel wie im Create-Schema
-    # (``validate_half_day_single_day``), hier gegen den EFFEKTIVEN Zustand.
-    # Ohne sie kam ein halber Tag über den Bearbeiten-Dialog zu einem Zeitraum,
-    # und die Genehmigung buchte JEDEN Werktag als halben Tag: 5 freie Tage für
-    # 2,5 Urlaubstage, an jedem Tag ein halbes Tagessoll unabgedeckt.
-    if new_half_day and effective_end != new_date:
-        raise HTTPException(
-            status_code=400,
-            detail="Halbe Tage sind nur für Einzeltage möglich",
-        )
-    if target_user.first_work_day and new_date < target_user.first_work_day:
-        raise HTTPException(status_code=400, detail="Datum liegt vor dem ersten Arbeitstag")
-    if target_user.last_work_day and effective_end > target_user.last_work_day:
-        raise HTTPException(status_code=400, detail="Datum liegt nach dem letzten Arbeitstag")
-
-    _assert_request_range_allowed(
-        db, target_user, acting_user, new_date, effective_end, new_absence_type, new_hours,
-        check_range=(new_date != vr.date or new_end_date != vr.end_date))
-
-    other_pending = db.query(VacationRequest).filter(
-        VacationRequest.id != vr.id,
-        VacationRequest.user_id == target_user.id,
-        VacationRequest.tenant_id == vr.tenant_id,
-        VacationRequest.status == VacationRequestStatus.PENDING.value,
-        VacationRequest.date <= effective_end,
-    ).all()
-    for e in other_pending:
-        e_end = e.end_date if e.end_date else e.date
-        if e_end >= new_date:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Offener Urlaubsantrag für Zeitraum {e.date}–{e_end} existiert bereits",
-            )
-
-    if new_absence_type == "vacation":
-        from app.services import calculation_service
-        # #196: tagebasiert pruefen (konsistent mit POST-Pfad / create_absence /
-        # review_vacation_request). half_day ist seit 1.18.2 im Edit aenderbar →
-        # new_half_day. Kandidaten-Tage (Feiertage + 'free'-Sondertage raus,
-        # AC-11/F-10) und Kosten (0-h-Tage raus R1-3, Modus je Datum #431,
-        # Halbtags-Sondertag 0,5 #394) kommen aus denselben Helfern wie die
-        # Genehmigung und die Anzeige „Arbeitstage" (#496) — ohne die
-        # Feiertags-Bereinigung meldete der PATCH faelschlich „nicht genuegend
-        # Urlaubstage" fuer Zeitraeume, die die Genehmigung nie verbraucht.
-        year_cache: dict = {}
-        candidates = calculation_service.request_workday_candidates(
-            db, vr.tenant_id, new_date, effective_end, year_cache=year_cache
-        )
-        # Fix-Welle 4 #3: EINMAL je Anfrage laden statt je Tag eine Query in
-        # ``get_schedule_for_date`` (F-026: tenant-gefiltert).
-        wh_changes = calculation_service.user_wh_changes(db, target_user)
-        # Nur Jahre mit Kosten > 0 (Gesamtreview 1.20 B5, Nachzug).
-        ensure_vacation_budget(
-            db, target_user, candidates, new_half_day,
-            wh_changes=wh_changes, year_cache=year_cache,
-        )
+    _ensure_request_allowed(
+        db, target_user, acting_user, new_date, new_end_date or new_date,
+        new_absence_type or "vacation", new_hours, new_half_day,
+        check_range=(new_date != vr.date or new_end_date != vr.end_date), exclude_id=vr.id)
 
     vr.date = new_date
     vr.end_date = new_end_date
@@ -291,6 +299,48 @@ def apply_vacation_request_patch(
     return _enrich(vr, db)
 
 
+def _ensure_requests_enabled(db: Session, current_user: User) -> None:
+    if not settings_service.get_bool_setting(db, "vacation_approval_required", tenant_id=current_user.tenant_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Urlaubsanträge sind nicht aktiviert. Urlaub direkt über Abwesenheiten buchen.",
+        )
+
+
+@router.post("/preview", response_model=VacationRequestPreview)
+def preview_vacation_request(
+    data: VacationRequestPreviewCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """#628: was dieser Antrag bewirkt — schreibt und sperrt nichts. Was das Anlegen
+    bzw. Bearbeiten ablehnt, kommt mit demselben Status und Text."""
+    absence_type = data.absence_type or "vacation"
+    replaced = None
+    if data.request_id is None:
+        _ensure_requests_enabled(db, current_user)
+        check_range, hours = True, data.hours
+    else:
+        replaced = db.query(VacationRequest).filter(
+            VacationRequest.id == data.request_id,
+            VacationRequest.tenant_id == current_user.tenant_id,  # F-026
+            VacationRequest.user_id == current_user.id,
+        ).first()
+        if replaced is None:
+            raise HTTPException(status_code=404, detail=VR_NOT_FOUND)
+        if replaced.status != VacationRequestStatus.PENDING.value:
+            raise HTTPException(status_code=400, detail=ONLY_PENDING_EDIT_DETAIL)
+        check_range = data.date != replaced.date or data.end_date != replaced.end_date
+        hours = round(float(data.hours), 2)
+    _ensure_request_allowed(
+        db, current_user, current_user, data.date, data.end_date or data.date,
+        absence_type, hours, data.half_day, check_range=check_range,
+        exclude_id=replaced.id if replaced else None)
+    return request_impact_service.vacation_request_impact(
+        db, current_user, data.date, data.end_date or data.date,
+        AbsenceType(absence_type), data.half_day, replaced=replaced)
+
+
 @router.post("/", response_model=VacationRequestResponse, status_code=status.HTTP_201_CREATED)
 def create_vacation_request(
     data: VacationRequestCreate,
@@ -306,86 +356,15 @@ def create_vacation_request(
     requests up front so they don't reach the admin review queue as
     garbage.
     """
-    if not settings_service.get_bool_setting(db, "vacation_approval_required", tenant_id=current_user.tenant_id):
-        raise HTTPException(
-            status_code=400,
-            detail="Urlaubsanträge sind nicht aktiviert. Urlaub direkt über Abwesenheiten buchen.",
-        )
+    _ensure_requests_enabled(db, current_user)
 
-    # 1. date range sanity
-    start_date = data.date
-    end_date = data.end_date if data.end_date else data.date
-    if end_date < start_date:
-        raise HTTPException(
-            status_code=400,
-            detail="Enddatum muss nach dem Startdatum liegen",
-        )
-    # Bound the range: an approved request books an absence per workday AND
-    # overwrites time entries on those days — an unbounded span is a data-loss
-    # amplifier and never a legitimate single request.
-    if (end_date - start_date).days > 366:
-        raise HTTPException(
-            status_code=400,
-            detail="Der Zeitraum darf maximal ein Jahr umfassen",
-        )
-
-    # 2. first_work_day / last_work_day (parity with create_absence)
-    if current_user.first_work_day and start_date < current_user.first_work_day:
-        raise HTTPException(
-            status_code=400,
-            detail="Datum liegt vor dem ersten Arbeitstag",
-        )
-    if current_user.last_work_day and end_date > current_user.last_work_day:
-        raise HTTPException(
-            status_code=400,
-            detail="Datum liegt nach dem letzten Arbeitstag",
-        )
-
-    _assert_request_range_allowed(
-        db, current_user, current_user, start_date, end_date,
-        data.absence_type, data.hours, check_range=True)
-
-    # 3. reject duplicate PENDING requests that overlap this range for
-    # the same user (prevents double-submission from impatient users)
-    existing_pending = db.query(VacationRequest).filter(
-        VacationRequest.user_id == current_user.id,
-        VacationRequest.tenant_id == current_user.tenant_id,
-        VacationRequest.status == VacationRequestStatus.PENDING.value,
-        VacationRequest.date <= end_date,
-        # range overlap: existing.end_date >= new.start_date
-        # end_date is NULL-safe via COALESCE to date
-    ).all()
-    for e in existing_pending:
-        e_end = e.end_date if e.end_date else e.date
-        if e_end >= start_date:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Offener Urlaubsantrag für Zeitraum {e.date}–{e_end} existiert bereits",
-            )
-
-    # 4. vacation budget check — only for the default 'vacation' type
+    # Anker-Sperre vor den Prüfungen (#628): sonst sehen zwei gleichzeitige Aufrufe
+    # (Doppelklick) beide keinen offenen Antrag und legen zwei an.
+    lock_user_row(db, current_user.tenant_id, current_user.id)
     absence_type = data.absence_type or "vacation"
-    if absence_type == "vacation":
-        from app.services import calculation_service
-        # Tagesprinzip: tagebasiert pruefen (konsistent mit create_absence /
-        # review_vacation_request). half_day verbraucht 0,5 Tage pro Tag — sonst
-        # wuerde ein halber Tag bei genau 0,5 Resttagen faelschlich abgelehnt.
-        # Kandidaten-Tage (Feiertage R2-c + 'free'-Sondertage F-10/AC-11 raus)
-        # und Kosten (0-h-Tage raus R1-3, Modus je Datum #431, Halbtags-
-        # Sondertag 0,5 #394) kommen aus denselben Helfern wie die Genehmigung
-        # und die Anzeige „Arbeitstage" (#496).
-        year_cache: dict = {}
-        candidates = calculation_service.request_workday_candidates(
-            db, current_user.tenant_id, start_date, end_date, year_cache=year_cache
-        )
-        # Fix-Welle 4 #3: EINMAL je Anfrage laden statt je Tag eine Query in
-        # ``get_schedule_for_date`` (F-026: tenant-gefiltert).
-        wh_changes = calculation_service.user_wh_changes(db, current_user)
-        # Nur Jahre mit Kosten > 0 (Gesamtreview 1.20 B5, Nachzug).
-        ensure_vacation_budget(
-            db, current_user, candidates, bool(data.half_day),
-            wh_changes=wh_changes, year_cache=year_cache,
-        )
+    _ensure_request_allowed(
+        db, current_user, current_user, data.date, data.end_date or data.date,
+        absence_type, data.hours, data.half_day, check_range=True)
 
     vr = VacationRequest(
         user_id=current_user.id,
@@ -504,7 +483,7 @@ def update_vacation_request(
     if vr.status != VacationRequestStatus.PENDING.value:
         raise HTTPException(
             status_code=400,
-            detail="Nur offene Anträge können bearbeitet werden",
+            detail=ONLY_PENDING_EDIT_DETAIL,
         )
     return apply_vacation_request_patch(
         db, vr, data, target_user=current_user, acting_user=current_user

@@ -7,7 +7,7 @@ import { useConfirm } from '../../hooks/useConfirm';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { showResponseWarning } from '../../utils/arbzgWarnings';
+import { showArbzgWarnings, showResponseWarning } from '../../utils/arbzgWarnings';
 import { formatDayCount } from '../../utils/formatters';
 import { todayBerlin } from '../../utils/absenceRules';
 import { AbsenceType, ABSENCE_TYPE_LABELS, ABSENCE_TYPE_COLORS } from '../../constants/absenceTypes';
@@ -113,6 +113,7 @@ export default function VacationApprovals() {
       const res = await apiClient.post(`/admin/vacation-requests/${id}/review`, { action: 'approve' });
       toast.success('Antrag genehmigt');
       showResponseWarning(toast, res?.data); // Fix #5: Tage in einem abgeschlossenen Jahr
+      showArbzgWarnings(toast, res?.data?.warnings); // #628: weitere Hinweise der Genehmigung
       fetchRequests();
     } catch (error: any) {
       toast.error(getErrorMessage(error, 'Fehler beim Genehmigen'));

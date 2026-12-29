@@ -34,7 +34,7 @@ Die Reihenfolge aus dem Schnellstart – einmal durchgehen, danach läuft die Ze
 
 1. **Eigenes Passwort ändern:** `Profil` → `Passwort ändern`.
 2. **Einstellungen:** Bundesland für die Feiertage, Genehmigungspflicht für Urlaub, Sondertage 24./31.12. und die Willkommens-Tour für neue Mitarbeitende.
-3. **Team anlegen:** je Person ein Konto mit Wochenstunden, Arbeitstagen und Urlaubsanspruch, siehe [Neue Person anlegen](#mitarbeiter-anlegen).
+3. **Team anlegen:** je Person ein Konto mit Wochenstunden, Arbeitstagen und Urlaubsanspruch, siehe [Neue Person anlegen](#mitarbeiter-anlegen). **Start mitten im Jahr:** Tragen Sie danach den Urlaub nach, der vor PraxisZeit genommen wurde, siehe [Urlaub vor dem Start](#urlaub-vor-dem-start).
 4. **Arbeitszeit hinterlegen:** gleichmäßig (nicht bei weniger als 5 Arbeitstagen), nach Tagen oder als Arbeitszeit-Blöcke, siehe [Arbeitszeit-Blöcke hinterlegen](#bloecke-hinterlegen).
 5. **Erste Zeiterfassung prüfen:** Die Mitarbeitenden melden sich an und stempeln; im `Admin-Dashboard` sehen Sie Stunden, Salden und fehlende Buchungen.
 
@@ -208,6 +208,21 @@ Klicken Sie in der `Benutzerverwaltung` in der Zeile der Person auf `Vorjahresü
 4. **Ohne Hinweis ergänzen:** Für das laufende und das nächste Jahr steht unter der Liste ein Knopf wie „Urlaub 2027 ergänzen…“ (mit der jeweiligen Jahreszahl), solange für dieses Jahr noch nichts ergänzt ist. Damit tragen Sie Tage ein, auch wenn kein Hinweis „Mindesturlaub“ besteht.
 5. Jede Änderung steht im Änderungsprotokoll. Jahre mit Jahresabschluss lassen sich hier nicht mehr ändern – passen Sie dann den Übertrag an.
 
+<a id="urlaub-vor-dem-start"></a>
+### Wie trage ich Urlaub ein, der vor dem Start mit PraxisZeit genommen wurde?
+
+Haben Sie mitten im Jahr mit PraxisZeit begonnen, kennt das Programm den vorher genommenen Urlaub nicht, und der Resturlaub ist zu hoch. Fehlt die Angabe, steht im `Admin-Dashboard` und in der `Benutzerverwaltung` der Hinweis **PraxisZeit kennt den Urlaub vor dem Start nicht** mit der Zahl der betroffenen Personen. Klicken Sie dort auf `Urlaub nachtragen`. Am besten erledigen Sie das **vor dem Jahresabschluss**.
+
+1. Der Dialog listet alle Personen, bei denen die Angabe fehlt, mit Anspruch und dem Urlaub, der schon in PraxisZeit gebucht ist.
+2. **Vor dem Start genommen (Tage):** Tragen Sie je Person nur die Tage ein, die **nicht** in PraxisZeit stehen, halbe Tage mit Komma, z. B. 7,5. Schon gebuchte Tage zählen Sie nicht noch einmal. Rechts steht sofort der Rest danach.
+3. `Übrige: nichts genommen (0)` füllt alle leeren Felder mit 0.
+4. Klicken Sie auf `Speichern`. Ein leeres Feld bleibt offen, und der Hinweis bleibt stehen, bis alle Personen beantwortet sind.
+5. **Beispiel Petra Schulz:** 30 Tage Anspruch, 12,5 Tage vor dem Start genommen, 5 Tage in PraxisZeit gebucht. Rest: 12,5 Tage.
+6. **Einzelne Angabe ändern:** `Benutzerverwaltung` → `Vorjahresübernahme` bei der Person, Jahr wählen, Feld „Vor dem Start … genommen (Tage)“ ändern und auf `Angabe speichern` klicken. Ein leeres Feld heißt: noch nicht geprüft.
+7. **Jahr schon abgeschlossen?** Tragen Sie die Tage trotzdem nach und [erstellen Sie den Jahresabschluss](#jahresabschluss-erstellen) danach erneut. Erst dann stimmt der Resturlaub im Folgejahr.
+
+> **Gut zu wissen:** **Was die Angabe bewirkt:** Die Tage zählen als genommener Urlaub. Im Urlaubskonto, in der Benutzerverwaltung und in den Jahresberichten stehen sie als „davon vor dem Start“. Im Kalender entstehen keine Einträge. Gefragt wird nach Personen, die mehr als 31 Tage nach Jahresbeginn (bei Eintritt im Jahr: nach dem ersten Arbeitstag) in PraxisZeit angelegt wurden. Hat das Jahr schon einen Übertrag mit Urlaubstagen oder aus einem Jahresabschluss, fragt PraxisZeit nicht nach.
+
 > **Achtung:** **Nur ein Hinweis:** PraxisZeit ändert von sich aus keine Zahl und sperrt nichts. Die Prüfung rechnet mit 4 Wochen je Jahr (5-Tage-Woche 20 Tage), im Ein- und Austrittsjahr anteilig nur in den Fällen des § 5 BUrlG – wer am 1. Juli oder später eintritt, bekommt im Eintrittsjahr nur Teilurlaub. Zusatzurlaub (Schwerbehinderung, Jugendliche, Tarifvertrag) und Urlaub bei einem früheren Arbeitgeber im selben Jahr kennt PraxisZeit nicht. Der Hinweis ist keine Rechtsberatung.
 
 > **Gut zu wissen:** Weitere Symbole: **Passwort setzen**, **Vorjahresübernahme**, **Ausblenden** und **Als diese:n Mitarbeiter:in ansehen (nur Lesen)**. Diese Ansicht zeigt PraxisZeit aus Sicht der Person, ändern lässt sich dort nichts; ein Banner führt mit `Zurück zu Admin` zurück. Jede solche Sitzung wird protokolliert, Gesundheitsdaten erscheinen dort nur als „Abwesend“.
@@ -272,7 +287,7 @@ Klicken Sie in der Aktionsspalte auf **Bearbeiten**. Alles, was das Soll oder de
 1. **Wochenstunden** und Arbeitstage stehen nur als Anzeige da – immer die heute gültigen Werte. Arbeitet die Person im Wechsel, steht dort das Mittel über alle Wochen, in der Benutzerliste z. B. „Ø 30,0 h (Wechsel 2 Wochen)“.
 2. `Arbeitszeit anpassen…` öffnet den Dialog „Arbeitszeit \& Wochenstunden“; dort ändern Sie mit Wirkungsdatum.
 3. **Urlaub und Abrechnung:** Urlaubsanspruch, Stundenzählung und Minijob-Einstellungen, ebenfalls nur Anzeige („Ändern über „Arbeitszeit anpassen…““).
-4. **Resturlaub verfällt am:** eine eigene Verfallsfrist für diese Person. Es ist ein festes Datum für alle Jahre – nach Ablauf anpassen oder leeren; leer gilt der 31.03. des Folgejahres. Liegt das Datum in der Vergangenheit, warnt das Formular (Speichern bleibt möglich). Das Datum steht im Urlaubskonto der Person und in der Jahresend-Warnung der Verwaltung.
+4. **Resturlaub nehmen bis:** ein eigenes Datum für diese Person, zum Beispiel nach langer Krankheit, Mutterschutz oder Elternzeit. Es geht der Frist der Praxis vor, bis es vorbei ist; leer gilt die Frist aus den [Einstellungen](#resturlaub-frist). Liegt das Datum in der Vergangenheit, weist das Formular darauf hin (Speichern bleibt möglich). PraxisZeit streicht keine Tage. Das Datum steht im Urlaubskonto der Person und in der Jahresend-Warnung der Verwaltung.
 
 <a id="vertragsverlauf"></a>
 ### Wie ändere ich den Urlaubsanspruch oder die Arbeitszeit ab einem Datum?
@@ -460,8 +475,10 @@ Klicken Sie in der Navigation auf `Anträge`. Die Seite heißt „Abwesenheitsan
 2. Mit `Offen`, `Genehmigt`, `Abgelehnt` und `Alle` filtern Sie die Anträge.
 3. **Arbeitstage** auf der Karte: was der Antrag nach der Genehmigung tatsächlich kostet – nur Tage, an denen die Person laut ihrem Arbeitsplan arbeitet; Wochenenden, Feiertage und freie Sondertage zählen nicht, ein halber Tag 0,5.
 4. `Genehmigen` trägt die Abwesenheiten für diese Arbeitstage ein und zieht sie vom Urlaubskonto ab.
-5. `Bearbeiten` ändert den Zeitraum vor der Entscheidung, z. B. wenn er über den letzten Arbeitstag hinausgeht.
-6. `Ablehnen` öffnet ein Feld für den Ablehnungsgrund (optional); bestätigen Sie mit `Ablehnen`. Die Person sieht den Grund unter „Meine Anträge“.
+5. **Hinweise nach dem Genehmigen:** PraxisZeit meldet, wenn durch die Genehmigung Betriebsferien-Tage zu Überstundenausgleich werden oder ein abgeschlossenes Jahr betroffen ist. Im zweiten Fall [erstellen Sie den Jahresabschluss](#jahresabschluss-erstellen) erneut; bis dahin ist der Übertrag veraltet.
+6. **Resturlaub reicht nicht:** Die Meldung nennt das Jahr, die verfügbaren Tage und die Tage, die etwas kosten. Der Rest aus einem noch offenen Vorjahr zählt voraussichtlich mit, siehe [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto).
+7. `Bearbeiten` ändert den Zeitraum vor der Entscheidung, z. B. wenn er über den letzten Arbeitstag hinausgeht.
+8. `Ablehnen` öffnet ein Feld für den Ablehnungsgrund (optional); bestätigen Sie mit `Ablehnen`. Die Person sieht den Grund unter „Meine Anträge“.
 
 > **Achtung:** **Vorhandene Zeiteinträge** an den genehmigten Tagen werden durch die Abwesenheit ersetzt (im Änderungsprotokoll dokumentiert). Zeigt die Karte **0** Arbeitstage, lehnt PraxisZeit die Genehmigung ab – lehnen Sie den Antrag dann ab oder passen Sie ihn an.
 
@@ -477,7 +494,7 @@ Das geht, solange der Urlaub noch nicht begonnen hat.
 <a id="korrekturantrag-pruefen"></a>
 ### Wie prüfe ich einen Korrekturantrag?
 
-Klicken Sie in der Navigation auf `Änderungsanträge`. Mitarbeitende beantragen hier Änderungen, Löschungen und Nachträge für vergangene Tage.
+Klicken Sie in der Navigation auf `Änderungsanträge`. Mitarbeitende beantragen hier Änderungen, Löschungen und Nachträge für vergangene Tage. Was der Antrag ändert, haben sie schon vor dem Absenden gesehen.
 
 ![Offener Änderungsantrag: aktuell 09:15–17:30, gewünscht 08:00–16:45, darunter die Begründung und die Knöpfe Genehmigen und Ablehnen](img/pl-korrekturantrag.webp)
 
@@ -574,10 +591,10 @@ Das steuert ein Schalter unter `Einstellungen` → **Betriebsferien \& Urlaub**.
 
 ![Einstellungen, Abschnitt „Betriebsferien & Urlaub“: Erklärtext, Hinweis zum erneuten Speichern und der Schalter „Überzählige Betriebsferien als Überstundenabbau“](img/pl-betriebsferien-urlaub.webp)
 
-1. **Überzählige Betriebsferien als Überstundenabbau** – aus (Standard): Alle Schließtage zählen als Urlaub, reicht der Resturlaub nicht, entstehen Minus-Urlaubstage. An: Erst wird der Urlaub aufgezehrt, die übrigen Tage bucht PraxisZeit als Überstundenausgleich – das Überstundenkonto darf dabei ins Minus gehen.
+1. **Überzählige Betriebsferien als Überstundenabbau** – aus (Standard): Alle Schließtage zählen als Urlaub, reicht der Resturlaub nicht, entstehen Minus-Urlaubstage. An: Erst wird der Urlaub aufgezehrt (mit dem voraussichtlichen Rest aus dem Vorjahr), die übrigen Tage bucht PraxisZeit als Überstundenausgleich – das Überstundenkonto darf dabei ins Minus gehen.
 2. Klicken Sie auf `Speichern`.
 3. Der Schalter wirkt beim Anlegen und erneuten Speichern. Bereits eingetragene Betriebsferien öffnen Sie einmal und speichern sie erneut – dann rechnet PraxisZeit sie nach derselben Regel neu.
-4. Privaturlaub geht vor: Ist der Schalter an, lässt sich Urlaub auch dann noch bis zum Urlaubsbudget (Jahresanspruch plus Übertrag) buchen, wenn die Betriebsferien schon eingetragen sind. PraxisZeit bucht danach die letzten Schließtage als Überstundenausgleich um – dasselbe Ergebnis, als wäre der Urlaub zuerst eingetragen worden.
+4. Privaturlaub geht vor: Ist der Schalter an, lässt sich Urlaub auch dann noch bis zum Urlaubsbudget (Jahresanspruch plus Übertrag) buchen, wenn die Betriebsferien schon eingetragen sind. PraxisZeit bucht danach die letzten Schließtage als Überstundenausgleich um – dasselbe Ergebnis, als wäre der Urlaub zuerst eingetragen worden. Ausnahme: Sind Tage aus dem Rest dieses Jahres schon für das nächste Jahr verplant, macht PraxisZeit dafür keine Schließtage frei.
 5. Ändert sich der Urlaubsanspruch – „Urlaub ergänzen“, ein Übertrag, der Jahresabschluss (für das Folgejahr), Urlaubstage oder Arbeitstage im Vertrag, erster oder letzter Arbeitstag –, teilt PraxisZeit die Betriebsferien sofort neu auf und meldet „Betriebsferien neu aufgeteilt …“. Mehr Anspruch macht Schließtage wieder zu Urlaub, weniger Anspruch macht die letzten Schließtage zu Überstundenausgleich; der Überstundensaldo ändert sich dann. Abgeschlossene Jahre bleiben unverändert.
 
 > **Gut zu wissen:** **Pflichturlaub darf ins Minus:** Betriebsferien werden zwingend gebucht, auch über das Urlaubsbudget hinaus – anders als ein Urlaubsantrag oder eine direkte Buchung, die PraxisZeit bei fehlendem Resturlaub ablehnt. Mit eingeschaltetem Schalter verteilt PraxisZeit den Urlaub nach Datum (frühere Schließung zuerst); privater Urlaub im selben Jahr geht immer vor. Mehr dazu: [So rechnet PraxisZeit: Betriebsferien](SO-RECHNET-PRAXISZEIT.md#betriebsferien).
@@ -595,7 +612,7 @@ Klicken Sie auf `Einstellungen` und scrollen Sie zum Abschnitt **Sondertage (24.
 ![Einstellungen, Abschnitt „Sondertage (24./31.12.)“: 24.12. im Modus Halbtag, 31.12. im Modus Frei mit der Anrechnung Urlaub, darunter Speichern](img/pl-sondertage.webp)
 
 1. **Modus** je Tag: `Arbeitstag` (Standard), `Halbtag`, `Frei` oder `Verkürzt auf X Stunden`. Bei „Verkürzt“ erscheint daneben **Höchstens (Stunden)**: 0,25 bis 12 Stunden in Schritten von 0,25.
-2. **Anrechnung** (nur bei „Frei“): `Urlaub` zieht den freien Tag vom Urlaubskonto ab, `Bezahlte Freistellung` nicht – wie ein Feiertag.
+2. **Anrechnung** (nur bei „Frei“): `Urlaub` zieht den freien Tag vom Urlaubskonto ab, `Bezahlte Freistellung` nicht – wie ein Feiertag. Mit [fester Monatsarbeitszeit](#minijob-konto) schreibt ein freier Tag die geplanten Stunden gut, egal welche Anrechnung eingestellt ist.
 3. Klicken Sie auf `Speichern`. Der Knopf wird erst aktiv, wenn Sie etwas geändert haben.
 
 | Modus | Tagessoll | Ein Urlaubstag an diesem Tag kostet |
@@ -830,7 +847,7 @@ Für Minijobber:innen auf **Arbeitszeitkonto** (§ 2 Abs. 2 MiLoG, „sonstige f
 
 > **Gut zu wissen:** **Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, damit Urlaub und Feiertage das Konto nicht belasten.
 
-> **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
+> **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, am freien 24./31.12., an Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
 
 > **Achtung:** **Bekannte Grenze:** Fällt ein **ganzer Monat** durch Urlaub oder Krankheit aus, schreibt PraxisZeit nur den geplanten Anteil gut. Der flexible Rest bleibt als Defizit auf dem Konto stehen; dann ist eine manuelle Korrektur nötig, etwa über das Überstundenkonto oder den Jahresübertrag. Bei einzelnen Fehltagen rechnet PraxisZeit korrekt von selbst.
 
@@ -863,6 +880,7 @@ Werden Mehrstunden direkt bezahlt, sollen sie nicht auf dem Überstundenkonto bl
 | Pflicht-Pause-Ausnahme | Ausnahme bei fehlender Pause erlauben | [Pflicht-Pause-Ausnahme](#pflicht-pause-ausnahme) |
 | Onboarding / Willkommens-Tour | Tour beim ersten Login | [Tour und Schichtplanung](#tour-schichtplanung) |
 | Schichtplanung | Planungswerkzeug ein- oder ausschalten | [Tour und Schichtplanung](#tour-schichtplanung), [Wochentage](#schicht-wochentage) |
+| Resturlaub aus dem Vorjahr | Frist, bis zu der PraxisZeit an offenen Vorjahresurlaub erinnert | [Frist einstellen](#resturlaub-frist) |
 | Betriebsferien \& Urlaub | überzählige Betriebsferien als Überstundenabbau | [Betriebsferien länger als der Urlaub](#betriebsferien-ueberstundenabbau) |
 | Überstunden-Projektion zum Jahresende | Anzeige des voraussichtlichen Saldos | [Saldo zum Jahresende](#jahresende-projektion) |
 | Soll-Arbeitszeit-Fenster | Puffer an den Rändern der Arbeitszeit-Blöcke | [Puffer einstellen](#puffer-einstellen) |
@@ -899,6 +917,17 @@ Im Bereich **Urlaubsgenehmigung** unter `Einstellungen`.
 2. Klicken Sie auf `Speichern`.
 
 > **Gut zu wissen:** Denselben Schalter finden Sie oben auf der Seite „Abwesenheitsanträge“, siehe [Urlaubsantrag genehmigen](#urlaubsantrag-genehmigen).
+
+<a id="resturlaub-frist"></a>
+### Wie stelle ich eine Frist für den Resturlaub aus dem Vorjahr ein?
+
+Im Bereich **Resturlaub aus dem Vorjahr** unter `Einstellungen`. Ohne Einstellung gibt es keine Frist.
+
+1. Schalten Sie **Frist für Resturlaub aus dem Vorjahr** an und wählen Sie Tag und Monat des Folgejahres, frühestens den 31. März.
+2. Klicken Sie auf `Speichern`. Bis zu diesem Tag weist PraxisZeit auf offene Tage aus dem Vorjahr hin: im Urlaubskonto der Mitarbeitenden und in der Jahresend-Warnung der Verwaltung.
+3. **Andere Frist für eine Person:** Bei langer Krankheit, Mutterschutz und Elternzeit gelten längere Fristen. Tragen Sie dafür bei der Person **Resturlaub nehmen bis** ein, siehe [Person bearbeiten](#mitarbeiter-bearbeiten).
+
+> **Gut zu wissen:** **PraxisZeit streicht keinen Urlaub.** Die Frist ist nur ein Hinweis. Entfallen Tage tatsächlich, kürzen Sie nach dem Jahresabschluss den Übertrag von Hand in der [Vorjahresübernahme](#vorjahresuebernahme); ein erneuter Jahresabschluss ersetzt diese Kürzung. Ob Urlaub entfällt, hängt in der Regel davon ab, dass die Praxis die Person rechtzeitig darauf hingewiesen hat; fragen Sie im Zweifel Ihre Rechtsberatung.
 
 <a id="tour-schichtplanung"></a>
 ### Wie schalte ich die Willkommens-Tour und die Schichtplanung ein oder aus?
@@ -966,9 +995,10 @@ Auf dem `Admin-Dashboard` unterhalb der Monatsübersicht steht die **Jahresüber
 3. Der rote Knopf `Abschluss … löschen` nimmt ihn zurück, siehe [Jahresabschluss löschen](#jahresabschluss-loeschen).
 4. Die Spalte **Resturlaub** zeigt die offenen Urlaubstage: grün über 5 Tage, gelb bis 5 Tage, rot bei 0 oder weniger.
 5. **Gesamt** ist die Summe aus Urlaub, Krank, Fortbildung, Überstundenausgleich, Sonstiges und Bez. Freistellung, ohne Resturlaub. Ohne den Haken `Krankheitstage anzeigen` sind Krankheitstage nicht enthalten; dann steht dort „ohne Krankheitstage“. Tage vor dem ersten und nach dem letzten Arbeitstag zählen nicht.
-6. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und dem Verfallsdatum.
+6. Im letzten Quartal des laufenden Jahres erscheint die gelbe **Jahresend-Warnung: Offene Urlaubstage** mit allen, die noch mindestens einen ganzen Urlaubstag offen haben, und der Frist. Ist keine Frist eingestellt, steht das dort mit dem Verweis `Frist einstellen`.
+7. **Bitte zuerst 2026 abschließen:** Steht dieser Hinweis über der Jahresübersicht, fehlt für das Vorjahr noch der Abschluss, und der Resturlaub daraus zählt nur vorläufig. Der Hinweis verschwindet mit dem Jahresabschluss des Vorjahres.
 
-> **Gut zu wissen:** **Kleine Reste lösen keine Warnung aus:** Bruchteile unter einem Tag – typisch bei Teilzeit, etwa 0,3 oder 0,5 Tage – lassen sich nicht als ganzer Tag nehmen und werden im Folgejahr üblicherweise mit weiteren Bruchteilen zusammengelegt. In der Tabelle, im Urlaubskonto und beim Jahresabschluss zählen sie unverändert mit. Das Verfallsdatum ist in der Regel der 31.03. des Folgejahres, sonst die für die Person hinterlegte Frist; bei unterschiedlichen Fristen steht das Datum hinter jedem Namen. Dieselbe Schwelle und dasselbe Datum gelten für den Hinweis im Urlaubskonto auf dem Dashboard der Mitarbeitenden.
+> **Gut zu wissen:** **Kleine Reste lösen keine Warnung aus:** Bruchteile unter einem Tag – typisch bei Teilzeit, etwa 0,3 oder 0,5 Tage – lassen sich nicht als ganzer Tag nehmen und werden im Folgejahr üblicherweise mit weiteren Bruchteilen zusammengelegt. In der Tabelle, im Urlaubskonto und beim Jahresabschluss zählen sie unverändert mit. Eine Frist nennt die Warnung nur, wenn Sie eine eingestellt haben: für die Praxis ([Frist einstellen](#resturlaub-frist)) oder für eine Person im Feld **Resturlaub nehmen bis**; bei unterschiedlichen Fristen steht das Datum hinter jedem Namen. PraxisZeit streicht keine Tage. Dieselbe Schwelle und dieselbe Frist gelten für den Hinweis im Urlaubskonto auf dem Dashboard der Mitarbeitenden.
 
 <a id="jahresabschluss-erstellen"></a>
 ### Wie erstelle ich den Jahresabschluss?
@@ -980,8 +1010,10 @@ Klicken Sie in der Jahresübersicht auf `Jahresabschluss`. Im Dialog wählen Sie
 1. **Welches Jahr abschließen?** Wählen Sie das Jahr, das zu Ende gegangen ist – im Januar 2027 also 2026. Vorgewählt ist nichts, damit nicht versehentlich das laufende Jahr abgeschlossen wird. Angeboten werden das laufende Jahr und die fünf davor.
 2. Lesen Sie den Text zum gewählten Jahr: Überstunden-Saldo und Resturlaub aller **aktiven** Mitarbeitenden werden berechnet und als Übernahme ins Folgejahr gespeichert. Gibt es für das Jahr schon einen Abschluss, nennt der Dialog ihn: **Der neue ersetzt ihn vollständig.** Er nennt auch, wie viele Übernahmen von Hand eingetragen wurden. Beim **laufenden Jahr** warnt er, dass das Jahr noch nicht zu Ende ist: Das Soll der verbleibenden Monate würde ohne Ist eingefroren. Schließen Sie ein Jahr deshalb erst nach seinem Ende ab; ein künftiges Jahr lässt sich gar nicht abschließen.
 3. **Fehlt bei einem Zeiteintrag das Ende,** nennt der Dialog Person, Datum und Beginn. Brechen Sie dann ab und tragen Sie das Ende nach (heute: ausstempeln), sonst zählt der Eintrag im Übertrag mit 0 Stunden. Der Abschluss ist trotzdem möglich und wiederholt den Hinweis.
-4. Mit `Abbrechen` geschieht nichts.
-5. Mit dem Knopf `Jahresabschluss … erstellen`, der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
+4. **Ist das Jahr davor noch offen,** steht im Dialog zum Beispiel „Bitte zuerst 2025 abschließen“. Schließen Sie die Jahre der Reihe nach ab, sonst fehlt der ältere Resturlaub im Übertrag.
+5. **Fehlt bei Personen der Urlaub vor dem Start,** warnt der Dialog mit der Anzahl. `Zuerst Urlaub nachtragen` öffnet die Liste, siehe [Urlaub vor dem Start](#urlaub-vor-dem-start). Der Abschluss ist nicht gesperrt.
+6. Mit `Abbrechen` geschieht nichts.
+7. Mit dem Knopf `Jahresabschluss … erstellen`, der das gewählte Jahr nennt, bestätigen Sie. Die Meldung nennt, wie viele Mitarbeitende nach dem Folgejahr übernommen wurden.
 
 | PraxisZeit berechnet | Bedeutung im Folgejahr |
 | --- | --- |
@@ -1016,9 +1048,10 @@ Für einzelne Personen, etwa beim Start mit PraxisZeit oder nach einer Korrektur
 1. Wählen Sie das **Jahr**. Die Werte gelten als Übernahme **in** das gewählte Jahr.
 2. **Überstunden aus Vorjahr (Stunden):** positiv ist ein Guthaben, negativ sind Minusstunden.
 3. **Resturlaub aus Vorjahr (Tage):** wird zum Jahresurlaub des gewählten Jahres addiert.
-4. Klicken Sie auf `Speichern`. Unter „Gespeicherte Übernahmen“ stehen alle Jahre der Person; ein Klick auf eine Zeile lädt ihre Werte ins Formular.
-5. **Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag \<Jahr\> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Abschluss löschen** im Admin-Dashboard. Ein Übertrag, den Sie vor Version 1.12.3 von Hand eingetragen haben, gilt als Jahresabschluss-Übertrag: speichern Sie ihn einmal unverändert, dann erscheint der Knopf.
-6. Darunter steht der Abschnitt **Ergänzter Urlaub** – siehe [Ergänzten Urlaub ändern oder entfernen](#urlaub-ergaenzt-aendern).
+4. **Stand übernehmen:** Ist noch nichts eingetragen und das Vorjahr vorbei, zeigt der Dialog den berechneten Stand zum 31.12.; `Berechnete Werte übernehmen` trägt ihn in die Felder ein. Fehlt für das Vorjahr der Urlaub vor dem Start, nennt der Dialog keinen Resturlaub: Wählen Sie oben das Vorjahr, tragen Sie die Tage unten ein und klicken Sie auf `Angabe speichern`.
+5. Klicken Sie auf `Speichern`. Das Überstundenkonto beginnt dann am 01.01. mit den eingetragenen Stunden neu, auch bei 0; tragen Sie deshalb immer beide Werte ein. Unter „Gespeicherte Übernahmen“ stehen alle Jahre der Person; ein Klick auf eine Zeile lädt ihre Werte ins Formular.
+6. **Übertrag löschen:** Einen von Hand eingetragenen Übertrag des gewählten Jahres entfernt der Knopf **Übertrag \<Jahr\> löschen** nach einer Rückfrage. Danach rechnet das Jahr wie ohne Übertrag. Wichtig: Eine eingetragene **0** ist nicht dasselbe – sie setzt das Überstundenkonto zum 01.01. auf 0 (Startpunkt). Übernahmen aus dem Jahresabschluss entfernen Sie nur über **Abschluss löschen** im Admin-Dashboard. Ein Übertrag, den Sie vor Version 1.12.3 von Hand eingetragen haben, gilt als Jahresabschluss-Übertrag: speichern Sie ihn einmal unverändert, dann erscheint der Knopf.
+7. Darunter stehen das Feld **Vor dem Start … genommen (Tage)** ([Urlaub vor dem Start](#urlaub-vor-dem-start)) und der Abschnitt **Ergänzter Urlaub** ([ändern oder entfernen](#urlaub-ergaenzt-aendern)).
 
 > **Achtung:** **Rückwirkende Änderungen rechnet PraxisZeit nie von selbst nach.** Ändert sich etwas in einem bereits abgeschlossenen Jahr – Bundesland-Wechsel, Storno eines genehmigten Urlaubs, gelöschte Betriebsferien, geänderte Sondertage oder eigene Feiertage, ein genehmigter Urlaubs- oder Änderungsantrag, ein geänderter erster oder letzter Arbeitstag, ein angelegter, geänderter oder gelöschter Zeiteintrag (auch per Import oder Anerkennen) –, meldet PraxisZeit zum Beispiel „Jahresabschluss 2025 bereits erfolgt — Carryover 2026 ist nun veraltet, bitte Jahresabschluss erneut ausführen.“ Eine automatische Neuberechnung würde Ihre von Hand korrigierten Werte überschreiben. Fest ist nur der **Übertrag**: Er bleibt stehen, bis Sie den Abschluss neu erstellen. Die Auswertungen des alten Jahres rechnen weiter mit den geänderten Daten und können deshalb vom Übertrag abweichen. Prüfen Sie den Übertrag und führen Sie den Abschluss bei Bedarf erneut aus, danach tragen Sie Handkorrekturen noch einmal ein.
 

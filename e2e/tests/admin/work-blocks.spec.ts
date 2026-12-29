@@ -334,7 +334,9 @@ test.describe('Arbeitszeit-Blöcke (Spec 2026-10-08)', () => {
       await expect(page.locator('#cr-start')).toHaveValue('08:00');
       await expect(page.locator('#cr-end')).toHaveValue('18:00');
       await page.getByPlaceholder('Warum ist diese Änderung notwendig?').fill(reason);
-      await page.getByRole('button', { name: 'Antrag stellen' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Änderungsantrag: Anrechnung beantragen' });
+      await dialog.getByRole('button', { name: 'Weiter', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Antrag absenden' }).click(); // #628
       await expect(page.locator('[role="alert"]').filter({ hasText: 'Antrag auf Anrechnung eingereicht' })).toBeVisible({ timeout: 10000 });
     } finally {
       await employee.context.close();

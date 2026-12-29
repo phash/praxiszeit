@@ -5,9 +5,12 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 // nach dem §10-Ausnahmegrund — wie das Monatsjournal.
 const { post, get } = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 
-vi.mock('../api/client', () => ({ default: { post, get } }));
+vi.mock('../api/client', () => ({
+  default: { get, post: (...a: unknown[]) => postWithPreview(post)(...a) },
+}));
 
 import ChangeRequestForm from './ChangeRequestForm';
+import { confirmRequest, postWithPreview } from '../test/requestPreview';
 
 const SUNDAY = '2026-06-07';
 const MONDAY = '2026-06-08';
@@ -31,11 +34,13 @@ function setDate(value: string) {
   fireEvent.change(screen.getByLabelText('Datum'), { target: { value } });
 }
 
-function submitWithReason() {
+/** `valid = false`: das Formular meldet selbst einen Fehler, es gibt keinen Prüfschritt. */
+async function submitWithReason(valid = true) {
   fireEvent.change(screen.getByPlaceholderText('Warum ist diese Änderung notwendig?'), {
     target: { value: 'Vergessen zu stempeln' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Antrag stellen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+  if (valid) await confirmRequest();
 }
 
 describe('ChangeRequestForm — §10-Ausnahmegrund (#491 F4)', () => {
@@ -44,7 +49,7 @@ describe('ChangeRequestForm — §10-Ausnahmegrund (#491 F4)', () => {
     setDate(SUNDAY);
     const field = await screen.findByLabelText(LABEL);
     fireEvent.change(field, { target: { value: '  KV-Notdienst  ' } });
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith('/change-requests', expect.objectContaining({
       request_type: 'create',
@@ -65,7 +70,7 @@ describe('ChangeRequestForm — §10-Ausnahmegrund (#491 F4)', () => {
     setDate(MONDAY);
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByLabelText(LABEL)).not.toBeInTheDocument();
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     const payload = post.mock.calls[0][1];
     expect(payload.proposed_sunday_exception_reason ?? null).toBeNull();
@@ -77,7 +82,7 @@ describe('ChangeRequestForm — §10-Ausnahmegrund (#491 F4)', () => {
     fireEvent.change(await screen.findByLabelText(LABEL), { target: { value: 'Notdienst' } });
     setDate(MONDAY);
     await waitFor(() => expect(screen.queryByLabelText(LABEL)).not.toBeInTheDocument());
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post.mock.calls[0][1].proposed_sunday_exception_reason ?? null).toBeNull();
   });
@@ -122,7 +127,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
     expect(screen.getByRole('heading', { name: 'Änderungsantrag: Anrechnung beantragen' })).toBeInTheDocument();
     expect((screen.getByLabelText('Von') as HTMLInputElement).value).toBe('07:00');
     expect((screen.getByLabelText('Bis') as HTMLInputElement).value).toBe('19:00');
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith('/change-requests', expect.objectContaining({
       request_type: 'update', time_entry_id: 'te1', proposed_start_time: '07:00',
@@ -138,7 +143,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
     const dateInput = screen.getByLabelText('Datum') as HTMLInputElement;
     expect(dateInput.readOnly).toBe(true);
     expect(dateInput.value).toBe('2026-06-01');
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post.mock.calls[0][1]).toMatchObject({ proposed_date: '2026-06-01' });
   });
@@ -153,7 +158,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
       entry={autoClosedK15}
       requestType="update" requestCredit onClose={vi.fn()} onSuccess={vi.fn()} />);
     expect((screen.getByLabelText('Bis') as HTMLInputElement).value).toBe('');
-    submitWithReason();
+    await submitWithReason(false);
     expect(await screen.findByText(AUTO_CLOSED_MSG)).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
@@ -166,12 +171,13 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
       entry={autoClosedK15}
       requestType="update" requestCredit onClose={vi.fn()} onSuccess={onSuccess} />);
     fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '18:15' } });
-    submitWithReason();
+    await submitWithReason(false);
     expect(await screen.findByText(AUTO_CLOSED_MSG)).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '17:30' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Antrag stellen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith('/change-requests', expect.objectContaining({
       proposed_start_time: '08:00', proposed_end_time: '17:30', request_credit_override: true,
@@ -186,7 +192,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
       entry={autoClosedK15}
       requestType="update" requestCredit onClose={vi.fn()} onSuccess={onSuccess} />);
     fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '23:59' } });
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(screen.queryByText(AUTO_CLOSED_MSG)).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/change-requests', expect.objectContaining({
@@ -202,7 +208,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
       entry={{ ...autoClosedK15, end_time: '23:59:00', raw_end_time: null }}
       requestType="update" requestCredit onClose={vi.fn()} onSuccess={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '23:59' } });
-    submitWithReason();
+    await submitWithReason(false);
     expect(await screen.findByText(AUTO_CLOSED_MSG)).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   });
@@ -214,7 +220,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
     const onSuccess = vi.fn();
     render(<ChangeRequestForm entry={autoClosedK15} requestType="update" onClose={vi.fn()} onSuccess={onSuccess} />);
     expect((screen.getByLabelText('Bis') as HTMLInputElement).value).toBe('18:15');
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post.mock.calls[0][1]).toMatchObject({ proposed_end_time: '18:15' });
   });
@@ -223,7 +229,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
     const onSuccess = vi.fn();
     render(<ChangeRequestForm entry={K7} requestType="update" onClose={vi.fn()} onSuccess={onSuccess} />);
     expect((screen.getByLabelText('Von') as HTMLInputElement).value).toBe('07:45');
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post.mock.calls[0][1]).not.toHaveProperty('request_credit_override');
   });
@@ -234,7 +240,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
   it('sendet keine Notiz, wenn der Aufrufer sie nicht kennt und das Feld leer bleibt', async () => {
     const onSuccess = vi.fn();
     render(<ChangeRequestForm entry={K7} requestType="update" requestCredit onClose={vi.fn()} onSuccess={onSuccess} />);
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post.mock.calls[0][1].proposed_note).toBeNull();
   });
@@ -243,7 +249,7 @@ describe('ChangeRequestForm — Anrechnung beantragen (Spec P21)', () => {
     const onSuccess = vi.fn();
     render(<ChangeRequestForm entry={{ ...K7, note: 'alt' }} requestType="update" onClose={vi.fn()} onSuccess={onSuccess} />);
     fireEvent.change(screen.getByLabelText('Notiz'), { target: { value: '' } });
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(post.mock.calls[0][1].proposed_note).toBe('');
   });
@@ -320,7 +326,7 @@ describe('ChangeRequestForm — Warnungen der Antwort (R1-D-01)', () => {
     post.mockResolvedValue({ data: { warnings: [warning] } });
     const { onSuccess } = renderCreate();
     setDate(MONDAY);
-    submitWithReason();
+    await submitWithReason();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith([warning]));
   });
 });

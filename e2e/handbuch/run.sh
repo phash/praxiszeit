@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wegwerf-Instanz fuer Handbuch-Screenshots: run.sh up|seed|down|all|aushilfe on|off|mindesturlaub on|off|wechsel on|off
+# Wegwerf-Instanz fuer Handbuch-Screenshots: run.sh up|seed|down|all|aushilfe on|off|mindesturlaub on|off|wechsel on|off|startjahr on|off
 # Projektname IMMER pzhandbuch (nie praxiszeit: Dev-Volumes!).
 set -euo pipefail
 
@@ -136,7 +136,8 @@ smoke_check() {
 
 # #578: Zusatzdaten eines Shots (`fixture: 'aushilfe'` = ausgeblendete Aushilfe,
 # `fixture: 'mindesturlaub'` = Person mit Hinweis Mindesturlaub und ergaenztem Urlaub im Folgejahr,
-# `fixture: 'wechsel'` = Person im Wechsel ueber 2 Wochen mit 6:15 h am Stueck) an- bzw. ablegen.
+# `fixture: 'wechsel'` = Person im Wechsel ueber 2 Wochen mit 6:15 h am Stueck,
+# `fixture: 'startjahr'` = zwei Personen ohne Angabe zum Urlaub vor dem Start) an- bzw. ablegen.
 # capture.ts ruft das selbst: vor dem Lauf `off`, vor dem ersten Fixture-Shot `on`.
 cmd_fixture() {
   local name="$1" mode="${2:-}" day cid out
@@ -167,10 +168,10 @@ case "${1:-}" in
   up) cmd_up ;;
   seed) cmd_seed ;;
   down) cmd_down ;;
-  aushilfe|mindesturlaub|wechsel) cmd_fixture "$1" "${2:-}" ;;
+  aushilfe|mindesturlaub|wechsel|startjahr) cmd_fixture "$1" "${2:-}" ;;
   all)
     cmd_up
     cmd_seed
     ;;
-  *) echo "Aufruf: $0 up|seed|down|all|aushilfe on|off|mindesturlaub on|off|wechsel on|off" >&2; exit 2 ;;
+  *) echo "Aufruf: $0 up|seed|down|all|aushilfe on|off|mindesturlaub on|off|wechsel on|off|startjahr on|off" >&2; exit 2 ;;
 esac

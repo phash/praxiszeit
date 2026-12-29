@@ -2,8 +2,8 @@
 
 ## Router-Struktur
 
-> Stand 1.30.0: 32 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 217 Endpunkte in den
-> Routern (rund 221 mit den öffentlichen Endpunkten in `main.py`).
+> Stand 1.30.1: 33 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 223 Endpunkte in den
+> Routern (rund 227 mit den öffentlichen Endpunkten in `main.py`).
 
 Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 
@@ -14,7 +14,8 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 | Admin Time Entries | `admin_time_entries.py` | Zeit-Einträge verwalten, Audit-Log |
 | Admin Change Requests | `admin_change_requests.py` | Korrekturanträge prüfen/genehmigen |
 | Admin Vacations | `admin_vacations.py` | Urlaubsanträge genehmigen |
-| Admin Carryovers | `admin_carryovers.py` | Jahresabschluss + Vorjahresübernahmen; ergänzter Urlaub (`GET/PUT /api/admin/users/{id}/vacation-supplements[/{year}]`, Migration 081); ausgezahlte Stunden (`GET /api/admin/users/{id}/overtime-payouts`, `PUT/DELETE …/{year}/{month}`, `GET …/limit`, Migration 083, Regeln in `overtime_payout_service`) |
+| Admin Carryovers | `admin_carryovers.py` | Jahresabschluss + Vorjahresübernahmen; ergänzter Urlaub (`GET/PUT /api/admin/users/{id}/vacation-supplements[/{year}]`, Migration 081); ausgezahlte Stunden (`GET /api/admin/users/{id}/overtime-payouts`, `PUT/DELETE …/{year}/{month}`, `GET …/limit`, Migration 083, Regeln in `overtime_payout_service`); Vorschlag zum 31.12. für die Vorjahresübernahme (`GET /api/admin/users/{id}/carryovers/{year}/suggestion`) |
+| Admin Vacation Start | `admin_vacation_start.py` | Urlaub vor dem Start (#627, Migration 084): `GET /api/admin/vacation-start/status` (offene Jahre, noch offenes Vorjahr), `GET/PUT …/{year}` (Liste und Sammelspeichern); Sperren `lock_year_closing`, dann `lock_user_rows`; Protokoll `vacation_start_set`/`vacation_start_delete` |
 | Admin Settings | `admin_settings.py` | System-Einstellungen (Key-Value) |
 | Admin Backups | `admin_backups.py` | (nur on-prem, direkt in `main.py` eingebunden) Sicherungen (Liste, Erstellen, Herunterladen mit Passwort-Rückfrage, Löschen, Zeitplan) |
 | Admin Updates | `admin_updates.py` | Update-Prüfung und -Status (nur nativ) |
@@ -139,9 +140,18 @@ Wenn an einem Tag sowohl TimeEntries als auch Absences existieren:
 
 - Budget = `vacation_entitlement_days` (Vertragsabschnitte laut Snapshot, anteilig bei Eintritt/Austritt, auf 0,1) + ergänzter Urlaub des Jahres (`vacation_supplements`, Migration 081) + Übertrag (YearCarryover); nie `user.vacation_days` direkt
 - Verbrauch = Σ VACATION-Tage im Jahr, tagebasiert (1 bzw. 0,5) × `vacation_day_weight` (Feiertag/`free`-Sondertag 0, auch nachträglich; Halbtags-Sondertag/verkürzter Tag 0,5), nur Tage mit Tagessoll laut Snapshot (PAID_LEAVE wird NICHT mitgezählt, #145) **+** Sondertage 24./31.12. mit `free`+`counts_as_vacation` (#146, nicht-invasiv ohne Absence-Datensatz)
+- dazu Urlaub vor dem Start (`vacation_supplements.taken_before_days`, Migration 084): `used_days` = `booked_days` + `taken_before_days`
+- **Buchungsgrenze (#627):** `vacation_limits(db, user, year, delta_by_year)` ist die EINE Quelle für Prüfung (`admin_helpers.ensure_vacation_budget`/`ensure_vacation_costs`), Karte „Urlaub“ (`vacation_planning_figures`) und Vorschau; sie rechnet den vorläufigen Übertrag des offenen Vorjahres und die schon fürs Folgejahr verplanten Tage ein. `budget_days`/`remaining_days` bleiben davon unberührt
 - Stundenfelder nur informativ; Budget in Stunden über das Tagessoll laut Snapshot am Stichtag
 - **Gesetzlicher Mindesturlaub:** `statutory_vacation_shortfall` prüft nur und liefert der Verwaltung `vacation_minimum_warnings` (laufendes + nächstes Jahr, ohne abgeschlossene Jahre); keine Zahl ändert sich
 - **`track_hours=False` (Mitarbeitende ohne Stundenzählung, #191):** `daily_target == 0`, daher **reine Tageszählung** — jede ganztägige VACATION-Absence = 1 Tag, `half_day=True` = 0,5 (#205), ein Halbtags-Sondertag zusätzlich × `half_special_day_weight` (#394), jeder `free`+`counts_as_vacation`-Sondertag = 1 Tag; alle Stunden-Felder bleiben 0, `budget_days` behält Pro-Rata + Carryover. Ersetzt die alte F-046-„nicht anwendbar"-Rückgabe (0 verbraucht / voller Rest), die den tagebasierten Budget-Check aushebelte. Edit-Pfad-Budget-Check tagebasiert (#196 behoben). Offen: Jahresabschluss-Carryover für untracked (#191).
+
+### Antragsvorschau (request_impact_service.py, change_request_preview_service.py, #628, ab 1.30.1)
+
+- `POST /api/vacation-requests/preview` rechnet rein lesend (keine Sperre, kein `flush`): gezählte Tage, je Jahr die Zahlen der Karte „Urlaub“ vor und nach dem Antrag, durch #314 umgewandelte Schließtage, Überstundenkonto. Sind für heute schon Zeiten erfasst, nennt `warnings` sie, denn die Genehmigung löscht sie.
+- `POST /api/change-requests/preview` (`change_request_preview_service`) geht den echten Schreibweg der Genehmigung (`build_change_request`, `check_approval`, `apply_approval`, Neuaufteilung der Betriebsferien) mit `flush` und rollt immer zurück. Antwort: `days` (Ist und Abwesenheit vorher/danach), `overtime` (`null` ohne Stundenzählung), `vacation` je Jahr, `removed_time_entries`.
+- Was schon das Stellen ablehnt, kommt mit demselben Status und Text (gleiche Prüffunktion wie beim Anlegen); was erst die Genehmigung ablehnt, steht mit HTTP 200 in `approval_blocker`. `warnings` sind fertige Sätze.
+- Frontend: `hooks/useRequestImpact.ts` + `RequestImpactStep`/`RequestImpactDialog`. Rechnet nie selbst.
 
 ### Arbeitszeit-Blöcke und Kappung (work_window_service.py, ab 1.20.0)
 

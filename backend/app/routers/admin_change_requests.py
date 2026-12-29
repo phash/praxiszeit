@@ -1,9 +1,10 @@
 """Admin sub-router: Change Request Management."""
 
+from dataclasses import dataclass, field
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from typing import List, Optional
-from datetime import datetime, timezone, date, timedelta
+from typing import Callable, List, Optional
+from datetime import datetime, timezone, date, time, timedelta
 from decimal import Decimal
 import logging
 from app.core.hours_format import format_hours_hm
@@ -44,6 +45,7 @@ from app.services import (
     work_window_service,
 )
 from app.services.closure_split_service import rebook_freed_closure_days, resplit_after_budget_change
+from app.services.export_service import ABSENCE_TYPE_LABELS_DE
 from app.models.time_entry_audit_log import TimeEntryAuditLog
 from app.services import entry_guard_service, mixed_day_service, rest_time_service
 from app.routers import time_entries as _te
@@ -69,6 +71,11 @@ GRANT_ONLY_UPDATE_DETAIL = (
 # #585: die Regel lebt jetzt in calculation_service (auch die Anzeige
 # „Beantragt (offen)" auf der Seite Abwesenheiten zählt damit).
 _vacation_day_contribution = vacation_day_contribution
+
+
+def _type_label(absence: Absence) -> str:
+    """Deutsche Art — die Texte sieht über die Vorschau (#628) auch die beantragende Person."""
+    return ABSENCE_TYPE_LABELS_DE.get(absence.type.value, absence.type.value)
 
 
 def _assert_absence_date_bookable(db, tenant_id, target_date) -> None:
@@ -214,10 +221,6 @@ def review_change_request(
     current_user: User = Depends(require_admin),
 ):
     """Approve or reject a change request."""
-    # #462: Kappungs-Warnung der beiden Schreibzweige (siehe unten). Hier
-    # vorbelegt, damit der Name auch dann existiert, wenn keiner von beiden
-    # laeuft (Ablehnung, Abwesenheits-Antrag).
-    _clamp_warn: "str | None" = None
     # Audit 2026-07-31 (A2): Anker-Sperre auf der MITARBEITER-Zeile, VOR der
     # Antragszeile. Die Genehmigung ist ein PARALLELER Absence-Buchungspfad
     # (materialisiert unten Abwesenheiten am Zieltag); die FOR-UPDATE-Sonde auf
@@ -281,20 +284,7 @@ def review_change_request(
         db.refresh(cr)
         return _enrich_cr_response(cr, db)
 
-    # #499: Eine im Antrag mitgebrachte Pflicht-Pause-Ausnahme gilt nur, solange
-    # der Mandant sie erlaubt. Wurde sie nach dem Stellen abgeschaltet, wird der
-    # Antrag wie einer OHNE Ausnahme behandelt: §4 erneut prüfen (422 bei
-    # Verstoß), und die Begründung landet weder am Eintrag noch als
-    # 'break_waiver'-Quelle im Protokoll.
-    waiver_reason = cr.break_waiver_reason
-    waiver_disabled = False
-    if waiver_reason is not None and not is_break_exception_allowed(db, cr.tenant_id):
-        waiver_reason = None
-        waiver_disabled = True
-    # P14: ``PRESENCE_BREAK`` nur, wenn die §4-Vorprüfung auf angerechneter Zeit
-    # bestanden hat — mit wirksamer Ausnahme nie. Die C-1-Vorprüfung unten setzt
-    # den tatsächlichen Befund (Gesamtreview 1.20 B1).
-    _break_check_passed = waiver_reason is None
+    waiver_reason, waiver_disabled = effective_waiver(db, cr)
 
     # SEC-E: 4-eyes principle for the break-waiver workflow. An admin must not
     # approve their OWN documented break-exception (#144 §4 ArbZG) — the whole
@@ -344,6 +334,84 @@ def review_change_request(
         raise HTTPException(status_code=400, detail=GRANT_ONLY_UPDATE_DETAIL)
 
     # Approve: validate preconditions BEFORE changing status
+    approval = check_approval(
+        db, cr, grant_override=grant_override,
+        waiver_reason=waiver_reason, waiver_disabled=waiver_disabled,
+    )
+    apply_approval(db, approval, current_user)
+    db.commit()
+    db.refresh(cr)
+
+    # Fix #5: re-split the affected years' Betriebsferien so closure days flip
+    # VACATION<->OVERTIME after a VACATION-relevant approval — mirrors the direct
+    # booking / vacation-request paths. Toggle-gated im Helfer; the main commit above made
+    # the absence change visible to the budget snapshot inside resplit.
+    if approval.resplit_years:
+        # antrag-21: die Genehmigung ist oben schon committet — ein Fehler im
+        # Re-Split darf sie nicht als 500 („Fehler beim Genehmigen") melden.
+        try:
+            resplit_after_budget_change(db, cr.tenant_id, approval.resplit_years, [cr.user_id])
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception(
+                "Re-Split der Betriebsferien nach Antragsgenehmigung %s fehlgeschlagen", cr.id,
+            )
+        db.refresh(cr)
+
+    cr_response = _enrich_cr_response(cr, db)
+    cr_response.warnings.extend(approval_warnings(db, approval, for_employee=False))
+    return cr_response
+
+
+@dataclass
+class Approval:
+    """Ein Antrag auf dem Weg durch die Genehmigung: :func:`check_approval` prüft,
+    :func:`apply_approval` schreibt, :func:`approval_warnings` nennt die Hinweise.
+
+    Keiner der drei Schritte committet. Das tut nur :func:`review_change_request`;
+    die Vorschau für Mitarbeitende (``change_request_preview_service``, #628) läuft
+    durch dieselben Schritte und rollt danach zurück. Rollen, Vier-Augen-Regel,
+    Status und Sperren prüft der Router."""
+    cr: ChangeRequest
+    grant_override: bool
+    # Wirksame Pflicht-Pause-Ausnahme (:func:`effective_waiver`).
+    waiver_reason: Optional[str]
+    # P14: ``PRESENCE_BREAK`` nur, wenn die §4-Vorprüfung auf angerechneter Zeit
+    # bestanden hat — mit wirksamer Ausnahme nie (Gesamtreview 1.20 B1).
+    break_check_passed: bool = False
+    entry: Optional[TimeEntry] = None
+    # Beantragtes Ende, wie die Genehmigung es liest (P18).
+    proposed_end: Optional[time] = None
+    # Der eine Kappungslauf dieser Genehmigung (nur Zeiteinträge).
+    clamp: Optional[Callable] = None
+    absence: Optional[Absence] = None
+    existing_absence: Optional[Absence] = None
+    # Von ``apply_approval`` gesetzt: angewandte Kappung (#462; None nach dem
+    # Anerkennen) und Jahre, deren Betriebsferien neu aufzuteilen sind (Fix #5).
+    clamp_result: Optional[work_window_service.ClampResult] = None
+    resplit_years: set = field(default_factory=set)
+
+
+def effective_waiver(db: Session, cr: ChangeRequest) -> tuple:
+    """``(wirksame Begründung, inzwischen abgeschaltet)`` der Pflicht-Pause-Ausnahme."""
+    # #499: Eine im Antrag mitgebrachte Pflicht-Pause-Ausnahme gilt nur, solange
+    # der Mandant sie erlaubt. Wurde sie nach dem Stellen abgeschaltet, wird der
+    # Antrag wie einer OHNE Ausnahme behandelt: §4 erneut prüfen (422 bei
+    # Verstoß), und die Begründung landet weder am Eintrag noch als
+    # 'break_waiver'-Quelle im Protokoll.
+    if cr.break_waiver_reason is not None and not is_break_exception_allowed(db, cr.tenant_id):
+        return None, True
+    return cr.break_waiver_reason, False
+
+
+def check_approval(
+    db: Session, cr: ChangeRequest, *, grant_override: bool,
+    waiver_reason: Optional[str], waiver_disabled: bool,
+) -> Approval:
+    """Vorprüfungen der Genehmigung — VOR jeder Statusänderung, schreibt nichts."""
+    _break_check_passed = waiver_reason is None
+    _approval_clamp = None
     entry = None
     # Release-Review 1.19.3 (F1): Eingabezeiten fuer clamp. Bei UPDATE unten durch
     # unclamp_input bzw. end_input_for ersetzt; hier der Antragswert, damit jeder
@@ -480,7 +548,7 @@ def review_change_request(
                 _cr_grace = (
                     work_window_service.grace_for_entry(db, entry)
                     if cr.request_type == ChangeRequestType.UPDATE and entry is not None
-                    else work_window_service.get_grace_minutes(db, current_user.tenant_id)
+                    else work_window_service.get_grace_minutes(db, cr.tenant_id)
                 )
                 _approval_clamp_cache.append(work_window_service.clamp_with_segments(
                     db, _cr_owner, cr.proposed_date, _in_start, _in_end, _cr_grace,
@@ -706,9 +774,24 @@ def review_change_request(
                     status_code=409,
                     detail=(
                         f"Am {cr.proposed_date.strftime('%d.%m.%Y')} existiert bereits "
-                        f"eine Abwesenheit ({existing_absence.type.value})"
+                        f"eine Abwesenheit ({_type_label(existing_absence)})"
                     ),
                 )
+
+    return Approval(
+        cr=cr, grant_override=grant_override, waiver_reason=waiver_reason,
+        break_check_passed=_break_check_passed, entry=entry, proposed_end=_proposed_end,
+        clamp=_approval_clamp, absence=absence, existing_absence=existing_absence,
+    )
+
+
+def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
+    """Den geprüften Antrag schreiben (Status, Eintrag bzw. Abwesenheit, Protokoll) —
+    bis vor den Commit. ``current_user`` = wer genehmigt."""
+    cr, entry = approval.cr, approval.entry
+    absence, existing_absence = approval.absence, approval.existing_absence
+    waiver_reason, grant_override = approval.waiver_reason, approval.grant_override
+    _approval_clamp, _proposed_end = approval.clamp, approval.proposed_end
 
     # All preconditions met — now mark as approved
     cr.status = ChangeRequestStatus.APPROVED
@@ -724,20 +807,11 @@ def review_change_request(
     if cr.entry_kind != "absence":
         if cr.request_type == ChangeRequestType.CREATE:
             # #201: clamp proposed times to the CR employee's soll window.
-            _cr_user_te = db.query(User).filter(
-                User.id == cr.user_id,
-                User.tenant_id == cr.tenant_id,
-            ).first()
             # Aktueller Mandanten-Puffer, ohne Anerkennung — derselbe Lauf wie
             # Duplikat-Sonde und Vorprüfung (``_approval_clamp``).
             _r = _approval_clamp()[0]
             eff_start, eff_end, raw_start, raw_end = _r.eff_start, _r.eff_end, _r.raw_start, _r.raw_end
-            # #462: Die Genehmigung ist ein eigener Schreibpfad — auch hier darf
-            # die Kappung nicht stumm bleiben. Die Verwaltung genehmigt sonst
-            # 07:37 und speichert 07:45, ohne dass es jemand erfaehrt.
-            _clamp_warn = work_window_service.clamp_warning(
-                db, _cr_user_te, cr.proposed_date, _r, for_employee=False,
-            )
+            approval.clamp_result = _r
             entry = TimeEntry(
                 user_id=cr.user_id,
                 tenant_id=cr_tenant_id,
@@ -777,20 +851,11 @@ def review_change_request(
         elif cr.request_type == ChangeRequestType.UPDATE:
             # entry already fetched in precondition check above
             # #201: clamp proposed times to the CR employee's soll window.
-            _cr_user_te = db.query(User).filter(
-                User.id == cr.user_id,
-                User.tenant_id == cr.tenant_id,
-            ).first()
             # E80: Einzel-Neukappung des gespeicherten Eintrags mit SEINEM Puffer
             # — derselbe Lauf wie Duplikat-Sonde und Vorprüfung (``_approval_clamp``).
             _r = _approval_clamp()[0]
             eff_start, eff_end, raw_start, raw_end = _r.eff_start, _r.eff_end, _r.raw_start, _r.raw_end
-            # #462: Die Genehmigung ist ein eigener Schreibpfad — auch hier darf
-            # die Kappung nicht stumm bleiben. Die Verwaltung genehmigt sonst
-            # 07:37 und speichert 07:45, ohne dass es jemand erfaehrt.
-            _clamp_warn = work_window_service.clamp_warning(
-                db, _cr_user_te, cr.proposed_date, _r, for_employee=False,
-            )
+            approval.clamp_result = _r
             # Vorher-Stand sichern; protokolliert wird NACH dem Schreiben (unten).
             _audit_before = {
                 "date": entry.date,
@@ -860,7 +925,7 @@ def review_change_request(
                     change_request_id=cr.id,
                 )
                 # Die Kappungswarnung dieser Genehmigung gilt nicht mehr.
-                _clamp_warn = None
+                approval.clamp_result = None
 
         elif cr.request_type == ChangeRequestType.DELETE:
             # entry already fetched in precondition check above
@@ -886,8 +951,8 @@ def review_change_request(
     # Absence CR actions
     # Fix #5: collect the years whose Betriebsferien must be re-split after this
     # approval — every VACATION-creating/-removing path triggers resplit so a
-    # closure day can flip VACATION<->OVERTIME (toggle-gated, see end of fn).
-    _resplit_years: set = set()
+    # closure day can flip VACATION<->OVERTIME (toggle-gated, after the commit).
+    _resplit_years = approval.resplit_years
     # #511: days this approval frees inside a Betriebsferien (DELETE, or an
     # UPDATE that moves the absence away). Closure days themselves never count.
     _freed_closure_dates: list = []
@@ -1074,7 +1139,7 @@ def review_change_request(
                         status_code=status.HTTP_409_CONFLICT,
                         detail=(
                             f"Am {cr.proposed_date.strftime('%d.%m.%Y')} existiert bereits "
-                            f"eine Abwesenheit ({conflicting_absence.type.value})"
+                            f"eine Abwesenheit ({_type_label(conflicting_absence)})"
                         ),
                     )
 
@@ -1278,47 +1343,38 @@ def review_change_request(
                 db, cr_tenant_id, cr.user_id, _freed_closure_dates, current_user,
             )
 
-    db.commit()
-    db.refresh(cr)
 
-    # Fix #5: re-split the affected years' Betriebsferien so closure days flip
-    # VACATION<->OVERTIME after a VACATION-relevant approval — mirrors the direct
-    # booking / vacation-request paths. Toggle-gated im Helfer; the main commit above made
-    # the absence change visible to the budget snapshot inside resplit.
-    if _resplit_years:
-        # antrag-21: die Genehmigung ist oben schon committet — ein Fehler im
-        # Re-Split darf sie nicht als 500 („Fehler beim Genehmigen") melden.
-        try:
-            resplit_after_budget_change(db, cr_tenant_id, _resplit_years, [cr.user_id])
-            db.commit()
-        except Exception:
-            db.rollback()
-            logger.exception(
-                "Re-Split der Betriebsferien nach Antragsgenehmigung %s fehlgeschlagen", cr.id,
-            )
-        db.refresh(cr)
-
-    cr_response = _enrich_cr_response(cr, db)
-    # #462: Die Kappungs-Warnung stammt aus den Schreibzweigen oben (CREATE und
-    # UPDATE). ``_clamp_warn`` ist dort gesetzt; lief keiner der beiden Zweige
-    # (Ablehnung, Abwesenheits-CR), bleibt es der Vorgabewert None.
-    if _clamp_warn:
-        cr_response.warnings.append(_clamp_warn)
+def approval_warnings(db: Session, approval: Approval, *, for_employee: bool) -> List[str]:
+    """Hinweise NACH dem Schreiben (:func:`apply_approval`). ``for_employee`` = Text für
+    die antragstellende Person (Vorschau) statt für die Verwaltung."""
+    cr = approval.cr
+    grant_override = approval.grant_override
+    warnings: List[str] = []
+    # #462: Die Genehmigung ist ein eigener Schreibpfad — auch hier darf die
+    # Kappung nicht stumm bleiben. Die Verwaltung genehmigt sonst 07:37 und
+    # speichert 07:45, ohne dass es jemand erfaehrt.
+    if approval.clamp_result is not None:
+        _clamp_user = db.query(User).filter(
+            User.id == cr.user_id, User.tenant_id == cr.tenant_id
+        ).first()
+        _clamp_warn = work_window_service.clamp_warning(
+            db, _clamp_user, cr.proposed_date, approval.clamp_result, for_employee=for_employee,
+        )
+        if _clamp_warn:
+            warnings.append(_clamp_warn)
     # R2-F-04: genehmigte Änderung (Zeiteintrag oder Abwesenheit) an einem Tag
     # eines abgeschlossenen Jahres → nur melden, wie die Direktbuchung.
-    if review.action == "approve":
-        _closed_warn = mixed_day_service.closed_year_warning(
-            db, cr.tenant_id, [cr.proposed_date, cr.original_date])
-        if _closed_warn:
-            cr_response.warnings.append(_closed_warn)
+    _closed_warn = mixed_day_service.closed_year_warning(
+        db, cr.tenant_id, [cr.proposed_date, cr.original_date], for_employee=for_employee)
+    if _closed_warn:
+        warnings.append(_closed_warn)
 
     # #376: weiche Kind-krank-Limit-Warnung (spiegelt create_absence). TOP-LEVEL —
     # NICHT im ArbZG-Block unten, der bei Ganztags-Absencen (kein proposed_start/
     # end_time) übersprungen würde. Deckt CREATE UND UPDATE-in-Kind-krank ab
     # (beide setzen absence.reason_id = cr.proposed_reason_id). Nicht blockierend.
     if (
-        review.action == "approve"
-        and cr.entry_kind == "absence"
+        cr.entry_kind == "absence"
         and cr.request_type in (ChangeRequestType.CREATE, ChangeRequestType.UPDATE)
         and cr.proposed_reason_id is not None
         and cr.proposed_date is not None
@@ -1335,7 +1391,7 @@ def review_change_request(
                 _cs_cap = child_sick_cap(db, cs_user)
                 _cs_used = child_sick_days_used(db, cs_user, cr.proposed_date.year)
                 if _cs_used > _cs_cap:
-                    cr_response.warnings.append(
+                    warnings.append(
                         f"CHILD_SICK_LIMIT: Kind-krank-Anspruch überschritten "
                         f"({_cs_used:.1f} von {_cs_cap} Tagen {cr.proposed_date.year} verbraucht, §45 SGB V)."
                     )
@@ -1344,8 +1400,7 @@ def review_change_request(
     # Hard limits (§3 daily max, §4 breaks) are enforced at CR creation time.
     # §6 Abs. 2 / §3 ArbZG: Warnungen bei CREATE/UPDATE-Genehmigung
     if (
-        review.action == "approve"
-        and cr.request_type in (ChangeRequestType.CREATE, ChangeRequestType.UPDATE)
+        cr.request_type in (ChangeRequestType.CREATE, ChangeRequestType.UPDATE)
         and cr.proposed_start_time
         and cr.proposed_end_time
     ):
@@ -1383,7 +1438,7 @@ def review_change_request(
                 and is_night_work(_w_entry.start_time, _w_entry.end_time)
                 and daily_hours_cr > MAX_NIGHT_WORKER_DAILY_WARN
             ):
-                cr_response.warnings.append(
+                warnings.append(
                     f"§6 ArbZG: Nachtarbeitnehmer – Tageslimit 8h überschritten ({format_hours_hm(daily_hours_cr)} h). "
                     "Verlängerung auf 10h nur mit 1-Monats-Ausgleich zulässig."
                 )
@@ -1391,7 +1446,7 @@ def review_change_request(
             # §3 ArbZG: Wochenarbeitszeit-Warnung (48h)
             weekly = _calculate_weekly_net_hours(**_w_kwargs)
             if weekly > MAX_WEEKLY_HOURS_WARN:
-                cr_response.warnings.append(
+                warnings.append(
                     f"§3 ArbZG: Wochenarbeitszeit {format_hours_hm(weekly)} h überschreitet 48h-Grenze."
                 )
 
@@ -1402,7 +1457,7 @@ def review_change_request(
                 or (_w_entry.date, _w_entry.start_time, _w_entry.end_time)
                 != (cr.original_date, cr.original_start_time, cr.original_end_time)
             ):
-                cr_response.warnings.extend(rest_time_service.rest_time_warnings(
+                warnings.extend(rest_time_service.rest_time_warnings(
                     db, cr_user, _w_entry, exclude_entry_id=_w_entry.id,
                 ))
 
@@ -1414,16 +1469,16 @@ def review_change_request(
             # mitgebrachten Ausnahme oder einem unverändert bestehenden Befund
             # (B1; P14: dann jeweils kein PRESENCE_BREAK zusätzlich).
             if grant_override:
-                cr_response.warnings.extend(credit_override_service.override_warnings(
+                warnings.extend(credit_override_service.override_warnings(
                     db, cr_user, _w_entry, include_weekly=False,
                 ))
             else:
-                cr_response.warnings.extend(presence_service.presence_warnings(
+                warnings.extend(presence_service.presence_warnings(
                     db, cr_user, _w_entry.date,
-                    break_check_passed=_break_check_passed, entry=_w_entry,
+                    break_check_passed=approval.break_check_passed, entry=_w_entry,
                 ))
 
-    return cr_response
+    return warnings
 
 
 @router.post("/change-requests/bulk-review", response_model=ChangeRequestBulkReviewResult)

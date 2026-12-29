@@ -147,3 +147,42 @@ class ChangeRequestResponse(BaseModel):
         return str(value) if value else None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# #628: Vorschau vor dem Absenden (``change_request_preview_service``). Stunden und
+# Tage sind Anzeigewerte; ``warnings`` sind fertige Sätze für die antragstellende
+# Person. Lehnte die Genehmigung den Antrag in dieser Form ab, steht der Grund in
+# ``approval_blocker`` und alle Zahlen bleiben leer.
+class PreviewDay(BaseModel):
+    date: date
+    actual_before: float
+    actual_after: float
+    # Abwesenheitstyp (``vacation`` …) bzw. Name des eigenen Grundes.
+    absence_before: Optional[str] = None
+    absence_after: Optional[str] = None
+
+
+class PreviewOvertime(BaseModel):
+    before: float
+    after: float
+
+
+class PreviewVacationYear(BaseModel):
+    year: int
+    before: float
+    after: float
+
+
+class PreviewRemovedEntry(BaseModel):
+    date: date
+    start_time: time
+    end_time: Optional[time] = None
+
+
+class ChangeRequestPreview(BaseModel):
+    days: List[PreviewDay] = []
+    overtime: Optional[PreviewOvertime] = None  # None: Person ohne Stundenzählung
+    vacation: List[PreviewVacationYear] = []
+    removed_time_entries: List[PreviewRemovedEntry] = []
+    approval_blocker: Optional[str] = None
+    warnings: List[str] = []

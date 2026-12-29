@@ -314,8 +314,9 @@ def review_vacation_request(
 
     # Fix #3: an approved VACATION reduces the budget the #314 closure split
     # reserves up front → re-split the affected open years (toggle-gated inside).
+    resplit_hint = None
     if absence_type == AbsenceType.VACATION:
-        resplit_after_budget_change(
+        resplit_hint = resplit_after_budget_change(
             db, current_user.tenant_id, {d.year for d in dates_to_create}, [target_user.id])
         db.commit()
         db.refresh(vr)
@@ -324,6 +325,7 @@ def review_vacation_request(
     # Fix #5: Tage in einem abgeschlossenen Jahr → Übertrag veraltet, nur melden.
     response.warning = calculation_service.stale_year_closing_warning(
         db, current_user.tenant_id, {d.year for d in booked_dates})
+    response.warnings = [resplit_hint] if resplit_hint else []
     return response
 
 

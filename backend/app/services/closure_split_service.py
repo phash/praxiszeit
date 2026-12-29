@@ -76,11 +76,15 @@ def _following_years(db: Session, tenant_id, year: int) -> List[int]:
 
 
 def closure_split(db: Session, tenant_id, year: int, user_ids: Optional[Set] = None,
-                  without_carryover: bool = False) -> List[Tuple[Absence, AbsenceType]]:
+                  without_carryover: bool = False,
+                  delta_by_year: Optional[Dict[int, Decimal]] = None) -> List[Tuple[Absence, AbsenceType]]:
     """Die #314-Aufteilung eines Jahres als ``(Schließtag, Typ)`` — rechnet nur, schreibt
     nichts und prüft den Schalter nicht (Regel: :func:`resplit_year_closures`).
 
-    ``without_carryover``: nur Personen ohne Übertragszeile für das Jahr."""
+    ``without_carryover``: nur Personen ohne Übertragszeile für das Jahr.
+    ``delta_by_year``: Privaturlaub, der noch nicht gebucht ist, in Tagen je Jahr — die
+    Aufteilung, die danach gälte (Antragsvorschau #628, nur mit EINER Person sinnvoll)."""
+    delta = delta_by_year or {}
     split: List[Tuple[Absence, AbsenceType]] = []
 
     year_start = date(year, 1, 1)
@@ -192,7 +196,8 @@ def closure_split(db: Session, tenant_id, year: int, user_ids: Optional[Set] = N
         # exactly, no epsilon needed.
         account = calculation_service.get_vacation_account(db, employee, year, wh_changes=emp_wh)
         budget = Decimal(str(account["budget_days"])) + calculation_service.provisional_carryover(
-            db, employee, year, wh_changes=emp_wh, incomplete_users=incomplete)[0]
+            db, employee, year, Decimal(delta.get(year - 1, 0)), wh_changes=emp_wh,
+            incomplete_users=incomplete)[0]
 
         # Non-closure vacation consumption (private vacation + free special days)
         # is ALL deducted up front, so the closure days only ever take the
@@ -222,7 +227,7 @@ def closure_split(db: Session, tenant_id, year: int, user_ids: Optional[Set] = N
             if calculation_service._within_employment_window(employee, a.date)
         ]
         # #627: Urlaub vor dem Start von PraxisZeit ist Verbrauch wie Privaturlaub.
-        consumed = Decimal(str(account["taken_before_days"]))
+        consumed = Decimal(str(account["taken_before_days"])) + Decimal(delta.get(year, 0))
         for a in private:
             if _wt(a.date) <= 0:
                 continue  # R1-B2-01: Feiertag/`free`-Tag kostet nichts

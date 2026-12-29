@@ -4,7 +4,7 @@ import { de } from 'date-fns/locale';
 import { Pencil, Plus, Trash2, Check, X } from 'lucide-react';
 import apiClient from '../api/client';
 import { getErrorMessage } from '../utils/errorMessage';
-import { formatHoursHM, formatHoursHMText, parseHours } from '../utils/formatters';
+import { formatHoursHM, formatHoursHMText, formatIsoDateDe, parseHours } from '../utils/formatters';
 import { submitWithBreakWaiver, isWaivableBreakMessage, breakWaiverReasonError } from '../utils/breakWaiverRetry';
 import { useSystemStore } from '../stores/systemStore';
 import { showArbzgWarnings, showResponseWarning, collectAbsenceWarnings } from '../utils/arbzgWarnings';
@@ -21,6 +21,9 @@ import { bulkConfirmText, canRecognizeNow, entryNotCreditedMinutes } from '../ut
 import ChangeRequestForm from './ChangeRequestForm';
 import AbsenceDeleteRequestDialog from './AbsenceDeleteRequestDialog';
 import type { AbsenceToDelete } from './AbsenceDeleteRequestDialog';
+import RequestImpactDialog from './RequestImpactDialog';
+import { previewChangeRequest } from '../api/requestPreview';
+import { useRequestImpact } from '../hooks/useRequestImpact';
 import { editableEnd, stampNoteProps } from '../utils/workBlocks';
 import { mayBookAbsenceDirectly, mayDeleteAbsenceByDate, todayBerlin } from '../utils/absenceRules';
 import { myReasons } from '../api/absenceReasons';
@@ -267,7 +270,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   const [breakWaiverMsg, setBreakWaiverMsg] = useState<string | null>(null);
   const [breakWaiverReason, setBreakWaiverReason] = useState('');
   const breakExceptionAllowed = useSystemStore((st) => st.isBreakExceptionAllowed());
-  const [savingChangeRequest, setSavingChangeRequest] = useState(false);
+  // #628: „Weiter“ zeigt die Auswirkung, erst „Antrag absenden“ schickt den Antrag.
+  const impact = useRequestImpact();
+  const [impactRecap, setImpactRecap] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   // Spec P21: „Anrechnung beantragen" aus der Mitarbeiter-Ansicht.
   // antrag-06: Lösch-Antrag für einen Zeiteintrag — über das Antragsformular mit
@@ -684,7 +689,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
     setBreakWaiverReason('');
   }
 
-  async function confirmEmployeeSubmit(day: JournalDay) {
+  function confirmEmployeeSubmit(day: JournalDay) {
     if (!submitReason.trim()) {
       toast.error('Bitte eine Begründung angeben');
       return;
@@ -696,59 +701,65 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         return;
       }
     }
-    setSavingChangeRequest(true);
-    try {
-      let payload: Record<string, unknown>;
+    let payload: Record<string, unknown>;
 
-      if (editState.entryType === 'work') {
-        // TimeEntry CR (existing logic)
-        const existing = editingEntryId ? day.time_entries.find(e => e.id === editingEntryId) : day.time_entries[0];
-        payload = {
-          request_type: existing ? 'update' : 'create',
-          entry_kind: 'time_entry',
-          reason: submitReason.trim(),
-          proposed_date: day.date,
-          proposed_start_time: editState.startTime,
-          proposed_end_time: editState.endTime,
-          proposed_break_minutes: Math.min(parseInt(editState.breakMinutes, 10) || 0, 480),
-        };
-        if (needsSundayReason(day) && editState.sundayReason.trim()) {
-          payload.proposed_sunday_exception_reason = editState.sundayReason.trim(); // #485
-        }
-        if (existing) payload.time_entry_id = existing.id;
-        if (breakWaiverMsg && breakWaiverReason.trim()) {
-          payload.break_waiver_reason = breakWaiverReason.trim();
-        }
-      } else {
-        // Absence CR
-        payload = {
-          request_type: 'create',
-          entry_kind: 'absence',
-          reason: submitReason.trim(),
-          proposed_date: day.date,
-          proposed_absence_type: editState.entryType,
-          proposed_absence_hours: parseHours(editState.absenceHours),
-          reason_id: editState.reasonId ?? null, // #312
-        };
+    if (editState.entryType === 'work') {
+      // TimeEntry CR (existing logic)
+      const existing = editingEntryId ? day.time_entries.find(e => e.id === editingEntryId) : day.time_entries[0];
+      payload = {
+        request_type: existing ? 'update' : 'create',
+        entry_kind: 'time_entry',
+        reason: submitReason.trim(),
+        proposed_date: day.date,
+        proposed_start_time: editState.startTime,
+        proposed_end_time: editState.endTime,
+        proposed_break_minutes: Math.min(parseInt(editState.breakMinutes, 10) || 0, 480),
+      };
+      if (needsSundayReason(day) && editState.sundayReason.trim()) {
+        payload.proposed_sunday_exception_reason = editState.sundayReason.trim(); // #485
       }
-
-      const crRes = await apiClient.post('/change-requests/', payload);
-      toast.success('Änderungsantrag eingereicht');
-      // R1-D-01: z. B. §5-Ruhezeit schon beim Einreichen.
-      showArbzgWarnings(toast, crRes?.data?.warnings);
-      setSubmittingDate(null);
-      cancelEdit();
-      setReloadKey(k => k + 1);
-    } catch (err) {
-      const msg = getErrorMessage(err, 'Fehler beim Einreichen');
-      if (editState.entryType === 'work' && !breakWaiverMsg && breakExceptionAllowed && isWaivableBreakMessage(msg)) {
-        setBreakWaiverMsg(msg);
-      } else {
-        toast.error(msg);
+      if (existing) payload.time_entry_id = existing.id;
+      if (breakWaiverMsg && breakWaiverReason.trim()) {
+        payload.break_waiver_reason = breakWaiverReason.trim();
       }
-    } finally {
-      setSavingChangeRequest(false);
+    } else {
+      // Absence CR
+      payload = {
+        request_type: 'create',
+        entry_kind: 'absence',
+        reason: submitReason.trim(),
+        proposed_date: day.date,
+        proposed_absence_type: editState.entryType,
+        proposed_absence_hours: parseHours(editState.absenceHours),
+        reason_id: editState.reasonId ?? null, // #312
+      };
     }
+
+    const label = editState.entryType === 'work'
+      ? `Arbeit, ${editState.startTime}–${editState.endTime} Uhr`
+      : (editState.reasonId && reasons.find((r) => r.id === editState.reasonId)?.name)
+        || (TYPE_LABELS[editState.entryType] ?? editState.entryType);
+    setImpactRecap(`${formatIsoDateDe(day.date)}: ${label}`);
+    void impact.start({
+      loadPreview: () => previewChangeRequest(payload),
+      send: async () => {
+        const crRes = await apiClient.post('/change-requests/', payload);
+        toast.success('Änderungsantrag eingereicht');
+        // R1-D-01: z. B. §5-Ruhezeit schon beim Einreichen.
+        showArbzgWarnings(toast, crRes?.data?.warnings);
+        setSubmittingDate(null);
+        cancelEdit();
+        setReloadKey(k => k + 1);
+      },
+      onRejected: (err) => {
+        const msg = getErrorMessage(err, 'Fehler beim Einreichen');
+        if (editState.entryType === 'work' && !breakWaiverMsg && breakExceptionAllowed && isWaivableBreakMessage(msg)) {
+          setBreakWaiverMsg(msg);
+        } else {
+          toast.error(msg);
+        }
+      },
+    });
   }
 
   function handleEmployeeDelete(day: JournalDay) {
@@ -896,6 +907,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
+      <RequestImpactDialog impact={impact} recap={impactRecap} />
       {deleteRequest && (
         <ChangeRequestForm
           entry={{
@@ -1407,7 +1419,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           <td colSpan={fixedMode ? 8 : 9} className="px-3 py-2">
                             {breakWaiverMsg && (
                               <div role="alert" className="mb-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900 space-y-2">
-                                <p>{breakWaiverMsg} Wenn die Pflicht-Pause nachweislich nicht möglich war, begründen Sie dies unten und senden Sie erneut.</p>
+                                <p>{breakWaiverMsg} Wenn die Pflicht-Pause nachweislich nicht möglich war, begründen Sie dies unten und klicken Sie erneut auf „Weiter“.</p>
                                 <textarea
                                   value={breakWaiverReason}
                                   onChange={(e) => setBreakWaiverReason(e.target.value)}
@@ -1424,17 +1436,17 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 type="text"
                                 value={submitReason}
                                 onChange={(e) => setSubmitReason(e.target.value)}
-                                onKeyDown={(e) => { if (e.key === 'Enter') void confirmEmployeeSubmit(day); }}
+                                onKeyDown={(e) => { if (e.key === 'Enter') confirmEmployeeSubmit(day); }}
                                 placeholder="Begründung eingeben (Pflicht)"
                                 className="flex-1 min-w-0 px-2 py-1 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                                 autoFocus
                               />
                               <button
-                                onClick={() => void confirmEmployeeSubmit(day)}
-                                disabled={!submitReason.trim() || savingChangeRequest}
+                                onClick={() => confirmEmployeeSubmit(day)}
+                                disabled={!submitReason.trim()}
                                 className="px-3 py-1 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50"
                               >
-                                {savingChangeRequest ? '…' : 'Absenden'}
+                                Weiter
                               </button>
                               <button
                                 onClick={() => setSubmittingDate(null)}

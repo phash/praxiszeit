@@ -5,6 +5,9 @@ import apiClient from '../api/client';
 import { getErrorMessage } from '../utils/errorMessage';
 import { formatIsoDateDe, formatHoursHM } from '../utils/formatters';
 import { absenceTypeLabel } from '../constants/absenceTypes';
+import { previewChangeRequest } from '../api/requestPreview';
+import { useFormFocus, useRequestImpact } from '../hooks/useRequestImpact';
+import RequestImpactStep from './RequestImpactStep';
 
 export interface AbsenceToDelete {
   id: string;
@@ -31,37 +34,43 @@ interface Props {
 export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess }: Props) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  // #628: „Weiter“ zeigt die Auswirkung, erst „Antrag absenden“ schickt den Antrag.
+  const impact = useRequestImpact();
+  const { active, back } = impact;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      if (active) back(); // ein Schritt zurück, die Begründung bleibt
+      else onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, active, back]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const { errorRef, nextRef } = useFormFocus(active);
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) {
       setError('Bitte geben Sie eine Begründung an');
       return;
     }
-    setSubmitting(true);
     setError('');
-    try {
-      await apiClient.post('/change-requests/', {
-        request_type: 'delete',
-        entry_kind: 'absence',
-        absence_id: absence.id,
-        reason: reason.trim(),
-      });
-      onSuccess();
-    } catch (err) {
-      setError(getErrorMessage(err, 'Fehler beim Einreichen'));
-    } finally {
-      setSubmitting(false);
-    }
+    const body = {
+      request_type: 'delete',
+      entry_kind: 'absence',
+      absence_id: absence.id,
+      reason: reason.trim(),
+    };
+    void impact.start({
+      loadPreview: () => previewChangeRequest(body),
+      send: async () => {
+        await apiClient.post('/change-requests/', body);
+        onSuccess();
+      },
+      onRejected: (err) => setError(getErrorMessage(err, 'Fehler beim Einreichen')),
+    });
   };
 
   const dateText = absence.end_date && absence.end_date !== absence.date
@@ -70,7 +79,7 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true }}>
+      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, escapeDeactivates: false }}>
         <div
           role="dialog"
           aria-modal="true"
@@ -84,9 +93,14 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
             </button>
           </div>
 
+          {active ? (
+            <div className="p-6">
+              <RequestImpactStep impact={impact} recap={`${absenceTypeLabel(absence.type)} löschen: ${dateText}`} />
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} noValidate className="p-6 space-y-6">
             {error && (
-              <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg">
+              <div role="alert" ref={errorRef} tabIndex={-1} className="focus:outline-hidden p-3 bg-red-50 border border-red-200 rounded-lg">
                 <p className="text-sm text-red-800">{error}</p>
               </div>
             )}
@@ -131,13 +145,14 @@ export default function AbsenceDeleteRequestDialog({ absence, onClose, onSuccess
               </button>
               <button
                 type="submit"
-                disabled={submitting}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-lg transition disabled:opacity-50"
+                ref={nextRef}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-lg transition"
               >
-                {submitting ? 'Wird gesendet …' : 'Antrag stellen'}
+                Weiter
               </button>
             </div>
           </form>
+          )}
         </div>
       </DialogFocusTrap>
     </div>

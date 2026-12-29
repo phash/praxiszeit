@@ -4,6 +4,7 @@ import { format, subDays, addDays } from 'date-fns';
 import { MemoryRouter } from 'react-router-dom';
 import { de } from 'date-fns/locale';
 import AbsenceCalendarPage from './AbsenceCalendarPage';
+import { confirmRequest, postWithPreview } from '../test/requestPreview';
 
 // F042 (Teil B, Spec B5 „Kalenderlabel"): der Kalender lädt die verkürzten Tage
 // des angezeigten Jahres über GET /reduced-days?year= und zeigt ihr Label.
@@ -15,7 +16,7 @@ const toastWarning = vi.fn();
 vi.mock('../api/client', () => ({
   default: {
     get: (...a: unknown[]) => getMock(...a),
-    post: (...a: unknown[]) => postMock(...a), put: vi.fn(), delete: (...a: unknown[]) => deleteMock(...a),
+    post: (...a: unknown[]) => postWithPreview(postMock)(...a), put: vi.fn(), delete: (...a: unknown[]) => deleteMock(...a),
   },
 }));
 vi.mock('../contexts/ToastContext', () => ({
@@ -105,7 +106,8 @@ describe('<AbsenceCalendarPage /> Löschung beantragen (P1.1)', () => {
     fireEvent.click(buttons[0]);
     const dialog = await screen.findByRole('dialog', { name: 'Änderungsantrag: Löschung beantragen' });
     fireEvent.change(within(dialog).getByLabelText(/Begründung/), { target: { value: 'War im Dienst' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Antrag stellen' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Weiter' }));
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/change-requests/', {
       request_type: 'delete', entry_kind: 'absence', absence_id: 'a1', reason: 'War im Dienst',
     }));
@@ -202,7 +204,11 @@ describe('<AbsenceCalendarPage /> Review abw', () => {
     // /settings lädt asynchron — erst absenden, wenn die Pflicht bekannt ist.
     await waitFor(() => expect(getMock).toHaveBeenCalledWith('/settings'));
     await new Promise((r) => setTimeout(r, 0));
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Prüfen und absenden' });
+    expect(await within(dialog).findByText('Danach ist 2026 noch 1 Tag verplanbar.')).toBeInTheDocument();
+    expect(postMock).not.toHaveBeenCalled(); // #628: erst die Bestätigung schickt ihn
+    await confirmRequest();
     await waitFor(() => expect(postMock).toHaveBeenCalled());
     expect(postMock.mock.calls[0][0]).toBe('/vacation-requests');
   });
@@ -213,7 +219,7 @@ describe('<AbsenceCalendarPage /> Review abw', () => {
     await new Promise((r) => setTimeout(r, 0));
     const dateInput = document.querySelector('form input[type="date"]') as HTMLInputElement;
     fireEvent.change(dateInput, { target: { value: format(subDays(new Date(), 5), 'yyyy-MM-dd') } });
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
     await new Promise((r) => setTimeout(r, 20));
     expect(postMock).not.toHaveBeenCalled();
   });

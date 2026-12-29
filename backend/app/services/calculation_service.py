@@ -4,7 +4,7 @@ from app.services.timezone_service import LOCAL_TZ, today_local
 from app.services.date_filters import date_in_year, date_in_month, date_in_range
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from calendar import monthrange
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, func, extract, or_
 from app.models import User, TimeEntry, Absence, AbsenceReason, PublicHoliday, AbsenceType, WorkingHoursChange, YearCarryover, OvertimePayout
@@ -2183,6 +2183,39 @@ def future_freizeitausgleich_impact(
 
     Teil A (Task 8): Tage ohne Stundenzählung laut Snapshot tragen 0 bei.
     """
+    if today is None:
+        today = today_local()
+    if cutoff_date is None:
+        cutoff_date = get_soll_cutoff_date(db, user, today)
+    year_end = date(today.year, 12, 31)
+    if cutoff_date >= year_end:
+        return Decimal('0')
+
+    dates = [d for (d,) in db.query(Absence.date).filter(
+        Absence.user_id == user.id,
+        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
+        Absence.type == AbsenceType.OVERTIME,
+        Absence.date > cutoff_date,
+        Absence.date <= year_end,
+    ).all()]
+    if not dates:
+        return Decimal('0')
+    return sum(
+        freizeitausgleich_hours_by_day(db, user, dates).values(), Decimal('0')
+    ).quantize(Decimal('0.01'))
+
+
+def freizeitausgleich_hours_by_day(
+    db: Session,
+    user: User,
+    dates: Iterable[date],
+    wh_changes: Optional[List[WorkingHoursChange]] = None,
+    year_cache: Optional[dict] = None,
+) -> Dict[date, Decimal]:
+    """Um wie viele Stunden ein ganzer Tag Überstundenausgleich das Konto senkt, je Tag
+    in ``dates`` (auch über mehrere Jahre). Tage ohne Wirkung (Wochenende, Feiertag,
+    außerhalb der Beschäftigung, ohne Stundenzählung, ohne Soll) fehlen im Ergebnis.
+    Quelle für die Jahresende-Projektion und die Antragsvorschau (#628)."""
     # #377 Baustein 2b — Fix-Soll-Modus. Release-Review 1.16.0: die frühere
     # Begründung („OVERTIME steht in keinem _FIXED_*_TYPES, bewegt das Konto also
     # nicht") war genau verkehrt herum. Dass OVERTIME weder in
@@ -2197,63 +2230,41 @@ def future_freizeitausgleich_impact(
     # Im Fix-Modus ist die maßgebliche Größe die geplante Tagesarbeitszeit
     # (_fixed_planned_hours), nicht das aus den Wochenstunden abgeleitete Tages-Soll.
     # Teil A (Task 11): der Modus gilt je MONAT laut Monatsvertrag (unten je Tag).
-    if today is None:
-        today = today_local()
-    if cutoff_date is None:
-        cutoff_date = get_soll_cutoff_date(db, user, today)
-    year_end = date(today.year, 12, 31)
-    if cutoff_date >= year_end:
-        return Decimal('0')
-
-    overtime_abs = db.query(Absence).filter(
-        Absence.user_id == user.id,
-        Absence.tenant_id == user.tenant_id,  # F-026 belt-and-suspenders
-        Absence.type == AbsenceType.OVERTIME,
-        Absence.date > cutoff_date,
-        Absence.date <= year_end,
-    ).all()
-    if not overtime_abs:
-        return Decimal('0')
-
-    holiday_dates = {
-        h.date for h in db.query(PublicHoliday).filter(
-            PublicHoliday.tenant_id == user.tenant_id,
-            PublicHoliday.date > cutoff_date,
-            PublicHoliday.date <= year_end,
-        ).all()
-    }
-    wh_changes = user_wh_changes(db, user)  # F-026
-    special_cfg = special_days_service.get_special_day_config(db, user.tenant_id, today.year)
-
-    total = Decimal('0')
-    for a in overtime_abs:
-        d = a.date
+    if wh_changes is None:
+        wh_changes = user_wh_changes(db, user)  # F-026
+    if year_cache is None:
+        year_cache = {}
+    hours: Dict[date, Decimal] = {}
+    for d in sorted(set(dates)):
         if d.weekday() >= 5:  # Wochenende → 0 Soll
             continue
         if not _within_employment_window(user, d):
             continue
         if not tracks_hours_on(db, user, d, wh_changes):  # Teil A: Snapshot des Tages
             continue
+        info = _request_year_info(db, user.tenant_id, d.year, year_cache)
         if month_contract(db, user, d.year, d.month, wh_changes).fixed_mode:
             # Fix-Soll: das Monats-Soll ist flach und wird von einem OVERTIME-Tag
             # nicht gemindert; das Ist bekommt für ihn nichts gutgeschrieben. Der
             # Saldo sinkt also um die GEPLANTEN Stunden dieses Tages. An einem
             # Feiertag/freien 24./31.12. ist die geplante Zeit ohnehin nicht zu leisten → 0.
-            if is_fixed_mode_holiday(d, holiday_dates, special_cfg):
+            if is_fixed_mode_holiday(d, info["holidays"], info["special_cfg"]):
                 continue
-            total += _fixed_planned_hours(db, user, d, special_cfg, wh_changes=wh_changes)
-            continue
-        # OVERTIME ist NICHT soll-reduzierend → leere half_map → volles Tages-Soll
-        # (nach ``special_day_target``: Sondertag/verkürzter Tag). Exakt der
-        # Betrag, um den dieser Tag später den Saldo senkt.
-        total += _day_soll_contribution(
-            db, user, d,
-            holiday_dates=holiday_dates,
-            absence_half_map={},
-            wh_changes=wh_changes,
-            special_cfg=special_cfg,
-        )
-    return total.quantize(Decimal('0.01'))
+            impact = _fixed_planned_hours(db, user, d, info["special_cfg"], wh_changes=wh_changes)
+        else:
+            # OVERTIME ist NICHT soll-reduzierend → leere half_map → volles Tages-Soll
+            # (nach ``special_day_target``: Sondertag/verkürzter Tag). Exakt der
+            # Betrag, um den dieser Tag später den Saldo senkt.
+            impact = _day_soll_contribution(
+                db, user, d,
+                holiday_dates=info["holidays"],
+                absence_half_map={},
+                wh_changes=wh_changes,
+                special_cfg=info["special_cfg"],
+            )
+        if impact > 0:
+            hours[d] = impact
+    return hours
 
 
 def get_range_target(

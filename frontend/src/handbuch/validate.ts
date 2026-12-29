@@ -109,9 +109,10 @@ export function validateHandbook(
     if (s.alt.trim().length < MIN_ALT) errors.push(`shot ${s.id}: Alt-Text kürzer als ${MIN_ALT} Zeichen`);
     const entry = m[s.id];
     if (!entry) {
-      errors.push(`shot ${s.id}: fehlt im Manifest`);
+      if (!s.pending) errors.push(`shot ${s.id}: fehlt im Manifest`);
       continue;
     }
+    if (s.pending) errors.push(`shot ${s.id}: ist aufgenommen, „pending“ entfernen`);
     for (const mk of s.markers) {
       if (!entry.markers[mk.id]) errors.push(`shot ${s.id}: Markierung ${mk.n} (${mk.id}) fehlt im Manifest`);
     }

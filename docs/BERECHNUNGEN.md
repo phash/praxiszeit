@@ -1256,6 +1256,17 @@ kostet den Netto-Neuverbrauch (nach der Änderung − was die bestehende Zeile i
 eine Zeile außerhalb des Beschäftigungsfensters zählt dabei 0, wie in `get_vacation_account`).
 Ein DELETE kostet 0, denn ein Antrag gibt erst mit der Genehmigung Tage frei.
 
+**Vorschau vor dem Absenden (#628).** „Prüfen und absenden“ rechnet mit denselben Funktionen und demselben
+Stand wie die Karte: `Verfügbar − andere offene Anträge − dieser Antrag = Danach verplanbar`. `Verfügbar` ist
+die Grenze aus §8.4: Urlaubskonto + voraussichtlicher Rest aus dem Vorjahr − fürs Folgejahr verplante Tage
++ „aus Betriebsferien frei“ (Schließtage, die nach §9.4 Überstundenausgleich werden können). Beispiel: Konto
+0 Tage, 3 solche Schließtage → verfügbar 3 Tage. Tage aus dem
+Vorjahr gehen zuerst weg, solange sie bis zur Frist genommen werden. Für das Überstundenkonto gilt
+`Konto jetzt − schon geplanter Ausgleich − andere offene Anträge auf Ausgleich ± dieser Antrag = Danach`,
+ohne Ende am 31.12. (anders als die Projektion zum Jahresende). Ein künftiger Ausgleichstag senkt das Konto um
+sein Tagessoll. An einem Tag, der schon im Konto steht, ist es die Ist-Zeit, die die Genehmigung löscht
+(4 h gearbeitet → −4:00 h). Ein Minus ist nur ein Hinweis.
+
 ---
 
 ## 9. Betriebsferien (Company Closures)

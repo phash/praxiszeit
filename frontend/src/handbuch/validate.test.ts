@@ -81,6 +81,13 @@ describe('validateHandbook', () => {
     expect(validateHandbook(h, m)).toContain('shot nachtragen: Markierung 2 (m2) fehlt im Manifest');
   });
 
+  it('lets a pending shot miss its manifest entry, but only until it is captured', () => {
+    const { h, m } = fixture();
+    h.shots[0].pending = true;
+    expect(validateHandbook(h, {})).toEqual([]);
+    expect(validateHandbook(h, m)).toEqual(['shot nachtragen: ist aufgenommen, „pending“ entfernen']);
+  });
+
   it('rejects duplicate task/chapter ids across handbook', () => {
     const { h, m } = fixture();
     h.chapters.push({ id: 'zeit', title: 'Nochmal', blocks: [] });

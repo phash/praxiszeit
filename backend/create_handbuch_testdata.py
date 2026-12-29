@@ -184,6 +184,19 @@ WECHSEL_WEEK1 = [_blk(("07:00", "15:00"), pause=30) for _ in range(5)]
 WECHSEL_WEEK2 = [_blk(("07:00", "12:30")) for _ in range(3)] + [_NONE, _NONE]
 
 
+# Urlaub vor dem Start (#627, Shot ``pl-urlaub-vor-dem-start``, ``fixture: 'startjahr'``):
+# zwei Personen, die erst zwei Wochen vor dem Stichtag angelegt wurden und noch keine
+# Angabe haben → Hinweis „PraxisZeit kennt den Urlaub vor dem Start nicht“. Braucht einen
+# Stichtag ab Mitte Februar (gefragt wird erst mehr als 31 Tage nach dem 01.01.).
+# NICHT Teil von ``seed_all`` (sonst stünde der Hinweis auf jedem Dashboard-Bild).
+STARTJAHR = [
+    {"username": "hanna", "first_name": "Hanna", "last_name": "Scholz", "calendar_color": "#FECACA",
+     "booked_days": 3},
+    {"username": "jan", "first_name": "Jan", "last_name": "Peters", "calendar_color": "#DDD6FE",
+     "booked_days": 0},
+]
+
+
 def team_blocks_effective(stichtag: date) -> date:
     """Erster Montag ≥ Stichtag + 35 Tage. Spiegel: ``{{montag+35d}}`` in
     frontend/src/handbuch/dates.ts."""
@@ -232,6 +245,7 @@ SETTING_DEFAULTS = {
     "break_exception_allowed": "true",
     "break_exception_requires_approval": "false",
     "vacation_approval_required": "false",
+    "vacation_carryover_deadline_default": "",
     "closure_overtime_after_vacation": "false",
     "work_window_grace_minutes": "15",
     "onboarding_enabled": "true",
@@ -432,7 +446,8 @@ def _apply_blocks(user: User, blocks) -> None:
 
 
 def create_employees(db) -> list:
-    _purge_existing(db, [e["username"] for e in EMPLOYEES] + [AUSHILFE["username"], MINDESTURLAUB["username"]])
+    _purge_existing(db, [e["username"] for e in EMPLOYEES] + [AUSHILFE["username"], MINDESTURLAUB["username"]]
+                    + [p["username"] for p in STARTJAHR])
     created = []
     for emp in EMPLOYEES:
         u = User(
@@ -467,6 +482,15 @@ def create_employees(db) -> list:
         created.append(u)
         print(f"  ✓ {emp['first_name']} {emp['last_name']} ({emp['weekly_hours']} h/Woche) angelegt")
     return created
+
+
+def backdate_accounts(db, users: list, stichtag: date) -> None:
+    """#627: Konten gelten als am 02.01. des Stichtag-Jahres angelegt. Sonst fragte
+    PraxisZeit bei allen nach dem Urlaub vor dem Start, und der Hinweis stünde auf
+    jedem Bild von Admin-Dashboard und Benutzerverwaltung."""
+    for u in users:
+        u.created_at = _berlin(date(stichtag.year, 1, 2), 9, 0)
+    db.commit()
 
 
 # ── Vertragsverlauf ───────────────────────────────────────────────────────────
@@ -592,6 +616,7 @@ def create_aushilfe(db, stichtag: date, holiday_dates) -> User:
         track_hours=True, is_night_worker=False, exempt_from_arbzg=False,
         milog_working_time_account=False, is_active=True, is_hidden=True,
         first_work_day=first, onboarding_completed_at=datetime.now(timezone.utc),
+        created_at=_berlin(first, 8, 30),  # #627: kein Hinweis „Urlaub vor dem Start“
     )
     db.add(u)
     db.commit()
@@ -643,6 +668,7 @@ def create_mindesturlaub(db, stichtag: date) -> User:
         track_hours=True, is_night_worker=False, exempt_from_arbzg=False,
         milog_working_time_account=False, is_active=True, is_hidden=False,
         first_work_day=first, onboarding_completed_at=datetime.now(timezone.utc),
+        created_at=_berlin(first, 8, 30),
     )
     db.add(u)
     db.commit()
@@ -667,6 +693,35 @@ def create_mindesturlaub_supplement(db, user: User, stichtag: date) -> None:
     ))
     db.commit()
     print(f"  ✓ Clara Vogt: {MINDESTURLAUB_SUPPLEMENT['days']} Tage für {stichtag.year + 1} ergänzt")
+
+
+def create_startjahr(db, stichtag: date, holiday_dates) -> list:
+    """Hanna Scholz und Jan Peters: 38,5 h an 5 Tagen, 30 Urlaubstage, zwei Wochen vor
+    dem Stichtag angelegt. Hanna hat schon Urlaub in PraxisZeit gebucht (Spalte
+    „In PraxisZeit gebucht“)."""
+    people = []
+    for emp in STARTJAHR:
+        u = User(
+            tenant_id=TENANT_ID, username=emp["username"],
+            email=f"{emp['first_name'].lower()}.{emp['last_name'].lower()}@{MAIL_DOMAIN}",
+            first_name=emp["first_name"], last_name=emp["last_name"],
+            password_hash=auth_service.hash_password(PASSWORD), role=UserRole.EMPLOYEE,
+            weekly_hours=Decimal("38.5"), work_days_per_week=5, vacation_days=30,
+            calendar_color=emp["calendar_color"], track_hours=True, is_night_worker=False,
+            exempt_from_arbzg=False, milog_working_time_account=False, is_active=True, is_hidden=False,
+            onboarding_completed_at=datetime.now(timezone.utc),
+            created_at=_berlin(stichtag - timedelta(days=14), 9, 0),
+        )
+        db.add(u)
+        db.commit()
+        db.refresh(u)
+        for d in pick_run(stichtag + timedelta(days=7), emp["booked_days"], holiday_dates) if emp["booked_days"] else []:
+            db.add(Absence(tenant_id=TENANT_ID, user_id=u.id, date=d, end_date=None,
+                           type=AbsenceType.VACATION, hours=_day_target(db, u, d), half_day=False))
+        people.append(u)
+    db.commit()
+    print("  ✓ Hanna Scholz und Jan Peters ohne Angabe zum Urlaub vor dem Start")
+    return people
 
 
 def wechsel_dates(stichtag: date, holiday_dates) -> dict:
@@ -710,6 +765,7 @@ def create_wechsel(db, stichtag: date, holiday_dates) -> User:
         track_hours=True, is_night_worker=False, exempt_from_arbzg=False,
         milog_working_time_account=False, is_active=True, is_hidden=False,
         first_work_day=first, onboarding_completed_at=datetime.now(timezone.utc),
+        created_at=_berlin(first, 8, 30),
         **{f: Decimal(str(getattr(body, f))) for f in HOURS_FIELDS},
     )
     db.add(u)
@@ -1231,6 +1287,7 @@ def seed_all(db, stichtag: date) -> None:
 
     print("\n3. Mitarbeiter anlegen...")
     users = create_employees(db)
+    backdate_accounts(db, [u for u in (admin, *users) if u], stichtag)
 
     print("\n4. Vertragsverlauf...")
     create_contract_history(db, users, stichtag)
@@ -1265,6 +1322,8 @@ def main(argv=None):
                         help="nur Clara Vogt (Hinweis Mindesturlaub) anlegen (on) bzw. entfernen (off); braucht --stichtag")
     parser.add_argument("--wechsel", choices=("on", "off"),
                         help="nur Lars Becker (Arbeitszeit im Wechsel, 6:15 h am Stück) anlegen (on) bzw. entfernen (off); braucht --stichtag")
+    parser.add_argument("--startjahr", choices=("on", "off"),
+                        help="nur Hanna Scholz und Jan Peters (Hinweis Urlaub vor dem Start) anlegen (on) bzw. entfernen (off); braucht --stichtag")
     parser.add_argument("--print-stichtag", action="store_true",
                         help="nur den Stichtag berechnen und als STICHTAG=... ausgeben (schreibt nichts außer fehlenden Feiertagen)")
     args = parser.parse_args(argv)
@@ -1313,6 +1372,15 @@ def main(argv=None):
                 create_wechsel(db, stichtag, holidays)
             else:
                 print("  ✓ Lars Becker entfernt")
+            return
+        if args.startjahr:
+            if not args.stichtag:
+                parser.error("--startjahr braucht --stichtag")
+            _purge_users(db, [p["username"] for p in STARTJAHR])
+            if args.startjahr == "on":
+                create_startjahr(db, stichtag, get_holiday_dates(db, stichtag, stichtag + timedelta(days=40)))
+            else:
+                print("  ✓ Hanna Scholz und Jan Peters entfernt")
             return
         if args.print_stichtag:
             print(f"STICHTAG={stichtag}")

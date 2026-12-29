@@ -179,7 +179,7 @@ flowchart LR
 
 ### 1.5 Use-Case-Katalog
 
-Verdichteter Katalog (UC-Granularität, nicht jeder der rund 221 Endpoints einzeln). Rolle: 🟢 Mitarbeiter · 🔵 Admin · 🟣 Superadmin · ⚪ Public.
+Verdichteter Katalog (UC-Granularität, nicht jeder der rund 227 Endpoints einzeln). Rolle: 🟢 Mitarbeiter · 🔵 Admin · 🟣 Superadmin · ⚪ Public.
 
 | Bereich | Use Case | Rolle | Realisierung (Router/Endpoint, Auszug) |
 |---------|----------|-------|----------------------------------------|
@@ -197,6 +197,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der rund 221 Endpoints einze
 | Abwesenheit | Kalender / Team / Tagessoll / nächster Urlaub | 🟢 | `GET /api/absences/calendar`,`/team/upcoming`,`/daily-target`,`/next-vacation` |
 | Anträge | Änderungsantrag stellen/zurückziehen/verfolgen | 🟢 | `POST/GET/DELETE /api/change-requests/...` |
 | Anträge | Urlaubsantrag stellen/bearbeiten/zurückziehen | 🟢 | `POST/GET/PATCH/DELETE /api/vacation-requests/...` |
+| Anträge | Auswirkung vor dem Absenden prüfen (#628) | 🟢 | `POST /api/vacation-requests/preview`, `POST /api/change-requests/preview` |
 | Anträge | Änderungsanträge prüfen (einzeln/Bulk) | 🔵 | `…/api/admin/change-requests/{id}/review`, `/bulk-review`, `/pending-count` |
 | Anträge | Urlaubsanträge genehmigen/ablehnen/ändern | 🔵 | `…/api/admin/vacation-requests/{id}/review`, `PATCH …`, `/pending-count` |
 | Auswertung | Dashboard, Überstunden (Monat/Woche/JTD), Urlaubskonto | 🟢 | `GET /api/dashboard/`,`/overtime`,`/weekly-overview`,`/ytd-overtime`,`/vacation` |
@@ -226,7 +227,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der rund 221 Endpoints einze
 | Superadmin | Mandanten-Liste/Übersicht/Export | 🟣 | `GET /api/superadmin/tenants`, `/tenants-overview`, `/tenants/{id}/arbzg-export` |
 | Superadmin | MRR-Metriken / Cron-Jobs | 🟣 | `GET /api/superadmin/metrics/mrr`, `POST /cron/metrics-refresh`,`/cron/trial-check` |
 
-> Insgesamt rund **221 API-Endpoints** (Stand 1.30.0: 217 Routen-Dekoratoren) über 32 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
+> Insgesamt rund **227 API-Endpoints** (Stand 1.30.1: 223 Routen-Dekoratoren) über 33 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
 
 ---
 
@@ -342,11 +343,11 @@ models/        # User · TimeEntry · Absence · ChangeRequest · VacationReques
 
 schemas/       # Pydantic Request/Response
 
-routers/  (32 Module, rund 221 Endpoints)
+routers/  (33 Module, rund 227 Endpoints)
   auth · me · time_entries · absences · dashboard · holidays · change_requests · vacation_requests
   company_closures · journal · feedback · reports · import_xls · absence_reasons · reduced_days
   admin (Koordinator) → admin_users · admin_time_entries · admin_vacations · admin_change_requests
-                        · admin_carryovers · admin_settings · admin_updates · team_schedule
+                        · admin_carryovers · admin_vacation_start · admin_settings · admin_updates · team_schedule
   admin_backups (nur on-prem, direkt in main.py)
   impersonation · shift_planning · error_logs · superadmin · billing · tenant_billing · public_signup
 
@@ -420,6 +421,7 @@ POST /api/time-entries/clock-out
 ### 6.3 Urlaubsantrag → Genehmigung (4-Augen, optional)
 
 ```
+MA: POST /api/vacation-requests/preview (Auswirkung anzeigen, schreibt nichts, #628)
 MA: POST /api/vacation-requests (wenn vacation_approval_required)
 Admin: POST /api/admin/vacation-requests/{id}/review (approve, optional edit)
   → bucht Tagessoll je Arbeitstag (Feiertage/WE ausgeschlossen, Tagesprinzip), Audit-Log-Eintrag
@@ -506,8 +508,8 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - `BETA_MODE=True` (Default) gated den kompletten Lizenz-Block; Frontend zeigt BETA-Badge. Fehler → Read-Only, nie Crash.
 
 ### 8.4 Datenbankmigrationen
-- **Alembic**, aktuell **83 Migrationen** (`001`…`083`, `version_num varchar(32)`-Limit beachten).
-- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren) · `082` einmalige Hinweise (`users.last_seen_notice`) · `083` ausgezahlte Stunden (`overtime_payouts`; Downgrade bricht bei Einträgen ab)
+- **Alembic**, aktuell **84 Migrationen** (`001`…`084`, `version_num varchar(32)`-Limit beachten).
+- Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren) · `082` einmalige Hinweise (`users.last_seen_notice`) · `083` ausgezahlte Stunden (`overtime_payouts`; Downgrade bricht bei Einträgen ab) · `084` Urlaub vor dem Start (`vacation_supplements.taken_before_days`; Downgrade bricht ab, solange Tage eingetragen sind)
 - Migrationen auf Host erstellen + committen **vor** Container-Rebuild; gegen Prod-DB-Kopie testen.
 
 ### 8.5 ArbZG-Compliance
@@ -617,6 +619,8 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | **Urlaubskonto** | Anspruch (anteilig `30 × Arbeitstage/5`) minus genutzter Urlaub, tagebasiert |
 | **Carryover** | Jahresübertrag (Überstunden + Resturlaub) |
 | **Ergänzter Urlaub** | Zusätzliche Urlaubstage für genau ein Jahr („Urlaub ergänzen“, Tabelle `vacation_supplements`), meist nach dem Hinweis „Mindesturlaub“; der Hinweis selbst ändert keine Zahl |
+| **Urlaub vor dem Start** | Vor der Einführung von PraxisZeit genommene Tage, eine Zahl je Person und Jahr (`taken_before_days`); zählt als Verbrauch (#627) |
+| **Voraussichtlicher Übertrag** | Rest des offenen Vorjahres, der in Buchungsprüfung, Karte „Urlaub“ und Antragsvorschau schon mitzählt; der gespeicherte Übertrag entsteht erst mit dem Jahresabschluss |
 | **Wechsel alle N Wochen** | Arbeitszeit mit festem Rhythmus über 2–12 Wochen in einer Verlaufszeile (`working_hours_changes.rotation`) |
 | **Betriebsferien** | Admin-definierte Schließzeit; bucht Urlaub/bezahlte Freistellung für teilnehmende MA |
 | **Arbeitszeit-Fenster** | Soll-Start/-Ende je Wochentag; kappt Stempel auf `[Soll−Puffer, Soll+Puffer]` (#201, bis 1.19.x; ab 1.20.0 als Einblock-Altbestand „Arbeitszeit-Fenster (Altbestand, nur Kappung)") |

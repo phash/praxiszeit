@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from datetime import date, datetime
 from datetime import date as _date_type
-from typing import Optional, Literal
+from typing import List, Optional, Literal
 import uuid
 
 from app.schemas.validators import (
@@ -39,6 +39,53 @@ class VacationRequestCreate(BaseModel):
     @classmethod
     def half_day_single_day(cls, v, info):
         return validate_half_day_single_day(v, info)  # #219: shared
+
+
+class VacationRequestPreviewCreate(VacationRequestCreate):
+    """#628: wie beim Anlegen; ``request_id`` = der eigene offene Antrag, den diese
+    Eingaben ersetzen würden (Bearbeiten)."""
+    request_id: Optional[uuid.UUID] = None
+
+
+class VacationPreviewYear(BaseModel):
+    """Urlaub eines Jahres in Tagen: ``available − pending_other − cost = plannable_after``."""
+    year: int
+    remaining: float               # Resturlaub laut Konto
+    # Rest + umwandelbare Schließtage (#314) + voraussichtlicher Übertrag − fürs Folgejahr
+    # verplant; vor den offenen Anträgen DIESES Jahres (die der Nachbarjahre wirken schon)
+    available: float
+    provisional_carryover: float   # auch negativ; wie auf der Karte „Urlaub {Jahr}“
+    reserved_for_next_year: float
+    pending_other: float           # andere offene Anträge
+    cost: float                    # dieser Antrag
+    from_previous_year: float      # davon aus dem Rest des Vorjahres
+    plannable_after: float         # „noch verplanbar“ auf der Karte nach der Genehmigung
+
+
+class ClosureConversion(BaseModel):
+    """#314: Schließtag, der durch den Antrag Überstundenausgleich wird."""
+    date: date
+    hours: float  # um so viel sinkt das Konto
+
+
+class OvertimePreview(BaseModel):
+    """Stunden mit Vorzeichen, negativ = senkt das Konto; die Summe ist ``balance_after``."""
+    balance: float       # Konto jetzt
+    planned: float       # schon gebuchter künftiger Ausgleich, auch nach dem 31.12.
+    pending: float       # andere offene Urlaubs- und Änderungsanträge vom Typ Ausgleich
+    this_request: float
+    balance_after: float
+
+
+class VacationRequestPreview(BaseModel):
+    """#628: was der Antrag bewirkt, bevor er gestellt wird."""
+    days: float
+    counted_dates: List[date]
+    approval_blocker: Optional[str] = None  # was erst die Genehmigung ablehnen würde
+    warnings: List[str] = Field(default_factory=list)
+    years: List[VacationPreviewYear] = Field(default_factory=list)
+    closure_conversion: List[ClosureConversion] = Field(default_factory=list)
+    overtime: Optional[OvertimePreview] = None
 
 
 class VacationRequestUpdate(BaseModel):
@@ -112,5 +159,7 @@ class VacationRequestResponse(BaseModel):
 
     # Fix #5: nur nach der Genehmigung — Tage in einem abgeschlossenen Jahr.
     warning: Optional[str] = None
+    # Weitere Hinweise nach der Genehmigung (#314: Betriebsferien neu aufgeteilt).
+    warnings: List[str] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)

@@ -22,6 +22,7 @@
 |-------------|---------|
 | **Bundesland** | Für die automatischen Feiertage (z. B. Bayern) |
 | **Urlaubsgenehmigung** | An, wenn Urlaub erst vom Admin freigegeben werden soll; aus = Mitarbeiter buchen direkt |
+| **Resturlaub aus dem Vorjahr** | Frist, bis zu der PraxisZeit an offene Tage erinnert (ohne Einstellung keine; gestrichen wird nichts) |
 | **Sondertage 24./31.12.** | Heiligabend / Silvester als *frei*, *halber Tag* oder *verkürzt auf X Stunden* markieren (einzelne Tage unter „Verkürzte Tage") |
 | **Onboarding-Tour** | Willkommens-Tour für neue Nutzer (Standard: **an**) |
 
@@ -41,6 +42,7 @@
 **Sonderfälle:**
 - **Ohne Stundenzählung:** Häkchen *„Stundenzählung aktiv (Soll-Stunden werden berechnet)"* entfernen – kein Soll/Ist, keine Überstunden; Urlaub/Krank werden trotzdem tagebasiert geführt. Hat nichts mit § 18 ArbZG zu tun (eigene Checkbox *„ArbZG-Prüfungen aussetzen"*).
 - **Ein-/Austritt:** *Erster/Letzter Arbeitstag* setzen – außerhalb zählt kein Soll. Liegt der anteilige Urlaub dadurch unter dem gesetzlichen Mindesturlaub, zeigt die Benutzerverwaltung den Hinweis „Mindesturlaub" mit dem Knopf „Urlaub ergänzen"; PraxisZeit warnt nur, der Anspruch bleibt unverändert, bis Sie selbst Tage ergänzen.
+- **Start mitten im Jahr:** Vor PraxisZeit genommenen Urlaub tragen Sie nach dem Anlegen für alle auf einmal ein – Hinweis im Admin-Dashboard und in der Benutzerverwaltung, Knopf „Urlaub nachtragen“.
 - **Arbeitszeit-Blöcke (optional):** Modus „Nach Arbeitsblöcken" – je Wochentag bis zu drei Blöcke „von–bis" plus „Pause innerhalb der Blöcke"; daraus folgen Tagessoll und Anrechnung (Zeit vor, nach und zwischen den Blöcken zählt nur bis zum Puffer).
 - **Spätere Änderungen:** Wochenstunden, Tagesplan, Blöcke, Modus und Arbeitstage lassen sich nach dem Anlegen nur noch über den Button „Arbeitszeit anpassen…" mit Wirkungsdatum ändern – direkt im Formular sind diese Felder dann nur noch Anzeige (siehe [Admin-Handbuch](HANDBUCH-ADMIN.md#mitarbeiter-bearbeiten)).
 

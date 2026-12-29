@@ -5,11 +5,15 @@ import HandbookHint from './HandbookHint';
 import { format, subDays } from 'date-fns';
 import apiClient from '../api/client';
 import { getErrorMessage } from '../utils/errorMessage';
+import { formatClockTime } from '../utils/formatters';
 import { useSundayOrHoliday } from '../hooks/useSundayOrHoliday';
 import { breakWaiverReasonError, isWaivableBreakMessage } from '../utils/breakWaiverRetry';
 import { useSystemStore } from '../stores/systemStore';
 import { todayBerlin } from '../utils/absenceRules';
 import { editableEnd } from '../utils/workBlocks';
+import { previewChangeRequest } from '../api/requestPreview';
+import { useFormFocus, useRequestImpact } from '../hooks/useRequestImpact';
+import RequestImpactStep from './RequestImpactStep';
 
 interface TimeEntry {
   id: string;
@@ -97,7 +101,8 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
     proposed_note: entry?.note || '',
     reason: askActualEnd ? AUTO_CLOSED_REQUEST_REASON : '',
   });
-  const [submitting, setSubmitting] = useState(false);
+  // #628: „Weiter“ zeigt die Auswirkung, erst „Antrag absenden“ schickt den Antrag.
+  const impact = useRequestImpact();
   const [error, setError] = useState('');
   // #200: §4-Pausen-Ausnahme. Wird eingeblendet, sobald das Backend einen
   // §4-Pausenfehler meldet (deckt auch Aggregat-Fälle „fast zeitgleicher
@@ -121,7 +126,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
   const yesterday = format(subDays(new Date(`${todayBerlin()}T12:00:00`), 1), 'yyyy-MM-dd');
   const maxDate = entry && entry.date > yesterday ? entry.date : yesterday;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.reason.trim()) {
       setError('Bitte geben Sie eine Begründung an');
@@ -138,45 +143,49 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
       return;
     }
 
-    setSubmitting(true);
     setError('');
 
-    try {
-      const res = await apiClient.post('/change-requests', {
-        request_type: requestType,
-        time_entry_id: entry?.id || null,
-        proposed_date: requestType !== 'delete' ? formData.proposed_date : null,
-        proposed_start_time: requestType !== 'delete' ? formData.proposed_start_time : null,
-        proposed_end_time: requestType !== 'delete' ? formData.proposed_end_time : null,
-        proposed_break_minutes: requestType !== 'delete' ? (parseInt(formData.proposed_break_minutes, 10) || 0) : null,
-        // Kennt der Aufrufer die Notiz nicht (Monatsjournal: JournalTimeEntry
-        // führt sie nicht) und bleibt das Feld leer, kein '' senden — die
-        // Genehmigung übernimmt jede nicht-null Notiz und löschte die gespeicherte.
-        proposed_note: requestType === 'delete' || (entry && entry.note === undefined && !formData.proposed_note)
-          ? null
-          : formData.proposed_note,
-        reason: formData.reason,
-        break_waiver_reason: showWaiver && breakWaiverReason.trim() ? breakWaiverReason.trim() : null,
-        proposed_sunday_exception_reason: showSundayReason && sundayReason.trim() ? sundayReason.trim() : null,
-        ...(requestCredit ? { request_credit_override: true } : {}),
-      });
-      onSuccess(res?.data?.warnings);
-    } catch (err: any) {
-      const msg = getErrorMessage(err, 'Fehler beim Erstellen des Antrags');
-      // §4-Pausenfehler enthält stets „Pause" (§3-10h-Cap nicht) → Ausnahme anbieten,
-      // sofern die Praxis sie erlaubt (#499).
-      if (
-        !showWaiver
-        && breakExceptionAllowed
-        && isWaivableBreakMessage(msg)
-      ) {
-        setShowWaiver(true);
-        setError(`${msg} Wenn die Pflicht-Pause nachweislich nicht möglich war, begründen Sie dies unten und senden Sie erneut.`);
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setSubmitting(false);
+    const body = {
+      request_type: requestType,
+      time_entry_id: entry?.id || null,
+      proposed_date: requestType !== 'delete' ? formData.proposed_date : null,
+      proposed_start_time: requestType !== 'delete' ? formData.proposed_start_time : null,
+      proposed_end_time: requestType !== 'delete' ? formData.proposed_end_time : null,
+      proposed_break_minutes: requestType !== 'delete' ? (parseInt(formData.proposed_break_minutes, 10) || 0) : null,
+      // Kennt der Aufrufer die Notiz nicht (Monatsjournal: JournalTimeEntry
+      // führt sie nicht) und bleibt das Feld leer, kein '' senden — die
+      // Genehmigung übernimmt jede nicht-null Notiz und löschte die gespeicherte.
+      proposed_note: requestType === 'delete' || (entry && entry.note === undefined && !formData.proposed_note)
+        ? null
+        : formData.proposed_note,
+      reason: formData.reason,
+      break_waiver_reason: showWaiver && breakWaiverReason.trim() ? breakWaiverReason.trim() : null,
+      proposed_sunday_exception_reason: showSundayReason && sundayReason.trim() ? sundayReason.trim() : null,
+      ...(requestCredit ? { request_credit_override: true } : {}),
+    };
+    void impact.start({
+      loadPreview: () => previewChangeRequest(body),
+      send: async () => {
+        const res = await apiClient.post('/change-requests', body);
+        onSuccess(res?.data?.warnings);
+      },
+      onRejected: showRejection,
+    });
+  };
+
+  const showRejection = (err: unknown) => {
+    const msg = getErrorMessage(err, 'Fehler beim Erstellen des Antrags');
+    // §4-Pausenfehler enthält stets „Pause" (§3-10h-Cap nicht) → Ausnahme anbieten,
+    // sofern die Praxis sie erlaubt (#499).
+    if (
+      !showWaiver
+      && breakExceptionAllowed
+      && isWaivableBreakMessage(msg)
+    ) {
+      setShowWaiver(true);
+      setError(`${msg} Wenn die Pflicht-Pause nachweislich nicht möglich war, begründen Sie dies unten und klicken Sie erneut auf „Weiter“.`);
+    } else {
+      setError(msg);
     }
   };
 
@@ -185,18 +194,27 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
     update: 'Eintrag ändern',
     delete: 'Eintrag löschen',
   };
+  const recapTimes = requestType === 'delete'
+    ? { date: entry?.date ?? '', start: entry?.start_time ?? '', end: entry?.end_time }
+    : { date: formData.proposed_date, start: formData.proposed_start_time, end: formData.proposed_end_time };
+  const recap = `${typeLabels[requestType]}: ${recapTimes.date ? formatEntryDate(recapTimes.date) : ''}, ${formatClockTime(recapTimes.start)}–${formatClockTime(recapTimes.end)} Uhr`;
 
+  const { active, back } = impact;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      if (active) back(); // ein Schritt zurück, die Eingaben bleiben
+      else onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, active, back]);
+
+  const { errorRef, nextRef } = useFormFocus(active);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true }}>
+      <DialogFocusTrap focusTrapOptions={{ allowOutsideClick: true, escapeDeactivates: false }}>
       {/* Gesamtreview 1.20 (Fund 16): als modaler Dialog angekündigt, Name = Überschrift. */}
       <div
         role="dialog"
@@ -211,9 +229,14 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
           </button>
         </div>
 
+        {active ? (
+          <div className="p-6">
+            <RequestImpactStep impact={impact} recap={recap} />
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           {error && (
-            <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div role="alert" ref={errorRef} tabIndex={-1} className="focus:outline-hidden p-3 bg-red-50 border border-red-200 rounded-lg">
               <p className="text-sm text-red-800">{error}</p>
             </div>
           )}
@@ -402,13 +425,14 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-lg transition disabled:opacity-50"
+              ref={nextRef}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-gray-900 rounded-lg transition"
             >
-              {submitting ? 'Wird gesendet...' : showWaiver ? 'Mit dokumentierter Ausnahme senden' : 'Antrag stellen'}
+              Weiter
             </button>
           </div>
         </form>
+        )}
       </div>
       </DialogFocusTrap>
     </div>

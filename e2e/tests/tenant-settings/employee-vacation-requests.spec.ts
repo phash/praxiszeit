@@ -64,7 +64,8 @@ test.describe('Eigene Urlaubsanträge bearbeiten (Genehmigungspflicht an)', () =
     // Change hours to 6
     const hoursInput = dialog.locator('input[type="number"]').first();
     await hoursInput.fill('6');
-    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await dialog.getByRole('button', { name: 'Weiter', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Antrag absenden' }).click(); // #628
 
     // Toast confirms
     await expect(
@@ -120,5 +121,49 @@ test.describe('Eigene Urlaubsanträge bearbeiten (Genehmigungspflicht an)', () =
     await expect(dialog.locator('input[type="text"]').first()).toHaveValue(uniqueNote);
 
     await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  });
+
+  // #628: Vorschau vor dem Absenden. Der Tag kostet genau einen Urlaubstag.
+  test('Urlaubsantrag: Vorschau nennt die Resttage, erst die Bestätigung sendet', async ({
+    employeePage,
+    employeeApi,
+    adminApi,
+  }) => {
+    const day = weekdayFromNow(40);
+    const year = day.slice(0, 4);
+    const uniqueNote = `E2E Vorschau ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const before = await employeeApi.get(`/dashboard/vacation?year=${year}`);
+    const mine = async () =>
+      ((await employeeApi.get('/vacation-requests/')) as { id: string; note?: string }[]).filter((r) => r.note === uniqueNote);
+
+    await employeePage.goto('/absences');
+    // „Meine Anträge“ steht erst da, wenn die Genehmigungspflicht geladen ist.
+    await expect(employeePage.getByRole('button', { name: /Meine Anträge/ })).toBeVisible({ timeout: 10000 });
+    await employeePage.getByRole('button', { name: 'Abwesenheit eintragen' }).click();
+    const main = employeePage.locator('main');
+    await main.locator('#absence-date').fill(day);
+    await main.getByLabel('Notiz').fill(uniqueNote);
+    await main.getByRole('button', { name: 'Weiter', exact: true }).click();
+
+    const dialog = employeePage.getByRole('dialog', { name: 'Prüfen und absenden' });
+    const after = String(before.plannable_days - 1).replace('.', ',');
+    await expect(dialog.getByText(new RegExp(`^Danach .* ${year} .*verplanbar\\.`))).toContainText(
+      `${year} noch ${after} `, { timeout: 10000 });
+    await expect(dialog.getByRole('heading', { name: 'Das ändert Ihr Antrag' })).toBeFocused();
+
+    // Escape: zurück ins Formular, nichts gesendet, Eingaben stehen noch.
+    await employeePage.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(main.getByLabel('Notiz')).toHaveValue(uniqueNote);
+    expect(await mine()).toHaveLength(0);
+
+    try {
+      await main.getByRole('button', { name: 'Weiter', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Antrag absenden' }).click();
+      await expect(employeePage.locator('div.bg-white').filter({ hasText: uniqueNote }).first()).toBeVisible({ timeout: 10000 });
+      expect(await mine()).toHaveLength(1);
+    } finally {
+      for (const r of await mine()) await adminApi.delete(`/admin/vacation-requests/${r.id}`);
+    }
   });
 });
