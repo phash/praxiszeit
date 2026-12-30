@@ -31,6 +31,7 @@ from app.services.export_service import (
     day_credit_minutes, NOT_CREDITED_HEADER,  # Spec 2026-10-08, 15.1
     night_worker_export_value,  # A2-11
     vacation_before_start_note,  # #627
+    max_hours_remarks,
     day_stamps, presence_hours_value, STAMPED_HEADER, PRESENCE_HEADER, BREAK_WAIVER_HEADER,  # A2-4
 )
 
@@ -133,9 +134,10 @@ def _absence_cell_parts(day_absences, reason_names, include_health_data):
 
 def _entry_remark(day_entries, is_sunday, is_holiday):
     """Spalte 10 „Bemerkung" aus den Zeiteinträgen — Parität zu XLSX
-    (export_service: §10-Ausnahmegrund nur an Sonn-/Feiertagen, dann die Notiz,
-    beides je Eintrag, " | "-verbunden). _str_cell neutralisiert Formeln."""
-    parts = []
+    (export_service: Begründung für mehr als 10 Stunden, dann je Eintrag der
+    §10-Ausnahmegrund (nur Sonn-/Feiertag) und die Notiz, " | "-verbunden).
+    _str_cell neutralisiert Formeln."""
+    parts = max_hours_remarks(day_entries)
     for e in day_entries:
         if e.sunday_exception_reason and (is_sunday or is_holiday):
             parts.append(f"§10-Ausnahmegrund: {e.sunday_exception_reason}")
@@ -426,7 +428,9 @@ def _monthly_sheet(doc, db, user, year, month, bold, normal, include_health_data
             tr.addElement(_str_cell(label))
             # XLSX-Parität: Abwesenheitsnotizen ersetzen die Eintrags-Bemerkung
             # nur, wenn sie nicht leer sind (Misch-Tag „Arzttermin" + Halbtag).
-            tr.addElement(_str_cell(note_str or _entry_remark(day_entries, is_sunday, is_holiday)))
+            tr.addElement(_str_cell(
+                " | ".join(max_hours_remarks(day_entries) + [note_str]) if note_str
+                else _entry_remark(day_entries, is_sunday, is_holiday)))
         else:
             target = daily_target
             diff = float((net if counted else 0) + credit - target)  # credit hier 0 (keine Abwesenheit)
@@ -821,7 +825,9 @@ def _yearly_employee_sheet(doc, db, user, year, bold, include_health_data: bool 
             tr.addElement(_str_cell(label))
             # XLSX-Parität: Abwesenheitsnotizen ersetzen die Eintrags-Bemerkung
             # nur, wenn sie nicht leer sind (Misch-Tag „Arzttermin" + Halbtag).
-            tr.addElement(_str_cell(note_str or _entry_remark(day_entries, is_sunday, is_holiday)))
+            tr.addElement(_str_cell(
+                " | ".join(max_hours_remarks(day_entries) + [note_str]) if note_str
+                else _entry_remark(day_entries, is_sunday, is_holiday)))
         else:
             target = float(daily_target)
             tr.addElement(_float_cell(target))

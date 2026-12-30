@@ -104,6 +104,9 @@ export default function VacationApprovals() {
   // abgelehnt, erzeugt aber einen verwirrenden Fehler-Toast). Per-Antrag gesperrt,
   // damit eine langsame Aktion auf einer Karte nicht eine andere Karte blockiert.
   const pendingIds = useRef(new Set<string>());
+  // Der Grund einer gescheiterten Genehmigung (Vier-Augen-Regel, Resturlaub …) bleibt am
+  // Antrag stehen, nicht nur als Toast — wie bei den Änderungsanträgen.
+  const [approveErrors, setApproveErrors] = useState<Record<string, string>>({});
 
   const handleApprove = async (id: string) => {
     if (pendingIds.current.has(id)) return;
@@ -114,9 +117,12 @@ export default function VacationApprovals() {
       toast.success('Antrag genehmigt');
       showResponseWarning(toast, res?.data); // Fix #5: Tage in einem abgeschlossenen Jahr
       showArbzgWarnings(toast, res?.data?.warnings); // #628: weitere Hinweise der Genehmigung
+      setApproveErrors(({ [id]: _done, ...rest }) => rest);
       fetchRequests();
     } catch (error: any) {
-      toast.error(getErrorMessage(error, 'Fehler beim Genehmigen'));
+      const msg = getErrorMessage(error, 'Fehler beim Genehmigen');
+      if (error?.response) setApproveErrors((prev) => ({ ...prev, [id]: msg }));
+      toast.error(msg);
     } finally {
       pendingIds.current.delete(id);
       setBusyId(null);
@@ -317,6 +323,12 @@ export default function VacationApprovals() {
                     )}
                   </div>
                 </div>
+
+                {approveErrors[vr.id] && vr.status === 'pending' && (
+                  <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+                    {approveErrors[vr.id]}
+                  </div>
+                )}
 
                 {/* Rejection reason */}
                 {vr.status === 'rejected' && vr.rejection_reason && (

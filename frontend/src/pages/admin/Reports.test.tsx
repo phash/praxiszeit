@@ -364,6 +364,34 @@ describe('<Reports /> ArbZG-Auswertungen (Audit 2026-11-07)', () => {
     expect(getMock).toHaveBeenCalledWith('/admin/reports/arbzg-limits?year=' + new Date().getFullYear() + '&month=10');
   });
 
+  it('Tage über 10 Stunden: Begründung je Tag und Zähler ohne Begründung', async () => {
+    const day = { presence_hours: 11, credited_hours: 11, auto_closed: false };
+    getMock.mockResolvedValue({
+      data: {
+        year: 2026, month: null, total_days_over_10h: 3, total_days_over_10h_without_reason: 1,
+        total_weeks_over_48h: 0, total_break_exceptions: 0, total_break_shortfalls: 0,
+        employees: [{
+          user_id: 'u1', first_name: 'Anna', last_name: 'Meier', weeks_over_48h: [], break_exceptions: [], break_shortfalls: [],
+          days_over_10h: [
+            { ...day, date: '2026-10-05', reason: 'Notfall in der Praxis', reason_missing: false },
+            { ...day, date: '2026-10-06', reason: null, reason_missing: true },
+            // nur laut Stempel über 10 h: keine Begründung nötig
+            { ...day, date: '2026-10-07', credited_hours: 8, reason: null, reason_missing: false },
+          ],
+        }],
+      },
+    });
+    render(<Reports />);
+    fireEvent.click(screen.getByRole('button', { name: 'Höchstarbeitszeit und Pausenausnahmen prüfen' }));
+    const c = card('Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG');
+    expect(await within(c).findByText(/davon ohne Begründung:/)).toHaveTextContent('davon ohne Begründung: 1');
+    fireEvent.click(within(c).getByText(/Anna Meier – 3 Tag\(e\) > 10 h/));
+    const table = within(c).getByRole('table', { name: 'Tage über 10 Stunden Anna Meier' });
+    expect(within(table).getByRole('columnheader', { name: 'Begründung' })).toBeInTheDocument();
+    const cells = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[3].textContent);
+    expect(cells).toEqual(['Notfall in der Praxis', 'fehlt', '–']);
+  });
+
   it('ausgeblendete Mitarbeitende: Hinweis und Schalter für die Auswertungen (A2-6)', async () => {
     getMock.mockResolvedValue({
       data: { window_start: '2025-10-29', window_end: '2026-04-15', non_compliant_count: 0, employees: [],

@@ -1115,6 +1115,10 @@ def export_my_data(
                 "raw_end_time": str(e.raw_end_time) if e.raw_end_time else None,
                 "break_minutes": e.break_minutes,
                 "note": e.note,
+                # Eigene Begründungen zu § 10, § 4 und § 3 ArbZG (wie Art. 15).
+                "sunday_exception_reason": e.sunday_exception_reason,
+                "break_waiver_reason": e.break_waiver_reason,
+                "max_hours_exception_reason": e.max_hours_exception_reason,
                 # Spec 2026-10-08 (15.3): nur int/bool/None — rohes JSONResponse.
                 "uncredited_minutes": int(e.uncredited_minutes or 0),
                 "credit_override": bool(e.credit_override),

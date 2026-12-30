@@ -220,7 +220,7 @@ group_code() {
   need_code_label frontend/src/pages/admin/users/UserForm.tsx "Arbeitszeit heute"
   need_code "Noch nichts zu speichern — die Eingabe entspricht dem Stand, der"
   need_code "geplanter Verstoß gegen § 3 ArbZG; ein Eintrag "
-  need_code "nach diesem Plan wird beim Erfassen abgelehnt und beim Ausstempeln als Verstoß gemeldet."
+  need_code "nach diesem Plan braucht beim Erfassen von Hand eine Begründung und wird beim Ausstempeln als Verstoß gemeldet."
   need_code "Automatisch erfasster Ausgangswert vor der ersten Stundenänderung"
   need_code "Rückwirkende Änderung"
   need_code "Betrifft bereits erfasste Zeiteinträge"
@@ -1608,6 +1608,36 @@ group_wechsel() {
   need docs/BERECHNUNGEN.md 'Vertrag 5 × 8 h'
   need docs/GLOSSAR.md 'Zykluswoche'
   need CLAUDE.md 'Wechsel alle N Wochen (#613'
+}
+
+# Mehr als 10 Stunden mit Begründung (§ 3), eigene Anträge und eigenes Journal
+# der Verwaltung (1.30.2): Beschriftungen wie im Code, keine feste Sperre mehr.
+group_mehr_als_10h() {
+  local h=frontend/src/handbuch/content/praxisleitung.ts
+  local m=frontend/src/handbuch/content/mitarbeitende.ts f
+  need_code 'Begründung für mehr als 10 Stunden (z. B. Notfall, § 14 ArbZG)'
+  need_code 'Mehr als 10 Stunden am Tag'
+  need_code 'Mit Begründung speichern'
+  need_code 'Mehr als 10 Stunden begründet'
+  need_code 'Administratoren dürfen eigene Anträge selbst genehmigen'
+  need_code 'Eigene Anträge von Administratoren'
+  need "$h" '„Mehr als 10 Stunden am Tag“'
+  need "$h" '[[Mit Begründung speichern]]'
+  need "$h" 'Mehr als 10 Stunden begründet'
+  need "$h" '[[Administratoren dürfen eigene Anträge selbst genehmigen]]'
+  need "$h" 'macht sie nicht automatisch zulässig'
+  need "$m" '[[Begründung für mehr als 10 Stunden]]'
+  need "$m" 'macht sie nicht automatisch zulässig'
+  for f in docs/handbuch/CHEATSHEET-ADMIN.md frontend/src/components/DocViewer.tsx frontend/src/constants/helpContent.tsx; do
+    need "$f" 'Eigene Anträge von Administratoren'
+  done
+  forbid docs/handbuch/CHEATSHEET-ADMIN.md 'manuelle Eingabe/Antrag: **harte Sperre**'
+  forbid docs/handbuch/CHEATSHEET-MITARBEITER.md 'manuelle Eingabe gesperrt'
+  forbid docs/handbuch/SCHNELLSTART.md 'ist das Eintragen gesperrt'
+  forbid frontend/src/components/DocViewer.tsx 'ist das Eintragen gesperrt'
+  forbid "$m" 'beim Eintragen von Hand gesperrt'
+  # Selbständige Inhaber sind keine Arbeitnehmer, § 18 trifft sie nicht.
+  forbid docs/specs/arbzg/arbzg-compliance.md 'Praxisinhaber fallen als'
 }
 
 # --- weitere Gruppen werden oberhalb dieser Zeile eingefügt ---

@@ -2,7 +2,7 @@
 
 # Handbuch für die Praxisleitung
 
-**Stand:** PraxisZeit 1.30.1
+**Stand:** PraxisZeit 1.30.2
 
 So richten Sie PraxisZeit ein, behalten Ihr Team im Blick, pflegen Verträge und Arbeitszeiten und entscheiden über Anträge. Jede Aufgabe beginnt mit einer Frage – suchen Sie sich die passende heraus.
 
@@ -444,14 +444,24 @@ Nicht angerechnete Zeit steht als Zusatzzeile unter der Uhrzeit – im Monatsjou
 3. **Mehrere auf einmal:** siehe [Mehrere Einträge auf einmal anerkennen](#mehrere-anerkennen).
 4. **Im Dialog beim Speichern:** Verlieren Einträge durch eine Arbeitszeit-Änderung Zeit, erkennen Sie sie direkt im Dialog „Arbeitszeit \& Wochenstunden“ mit an – über die Liste **Einträge, die Zeit verlieren**, siehe [Was zeigt mir die Auswirkung vor dem Speichern?](#auswirkung-pruefen) und [Arbeitszeit ab dem ersten Arbeitstag](#vertrag-ab-eintritt).
 
+<a id="eigenes-journal"></a>
+### Wie ändere ich als Administrator meine eigenen Zeiten?
+
+Direkt, ohne Antrag: Klicken Sie auf `Zeiterfassung` und dann auf den Tab `Journal`.
+
+1. Der Stift in der Zeile des Tages ändert Ihren Eintrag, das **+** fügt einen hinzu, der Papierkorb löscht ihn. Das geht für heute und vergangene Tage.
+2. Nicht angerechnete Zeit rechnen Sie dort mit `Anerkennen` an, einzeln oder gesammelt.
+3. Eigenen Urlaub tragen Sie wie bisher unter `Abwesenheiten` ein.
+4. Jede Änderung steht im [Änderungsprotokoll](#protokoll-lesen). Verlangt Ihre Praxis für eine fehlende Pflicht-Pause eine Genehmigung, wird Ihre Ausnahme auch hier zum Antrag, den ein weiteres Admin-Konto prüft.
+
 <a id="mehrere-anerkennen"></a>
 ### Wie erkenne ich mehrere Einträge auf einmal an?
 
-Im Monatsjournal einer Person (Buch-Symbol in der Benutzerliste) setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen**.
+Im Monatsjournal einer Person (Buch-Symbol in der Benutzerliste) setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen**. Für Ihre eigenen Einträge geht es genauso unter `Zeiterfassung` → `Journal`.
 
 ![Monatsjournal von Sarah Klein: Knöpfe „Alle nicht angerechneten auswählen“ und „Ausgewählte anerkennen (2)“ über der Tabelle](img/pl-sammel-anerkennen.webp)
 
-1. Oder klicken Sie auf `Alle nicht angerechneten auswählen`: Das wählt alle Einträge des Monats mit nicht angerechneter Zeit.
+1. Oder klicken Sie unter der Monatsauswahl auf `Alle nicht angerechneten auswählen`: Das wählt alle Einträge des Monats mit nicht angerechneter Zeit.
 2. Der Knopf zählt mit, z. B. `Ausgewählte anerkennen (2)`. Nach dem Klick fragt PraxisZeit nach: „2 Einträge werden mit der ganzen gestempelten Zeit angerechnet (zusätzlich 3:00 h). Anerkennen lässt sich nicht zurücknehmen. Der Vorgang wird protokolliert.“
 3. PraxisZeit erkennt dann alle gewählten Einträge an oder keinen: Scheitert einer, nennt die Meldung den Tag, und nichts wird gespeichert. Offene und automatisch geschlossene Einträge haben kein Häkchen.
 
@@ -478,9 +488,10 @@ Klicken Sie in der Navigation auf `Anträge`. Die Seite heißt „Abwesenheitsan
 3. **Arbeitstage** auf der Karte: was der Antrag nach der Genehmigung tatsächlich kostet – nur Tage, an denen die Person laut ihrem Arbeitsplan arbeitet; Wochenenden, Feiertage und freie Sondertage zählen nicht, ein halber Tag 0,5.
 4. `Genehmigen` trägt die Abwesenheiten für diese Arbeitstage ein und zieht sie vom Urlaubskonto ab.
 5. **Hinweise nach dem Genehmigen:** PraxisZeit meldet, wenn durch die Genehmigung Betriebsferien-Tage zu Überstundenausgleich werden oder ein abgeschlossenes Jahr betroffen ist. Im zweiten Fall [erstellen Sie den Jahresabschluss](#jahresabschluss-erstellen) erneut; bis dahin ist der Übertrag veraltet.
-6. **Resturlaub reicht nicht:** Die Meldung nennt das Jahr, die verfügbaren Tage und die Tage, die etwas kosten. Der Rest aus einem noch offenen Vorjahr zählt voraussichtlich mit, siehe [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto).
-7. `Bearbeiten` ändert den Zeitraum vor der Entscheidung, z. B. wenn er über den letzten Arbeitstag hinausgeht.
-8. `Ablehnen` öffnet ein Feld für den Ablehnungsgrund (optional); bestätigen Sie mit `Ablehnen`. Die Person sieht den Grund unter „Meine Anträge“.
+6. Lässt sich ein Antrag nicht genehmigen, steht der Grund an der Karte, bis die Genehmigung gelingt.
+7. **Resturlaub reicht nicht:** Die Meldung nennt das Jahr, die verfügbaren Tage und die Tage, die etwas kosten. Der Rest aus einem noch offenen Vorjahr zählt voraussichtlich mit, siehe [So rechnet PraxisZeit: Urlaubskonto](SO-RECHNET-PRAXISZEIT.md#urlaubskonto).
+8. `Bearbeiten` ändert den Zeitraum vor der Entscheidung, z. B. wenn er über den letzten Arbeitstag hinausgeht.
+9. `Ablehnen` öffnet ein Feld für den Ablehnungsgrund (optional); bestätigen Sie mit `Ablehnen`. Die Person sieht den Grund unter „Meine Anträge“.
 
 > **Achtung:** **Vorhandene Zeiteinträge** an den genehmigten Tagen werden durch die Abwesenheit ersetzt (im Änderungsprotokoll dokumentiert). Zeigt die Karte **0** Arbeitstage, lehnt PraxisZeit die Genehmigung ab – lehnen Sie den Antrag dann ab oder passen Sie ihn an.
 
@@ -505,8 +516,11 @@ Klicken Sie in der Navigation auf `Änderungsanträge`. Mitarbeitende beantragen
 3. **Gewünscht:** die beantragten Werte.
 4. Lesen Sie die **Begründung** – sie ist Pflicht.
 5. `Genehmigen` übernimmt die Werte in den Zeiteintrag. `Ablehnen` fragt nach einem optionalen Ablehnungsgrund.
+6. Lässt sich ein Antrag nicht genehmigen, steht der Grund an der Karte, bis Sie es erneut versuchen.
 
 > **Gut zu wissen:** Die Genehmigung prüft dieselben Regeln wie ein direkter Eintrag: Arbeitszeit-Blöcke, Pausen nach § 4 ArbZG und den Beschäftigungszeitraum. Liegt der Tag eines neuen Eintrags – oder das neue Datum eines verschobenen – vor dem ersten oder nach dem inzwischen eingetragenen letzten Arbeitstag, lehnt PraxisZeit die Genehmigung ab – lehnen Sie den Antrag dann ab. Ein Abwesenheits-Antrag für einen vergangenen Tag ersetzt bei Genehmigung die Zeiteinträge dieses Tages.
+
+> **Achtung:** **Mehr als 10 Stunden am Tag (§ 3 ArbZG):** Die Begründung der Person steht an der Antragskarte. Fehlt sie, zum Beispiel weil inzwischen ein weiterer Eintrag am selben Tag dazukam, fragt PraxisZeit Sie beim Genehmigen danach. Prüfen Sie, ob die Überschreitung zulässig war, siehe [Mehr als 10 Stunden](#mehr-als-10-stunden).
 
 <a id="anrechnung-beantragt"></a>
 ### Eine Person beantragt die Anrechnung – was tue ich?
@@ -520,7 +534,7 @@ Hat eine Person an einem Eintrag mit nicht angerechneter Zeit `Anrechnung beantr
 3. `Genehmigen und anerkennen` übernimmt den Antrag und rechnet die Zeiten ungekappt an – dauerhaft, wie `Anerkennen`.
 4. `Ohne Anerkennen genehmigen` übernimmt nur die Zeiten; die Zeit vor, nach oder zwischen den Blöcken bleibt nicht angerechnet.
 
-> **Gut zu wissen:** Auch bei einem gewöhnlichen Änderungsantrag zu einem Eintrag mit nicht angerechneter Zeit bietet die Prüfung neben `Genehmigen` zusätzlich `Genehmigen und anerkennen` an. Ihren eigenen Antrag genehmigt eine weitere Admin, sofern es eine gibt.
+> **Gut zu wissen:** Auch bei einem gewöhnlichen Änderungsantrag zu einem Eintrag mit nicht angerechneter Zeit bietet die Prüfung neben `Genehmigen` zusätzlich `Genehmigen und anerkennen` an. Ihren eigenen Antrag genehmigt eine weitere Admin, sofern es eine gibt, siehe [Eigene Anträge](#eigene-antraege).
 
 <a id="sammel-genehmigung"></a>
 ### Kann ich mehrere Anträge auf einmal genehmigen?
@@ -533,7 +547,7 @@ Ja – auf der Seite „Änderungsanträge“ im Filter `Offen`.
 2. Einzelne Anträge markieren oder abwählen Sie über das Kästchen an der Karte.
 3. Klicken Sie auf **… genehmigen** bzw. **… ablehnen**. Sind Anrechnungsanträge dabei, nennt der Knopf ihre Zahl („2 genehmigen, davon 1 mit Anerkennen“) und fragt vor dem Absenden nach; diese werden dann anerkannt.
 
-> **Gut zu wissen:** Einen Anrechnungsantrag ohne Anerkennen zu genehmigen geht nur einzeln. Hinweise wie bei der Einzel-Genehmigung (Kappung, Wochen- oder Nachtarbeitszeit) erscheinen auch hier, jeweils mit dem Namen der Person. Der Hinweis auf einen veralteten Jahresabschluss gilt der ganzen Praxis und erscheint einmal ohne Namen. Prüfen Sie Anträge zeitnah, damit die Salden aktuell bleiben.
+> **Gut zu wissen:** Einen Anrechnungsantrag ohne Anerkennen zu genehmigen geht nur einzeln. Ein Antrag über mehr als 10 Stunden am Tag ohne Begründung bleibt offen; genehmigen Sie ihn einzeln und tragen Sie die Begründung dort ein. Hinweise wie bei der Einzel-Genehmigung (Kappung, Wochen- oder Nachtarbeitszeit) erscheinen auch hier, jeweils mit dem Namen der Person. Der Hinweis auf einen veralteten Jahresabschluss gilt der ganzen Praxis und erscheint einmal ohne Namen. Prüfen Sie Anträge zeitnah, damit die Salden aktuell bleiben.
 
 <a id="abwesenheiten-betriebsferien"></a>
 ## Abwesenheiten & Betriebsferien
@@ -667,7 +681,7 @@ Klicken Sie in der Navigation auf `Berichte`. Die Seite heißt „Berichte \& Ex
 | Netto (Std) | die angerechnete Arbeitszeit der Zeiteinträge |
 | Soll (Std) | das Tagessoll |
 | Differenz | Netto plus Gutschrift für Krankheit und Fortbildung minus Soll – ein Krank- oder Fortbildungstag ist ±0; die Summe ist der „Saldo Monat“ |
-| Abwesenheit, Bemerkung | Art der Abwesenheit und Notizen |
+| Abwesenheit, Bemerkung | Art der Abwesenheit und Notizen, bei mehr als 10 Stunden am Tag auch „Mehr als 10 Stunden: …“ mit der Begründung |
 | Unterbrechung (Min), Zeiteinträge | nur Excel und ODS: Zeit zwischen den Einträgen eines Tages und die Einträge einzeln, z. B. „07:45–12:00, 14:15–17:00“ |
 | Nicht angerechnet (Min) | gestempelte, aber nicht angerechnete Zeit vor, nach und zwischen den Arbeitszeit-Blöcken |
 | Gestempelt (Von–Bis), Anwesenheit laut Stempel (Std), Pausenausnahme (§4 ArbZG) | die tatsächlichen Stempel, die Anwesenheit abzüglich Pausen (über 10 h hervorgehoben) und die Begründung einer Pausenausnahme; im PDF als Spalte „Gestempelt (Anwesenheit)“ und in der Bemerkung |
@@ -701,7 +715,7 @@ Weiter unten auf derselben Seite: **Jahresreport exportieren**. Krankheitsdaten 
 | Nachtarbeit §6 ArbZG | Nachtarbeitstage und Nachtarbeitnehmer, mit Monatsdurchschnitt je Werktag (Werktage zählen wie beim 24-Wochen-Durchschnitt) |
 | Ersatzruhetage §11 ArbZG | Ersatzruhetag innerhalb von 2 Wochen nach Sonntags- und 8 Wochen nach Feiertagsarbeit; der Einsatztag zählt mit (Dienst am 25.12.2026: Frist bis 18.02.2027). Ein Ruhetag gleicht genau einen Einsatz aus, auch über den Jahreswechsel |
 | 24-Wochen-Durchschnitt §3 ArbZG | höchstens 8 Stunden je Werktag im Schnitt über 24 Wochen |
-| Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG | Tage über 10 Stunden, Wochen über 48 Stunden, Pausenausnahmen und zu kurze Pausen |
+| Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG | Tage über 10 Stunden mit Begründung, Wochen über 48 Stunden, Pausenausnahmen und zu kurze Pausen |
 
 > **Gut zu wissen:** **Wer erscheint?** Alle aktiven Mitarbeitenden und ausgeschiedene, die im Zeitraum Einträge oder Abwesenheiten haben. Ausgeblendete nur mit `Ausgeblendete Mitarbeitende einbeziehen` über den Auswertungen; § 18-befreite Mitarbeitende erscheinen nie.
 
@@ -728,8 +742,8 @@ Im Abschnitt **Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG**.
 ![Auswertung „Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG“: Zähler je Befund und aufgeklappt eine dokumentierte Pausenausnahme von Thomas Bauer mit Zeit, Pause und Begründung](img/pl-arbzg-hoechstarbeitszeit.webp)
 
 1. Wählen Sie das **Jahr**, optional einen **Monat**, und klicken Sie auf `Prüfen`.
-2. Die Zähler: Tage \> 10 h, Wochen \> 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.
-3. Ein Klick auf die Person klappt die Einzelheiten auf.
+2. Die Zähler: Tage \> 10 h (darunter „davon ohne Begründung“), Wochen \> 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.
+3. Ein Klick auf die Person klappt die Einzelheiten auf. Bei Tagen über 10 Stunden steht in der Spalte **Begründung** der Text oder „fehlt“; „–“ heißt, dass nur die gestempelte Zeit über 10 Stunden liegt, nicht die angerechnete.
 4. **Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht oder länger als 6 Stunden am Stück ohne Pause gearbeitet wurde (Spalte „Am Stück \> 6 h“) und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.
 
 <a id="arbzg-am-stueck"></a>
@@ -742,6 +756,19 @@ Nach § 4 ArbZG darf niemand länger als 6 Stunden ohne Pause arbeiten – auch 
 1. Klappen Sie die Person auf.
 2. Unter **Pause zu kurz** steht jeder Tag mit Arbeitszeit, Pause und dem, was fehlt.
 3. Die Spalte **Am Stück \> 6 h** nennt den Abschnitt, der länger als 6 Stunden ohne Pause dauerte. Eine Lücke zwischen zwei Zeiteinträgen zählt erst ab 15 Minuten als Pause.
+
+<a id="mehr-als-10-stunden"></a>
+### Ein Tag hatte mehr als 10 Stunden – wie trage ich ihn ein?
+
+Mit einer Begründung. Das gilt für neue Einträge, für Änderungen und für Anträge, sobald alle Einträge des Tages zusammen mehr als 10 Stunden ergeben.
+
+1. Tragen Sie die geleistete Zeit im Admin-Dashboard oder im Monatsjournal ein und klicken Sie auf `Speichern`.
+2. PraxisZeit öffnet das Fenster „Mehr als 10 Stunden am Tag“. Schreiben Sie dort, warum es so war, zum Beispiel „Notfall kurz vor Praxisschluss“ (mindestens 10 Zeichen, keine Gesundheitsangaben).
+3. Klicken Sie auf `Mit Begründung speichern`.
+4. **Nachtragen:** Liegt ein Tag schon über 10 Stunden, steht das Feld direkt im Formular, wenn Sie den Eintrag bearbeiten. Sinkt der Tag auf 10 Stunden oder weniger, weil Sie einen Eintrag kürzen, verschieben oder löschen, entfällt die Begründung, auch an den anderen Einträgen des Tages.
+5. **Mitarbeitende** tragen einen solchen Tag nicht selbst ein: Aus dem Eintrag wird ein Antrag, den Sie unter `Änderungsanträge` prüfen. Ausstempeln können sie auch über 10 Stunden; die Begründung ist dort freiwillig und lässt sich am selben Tag nachtragen. Eine schon gespeicherte Begründung ändern sie nur per Antrag.
+
+> **Achtung:** **Die Begründung dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig.** Mehr als 10 Stunden erlaubt das Gesetz in der Regel nur in außergewöhnlichen Fällen wie einem Notfall (§ 14 ArbZG); ob ein solcher vorlag, beurteilen Sie. Für Jugendliche, Schwangere und Stillende gelten engere Grenzen, die PraxisZeit nicht prüft. Eine Ausnahme von der Pflicht-Pause wird getrennt begründet.
 
 <a id="pflicht-pause-ausnahme"></a>
 ### Wie lege ich fest, ob eine fehlende Pause begründet werden darf?
@@ -758,11 +785,11 @@ Klicken Sie auf `Einstellungen` und scrollen Sie zum Abschnitt **Pflicht-Pause-A
 
 > **Gut zu wissen:** **Eigene Einträge der Verwaltung:** Speichern Sie im Admin-Dashboard oder im Monatsjournal einen Eintrag ohne ausreichende Pause – beim Bearbeiten wie bei einem neuen Eintrag (`Neuer Eintrag` im Admin-Dashboard, „+“ im Monatsjournal) –, fragt PraxisZeit nach einer Begründung (mindestens 10 Zeichen) und speichert ihn damit als dokumentierte Ausnahme. Ist die Ausnahme abgeschaltet, erscheint nur der Hinweis; tragen Sie dann die Pause ein.
 
-> **Gut zu wissen:** **Beantragte Ausnahme entscheiden:** Den Antrag finden Sie unter `Änderungsanträge`. Genehmigt, steht die Ausnahme am Eintrag; abgelehnt, bleibt der Eintrag ohne Ausnahme und erscheint unter „Pause zu kurz“. Ihre **eigene** Ausnahme genehmigt ein weiteres Admin-Konto. Gibt es nur eines, lässt sie sich nur ablehnen – brauchen Sie dann selbst Ausnahmen, schalten Sie „Genehmigung erforderlich“ aus.
+> **Gut zu wissen:** **Beantragte Ausnahme entscheiden:** Den Antrag finden Sie unter `Änderungsanträge`. Genehmigt, steht die Ausnahme am Eintrag; abgelehnt, bleibt der Eintrag ohne Ausnahme und erscheint unter „Pause zu kurz“. Ihre **eigene** Ausnahme genehmigt immer ein weiteres Admin-Konto, auch wenn Administratoren [eigene Anträge](#eigene-antraege) sonst selbst genehmigen dürfen. Gibt es nur eines, lässt sie sich nur ablehnen – brauchen Sie dann selbst Ausnahmen, schalten Sie „Genehmigung erforderlich“ aus.
 
 | Automatische Prüfung | Verhalten |
 | --- | --- |
-| § 3: mehr als 10 Stunden am Tag | beim Ausstempeln Warnung (die Zeit ist geleistet), bei manueller Eingabe und im Antrag Sperre |
+| § 3: mehr als 10 Stunden am Tag | beim Ausstempeln Warnung (die Zeit ist geleistet), beim Eintragen, Bearbeiten und Genehmigen nur mit Begründung; Mitarbeitende stellen dafür einen Antrag |
 | § 3: mehr als 8 Stunden am Tag, mehr als 48 Stunden in der Woche | Warnung |
 | § 4: Pause fehlt oder mehr als 6 Stunden am Stück ohne Pause | Sperre, auch beim Ausstempeln; Ausnahme mit Begründung, sofern erlaubt |
 | § 5: weniger als 11 Stunden Ruhezeit (zum Vortag oder zum nächsten Arbeitstag) | Warnung beim Einstempeln, beim Eintragen und Bearbeiten (auch durch die Verwaltung) und beim Antrag (Stellen und Genehmigen) |
@@ -842,12 +869,14 @@ Für Minijobber:innen auf **Arbeitszeitkonto** (§ 2 Abs. 2 MiLoG, „sonstige f
 | Hinweis | Regel | Wo erscheint er? |
 | --- | --- | --- |
 | 50-%-Regel | Die auf das Konto eingestellten Plusstunden dürfen pro Monat 50 % der vereinbarten Arbeitszeit nicht übersteigen. Beispiel 10 h/Woche: Monatszeit etwa 43,33 h, Grenze 21,67 h | beim Buchen und Ausstempeln, im eigenen Überstundenkonto, in der Benutzerverwaltung (Kennzeichen „MiLoG“) |
-| 12-Monats-Ausgleichsfrist | Zeitguthaben auf dem Konto muss binnen 12 Kalendermonaten ausgeglichen werden; bei Überfälligkeit erscheint ein Hinweis | wie oben |
+| 12-Monats-Ausgleichsfrist | Zeitguthaben auf dem Konto muss binnen 12 Kalendermonaten ausgeglichen werden; bei Überfälligkeit erscheint ein Hinweis mit dem Monat, aus dem die Stunden stammen. Ein Jahresabschluss macht alte Stunden nicht jünger | wie oben |
 | Monatszeit überschritten | Nur bei fester Monatsarbeitszeit: das Monats-Ist inklusive Gutschriften übersteigt die vereinbarte Monatsarbeitszeit | wie oben |
 
 > **Achtung:** **Alle Hinweise sind weich, nichts wird blockiert.** Die 50-%-Grenze bindet nur die mindestlohnwirksamen Stunden; wird über dem Mindestlohn vergütet, sind mehr Stunden möglich. PraxisZeit speichert **keine Lohndaten** und prüft die Verdienstgrenze von 603 € nicht – das bleibt der Lohnbuchhaltung.
 
 > **Gut zu wissen:** **Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, damit Urlaub und Feiertage das Konto nicht belasten.
+
+> **Gut zu wissen:** **Alter der Stunden:** Für die 12-Monats-Frist zählt der Monat, in dem die Stunden entstanden sind, auch nach einem [Jahresabschluss](#jahresabschluss-erstellen). Der Hinweis nennt ihn, z. B. „Konto-Stunden aus 01/2025 (6:00 h) überfällig“. Minusstunden gleichen die ältesten Stunden zuerst aus; ausgezahlte Stunden mindern erst das Plus ihres Monats, dann die ältesten. Haben Sie einen Übertrag von Hand eingetragen, der vom berechneten Stand abweicht, steht dort „mit unbekanntem Entstehungsmonat“: Prüfen Sie diese Stunden selbst. Die Frist gilt für Stunden, die nicht schon mit dem laufenden Lohn bezahlt sind.
 
 > **Gut zu wissen:** **Feste Monatsarbeitszeit:** Das Monats-Soll ist jeden Monat die vereinbarte Monatsarbeitszeit – egal, ob der Monat vier oder fünf Montage hat; bei Ein- oder Austritt im Monat anteilig nach Kalendertagen. Die Tagesstunden heißen dann „Geplante Anwesenheit“ und bestimmen nur noch, wie viele Stunden an Feiertagen, am freien 24./31.12., an Urlaubs- und Freistellungstagen als Ist gutgeschrieben werden. Unbezahlt entschuldigte Tage (Typ „Sonstiges“, z. B. Kind krank) mindern stattdessen das Monats-Soll um die geplanten Stunden. Im Monatsjournal heißt die Spalte dann „Geplant“, einen Tages-Saldo gibt es nicht; **verbindlich ist die Monatsübersicht**. In der Wochenansicht ergeben die Wochen zusammen genau das Monats-Soll; eine Minderung, die eine Woche nicht selbst trägt, geht zulasten anderer Wochen desselben Monats (meist der Wochen davor; übersteigt sie alles seit Monatsanfang Aufgelaufene, der folgenden). Mehr dazu: [So rechnet PraxisZeit: Minijob und Mindestlohn](SO-RECHNET-PRAXISZEIT.md#minijob).
 
@@ -880,6 +909,7 @@ Werden Mehrstunden direkt bezahlt, sollen sie nicht auf dem Überstundenkonto bl
 | Verkürzte Tage | einzelne Tage mit Höchststunden | [Verkürzte Tage](#verkuerzte-tage) |
 | Urlaubsgenehmigung | Genehmigungspflicht für Urlaub, Fortbildung, Überstundenausgleich und Sonstiges | [Urlaubsgenehmigung](#urlaubsgenehmigung) |
 | Pflicht-Pause-Ausnahme | Ausnahme bei fehlender Pause erlauben | [Pflicht-Pause-Ausnahme](#pflicht-pause-ausnahme) |
+| Eigene Anträge von Administratoren | ob Administratoren eigene Anträge selbst genehmigen dürfen | [Eigene Anträge](#eigene-antraege) |
 | Onboarding / Willkommens-Tour | Tour beim ersten Login | [Tour und Schichtplanung](#tour-schichtplanung) |
 | Schichtplanung | Planungswerkzeug ein- oder ausschalten | [Tour und Schichtplanung](#tour-schichtplanung), [Wochentage](#schicht-wochentage) |
 | Resturlaub aus dem Vorjahr | Frist, bis zu der PraxisZeit an offenen Vorjahresurlaub erinnert | [Frist einstellen](#resturlaub-frist) |
@@ -919,6 +949,16 @@ Im Bereich **Urlaubsgenehmigung** unter `Einstellungen`.
 2. Klicken Sie auf `Speichern`.
 
 > **Gut zu wissen:** Denselben Schalter finden Sie oben auf der Seite „Abwesenheitsanträge“, siehe [Urlaubsantrag genehmigen](#urlaubsantrag-genehmigen).
+
+<a id="eigene-antraege"></a>
+### Darf ich meine eigenen Anträge genehmigen?
+
+Gibt es mehrere Administratoren, genehmigt eigene Änderungs- und Urlaubsanträge eine andere Person (4-Augen-Prinzip). Sind Sie der einzige Administrator, genehmigen Sie selbst. Ändern können Sie das im Bereich **Eigene Anträge von Administratoren** unter `Einstellungen`.
+
+1. Schalten Sie `Administratoren dürfen eigene Anträge selbst genehmigen` ein (Standard: aus).
+2. Klicken Sie auf `Speichern`. Das Umschalten steht im Änderungsprotokoll.
+3. **Immer ausgenommen:** Eine eigene Ausnahme von der Pflicht-Pause (§ 4 ArbZG) genehmigt nur ein weiteres Admin-Konto.
+4. **Meist geht es ohne Antrag:** Eigene Zeiten ändern Sie direkt im [eigenen Journal](#eigenes-journal), eigenen Urlaub tragen Sie unter `Abwesenheiten` ein. Einen schon gestellten Antrag lehnen Sie danach ab.
 
 <a id="resturlaub-frist"></a>
 ### Wie stelle ich eine Frist für den Resturlaub aus dem Vorjahr ein?
@@ -1095,7 +1135,7 @@ Die Vorschau zeigt alle gefundenen Einträge mit Datum, Von, Bis, Pause und Nett
 | Der Import überspringt … | Text in der Vorschau |
 | --- | --- |
 | einen ganzen Tag, an dem sich die Pause nach § 4 ArbZG nicht abziehen lässt | „Wird übersprungen — die Pause nach § 4 ArbZG lässt sich mit den Zeilen dieses Tages nicht abziehen (es fehlen 10 Min). Bitte den Tag von Hand erfassen.“ |
-| einen Tag mit mehr als 10 Stunden angerechneter Arbeitszeit | „Wird übersprungen — die Tagesarbeitszeit beträgt 11:15 h und überschreitet die Höchstgrenze von 10 h nach § 3 ArbZG. Bitte den Tag von Hand erfassen.“ |
+| einen Tag mit mehr als 10 Stunden angerechneter Arbeitszeit | „Wird übersprungen — die Tagesarbeitszeit beträgt 11:15 h und überschreitet die Höchstgrenze von 10 h nach § 3 ArbZG. Bitte den Tag von Hand erfassen.“ Von Hand geht es mit einer [Begründung](#mehr-als-10-stunden) |
 | eine Zeile, die sich mit einem vorhandenen Eintrag oder einer früheren Zeile des Tages überschneidet | „Wird übersprungen — die Zeile überschneidet sich mit dem Eintrag 08:00–12:00 (Zeiteinträge einer Person dürfen sich nicht überschneiden).“ |
 | Zeilen vor dem ersten oder nach dem letzten Arbeitstag der Person | „Wird übersprungen — Datum liegt nach dem letzten Arbeitstag (25.09.2026).“ |
 | Zeilen mit einem Datum nach heute | „Wird übersprungen — Datum liegt in der Zukunft.“ |
@@ -1142,7 +1182,8 @@ Klicken Sie in der Navigation auf `Änderungsprotokoll`. Die Tabelle zeigt die �
 | Abwesenheiten | neue Abwesenheiten, Stornierungen; an einem Tag mit Arbeit und Abwesenheit auch die angeglichene Gutschrift („… an die geänderte Arbeitszeit des Tages angeglichen“); nach einer Feiertags- oder Sondertagsänderung entfernte Betriebsferien-Buchungen als Sammelzeile bei der handelnden Person („… generierte Abwesenheit(en) gelöscht — Feiertag geändert, wird neu gebucht“; neu hinzugekommene Schließtage stehen dort nicht) |
 | Anträge | die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst |
 | Arbeitszeit-Änderungen und Anerkennungen | je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“ |
-| Pflicht-Pause-Ausnahmen | die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“) |
+| Pflicht-Pause-Ausnahmen | dass eine § 4-Ausnahme erfasst wurde (Quelle „Pausen-Verzicht“); die Begründung selbst steht am Eintrag |
+| Mehr als 10 Stunden am Tag | dass eine Begründung erfasst oder geändert wurde (Quelle „Mehr als 10 Stunden begründet“) oder mit einem anderen Eintrag des Tages entfallen ist; der Text selbst steht am Eintrag |
 | Überträge und Jahresabschluss | manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses |
 | Ausgezahlte Stunden | „Stunden ausgezahlt“ und „Auszahlung entfernt“ mit Monat, Stunden, Grund und Notiz (Quelle „Stunden ausgezahlt“) |
 | Ergänzter Urlaub | „Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“) |

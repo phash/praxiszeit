@@ -383,3 +383,31 @@ describe('<Settings /> Frist für Resturlaub (#627)', () => {
       '/admin/settings/vacation_carryover_deadline_default', { value: '' }));
   });
 });
+
+describe('<Settings /> eigene Anträge von Administratoren', () => {
+  const NAME = 'Administratoren dürfen eigene Anträge selbst genehmigen';
+  const toggleOf = () => screen.findByRole('switch', { name: NAME });
+
+  it('ist ohne gespeicherten Wert aus und nennt die Ausnahme für Pausen', async () => {
+    mockSettings([]);
+    render(<Settings />);
+    const toggle = await toggleOf();
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    const card = toggle.closest('div.bg-white') as HTMLElement;
+    expect(card).toHaveTextContent('Eigene Pflicht-Pause-Ausnahmen (§4 ArbZG) bleiben davon ausgenommen.');
+    expect(within(card).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  });
+
+  it('liest den gespeicherten Wert und speichert die Änderung', async () => {
+    mockSettings([{ key: 'admin_self_approval_allowed', value: 'true' }]);
+    render(<Settings />);
+    const toggle = await toggleOf();
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(toggle);
+    const save = within(toggle.closest('div.bg-white') as HTMLElement).getByRole('button', { name: 'Speichern' });
+    fireEvent.click(save);
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith(
+      '/admin/settings/admin_self_approval_allowed', { value: 'false' }));
+    await waitFor(() => expect(save).toBeDisabled());
+  });
+});

@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.30.2] - 2026-12-30
+
+> **Vor dem Update eine Datensicherung ziehen.** Eine Migration läuft beim ersten Start
+> (`085_max_hours_reason`, zwei neue, leere Spalten für die Begründung bei mehr als 10 Stunden).
+> Ein Schema-Downgrade auf 1.30.1 bricht ab, solange solche Begründungen erfasst sind; zurück geht es
+> dann nur über die Sicherung. Nach dem Update können bei Minijobs auf Arbeitszeitkonto **erstmals
+> Hinweise auf überfällige Stunden** erscheinen, auch für alte Stunden. Das ist richtig, siehe unten.
+> Einen Jahresabschluss müssen Sie deswegen nicht wiederholen.
+
+### ✨ Neu
+
+- **Mehr als 10 Stunden am Tag lassen sich mit einer Begründung erfassen.** Bisher lehnte PraxisZeit das Eintragen, Bearbeiten und Genehmigen ab, auch wenn die Zeit geleistet war. Jetzt fragt es nach einer Begründung (mindestens 10 Zeichen) und speichert damit. Bei Mitarbeitenden wird aus einem solchen Eintrag für heute ein Änderungsantrag, der erst mit der Genehmigung gilt; für vergangene Tage steht das Feld im Antrag. Die Verwaltung speichert direkt mit Begründung. Fehlt sie in einem Antrag, gibt die genehmigende Person sie ein; die Sammelgenehmigung lässt solche Anträge offen und nennt den Grund an der Karte. Ausstempeln geht wie bisher auch über 10 Stunden, dort ist die Begründung freiwillig und lässt sich am selben Tag nachtragen; eine schon gespeicherte Begründung ändern Mitarbeitende nur per Antrag. Sinkt der Tag auf 10 Stunden oder weniger, weil ein Eintrag gekürzt, verschoben oder gelöscht wird, entfällt die Begründung. **Wichtig:** Die Begründung dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig. Ob ein außergewöhnlicher Fall nach § 14 ArbZG vorliegt, entscheidet die Praxis. Für Jugendliche, Schwangere und Stillende gelten engere Grenzen, die PraxisZeit nicht prüft.
+- **Begründung in den Auswertungen.** Journal, Anträge und die Tageszeilen in Monatsreport und Jahresreport „Detailliert“ (Excel, ODS, PDF, Spalte „Bemerkung“) nennen sie als „Mehr als 10 Stunden: …“. Die Auswertung „Höchstarbeitszeit und Pausenausnahmen“ zeigt sie je Tag und zählt Tage ohne Begründung, das Änderungsprotokoll führt sie unter der Quelle „Mehr als 10 Stunden begründet“.
+- **Einstellung „Eigene Anträge von Administratoren“.** Gibt es mehrere Administratoren, genehmigt eigene Änderungs- und Urlaubsanträge weiterhin eine andere Person. Wer das nicht möchte, schaltet unter Einstellungen „Administratoren dürfen eigene Anträge selbst genehmigen“ ein (Standard: aus). Eine eigene Ausnahme von der Pflicht-Pause bleibt davon ausgenommen. Das Umschalten steht im Änderungsprotokoll.
+- **Administratoren bearbeiten ihr eigenes Journal direkt.** Unter Zeiterfassung → „Journal“ ändern, ergänzen, löschen und anerkennen sie eigene Einträge bis einschließlich heute, ohne sich selbst einen Antrag zu stellen. Bisher bot das eigene Journal auch ihnen nur einen Antrag an; direkt ging es im Tab „Einträge“, im Admin-Dashboard und über die Benutzerverwaltung. Jede Änderung wird protokolliert. Für Mitarbeitende ändert sich nichts.
+
+### 🔧 Geändert
+
+- **Eigener Antrag, zweite Person nötig:** Die Meldung nennt jetzt den direkten Weg über das eigene Journal bzw. „Abwesenheiten“ und bleibt an der Antragskarte stehen, statt nach einigen Sekunden zu verschwinden. Das gilt für jeden Grund, aus dem sich ein Änderungs- oder Urlaubsantrag nicht genehmigen lässt, auch in der Sammelgenehmigung.
+- **Arbeitszeit-Blöcke über 10 Stunden:** Der Hinweis im Plan sagt jetzt, dass ein Eintrag nach diesem Plan beim Erfassen von Hand eine Begründung braucht.
+- **Datenauskunft (Art. 15 und 20 DSGVO):** Die Begründungen zu § 3, § 4 und § 10 ArbZG sind jetzt vollständig enthalten. In der Auskunft fehlte bisher die Pausen-Begründung, im eigenen Datenexport fehlten alle.
+
+### ⚠️ Geänderte Hinweise nach dem Update
+
+Zeiteinträge, Salden, Überstundenkonten und Überträge ändern sich nicht. Anders sind nur die Hinweise zur 12-Monats-Frist bei Minijobs mit Arbeitszeitkonto (§ 2 Abs. 2 MiLoG):
+
+- **Alte Stunden zählen auch nach einem Jahresabschluss mit ihrem wirklichen Alter.** Bisher behandelte PraxisZeit das ganze übernommene Guthaben so, als wäre es im Dezember entstanden. Stunden aus dem Januar 2025 galten damit erst nach Dezember 2026 als überfällig statt nach Januar 2026. Jetzt nennt der Hinweis den Monat, aus dem sie stammen, zum Beispiel „Konto-Stunden aus 01/2025 (6:00 h) überfällig“. **Bei manchen Praxen erscheinen dadurch erstmals „überfällig“-Hinweise für alte Stunden.** Bitte prüfen Sie diese Konten: Die Frist gilt für Stunden, die nicht schon mit dem laufenden Lohn bezahlt sind.
+- **Junges Guthaben löst nach dem Jahresabschluss keinen Dauerhinweis mehr aus.**
+- **Übertrag von Hand:** Weicht er vom berechneten Stand ab, gilt er als neuer Anfang, und PraxisZeit kennt den Entstehungsmonat seiner Stunden nicht. Der Hinweis nennt sie dann „mit unbekanntem Entstehungsmonat“ und bittet, sie von Hand zu prüfen.
+
+### 🐛 Behoben
+
+- **Monatspfeile im Monatsjournal springen nicht mehr (Nachtrag zu 1.30.0).** In Monaten mit nicht angerechneter Zeit schoben die Knöpfe zum Anerkennen die Pfeile noch zur Seite. Sie stehen jetzt in einer eigenen Zeile unter der Monatsauswahl. Die Monatsauswahl hat eine feste Breite, und eine ein- oder ausgeblendete Bildlaufleiste verschiebt die Seite nicht mehr.
+- **Admin-Dashboard auf dem Handy:** Die Wochenauswahl passt in die Breite des Bildschirms, „Heute“ steht darunter.
+- **Monatsjournal auf dem Handy:** Beim Bearbeiten und Ergänzen fehlten Beginn, Ende und Pause, weil diese Spalten auf schmalen Bildschirmen ausgeblendet sind. Die Felder stehen jetzt in einer eigenen Zeile darunter.
+- **Doppelte Anträge aus der Zeiterfassung:** Wird aus einem Eintrag ein Antrag (Pausenausnahme, mehr als 10 Stunden), lehnt PraxisZeit einen zweiten ab, solange der erste offen ist. Bisher entstanden zwei Anträge für denselben Eintrag, und es galt der zuletzt genehmigte.
+
 ## [1.30.1] - 2026-12-29
 
 > **Vor dem Update eine Datensicherung ziehen.** Eine Migration läuft beim ersten Start

@@ -22,11 +22,14 @@ import EmptyState from '../components/EmptyState';
 import { getErrorMessage, formatHoursHM } from '../utils/errorMessage';
 import { showArbzgWarnings } from '../utils/arbzgWarnings';
 import { computeBreakError } from '../utils/breakValidation';
+import { isMaxHoursReasonError, MAX_DAILY_MINUTES, optionalMaxHoursReasonError } from '../utils/maxHoursReason';
+import MaxHoursReasonField from '../components/MaxHoursReasonField';
 import { BREAK_EXCEPTION_DISABLED_HINT, breakWaiverReasonError } from '../utils/breakWaiverRetry';
 import { entryInterval, findOverlap, interval as presenceInterval, overlapMessage } from '../utils/entryOverlap';
 import { useSystemStore } from '../stores/systemStore';
 import { useUIStore } from '../stores/uiStore';
 import { RawStampNote } from '../components/RawStampNote';
+import CreditOverrideButton from '../components/CreditOverrideButton';
 import { blocksSpan, editableEnd, gapSegments, hhmmToMinutes, hullClamp, stampNoteProps, type StampEntry } from '../utils/workBlocks';
 import type { TimeBlock } from '../types/workBlocks';
 
@@ -44,6 +47,7 @@ interface TimeEntry extends StampEntry {
   is_night_work: boolean;
   sunday_exception_reason?: string | null;
   break_waiver_reason?: string | null;
+  max_hours_exception_reason?: string | null;
   raw_start_time?: string | null;
   raw_end_time?: string | null;
   // Spec 2026-10-08 (7.1, P19): nur lesend, vom Server abgeleitet.
@@ -212,6 +216,7 @@ export default function TimeTracking() {
     overlap?: string;
     break_time?: string;
     break_waiver_reason?: string;
+    max_hours_reason?: string;
   }>({});
   // #540 (A1-12): Pausen-Vorschlag statt stiller Automatik — die Person
   // entscheidet (30 Min. eintragen oder bewusst ohne Pause speichern).
@@ -223,6 +228,11 @@ export default function TimeTracking() {
   // #144 §4 ArbZG: "Pflicht-Pause war nicht möglich" exception.
   const [breakWaiverChecked, setBreakWaiverChecked] = useState(false);
   const [breakWaiverReason, setBreakWaiverReason] = useState('');
+  // Mehr als 10 Stunden am Tag (§3 ArbZG): nur mit Begründung. `maxHoursFor` = Zeiten,
+  // für die der Server sie verlangt hat (die Vorprüfung im Browser kannte den Tag nicht ganz).
+  const [maxHoursReason, setMaxHoursReason] = useState('');
+  const [maxHoursFor, setMaxHoursFor] = useState<string | null>(null);
+  const [maxHoursFocus, setMaxHoursFocus] = useState(0);
   // Guards against double-submit (esp. the approval path, which would otherwise
   // create two pending change requests on a fast double-click).
   const [submitting, setSubmitting] = useState(false);
@@ -392,62 +402,13 @@ export default function TimeTracking() {
     await fetchEntriesWithCancel({ cancelled: false });
   };
 
-  const validateTimeEntry = (): boolean => {
-    const newErrors: typeof errors = {};
-
-    // U2: ein laufender Eintrag hat (noch) kein Ende — Endzeit>Startzeit,
-    // Ueberschneidung und die §4-Pausenpruefung sind darauf nicht anwendbar
-    // (sie rechnen alle mit einer Endzeit). Gespeichert wird nur Datum/Beginn/
-    // Pause/Notiz; das Ende setzt das Ausstempeln.
-    if (editingOpenEntry && !formData.end_time) {
-      setErrors({});
-      return true;
-    }
-
-    if (formData.start_time >= formData.end_time) {
-      newErrors.end_time = 'Endzeit muss nach Startzeit liegen';
-    }
-
-    // Same-day closed entries (für §4 unten; offene Einträge zählen dort nicht).
+  /** Rechengrundlage des Formular-Tages: die übrigen Einträge und die Eingabe, wie der
+   *  Server sie anrechnet (Hülle, Lücken, Puffer) — für §4 und die 10-Stunden-Grenze. */
+  const dayComputation = () => {
+    // Same-day closed entries (offene Einträge zählen nicht).
     const sameDay = entries.filter(
       (entry) => entry.date === formData.date && entry.id !== editingId && entry.end_time
     );
-
-    // #538 (A1-02): Überschneidung wie der Server (`entry_guard_service`) —
-    // Anwesenheit laut Stempel, laufende Einträge bis jetzt, Anstoßen erlaubt.
-    // Beim Bearbeiten nur, wenn sich die Anwesenheit ändert (Bestand bleibt
-    // bearbeitbar); die zurückgeschickte angerechnete Zeit gilt als der Rohstempel.
-    {
-      const nowD = new Date();
-      const nowHHMM = `${String(nowD.getHours()).padStart(2, '0')}:${String(nowD.getMinutes()).padStart(2, '0')}`;
-      const todayStr = format(nowD, 'yyyy-MM-dd');
-      const editingEntry = editingId ? entries.find((x) => x.id === editingId) : undefined;
-      const echoStart = editingEntry && formData.start_time === editingEntry.start_time.substring(0, 5)
-        ? (editingEntry.raw_start_time || editingEntry.start_time) : formData.start_time;
-      const echoEnd = editingEntry?.end_time && formData.end_time === editingEntry.end_time.substring(0, 5)
-        ? (editingEntry.auto_closed ? editingEntry.end_time : (editingEntry.raw_end_time || editingEntry.end_time))
-        : formData.end_time;
-      const cand = presenceInterval(echoStart, echoEnd || null, { onDate: formData.date, today: todayStr, now: nowHHMM });
-      const before = editingEntry ? entryInterval(editingEntry, { today: todayStr, now: nowHHMM }) : null;
-      const unchanged = !!editingEntry && editingEntry.date === formData.date && !!before
-        && before.start === cand.start && (before.end === cand.end || (before.running && cand.running));
-      if (!unchanged) {
-        const other = findOverlap(entries, cand, { date: formData.date, today: todayStr, now: nowHHMM, excludeId: editingId });
-        if (other) newErrors.overlap = overlapMessage(other, formData.date);
-      }
-    }
-
-    // Client-side break validation (ArbZG §4). §18 ArbZG: leitende Angestellte
-    // (exempt_from_arbzg) are skipped — the backend honours the exemption on
-    // every write path, so the client must mirror that.
-    // Also count gaps between other entries on same day (skip open entries)
-    // §4 Satz 2: only gaps >= 15 min count as valid break segments.
-    // Spec 8.2/8.4: an heutigen Einträgen zählen Lückensegmente ≥ 15 Min als Pause
-    // und nicht angerechnete Minuten nicht als Arbeitszeit — wie der Server.
-    // Bestehende Einträge mit IHREM Puffer (E80); weicht Σ Segmente vom
-    // gespeicherten Wert ab, zählt der gespeicherte als Abzug, nicht als Pause.
-    // Gesamtreview B6: die Blöcke des FORMULAR-Datums (nicht nur heute); sind sie
-    // noch nicht bekannt, entfällt die Vorprüfung — der Server entscheidet.
     const known = formDayBlocks();
     const dayBlocks = known?.blocks ?? [];
     const dayGrace = known?.grace ?? clockInfo.grace;
@@ -488,6 +449,91 @@ export default function TimeTracking() {
       && formData.start_time === editing.start_time.substring(0, 5)
       && formData.end_time === (editing.end_time ?? '').substring(0, 5)
       && formData.break_minutes === editing.break_minutes;
+    return { known, existingBlocks, editing, newSpan, newSegs, timesUnchanged };
+  };
+
+  /** Mehr als 10 Stunden angerechnet (Vorprüfung; Zwilling von `arbzg_utils.enforce_max_hours`):
+   *  `over` blendet die Begründung ein, `request` sagt voraus, ob daraus ein Antrag wird. */
+  const maxHoursCheck = (): { over: boolean; request: boolean } => {
+    const none = { over: false, request: false };
+    if (!showForm || user?.exempt_from_arbzg || !formData.end_time) return none;
+    const { known, existingBlocks, editing, newSpan, newSegs, timesUnchanged } = dayComputation();
+    const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
+    const others = sum(existingBlocks.map((x) => Math.max(0, x.end - x.start - x.brk - x.deduct)));
+    const previous = editing?.end_time && editing.date === formData.date
+      ? others + Math.round(editing.net_hours * 60) : null;
+    if (timesUnchanged) return { over: (previous ?? 0) > MAX_DAILY_MINUTES, request: false };
+    if (!known) return none;
+    const next = others + Math.max(0, hhmmToMinutes(newSpan.end) - hhmmToMinutes(newSpan.start)
+      - sum(newSegs) - formData.break_minutes);
+    if (!(next > MAX_DAILY_MINUTES)) return none;
+    // Die Korrektur nach unten an einem echten Stempel braucht keine Genehmigung.
+    const shortens = previous !== null && !editing?.auto_closed && previous > MAX_DAILY_MINUTES && next < previous;
+    return { over: true, request: user?.role !== 'admin' && !shortens };
+  };
+  const maxHours = maxHoursCheck();
+  const timesKey = [formData.date, formData.start_time, formData.end_time, formData.break_minutes].join('|');
+  const maxHoursDemanded = maxHoursFor === timesKey;
+  const showMaxHours = maxHours.over || maxHoursDemanded;
+  // Einen anderen Text für eine schon gespeicherte Begründung muss die Verwaltung genehmigen.
+  const storedMaxHoursReason = (editingId && entries.find((x) => x.id === editingId)?.max_hours_exception_reason) || '';
+  const replacesMaxHoursReason = !!storedMaxHoursReason && !!maxHoursReason.trim()
+    && maxHoursReason.trim() !== storedMaxHoursReason;
+  const maxHoursBecomesRequest = maxHours.request
+    || ((maxHoursDemanded || replacesMaxHoursReason) && user?.role !== 'admin');
+
+  const validateTimeEntry = (): boolean => {
+    const newErrors: typeof errors = {};
+
+    // U2: ein laufender Eintrag hat (noch) kein Ende — Endzeit>Startzeit,
+    // Ueberschneidung und die §4-Pausenpruefung sind darauf nicht anwendbar
+    // (sie rechnen alle mit einer Endzeit). Gespeichert wird nur Datum/Beginn/
+    // Pause/Notiz; das Ende setzt das Ausstempeln.
+    if (editingOpenEntry && !formData.end_time) {
+      setErrors({});
+      return true;
+    }
+
+    if (formData.start_time >= formData.end_time) {
+      newErrors.end_time = 'Endzeit muss nach Startzeit liegen';
+    }
+
+    // #538 (A1-02): Überschneidung wie der Server (`entry_guard_service`) —
+    // Anwesenheit laut Stempel, laufende Einträge bis jetzt, Anstoßen erlaubt.
+    // Beim Bearbeiten nur, wenn sich die Anwesenheit ändert (Bestand bleibt
+    // bearbeitbar); die zurückgeschickte angerechnete Zeit gilt als der Rohstempel.
+    {
+      const nowD = new Date();
+      const nowHHMM = `${String(nowD.getHours()).padStart(2, '0')}:${String(nowD.getMinutes()).padStart(2, '0')}`;
+      const todayStr = format(nowD, 'yyyy-MM-dd');
+      const editingEntry = editingId ? entries.find((x) => x.id === editingId) : undefined;
+      const echoStart = editingEntry && formData.start_time === editingEntry.start_time.substring(0, 5)
+        ? (editingEntry.raw_start_time || editingEntry.start_time) : formData.start_time;
+      const echoEnd = editingEntry?.end_time && formData.end_time === editingEntry.end_time.substring(0, 5)
+        ? (editingEntry.auto_closed ? editingEntry.end_time : (editingEntry.raw_end_time || editingEntry.end_time))
+        : formData.end_time;
+      const cand = presenceInterval(echoStart, echoEnd || null, { onDate: formData.date, today: todayStr, now: nowHHMM });
+      const before = editingEntry ? entryInterval(editingEntry, { today: todayStr, now: nowHHMM }) : null;
+      const unchanged = !!editingEntry && editingEntry.date === formData.date && !!before
+        && before.start === cand.start && (before.end === cand.end || (before.running && cand.running));
+      if (!unchanged) {
+        const other = findOverlap(entries, cand, { date: formData.date, today: todayStr, now: nowHHMM, excludeId: editingId });
+        if (other) newErrors.overlap = overlapMessage(other, formData.date);
+      }
+    }
+
+    // Client-side break validation (ArbZG §4). §18 ArbZG: leitende Angestellte
+    // (exempt_from_arbzg) are skipped — the backend honours the exemption on
+    // every write path, so the client must mirror that.
+    // Also count gaps between other entries on same day (skip open entries)
+    // §4 Satz 2: only gaps >= 15 min count as valid break segments.
+    // Spec 8.2/8.4: an heutigen Einträgen zählen Lückensegmente ≥ 15 Min als Pause
+    // und nicht angerechnete Minuten nicht als Arbeitszeit — wie der Server.
+    // Bestehende Einträge mit IHREM Puffer (E80); weicht Σ Segmente vom
+    // gespeicherten Wert ab, zählt der gespeicherte als Abzug, nicht als Pause.
+    // Gesamtreview B6: die Blöcke des FORMULAR-Datums (nicht nur heute); sind sie
+    // noch nicht bekannt, entfällt die Vorprüfung — der Server entscheidet.
+    const { known, existingBlocks, newSpan, newSegs, timesUnchanged } = dayComputation();
     const breakError = timesUnchanged || !known ? null : computeBreakError(
       existingBlocks,
       newSpan.start,
@@ -521,6 +567,14 @@ export default function TimeTracking() {
     e.preventDefault();
 
     if (!validateTimeEntry()) {
+      return;
+    }
+    // Nur „zu kurz“ hält der Browser auf; ob eine Begründung nötig ist, sagt der Server.
+    const maxHoursText = showMaxHours ? maxHoursReason.trim() : '';
+    const maxHoursError = optionalMaxHoursReasonError(maxHoursText);
+    if (maxHoursError) {
+      setErrors({ max_hours_reason: maxHoursError });
+      setMaxHoursFocus((k) => k + 1);
       return;
     }
 
@@ -576,6 +630,7 @@ export default function TimeTracking() {
       if (!showSundayReason) {
         delete payload.sunday_exception_reason;
       }
+      if (maxHoursText) payload.max_hours_exception_reason = maxHoursText;
       let response;
       if (editingId) {
         response = await apiClient.put(`/time-entries/${editingId}`, payload);
@@ -583,7 +638,7 @@ export default function TimeTracking() {
         response = await apiClient.post('/time-entries', payload);
       }
 
-      // #144: 202 = exception was submitted for admin approval (not written yet).
+      // 202 = als Antrag eingereicht (Pausenausnahme #144, mehr als 10 Stunden), noch nicht gespeichert.
       if (response.status === 202) {
         showArbzgWarnings(toast, response.data?.warnings);
         toast.info(
@@ -605,6 +660,10 @@ export default function TimeTracking() {
       if (error?.response?.status === 409 && msg.startsWith('Überschneidung')) {
         // #538 (A1-02): Sperre mit Hinweis am Formular (nicht nur als Toast).
         setErrors((prev) => ({ ...prev, overlap: msg }));
+      } else if (isMaxHoursReasonError(error)) {
+        setMaxHoursFor(timesKey);
+        setErrors((prev) => ({ ...prev, max_hours_reason: msg }));
+        setMaxHoursFocus((k) => k + 1);
       } else {
         toast.error(msg);
       }
@@ -636,6 +695,8 @@ export default function TimeTracking() {
     // #144: pre-fill the waiver from an existing entry so re-saving keeps it.
     setBreakWaiverChecked(!!entry.break_waiver_reason);
     setBreakWaiverReason(entry.break_waiver_reason || '');
+    setMaxHoursReason(entry.max_hours_exception_reason || '');
+    setMaxHoursFor(null);
     setShowForm(true);
   };
 
@@ -699,6 +760,8 @@ export default function TimeTracking() {
     setErrors({});
     setBreakWaiverChecked(false);
     setBreakWaiverReason('');
+    setMaxHoursReason('');
+    setMaxHoursFor(null);
     setBreakSuggestion(false);
     setNoBreakConfirmed(false);
   };
@@ -712,15 +775,24 @@ export default function TimeTracking() {
   // Einträgen beantragt — auch am heutigen (Gesamtreview PR2, Fund 1: der
   // Lückentext an clock_out/create/update betrifft für Mitarbeitende immer den
   // heutigen Eintrag; der Server nimmt den Antrag dafür an, solange das Datum
-  // bleibt). Die Zeiterfassung ist die eigene Ansicht — auch für Admins, die
-  // selbst Zeit erfassen (Spec 6.2/13.1: der Lückentext ihrer Mitarbeiterpfade
-  // verweist hierher; das Monatsjournal unter /journal bietet die Aktion ebenso
-  // an). Ob nicht angerechnete Zeit vorliegt, entscheidet RawStampNote.
+  // bleibt). Ob nicht angerechnete Zeit vorliegt, entscheidet RawStampNote.
+  // Admins erkennen eigene Zeit direkt an (renderStampNote), wie im Journal.
   const creditRequestFor = (entry: TimeEntry) => (
-    !!entry.end_time && !entry.credit_override
+    !isAdmin && !!entry.end_time && !entry.credit_override
       && entry.date <= format(new Date(), 'yyyy-MM-dd')
       ? () => openChangeRequest(entry, 'update', true)
       : undefined
+  );
+  // Eine Quelle für Tabelle und Mobilkarte.
+  const renderStampNote = (entry: TimeEntry, className?: string) => (
+    <>
+      <RawStampNote {...stampNoteProps(entry)} className={className} onRequestCredit={creditRequestFor(entry)} />
+      {isAdmin && (
+        <div className="mt-1 mb-2 empty:hidden">
+          <CreditOverrideButton entry={entry} onDone={() => { void fetchEntries(); }} />
+        </div>
+      )}
+    </>
   );
   // P3: ein anerkannter Eintrag ist für Mitarbeitende nur per Antrag änderbar
   // (der Server antwortet auf PUT/DELETE mit 409). Ist er von heute (für
@@ -1105,6 +1177,23 @@ export default function TimeTracking() {
                 />
               </div>
             )}
+            {showMaxHours && (
+              <div className="md:col-span-2 lg:col-span-5">
+                <MaxHoursReasonField
+                  value={maxHoursReason}
+                  onChange={setMaxHoursReason}
+                  error={errors.max_hours_reason}
+                  focusKey={maxHoursFocus}
+                >
+                  {maxHoursBecomesRequest && (
+                    <p className="font-medium">
+                      Mehr als 10 Stunden am Tag muss die Verwaltung genehmigen: Beim Speichern wird daraus ein Antrag.
+                      {editingId ? ' Die Änderung' : ' Der Eintrag'} wird erst mit der Genehmigung wirksam.
+                    </p>
+                  )}
+                </MaxHoursReasonField>
+              </div>
+            )}
           </form>
             {/* Sticky save button for mobile */}
             <div className="md:hidden px-4 py-3 border-t border-gray-100 bg-white">
@@ -1189,7 +1278,7 @@ export default function TimeTracking() {
                       <td className="px-6 py-4 text-sm text-gray-500">{weekday}</td>
                       <td className="px-6 py-4 text-sm text-gray-900">
                         {entry.start_time.substring(0, 5)}
-                        <RawStampNote {...stampNoteProps(entry)} onRequestCredit={creditRequestFor(entry)} />
+                        {renderStampNote(entry)}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-900">
                         {entry.end_time ? (
@@ -1301,7 +1390,7 @@ export default function TimeTracking() {
                         <span className="text-lg font-bold tabular-nums text-primary">{formatHoursHM(entry.net_hours)}h</span>
                       </div>
                       <TimeBar startTime={entry.start_time} endTime={entry.end_time} />
-                      <RawStampNote {...stampNoteProps(entry)} className="text-xs text-gray-500 mb-2 space-y-0.5" onRequestCredit={creditRequestFor(entry)} />
+                      {renderStampNote(entry, 'text-xs text-gray-500 mb-2 space-y-0.5')}
                       <div className="grid grid-cols-2 gap-2 text-sm mb-3">
                         <div className="flex justify-between">
                           <span className="text-text-secondary">Arbeitszeit</span>

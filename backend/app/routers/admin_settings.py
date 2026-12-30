@@ -15,6 +15,7 @@ from app.services.holiday_gap_service import absence_gap_hint
 from app.services import calculation_service, special_days_service, type_colors_service, work_window_service
 from typing import Dict
 from app.services.settings_service import (
+    ADMIN_SELF_APPROVAL_ALLOWED,
     SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD,
     SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD,
     CARRYOVER_DEADLINE_ERROR,
@@ -42,13 +43,14 @@ _ALLOWED_SETTINGS = {
     "shift_planning_weekdays",  # #371 konfigurierbare Wochentage (CSV 0=Mo…6=So, Default Mo–Fr)
     "closure_overtime_after_vacation",  # #314 Betriebsferien > Urlaub → Überstundenabbau (Default aus)
     "child_sick_days_default",  # #376 Kind-krank-Default-Anspruch/Jahr (int, Default 15)
+    ADMIN_SELF_APPROVAL_ALLOWED,  # Vier-Augen-Regel für eigene Anträge abschalten (Default aus)
     SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD,
     SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD,
     VACATION_CARRYOVER_DEADLINE_DEFAULT,  # #627 Frist für Vorjahresurlaub ("MM-TT", leer = keine)
 } | special_days_service.SETTING_KEYS
 
 # Settings whose value must be a boolean ("true"/"false").
-_BOOL_SETTINGS = {"vacation_approval_required", "break_exception_requires_approval", "break_exception_allowed", "onboarding_enabled", "shift_planning_enabled", "closure_overtime_after_vacation", SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD, SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD, }
+_BOOL_SETTINGS = {"vacation_approval_required", "break_exception_requires_approval", "break_exception_allowed", "onboarding_enabled", "shift_planning_enabled", "closure_overtime_after_vacation", ADMIN_SELF_APPROVAL_ALLOWED, SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD, SHOW_YEAR_END_OVERTIME_ADMIN_DASHBOARD, }
 
 
 @router.get("/settings")

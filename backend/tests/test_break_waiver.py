@@ -251,7 +251,7 @@ class TestChangeRequestBreakWaiver:
         assert cr.break_waiver_reason == "Notfall, keine Vertretung"
 
     def test_cr_waiver_still_blocks_over_10h(self, db, employee_client):
-        """§3-10h-Cap bleibt hart, auch MIT §4-Ausnahme (422, nicht 201)."""
+        """Die §4-Ausnahme ersetzt die Begründung für mehr als 10 h nicht (422, nicht 201)."""
         resp = employee_client.post(
             "/api/change-requests/",
             json={**_CR_OVER_6H, "proposed_end_time": "19:00", "break_waiver_reason": "egal, ist ja zu lang"},
@@ -616,9 +616,9 @@ class TestBreakWaiverUpdate:
 
 
 class TestDailyHardCapBeatsWaiver:
-    """H1: §3 ArbZG 10h-Höchstgrenze gilt absolut — auch wenn ein Pausen-Waiver
-    aktiv ist UND der Genehmigungsworkflow eingeschaltet ist. Ein >10h-Tag darf
-    NIE als pending-CR (202) durchgehen, sondern muss abgelehnt werden."""
+    """H1: die §3-Prüfung (10 h) läuft unabhängig vom Pausen-Waiver und vom
+    Genehmigungsworkflow. Ein >10h-Tag braucht eine eigene Begründung
+    (``test_max_hours_reason.py``); die der Pausenausnahme reicht nicht."""
 
     def test_create_over_10h_with_waiver_and_approval_is_rejected(
         self, db, employee, employee_client

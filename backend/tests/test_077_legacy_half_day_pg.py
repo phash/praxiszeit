@@ -163,6 +163,8 @@ def _accounts(engine) -> dict:
             "created_at timestamptz, updated_at timestamptz, updated_by uuid)"))
         # Migration 082: zuletzt gesehener Verwaltungs-Hinweis (ORM lädt die Spalte mit)
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_notice varchar(40)"))
+        # Migration 085: Begründung für mehr als 10 Stunden (ORM lädt die Spalte mit)
+        conn.execute(text("ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS max_hours_exception_reason text"))
         with Session(bind=conn) as db:
             for uid in PEOPLE:
                 user = db.get(User, uuid.UUID(uid))

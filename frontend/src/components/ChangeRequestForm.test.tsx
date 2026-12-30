@@ -278,7 +278,7 @@ describe('ChangeRequestForm — Zugänglichkeit (Gesamtreview Fund 16)', () => {
 
   it('das Pflichtfeld „Begründung" ist mit seinem Label verknüpft', () => {
     render(<ChangeRequestForm entry={ENTRY} requestType="update" requestCredit onClose={vi.fn()} onSuccess={vi.fn()} />);
-    const field = screen.getByLabelText(/^Begründung/);
+    const field = screen.getByLabelText(/^Begründung \*/);
     expect(field.tagName).toBe('TEXTAREA');
     expect(field).toBeRequired();
   });

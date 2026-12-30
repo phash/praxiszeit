@@ -31,12 +31,12 @@ from tests.test_endpoints import (  # noqa: F401 — Fixtures
 from tests.work_blocks_fixtures import K_BLOCKS, MON
 
 
-def _recognized(db, user, end=time(19)):
+def _recognized(db, user, end=time(19), **kw):
     """Anerkannt 07:00–19:00 ohne Pause: 12 h (§3) und keine §4-Pause."""
     user.work_blocks = K_BLOCKS
     e = TimeEntry(tenant_id=DEFAULT_TENANT_ID, user_id=user.id, date=MON, start_time=time(7),
                   end_time=end, break_minutes=0, uncredited_minutes=0, credit_override=True,
-                  clamp_grace_minutes=15, note="alt")
+                  clamp_grace_minutes=15, note="alt", **kw)
     db.add(e)
     db.commit()
     return e
@@ -100,11 +100,21 @@ def test_note_only_request_on_a_recognized_entry_is_accepted(_db_session, employ
 
 def test_request_with_changed_break_is_still_checked_hard(_db_session, employee_user,
                                                           employee_client):
-    """Kontrolle: 07:00–19:00 mit 45 Min. Pause = 11:15 h > 10 h (§3)."""
-    e = _recognized(_db_session, employee_user)
+    """Kontrolle: automatisch geschlossen, 07:00–19:00 mit 45 Min. Pause = 11:15 h > 10 h
+    (§3) — hier gilt die Ausnahme „Korrektur nach unten“ nicht (Migration 085)."""
+    e = _recognized(_db_session, employee_user, auto_closed=True)
     r = _request(employee_client, e, proposed_break_minutes=45)
     assert r.status_code == 422, r.text
     assert _db_session.query(ChangeRequest).count() == 0
+
+
+def test_request_with_a_longer_break_corrects_downwards(_db_session, employee_user, employee_client):
+    """Echter Stempel über 10 h: eine nachgetragene Pause senkt die Tagessumme und braucht
+    keine Begründung für mehr als 10 Stunden (Migration 085)."""
+    e = _recognized(_db_session, employee_user)
+    r = _request(employee_client, e, proposed_break_minutes=45)
+    assert r.status_code == 201, r.text
+    assert any(w.startswith("DAILY_HOURS_HARD") for w in r.json()["warnings"])
 
 
 def test_request_with_changed_end_is_still_checked_hard(_db_session, employee_user,
@@ -172,9 +182,9 @@ def test_approval_does_not_repeat_the_unchanged_break_finding(_db_session, emplo
 
 def test_approval_with_changed_break_is_still_checked_hard(_db_session, employee_user,
                                                            admin_client):
-    """Kontrolle: ein gespeicherter Antrag mit geänderter Pause → 422 (§3),
-    Eintrag unverändert, Antrag bleibt offen."""
-    e = _recognized(_db_session, employee_user)
+    """Kontrolle: ein gespeicherter Antrag mit geänderter Pause → 422 (§3, automatisch
+    geschlossener Eintrag), Eintrag unverändert, Antrag bleibt offen."""
+    e = _recognized(_db_session, employee_user, auto_closed=True)
     cr = _stored_cr(_db_session, employee_user, e, break_minutes=45)
     r = _approve(admin_client, cr)
     assert r.status_code == 422, r.text

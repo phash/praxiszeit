@@ -80,7 +80,7 @@ export const helpContent: Record<string, HelpEntry> = {
           <h3 className="font-semibold text-gray-800 mb-2">Tagesgrenze (§3 ArbZG)</h3>
           <div className="text-sm space-y-1">
             <p className="text-gray-600">🟡 <span className="font-medium">Warnung</span> über 8 Std. Nettoarbeitszeit</p>
-            <p className="text-gray-600">🔴 <span className="font-medium">Gesperrt</span> ist das Eintragen über 10 Std. Nettoarbeitszeit; Ausstempeln geht, mit Warnung</p>
+            <p className="text-gray-600">🔴 <span className="font-medium">Über 10 Std.</span> Nettoarbeitszeit: Eintragen nur mit Begründung (mindestens 10 Zeichen), daraus wird ein Antrag an die Verwaltung; Ausstempeln geht, mit Warnung</p>
           </div>
         </section>
         <section>
@@ -97,7 +97,7 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Datum ändern</h3>
-          <p className="text-sm text-gray-600">Für Mitarbeitende ist beim Bearbeiten das Datum gesperrt. Gehört die Zeit zu einem anderen Tag: Eintrag löschen und über <span className="font-medium">„Antrag"</span> einen Änderungsantrag für diesen Tag stellen. Admins ändern das Datum direkt.</p>
+          <p className="text-sm text-gray-600">Für Mitarbeitende ist beim Bearbeiten das Datum gesperrt. Gehört die Zeit zu einem anderen Tag: Eintrag löschen und über <span className="font-medium">„Antrag"</span> einen Änderungsantrag für diesen Tag stellen. Admins ändern das Datum direkt. Ihre eigenen vergangenen Tage bearbeiten sie ohne Antrag, auch im Tab „Journal".</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Monat wählen</h3>
@@ -348,7 +348,7 @@ export const helpContent: Record<string, HelpEntry> = {
             <li>📋 <span className="font-medium">Sonntagsarbeit (§11):</span> Freie Sonntage + Ersatzruhetage</li>
             <li>📋 <span className="font-medium">Nachtarbeit (§6):</span> Nachtarbeitnehmer-Tracking</li>
             <li>📋 <span className="font-medium">24-Wochen-Durchschnitt (§3):</span> Ø angerechnet / Werktag und Anwesenheit laut Stempel</li>
-            <li>📋 <span className="font-medium">Höchstarbeitszeit und Pausenausnahmen (§3/§4):</span> Tage &gt; 10 h, Wochen &gt; 48 h, Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause ohne anerkannte Ausnahme (Spalte „Am Stück &gt; 6 h" für mehr als 6 Stunden ohne Pause)</li>
+            <li>📋 <span className="font-medium">Höchstarbeitszeit und Pausenausnahmen (§3/§4):</span> Tage &gt; 10 h mit Begründung oder „fehlt", Wochen &gt; 48 h, Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause ohne anerkannte Ausnahme (Spalte „Am Stück &gt; 6 h" für mehr als 6 Stunden ohne Pause)</li>
           </ul>
         </section>
         <section>
@@ -384,6 +384,14 @@ export const helpContent: Record<string, HelpEntry> = {
           <p className="text-sm text-gray-600">Anträge mit dem Kennzeichen „Anrechnung beantragt": „Genehmigen und anerkennen" (die beantragten Zeiten – vorbelegt die Stempel – zählen ungekappt, dauerhaft) oder „Ohne Anerkennen genehmigen" (nur die beantragten Zeiten, an den Arbeitszeit-Blöcken gekappt). Für andere Anträge zu Einträgen mit nicht angerechneter Zeit gibt es neben „Genehmigen" zusätzlich „Genehmigen und anerkennen". Die Sammel-Genehmigung fragt bei Anrechnungsanträgen nach („Alle genehmigen").</p>
         </section>
         <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Mehr als 10 Stunden am Tag</h3>
+          <p className="text-sm text-gray-600">Die Begründung steht an der Karte. Fehlt sie, fragt PraxisZeit beim Genehmigen danach; die Sammel-Genehmigung lässt solche Anträge offen. Die Begründung dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig (§14 ArbZG).</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Eigene Anträge</h3>
+          <p className="text-sm text-gray-600">Gibt es mehrere Administratoren, genehmigt eine andere Person (änderbar unter Einstellungen → „Eigene Anträge von Administratoren"). Eigene Zeiten ändern Sie ohne Antrag unter Zeiterfassung → „Journal". Lässt sich ein Antrag nicht genehmigen, steht der Grund an der Karte.</p>
+        </section>
+        <section>
           <h3 className="font-semibold text-gray-800 mb-2">Bei Ablehnung</h3>
           <p className="text-sm text-gray-600">Optional einen Ablehnungsgrund eingeben – dieser wird dem MA angezeigt.</p>
         </section>
@@ -399,7 +407,7 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Was wird protokolliert?</h3>
           <ul className="space-y-1 text-sm text-gray-600">
-            <li>Änderungen an Zeiteinträgen und Abwesenheiten – Spalte „Quelle": Manuell (von Hand angelegt oder geändert – durch die Verwaltung oder in der Zeiterfassung; wer, steht unter „Geändert von"), Ausstempeln, Automatisch geschlossen, Antrag, Import, Pausen-Verzicht, Stundenänderung, Neukappung (Arbeitszeit-Änderung), Anrechnung anerkannt u. a.</li>
+            <li>Änderungen an Zeiteinträgen und Abwesenheiten – Spalte „Quelle": Manuell (von Hand angelegt oder geändert – durch die Verwaltung oder in der Zeiterfassung; wer, steht unter „Geändert von"), Ausstempeln, Automatisch geschlossen, Antrag, Import, Pausen-Verzicht, Mehr als 10 Stunden begründet, Stundenänderung, Neukappung (Arbeitszeit-Änderung), Anrechnung anerkannt u. a.</li>
             <li>Zugriffe auf Gesundheitsdaten, Exporte und DSGVO-Vorgänge (Anonymisieren, Endgültig löschen)</li>
             <li>Überträge, Jahresabschluss, Einstellungen, Feiertage und verkürzte Tage – jeweils alter und neuer Wert</li>
             <li>§ 18 ArbZG, Nachtarbeit sowie erster/letzter Arbeitstag einer Person (Benutzerangabe geändert)</li>
@@ -527,7 +535,7 @@ export const helpContent: Record<string, HelpEntry> = {
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Vorschau lesen</h3>
-          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen. Ist eine Zelle unlesbar (z. B. leeres Ende eines offenen Eintrags), erscheint keine Vorschau, sondern eine Fehlermeldung mit der Zeilennummer; die Datei wird nicht übernommen.</p>
+          <p className="text-sm text-gray-600">„Wird übersprungen" nennt den Grund in der Zeile, zum Beispiel eine fehlende Pause, mehr als 10 Stunden am Tag, eine Überschneidung oder ein Datum vor dem ersten Arbeitstag. Ein Konflikt heißt: Ein Eintrag mit demselben Beginn ist schon da. Er wird nur ersetzt, wenn Sie „Konflikte überschreiben" ankreuzen. Ist eine Zelle unlesbar (z. B. leeres Ende eines offenen Eintrags), erscheint keine Vorschau, sondern eine Fehlermeldung mit der Zeilennummer; die Datei wird nicht übernommen. Einen Tag über 10 Stunden tragen Sie von Hand mit Begründung ein.</p>
           <p className="text-sm text-gray-600 mt-2">Ohne Pausenangabe zieht der Import die kleinste Pause ab, mit der der Tag die Pausenregel besteht; bei mehr als 6 Stunden am Stück zuerst 15 Minuten im betroffenen Eintrag.</p>
         </section>
       </div>
@@ -579,6 +587,10 @@ export const helpContent: Record<string, HelpEntry> = {
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Betriebsferien &amp; Urlaub</h3>
           <p className="text-sm text-gray-600">Schalter „Überzählige Betriebsferien als Überstundenabbau" (Standard aus): Schließtage, die als Urlaub zählen, verbrauchen erst den Urlaub, danach werden sie Überstundenabbau statt Minus-Urlaub. Privater Urlaub geht vor – er wird nicht abgelehnt, nur weil Betriebsferien schon eingetragen sind (über das Urlaubsbudget (Anspruch plus Übertrag) hinaus bleibt er gesperrt). Ändert sich der Urlaubsanspruch (z. B. Urlaub ergänzen, Übertrag, Jahresabschluss, Arbeitszeit-Änderung, Ein-/Austritt), teilt PraxisZeit die Schließtage neu auf; abgeschlossene Jahre bleiben unverändert. Nach dem Einschalten bereits eingetragene Betriebsferien unter „Betriebsferien" einmal erneut speichern.</p>
+        </section>
+        <section>
+          <h3 className="font-semibold text-gray-800 mb-2">Eigene Anträge von Administratoren</h3>
+          <p className="text-sm text-gray-600">Schalter „Administratoren dürfen eigene Anträge selbst genehmigen" (Standard: aus). Aus: Gibt es mehrere Administratoren, genehmigt eigene Änderungs- und Urlaubsanträge eine andere Person. Eigene Ausnahmen von der Pflicht-Pause bleiben immer ausgenommen.</p>
         </section>
         <section>
           <h3 className="font-semibold text-gray-800 mb-2">Resturlaub aus dem Vorjahr</h3>

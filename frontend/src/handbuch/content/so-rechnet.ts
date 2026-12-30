@@ -557,7 +557,7 @@ export const soRechnet: Handbook = {
       title: 'Minijob und Mindestlohn',
       blocks: [
         { kind: 'prose', text:
-            'Für Minijobs mit Arbeitszeitkonto warnt PraxisZeit nur, ohne zu sperren, wenn die Plusstunden eines Monats die Hälfte der vereinbarten Monatszeit übersteigen oder Guthaben älter als zwölf Monate wird.' },
+            'Für Minijobs mit Arbeitszeitkonto warnt PraxisZeit nur, ohne zu sperren, wenn die Plusstunden eines Monats die Hälfte der vereinbarten Monatszeit übersteigen oder Guthaben älter als zwölf Monate wird. Es zählt der Monat, in dem die Stunden entstanden sind; ein Jahresabschluss macht sie nicht jünger.' },
         {
           kind: 'table',
           head: ['Fall', 'Rechnung', 'Ergebnis'],

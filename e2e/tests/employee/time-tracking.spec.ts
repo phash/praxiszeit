@@ -114,7 +114,7 @@ test.describe('Employee Time Tracking', () => {
 
   test('month navigation', async ({ employeePage }) => {
     // Get current month text from the MonthSelector display
-    const monthDisplay = employeePage.locator('.min-w-\\[180px\\]');
+    const monthDisplay = employeePage.locator('button[aria-label="Vorheriger Monat"] + div');
     const initialText = await monthDisplay.textContent();
 
     // Click previous month
@@ -143,33 +143,28 @@ test.describe('Employee Time Tracking', () => {
     ).toBeVisible({ timeout: 10000 });
   });
 
-  test('ArbZG section 3 block over 10h', async ({ employeePage }) => {
+  // Bis 1.30.1 stand hier ein vergangener Tag: den lehnt der Server für Mitarbeitende
+  // schon mit 403 ab, der Test war also auch ohne jede § 3-Prüfung grün. Heute lässt
+  // sich ein Ende um 18:00 Uhr aber erst abends speichern — geprüft wird deshalb das
+  // Formular; den ganzen Weg fährt max-hours-reason.spec.ts über einen Antrag.
+  test('ArbZG section 3: over 10h asks for a reason and announces the request', async ({ employeePage }) => {
+    const main = employeePage.locator('main');
     await employeePage.getByRole('button', { name: 'Neuer Eintrag' }).click();
-
-    // Use daysAgo(4) to avoid overlap with entries created by other tests on today/yesterday
-    // Find a weekday at least 4 days ago
-    let offset = 4;
-    let d = new Date();
-    d.setDate(d.getDate() - offset);
-    while (d.getDay() === 0 || d.getDay() === 6) {
-      offset++;
-      d = new Date();
-      d.setDate(d.getDate() - offset);
-    }
-    const testDate = d.toISOString().split('T')[0];
-    await employeePage.locator('#tt-date').fill(testDate);
+    await employeePage.locator('#tt-date').fill(today());
     await employeePage.locator('#start-time').fill('05:00');
-    await employeePage.locator('#end-time').fill('18:00');
-    // Use 45min break to pass §4 validation (>9h needs >=45min break)
-    // Net work = 13h - 0.75h = 12.25h > 10h hard limit → §3 block
     await employeePage.locator('#break-minutes').fill('45');
-    await employeePage.getByRole('button', { name: 'Speichern' }).click();
 
-    // Backend returns 422 with "Tagesarbeitszeit würde 12:12 h betragen und überschreitet..."
-    // The toast.error shows this message. Also accept any error toast or inline error.
-    await expect(
-      employeePage.locator('[role="alert"]')
-    ).toBeVisible({ timeout: 10000 });
+    const reason = main.getByLabel(/^Begründung für mehr als 10 Stunden/);
+    await employeePage.locator('#end-time').fill('15:45'); // genau 10:00 h
+    await expect(reason).toHaveCount(0);
+    await employeePage.locator('#end-time').fill('18:00');
+    await expect(reason).toBeVisible();
+    await expect(main.getByText(/Beim Speichern wird daraus ein Antrag/)).toBeVisible();
+
+    await reason.fill('kurz');
+    await main.getByRole('button', { name: 'Speichern' }).click();
+    await expect(main.getByRole('alert').filter({ hasText: 'mindestens 10 Zeichen' })).toBeVisible();
+    await expect(reason).toBeFocused();
   });
 
   test('ArbZG section 4 break warning', async ({ employeePage }) => {

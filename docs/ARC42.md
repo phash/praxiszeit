@@ -1,10 +1,10 @@
 # ARC42 Architekturdokumentation – PraxisZeit
 
 > Erstellt nach dem arc42-Template (https://arc42.org/overview)
-> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.30.1 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
+> **Version: 2.1 | Stand: Dezember 2026 | App-Version: 1.30.2 (Kennzahlen, Migrationen, Router, Scheduler, Querschnitt nachgezogen)**
 >
 > Die Fassung 2.0 wurde aus dem Code-Stand 1.8.2 hergeleitet; Fassung 2.1 zieht Zahlen und Querschnittskonzepte
-> auf 1.30.1 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
+> auf 1.30.2 nach. Fachliche Rechenregeln stehen in [BERECHNUNGEN.md](BERECHNUNGEN.md), Begriffe in [GLOSSAR.md](GLOSSAR.md).
 > Sie ersetzt die ursprüngliche Fassung (v1.0, Februar 2026), die noch single-tenant war und
 > weder RLS, Lizenzierung, Native Installer noch den SaaS-Umbau kannte.
 
@@ -18,7 +18,7 @@ PraxisZeit ist ein webbasiertes Zeiterfassungssystem für Arztpraxen und kleine 
 
 - **Zeiterfassung**: Ein-/Ausstempeln (Stempeluhr) und manuelle Tageseinträge (Start, Ende, Pausen)
 - **Abwesenheitsverwaltung**: Urlaub, Krankmeldung, Fortbildung, bezahlte Freistellung, Überstundenausgleich
-- **Antragsworkflows**: Änderungsanträge auf Zeit-/Abwesenheitseinträge, optionaler Urlaubsgenehmigungs-Workflow (4-Augen-Prinzip)
+- **Antragsworkflows**: Änderungsanträge auf Zeit-/Abwesenheitseinträge, optionaler Urlaubsgenehmigungs-Workflow (4-Augen-Prinzip für eigene Anträge von Admins, abschaltbar über `admin_self_approval_allowed`)
 - **Auswertungen**: Soll/Ist-Vergleich, Überstundenkonto (monatlich/JTD), Urlaubskonto (tagebasiert), Monats-/Jahresberichte
 - **Export**: Excel (XLSX), OpenDocument (ODS) und PDF für die Lohnbuchhaltung
 - **Compliance (ArbZG)**: Echtzeit-Ruhezeitwarnung (§5), Pausenpflicht (§4), Nachtarbeit (§6), Sonntagsarbeit (§9), Ausgleichsruhe (§11), manipulationserkennendes Änderungsprotokoll (§16; Prüfsumme je Zeile, versiegelte Kette, App-Konto nur anfügend — kein revisionssicheres Archiv im Sinne einer WORM-Ablage)
@@ -227,7 +227,7 @@ Verdichteter Katalog (UC-Granularität, nicht jeder der rund 227 Endpoints einze
 | Superadmin | Mandanten-Liste/Übersicht/Export | 🟣 | `GET /api/superadmin/tenants`, `/tenants-overview`, `/tenants/{id}/arbzg-export` |
 | Superadmin | MRR-Metriken / Cron-Jobs | 🟣 | `GET /api/superadmin/metrics/mrr`, `POST /cron/metrics-refresh`,`/cron/trial-check` |
 
-> Insgesamt rund **227 API-Endpoints** (Stand 1.30.1: 223 Routen-Dekoratoren) über 33 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
+> Insgesamt rund **227 API-Endpoints** (Stand 1.30.2: 223 Routen-Dekoratoren) über 33 Router-Module + Public-Endpoints in `main.py` (`/api/health`, `/api/status`, `/api/system/info`, `/api/settings`, SPA-Fallback).
 
 ---
 
@@ -508,11 +508,12 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 - `BETA_MODE=True` (Default) gated den kompletten Lizenz-Block; Frontend zeigt BETA-Badge. Fehler → Read-Only, nie Crash.
 
 ### 8.4 Datenbankmigrationen
-- **Alembic**, aktuell **84 Migrationen** (`001`…`084`, `version_num varchar(32)`-Limit beachten).
+- **Alembic**, aktuell **85 Migrationen** (`001`…`085`, `version_num varchar(32)`-Limit beachten).
 - Wichtig: `…027` RLS-Umbau · `044` Audit-Logs · `042` paid_leave/Betriebsferien · `046` Halbtage · `047` receives_closures · `048` Arbeitszeit-Fenster · `067` Vertrags-Snapshot (#431) · `073` Arbeitszeit-Blöcke (Fenster-Spalten entfallen) · `074` verkürzte Tage · `075` Vertragsfelder im Snapshot · `076` Änderungsprotokoll nur anfügbar, Kette, Rohstempel (#537) · `077` Altbestand Halbtage · `078` Soll und Abwesenheitsstunden minutengenau · `079` Schichtpläne im Wechsel (#607) · `080` Arbeitszeit im Wechsel (`working_hours_changes.rotation`, #613) · `081` ergänzter Urlaub (`vacation_supplements`, RLS; Downgrade bricht ab, solange Zeilen existieren) · `082` einmalige Hinweise (`users.last_seen_notice`) · `083` ausgezahlte Stunden (`overtime_payouts`; Downgrade bricht bei Einträgen ab) · `084` Urlaub vor dem Start (`vacation_supplements.taken_before_days`; Downgrade bricht ab, solange Tage eingetragen sind)
 - Migrationen auf Host erstellen + committen **vor** Container-Rebuild; gegen Prod-DB-Kopie testen.
 
 ### 8.5 ArbZG-Compliance
+- **§3 über 10 h:** angerechnete Tagessumme, an allen Eingabewegen nur mit Begründung (`arbzg_utils.enforce_max_hours`, sonst 422), Mitarbeitende per Antrag; Ausstempeln und Anerkennen sperren nie, der XLS-Import überspringt den Tag. Die Begründung dokumentiert, sie macht nicht zulässig (§14).
 - **§5 Ruhezeit** (11h, weiche Warnung an allen Schreibwegen in beide Richtungen), **§4 Pausen** (>6h → ≥30 min, >9h → ≥45 min, nie > 6 h am Stück ohne Pause — Satz 3, an allen Schreibwegen), **§6 Nachtarbeit**, **§9 Sonntag** (`sunday_exception_reason`), **Arbeitszeit-Blöcke** (Kappung vor, nach und zwischen den Blöcken; Rohstempel `raw_start/end_time` erhalten; weiche Anwesenheits-Hinweise `PRESENCE_*`).
 - Dedizierte Admin-Reports: Ruhezeit-Verstöße, Sonntags-Summary, Nachtarbeit, Ausgleichsruhe, 24-Wochen-Durchschnitt.
 - **§16 Änderungsprotokoll** `time_entry_audit_logs` (`source`/`action` je `varchar(40)`), Stand #537 (Migration 076). Was gilt — und was nicht:
@@ -605,7 +606,7 @@ LicenseReadOnlyMiddleware: blockt POST/PUT/PATCH/DELETE (Login + Export bleiben 
 | ~~`workalendar` unmaintained (VULN-014)~~ | erledigt | durch `holidays` ersetzt (#270) |
 | `SERVE_FRONTEND` + Self-Signed → SW-Registrierung (#84) | Niedrig | Chrome-PWA-Limitierung dokumentiert |
 
-> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.30.1 **über 8000 Backend-Tests** (`pytest --collect-only`: 8201 in 448 Testdateien; SQLite-Suite plus 23 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 2050 Frontend-Vitest-Fälle / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
+> Veraltete Einträge der v1.0-Fassung („keine E2E-Tests", „CORS auf `*`", „kein Rate-Limiting") sind erledigt: Stand 1.30.2 **über 8000 Backend-Tests** (`pytest --collect-only`: 8201 in 448 Testdateien; SQLite-Suite plus 23 PostgreSQL-Dateien für RLS, Nebenläufigkeit, Migrationen, Art.-17-Purge) **/ rund 2050 Frontend-Vitest-Fälle / rund 160 E2E-Tests**, CORS gesetzt, slowapi aktiv.
 >
 > **CI:** `.github/workflows/cross-tenant-ci.yml` läuft bei jedem Pull Request und bei jedem Push auf `master` (Pfadfilter `backend/**`) gegen **PostgreSQL 18** und fährt die SQLite-Suite plus die PostgreSQL-Integrationstests. `.github/workflows/validate-macos.yml` prüft einen bewusst gebauten macOS-Tarball, nur noch von Hand (macOS wird seit 1.29.0 nicht mehr ausgeliefert). Nicht von den Actions abgedeckt sind **Frontend** (tsc, ESLint, Vitest, Vite-Build), **E2E**, der **Doku-Abgleich** (`scripts/check-doc-sync.sh`) und die **nativen PostgreSQL-Lifecycle-Tests** — diese fährt `scripts/local-ci.sh` lokal.
 

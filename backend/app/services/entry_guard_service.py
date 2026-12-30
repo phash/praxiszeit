@@ -23,7 +23,7 @@ from typing import Iterable, NamedTuple, Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import TimeEntry
+from app.models import ChangeRequest, ChangeRequestStatus, ChangeRequestType, TimeEntry
 
 DAY_END_MINUTES = 24 * 60
 
@@ -180,3 +180,35 @@ def break_span_error(start: Optional[time], end: Optional[time], break_minutes) 
             f"länger ({span} Min.). Bitte die tatsächliche Pause eintragen."
         )
     return None
+
+
+def assert_no_open_request(db: Session, *, tenant_id, user_id, entry_id=None,
+                           day: Optional[date] = None, start: Optional[time] = None) -> None:
+    """400, wenn für den Eintrag (``entry_id``) bzw. für eine Neuanlage mit demselben
+    Tag und Beginn schon ein Antrag offen ist. Für ``POST /api/change-requests`` und
+    für Eingaben, aus denen die Zeiterfassung einen Antrag macht (202): sonst gälte
+    der zuletzt GENEHMIGTE, auch wenn er der ältere ist. Die Ankersperre hält der
+    Aufrufer (antrag-19)."""
+    query = db.query(ChangeRequest.id).filter(
+        ChangeRequest.tenant_id == tenant_id,  # F-026
+        ChangeRequest.user_id == user_id,
+        ChangeRequest.status == ChangeRequestStatus.PENDING,
+        # antrag-03: nur Zeiteintrags-Anträge — ein offener Abwesenheitsantrag
+        # desselben Tages blockiert keinen Nachtrag.
+        ChangeRequest.entry_kind == "time_entry",
+    )
+    if entry_id is not None:
+        query = query.filter(ChangeRequest.time_entry_id == entry_id)
+    else:
+        query = query.filter(
+            ChangeRequest.request_type == ChangeRequestType.CREATE,
+            ChangeRequest.proposed_date == day,
+            # antrag-03: zwei Schichten am selben Tag sind zwei Nachträge.
+            ChangeRequest.proposed_start_time == start,
+        )
+    if query.first() is not None:
+        raise HTTPException(status_code=400, detail=(
+            "Es existiert bereits ein offener Antrag für dieses Datum und diese Uhrzeit"
+            if entry_id is None
+            else "Es existiert bereits ein offener Antrag für diesen Eintrag"
+        ))

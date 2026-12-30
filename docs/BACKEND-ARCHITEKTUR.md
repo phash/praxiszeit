@@ -2,7 +2,7 @@
 
 ## Router-Struktur
 
-> Stand 1.30.1: 33 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 223 Endpunkte in den
+> Stand 1.30.2: 33 Router-Module (`backend/app/routers/`, ohne `admin_helpers.py`), 223 Endpunkte in den
 > Routern (rund 227 mit den öffentlichen Endpunkten in `main.py`).
 
 Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
@@ -64,7 +64,7 @@ Der Admin-Router wurde aus einer 1244-Zeilen God-File in Sub-Router aufgeteilt:
 | `closure_split_service.py` | Betriebsferien | #314-Neuaufteilung (`resplit_year_closures`, `resplit_after_budget_change`), Nachbuchen bei verschobenem Fenster (`rebook_closures_for_window_change`) und nach Arbeitszeit-Änderung (`rebook_closure_days_with_new_target`) |
 | `holiday_gap_service.py` | Feiertage | Hinweis „weggefallener Feiertag mitten in einer Abwesenheit“ |
 | `rotation_service.py` | Wechsel | Zykluswoche für Arbeitszeit im Wechsel (#613) und Schichtpläne (#607) |
-| `milog_service.py` | Minijob | 50-%-Prüfung, Ausgleichsfrist (`settlement_aging`), Monatsgrenze |
+| `milog_service.py` | Minijob | 50-%-Prüfung, Ausgleichsfrist (`settlement_aging`: FIFO je Entstehungsmonat, der Übertrag ist nur Kontrollsumme), Monatsgrenze |
 | `audit_chain_service.py` / `admin_change_audit.py` | Protokoll | Kette des Änderungsprotokolls (#537) bzw. Protokollzeilen der Verwaltungsvorgänge (u. a. „Urlaub ergänzt“) |
 | `export_service.py` / `ods_export_service.py` | Exporte | XLSX/PDF bzw. ODS (§16-Belege) |
 | `lifecycle_service.py` | DSGVO | Anonymisierung, Datenauszüge (eine Quelle für ergänzten Urlaub, Überträge und ausgezahlte Stunden) |
@@ -187,7 +187,7 @@ Wenn an einem Tag sowohl TimeEntries als auch Absences existieren:
 
 **Ausnahmen:** `track_hours=False` → kein Clamp; `exempt_from_arbzg` (§18) → Clamp greift trotzdem; `credit_override` → nie gekappt, überlebt jede Neuberechnung.
 
-**ArbZG:** §3/§4 hart auf angerechneter Zeit (`validate_daily_break(…, uncredited_segments=…, tenant_id=…)`, Lückensegmente ≥ 15 Min zählen als Pausenabschnitt); weiche `PRESENCE_DAILY_HOURS`/`PRESENCE_BREAK`/`PRESENCE_WEEKLY_HOURS` auf `presence_minutes`, dazu `BREAK_IN_GAP` (`presence_service.py`); §5 auf den Rohstempeln.
+**ArbZG:** §3 über 10 h nur mit Begründung (`arbzg_utils.enforce_max_hours`: eine Regel für Anlegen, Bearbeiten, Antrag, Genehmigen und Vorschau; ohne 422, Mitarbeitende mit Begründung → Antrag 202), §4 hart, beide auf angerechneter Zeit (`validate_daily_break(…, uncredited_segments=…, tenant_id=…)`, Lückensegmente ≥ 15 Min zählen als Pausenabschnitt); weiche `PRESENCE_DAILY_HOURS`/`PRESENCE_BREAK`/`PRESENCE_WEEKLY_HOURS` auf `presence_minutes`, dazu `BREAK_IN_GAP` (`presence_service.py`); §5 auf den Rohstempeln.
 
 **Rückwirkung:** `POST /api/admin/users/{id}/working-hours-changes` (dazu `…/preview`, `…/{change_id}/delete-preview`, `DELETE …/{change_id}`) läuft in einer Transaktion unter `lock_user_row` (`wh_change_service.run_change`, ein Rechenpfad für Anlegen, Löschen und beide Vorschauen): offene Alteinträge schließen, `reclamp_time_entries` (nur geänderte Wochentage, ab Rohstempel), `retarget_absence_hours` (mit F1-Klemmung), Nachbuchen von Schließtagen, die neu ein Soll bekommen (`closure_split_service.rebook_closure_days_with_new_target`, R-RF-01, Hinweis „Betriebsferien an Tagen mit neuem Soll nachgebucht: N Schließtage“), Klassifikation Verlängerung/Verkürzung (Eintrag, Saldo, Gutschrift), Schutzpaket (`retroactive_reason_type`, `retroactive_reason_text`, `wage_risk_confirmed`, bei „sonstiges" zusätzlich `other_reason_risk_confirmed`; auch in abgeschlossene Jahre, dann mit `stale_year_closing_warning` — bis 1.21.0 dort 400), Protokoll `wh_reclamp` je Eintrag plus Sammelzeile (`reclamp_audit.summary_note`/`parse_summary_note`). Nach `run_change` teilt der Router beim Anlegen und Löschen (nicht in den Vorschauen) die Betriebsferien ab dem Wirkungsjahr neu auf (`_resplit_from` → `resplit_after_budget_change`). Die Vorschau rollt zurück und protokolliert nie. Notiz und Begründung landen zusammen in `working_hours_changes.note` (höchstens 500 Zeichen, `reclamp_audit.NOTE_MAX_LENGTH`; bei der Anonymisierung geleert).
 

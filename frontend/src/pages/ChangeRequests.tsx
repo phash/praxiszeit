@@ -24,6 +24,7 @@ interface ChangeRequest {
   proposed_note?: string;
   proposed_sunday_exception_reason?: string | null; // #485 §10 ArbZG
   break_waiver_reason?: string | null; // #144 §4 ArbZG
+  proposed_max_hours_exception_reason?: string | null; // §3 ArbZG, mehr als 10 h
   proposed_reason_label?: string | null; // antrag-18: eigener Abwesenheitsgrund
   proposed_absence_type?: string;
   proposed_absence_hours?: number;
@@ -49,6 +50,7 @@ interface ChangeRequest {
 import { STATUS_CONFIG as statusConfig } from '../constants/statusConfig';
 import { CHANGE_REQUEST_TYPE_LABELS } from '../constants/changeRequestTypes';
 import { absenceTypeLabel } from '../constants/absenceTypes';
+import { MAX_HOURS_REASON_SHORT_LABEL } from '../utils/maxHoursReason';
 const typeLabels = CHANGE_REQUEST_TYPE_LABELS;
 
 export default function ChangeRequests() {
@@ -264,6 +266,9 @@ export default function ChangeRequests() {
                             {cr.proposed_note && <p>Notiz: {cr.proposed_note}</p>}
                             {cr.proposed_sunday_exception_reason && <p>§10-Ausnahmegrund: {cr.proposed_sunday_exception_reason}</p>}
                             {cr.break_waiver_reason && <p>Pausenausnahme (§4 ArbZG): {cr.break_waiver_reason}</p>}
+                            {cr.proposed_max_hours_exception_reason && (
+                              <p className="wrap-anywhere">{MAX_HOURS_REASON_SHORT_LABEL}: {cr.proposed_max_hours_exception_reason}</p>
+                            )}
                           </div>
                         </div>
                       )}

@@ -120,3 +120,11 @@ describe('<ChangeRequests /> Review 2026-11-11', () => {
     expect(await screen.findByText(/stellen Sie über den Button/)).toBeInTheDocument();
   });
 });
+
+describe('<ChangeRequests /> mehr als 10 Stunden', () => {
+  it('zeigt die Begründung am Antrag', async () => {
+    mockRequests([{ ...creditCr, proposed_max_hours_exception_reason: 'Notfall in der Praxis' }]);
+    render(<ChangeRequests />);
+    expect(await screen.findByText('Mehr als 10 Stunden: Notfall in der Praxis')).toBeInTheDocument();
+  });
+});

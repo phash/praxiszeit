@@ -11,11 +11,13 @@ import { computeBreakError } from '../utils/breakValidation';
 import { breakWaiverReasonError, isBreakExceptionDisabledMessage } from '../utils/breakWaiverRetry';
 import { useSystemStore } from '../stores/systemStore';
 import { useUIStore } from '../stores/uiStore';
-import { gapSegments, hullClamp } from '../utils/workBlocks';
+import { gapSegments, hullClamp, runningCreditedMinutes } from '../utils/workBlocks';
+import { MAX_DAILY_MINUTES } from '../utils/maxHoursReason';
 import { stripWarningCode } from '../utils/arbzgWarnings';
 import { useSundayOrHoliday } from '../hooks/useSundayOrHoliday';
 import ChangeRequestForm from './ChangeRequestForm';
 import HandbookHint from './HandbookHint';
+import MaxHoursReasonField from './MaxHoursReasonField';
 import type { TimeBlock } from '../types/workBlocks';
 
 /** #540 (A1-04/A2-7): automatisch geschlossener Eintrag ohne tatsächliches Ende. */
@@ -97,6 +99,9 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
   // #540 (A1-11): §10-Ausnahmegrund beim Ausstempeln an Sonn-/Feiertagen.
   const [sundayReason, setSundayReason] = useState('');
   const showSundayReason = useSundayOrHoliday(localIso(new Date()), null, showBreakInput);
+  // Mehr als 10 Stunden (§3 ArbZG): Begründung freiwillig, das Ausstempeln sperrt nie.
+  const [maxHoursReason, setMaxHoursReason] = useState('');
+  const [maxHoursOpen, setMaxHoursOpen] = useState(false); // ausgestempelt, Begründung fehlt noch
   // #540 (A2-7): Antrag für das tatsächliche Ende eines automatisch geschlossenen Eintrags.
   const [crEntry, setCrEntry] = useState<AutoClosedEntry | null>(null);
 
@@ -144,6 +149,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
     if (acting) return;  // synchroner Doppelklick-Schutz (setActing ist async, disabled greift zu spät)
     setActing(true);
     setClockInError(null);
+    setMaxHoursOpen(false);
     try {
       const res = await apiClient.post('/time-entries/clock-in', {});
       toast.success('Erfolgreich eingestempelt');
@@ -231,7 +237,10 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
         break_minutes: breakMinutes,
         break_waiver_reason: waiver || undefined,
         sunday_exception_reason: showSundayReason && sundayReason.trim() ? sundayReason.trim() : undefined,
+        max_hours_exception_reason: maxHoursReason.trim() || undefined,
       });
+      setMaxHoursOpen(!res.data?.auto_closed && !res.data?.max_hours_exception_reason
+        && !!res.data?.warnings?.some((w: string) => w.startsWith('DAILY_HOURS_HARD')));
       // #540 (A2-7): war der offene Eintrag von einem früheren Tag, schließt der
       // Server ihn automatisch und vermerkt den Ausstempelversuch — das ist kein
       // normales Ausstempeln; der Hinweis (Warnung) und der Antrags-Knopf unten
@@ -247,6 +256,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
       setBreakWarn(null);
       setBreakWaiverReason('');
       setSundayReason('');
+      setMaxHoursReason('');
       await fetchStatus();
       if (variant === 'sheet') {
         setShowSuccess(true);
@@ -288,6 +298,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
     setBreakWarn(null);
     setBreakWaiverReason('');
     setSundayReason('');
+    setMaxHoursReason('');
   };
 
   // #540 (A1-11): Feld für den §10-Grund im Ausstempel-Dialog (Sonn-/Feiertag).
@@ -308,6 +319,25 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
     </div>
   ) : null;
 
+  // Mehr als 10 Stunden: die Vorprüfung sieht nur den laufenden Eintrag; über frühere
+  // Einträge des Tages informiert der Server nach dem Ausstempeln (`maxHoursOpen`).
+  const showMaxHoursReason = (() => {
+    const st = status?.current_entry?.start_time;
+    if (!showBreakInput || !st || user?.exempt_from_arbzg) return false;
+    const now = new Date();
+    return runningCreditedMinutes(
+      status?.blocks_today, status?.grace_minutes ?? 15, st.includes('T') ? st.split('T')[1] : st,
+      now.getHours() * 60 + now.getMinutes(), breakMinutes, false, status?.blockless_workday ?? false,
+    ) > MAX_DAILY_MINUTES;
+  })();
+  const maxHoursReasonField = showMaxHoursReason ? (
+    <div className="mt-3 max-w-md">
+      <MaxHoursReasonField value={maxHoursReason} onChange={setMaxHoursReason} optional>
+        <p>Sie können die Begründung auch heute noch unter „Zeiterfassung“ am Eintrag nachtragen.</p>
+      </MaxHoursReasonField>
+    </div>
+  ) : null;
+
   // #538 / #540: Hinweise, die das Widget selbst trägt (nicht nur als Toast).
   const autoClosed = status?.auto_closed_entries?.[0] ?? null;
   const notices = (
@@ -315,6 +345,13 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
       {clockInError && (
         <div role="alert" className="mt-3 text-left bg-red-50 border border-red-200 rounded-xl p-3">
           <p className="text-sm text-red-800">{clockInError}</p>
+        </div>
+      )}
+      {maxHoursOpen && (
+        <div role="status" className="mt-3 text-left bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <p className="text-sm text-amber-900">
+            Heute sind es mehr als 10 Stunden. Die Begründung dafür können Sie heute noch unter „Zeiterfassung“ am Eintrag nachtragen.
+          </p>
         </div>
       )}
       {autoClosed && (
@@ -448,6 +485,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
               </div>
             )}
             {sundayReasonField}
+            {maxHoursReasonField}
             <button onClick={cancelClockOut} className="text-sm text-text-secondary hover:text-text-primary mt-2 transition">
               Abbrechen
             </button>
@@ -551,6 +589,7 @@ export default function StampWidget({ variant = 'inline', onSuccess }: StampWidg
               </div>
             )}
             {sundayReasonField}
+            {maxHoursReasonField}
           </div>
         )}
 

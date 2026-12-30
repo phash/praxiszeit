@@ -131,6 +131,7 @@ PII = {
     # #485: Zweitschrift des §10-Ausnahmegrunds im Antrag (das Original am
     # Zeiteintrag ist der Beleg und bleibt).
     "cr_sunday_reason": "PIISONNTAGSGRUNDAAA",
+    "cr_max_hours_reason": "PIIZEHNSTUNDENAAA",
     "cr_rejection": "PIIABLEHNUNGAAA",
     "vr_note": "PIIURLAUBSNOTIZAAA",
     "vr_rejection": "PIIURLAUBSABLEHNUNGAAA",
@@ -236,6 +237,7 @@ def mandant(_db_session):
         original_note=PII["cr_original_note"],
         break_waiver_reason=PII["cr_waiver_reason"],
         proposed_sunday_exception_reason=PII["cr_sunday_reason"],
+        proposed_max_hours_exception_reason=PII["cr_max_hours_reason"],
         rejection_reason=PII["cr_rejection"],
     ))
     _db_session.add(VacationRequest(
@@ -636,6 +638,7 @@ class TestAntragsFreitext:
         assert cr.original_note is None
         assert cr.break_waiver_reason is None
         assert cr.proposed_sunday_exception_reason is None
+        assert cr.proposed_max_hours_exception_reason is None
         assert cr.rejection_reason is None
         # Der belegende Teil bleibt: wer hat wann was beantragt.
         assert cr.user_id == mandant["user_id"]

@@ -36,4 +36,21 @@ describe('Zeitraum-Auswahl: „Heute“ verschiebt die Pfeile nicht', () => {
     fireEvent.click(screen.getByText('Heute'));
     expect(onChange).toHaveBeenCalledWith('2026-12-28');
   });
+
+  // Nachtrag zu Meldung 6: „November 2026“ brach am Handy um (12 px Höhe), „September
+  // 2026“ war breiter als das Feld. Mehr als 188 px passen bei 1024 px nicht mehr in
+  // die Kopfzeile des Journals.
+  it('Monat: das Monatsfeld hat feste Breite und bricht nicht um', () => {
+    render(<MonthSelector value="2026-09" onChange={vi.fn()} />);
+    const field = screen.getByText('September 2026').parentElement;
+    expect(field).toHaveClass('whitespace-nowrap', 'min-w-[150px]', 'sm:min-w-[188px]');
+  });
+
+  it('Woche: am Handy füllen Pfeile und Feld eine Zeile, „Heute“ steht darunter', () => {
+    render(<WeekSelector value="2026-12-21" onChange={vi.fn()} />);
+    const row = screen.getByRole('button', { name: 'Vorherige Woche' }).parentElement as HTMLElement;
+    expect(row).toHaveClass('w-full', 'sm:w-auto');
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Nächste Woche' }));
+    expect(row).not.toContainElement(screen.getByText('Heute'));
+  });
 });

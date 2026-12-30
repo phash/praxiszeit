@@ -445,7 +445,7 @@ Pausen werden **nicht** durch Aus- und Wieder-Einstempeln abgebildet. Stattdesse
 
 > **Pflicht-Pausen (§ 4 ArbZG):**
 > bei > 6 h Arbeitszeit → mindestens 30 Min., bei > 9 h → mindestens 45 Min.
-> Bei zu kurzer Pause erscheint eine Warnung; bei mehr als 10 h Nettoarbeit wird der Eintrag blockiert.
+> Ist die Pause zu kurz, schließt das Ausstempeln erst mit eingetragener Pause oder – falls erlaubt – mit Begründung. Bei mehr als 10 h Nettoarbeit erscheint beim Ausstempeln nur eine Warnung; von Hand lässt sich ein solcher Tag nur mit Begründung eintragen.
 
 ### 11.6 Mobil
 

@@ -16,6 +16,7 @@ export const AUDIT_SOURCE_LABELS: Record<string, string> = {
   import: 'Import',
   dsgvo: 'DSGVO',
   break_waiver: 'Pausen-Verzicht',
+  max_hours_exception: 'Mehr als 10 Stunden begründet',
   vacation_request_cancel: 'Urlaub storniert',
   license_startup: 'Lizenz',
   wh_change: 'Stundenänderung',

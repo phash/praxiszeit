@@ -570,10 +570,30 @@ def test_10_2_fuenfzig_prozent():
 
 
 def test_10_3_fifo():
-    age, st = R.settlement_aging([((2025, 10), F(5)), ((2025, 11), F(-2))], now=(2026, 12))
+    _, age, st, _ = R.settlement_aging([((2025, 10), F(5)), ((2025, 11), F(-2))], now=(2026, 12))
     assert age == 14 and st == "overdue"
-    age, st = R.settlement_aging([((2025, 10), F(5)), ((2025, 11), F(-5)), ((2026, 1), F(1))], now=(2026, 12))
+    _, age, st, _ = R.settlement_aging([((2025, 10), F(5)), ((2025, 11), F(-5)), ((2026, 1), F(1))], now=(2026, 12))
     assert age == 11 and st == "soon"
+
+
+def test_10_3_uebertrag():
+    six = [((2025, 1), F(6))]
+    # Beispiel +6 h aus 01/2025: mit und ohne Abschluss gleich
+    for co in (None, {2026: (F(6), "year_closing")}):
+        assert R.settlement_aging(six, now=(2026, 1), carryovers=co) == ((2025, 1), 12, "soon", 0)
+        assert R.settlement_aging(six, now=(2026, 2), carryovers=co) == ((2025, 1), 13, "overdue", 0)
+    ten = {2026: (F(10), "year_closing")}
+    assert R.settlement_aging(six, now=(2026, 2), carryovers=ten) == ((2025, 1), 13, "overdue", 4)
+    # niedriger: jüngste zuerst kürzen
+    two = [((2025, 1), F(6)), ((2025, 11), F(3))]
+    assert R.settlement_aging(two, now=(2026, 2), carryovers={2026: (F(6), "year_closing")}) == ((2025, 1), 13, "overdue", 0)
+    # Handeintrag: gleich dem errechneten Konto → Alter aus den Monaten, abweichend → Neuanfang
+    assert R.settlement_aging(six, now=(2026, 2), carryovers={2026: (F(6), "manual")}, year_end={2025: F(6)})[2] == "overdue"
+    assert R.settlement_aging(six, now=(2026, 2), carryovers={2026: (F(5), "manual")}, year_end={2025: F(6)}) == ((2025, 12), 2, "unknown", 5)
+    # Alter unbekannt: ab dem 13. Monat nach dem jüngsten möglichen Entstehungsmonat sicher überfällig
+    alt = {2025: (F(6), "manual")}
+    assert R.settlement_aging([], now=(2025, 12), carryovers=alt) == ((2024, 12), 12, "unknown", 6)
+    assert R.settlement_aging([], now=(2026, 1), carryovers=alt) == ((2024, 12), 13, "overdue", 0)
 
 
 def minijob(t, first=None):

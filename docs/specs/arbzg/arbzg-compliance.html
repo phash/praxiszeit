@@ -238,6 +238,9 @@
 </div>
 
 <div class="container">
+  <p style="margin:1rem 0; padding:0.75rem 1rem; border:1px solid #f59e0b; background:#fffbeb; border-radius:6px; font-size:0.9rem;">
+    <strong>Pr&uuml;fbericht vom 01.03.2026, seither in Teilen &uuml;berholt.</strong> Seit 1.30.2 gibt es keinen festen Stopp bei mehr als 10 Stunden mehr: Eintragen, Bearbeiten, Antrag und Genehmigen gehen mit einer Begr&uuml;ndung (sie dokumentiert die &Uuml;berschreitung, sie macht sie nicht zul&auml;ssig), Ausstempeln warnt nur. &sect;&nbsp;3 wird auch beim Genehmigen gepr&uuml;ft, der 24-Wochen-Durchschnitt ist ein eigener Bericht. Aktueller Stand: <a href="arbzg-compliance.md">arbzg-compliance.md</a>.
+  </p>
 
   <div class="summary-grid">
     <div class="summary-card ok">
@@ -484,7 +487,7 @@
         <tr>
           <td>§18-Ausnahme &mdash; alle Pfade</td>
           <td><span class="badge badge-ok">Korrekt</span></td>
-          <td><code>exempt_from_arbzg</code> wird in allen 6 Pfaden korrekt vor allen §3/§4/§6-Checks gepruft. Leitende Angestellte (Chefärzte, Praxisinhaber) sind vollstandig ausgenommen.</td>
+          <td><code>exempt_from_arbzg</code> wird in allen 6 Pfaden korrekt vor allen §3/§4/§6-Checks gepruft. Leitende Angestellte (i.S.d. § 5 Abs. 3 BetrVG) und Chefärzte sind vollstandig ausgenommen.</td>
         </tr>
         <tr>
           <td>6-Monats-Ausgleichszeitraum</td>
@@ -918,7 +921,7 @@
         <strong>Gesetzliche Ausnahme:</strong>
         <ul>
           <li>§ 18 Abs. 1 Nr. 1: <strong>Leitende Angestellte</strong> (i.S.d. § 5 Abs. 3 BetrVG) sind vom ArbZG ausgenommen</li>
-          <li>Fur Arztpraxen relevant: <strong>Chefarzte, Praxisinhaber, Facharzte mit Leitungsfunktion</strong></li>
+          <li>Fur Arztpraxen relevant: <strong>Chefärzte</strong> und Angestellte, die § 5 Abs. 3 BetrVG tatsächlich erfüllen. Selbständige Praxisinhaber sind keine Arbeitnehmer, für sie gilt das ArbZG nicht.</li>
           <li>Ausnahme gilt fur alle Schutzvorschriften (§§ 3, 4, 5, 6, 9, 11)</li>
         </ul>
       </div>
@@ -1033,7 +1036,7 @@
           <td>SUNDAY_WORK/HOLIDAY_WORK-Warnung + <code>sunday_exception_reason</code> fur §10-Dokumentation. Feiertagskalender Bayern aktiv.</td>
         </tr>
         <tr>
-          <td>Leitende Angestellte (Praxisinhaber, Chefarzte)</td>
+          <td>Leitende Angestellte (i.S.d. § 5 Abs. 3 BetrVG), Chefärzte</td>
           <td><span class="badge badge-ok">Unterstuzt</span></td>
           <td><code>exempt_from_arbzg=true</code> umgeht alle ArbZG-Prufungen. Zeiterfassung erfolgt weiterhin (keine Aufzeichnungslucke), aber keine Warnungen oder Hard-Stops.</td>
         </tr>

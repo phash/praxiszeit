@@ -10,6 +10,7 @@ export default function UserJournal() {
   const navigate = useNavigate();
   // #311: show whose journal this is in the heading.
   const [name, setName] = useState('');
+  const [exempt, setExempt] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -20,6 +21,7 @@ export default function UserJournal() {
         if (cancelled) return;
         const full = `${res.data.first_name ?? ''} ${res.data.last_name ?? ''}`.trim();
         setName(full || res.data.username || '');
+        setExempt(!!res.data.exempt_from_arbzg);
       })
       .catch(() => {
         /* heading just falls back to "Monatsjournal" */
@@ -37,6 +39,7 @@ export default function UserJournal() {
     <MonthlyJournal
       userId={userId}
       isAdminView={true}
+      exemptFromArbzg={exempt}
       headerSlot={
         <div className="flex items-center gap-3 min-w-0">
           <button

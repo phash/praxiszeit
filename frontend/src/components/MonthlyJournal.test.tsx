@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { format } from 'date-fns';
 import MonthlyJournal, { isJournalData } from './MonthlyJournal';
@@ -1286,6 +1286,18 @@ describe('<MonthlyJournal /> Sammel-Anerkennen (Plan 2026-11-21 Task 10)', () =>
     expect(screen.queryAllByRole('checkbox', { name: /05\.06\./ })).toHaveLength(0);
   });
 
+  // Nachtrag zu Meldung 6: neben der Monatsauswahl schob die Gruppe die Pfeile weg.
+  // jsdom misst kein Layout — die Lage prüft e2e/tests/admin/month-arrows-stay.spec.ts.
+  it('die Anerkennen-Gruppe steht in einer eigenen Zeile der festen Leiste', async () => {
+    mockJournal(days);
+    render(<MonthlyJournal userId="u1" isAdminView headerSlot={<span>X</span>} />);
+    await screen.findByText('01.06.');
+    const group = screen.getByRole('button', { name: 'Alle nicht angerechneten auswählen' }).parentElement as HTMLElement;
+    expect(group).toHaveClass('basis-full');
+    expect(group.parentElement).toHaveClass('sticky', 'flex-wrap');
+    expect(within(group).queryByRole('button', { name: 'Vorheriger Monat' })).toBeNull();
+  });
+
   it('„Alle … auswählen" zählt nur erlaubte; Bestätigen sendet die IDs', async () => {
     mockJournal(days);
     postMock.mockResolvedValue({ data: { recognized: 2, already: 0, warnings: ['W1'] } });
@@ -1415,5 +1427,28 @@ describe('MonthlyJournal Download-Knöpfe (#596)', () => {
     await waitFor(() => expect(getMock).toHaveBeenCalledTimes(2));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('button', { name: 'Monatsübersicht als PDF herunterladen' })).toBeNull();
+  });
+});
+
+describe('<MonthlyJournal /> am Handy (unterhalb von md)', () => {
+  const inHiddenCell = (el: HTMLElement) => !!el.closest('td')?.className.includes('hidden md:table-cell');
+  const original = window.matchMedia;
+  beforeEach(() => {
+    (window as unknown as { matchMedia: unknown }).matchMedia = (query: string) => ({
+      matches: query.includes('max-width'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    });
+  });
+  afterEach(() => { window.matchMedia = original; });
+
+  it.each([
+    ['Bearbeiten', /bearbeiten$/],
+    ['Hinzufügen', 'Weiteren Eintrag hinzufügen'],
+  ])('%s: Beginn, Ende und Pause stehen genau einmal da, nicht in einer ausgeblendeten Spalte', async (_n, title) => {
+    mockJournal([{ ...validDay, type: 'work' as const, time_entries: [{ id: 'te1', start_time: '09:00', end_time: '17:00', break_minutes: 30, net_hours: 7.5 }] }]);
+    render(<MonthlyJournal userId="u1" isAdminView={false} canEditDirectly />);
+    fireEvent.click((await screen.findAllByTitle(title))[0]);
+    for (const label of ['Beginn', 'Ende', 'Pause (Minuten)']) {
+      expect(inHiddenCell(screen.getByLabelText(label))).toBe(false);
+    }
   });
 });

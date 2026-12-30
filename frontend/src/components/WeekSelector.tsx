@@ -36,36 +36,38 @@ export default function WeekSelector({ value, onChange, className = '' }: WeekSe
   const handleToday = () => onChange(format(thisMonday, 'yyyy-MM-dd'));
 
   return (
-    <div className={`flex items-center space-x-2 ${className}`}>
-      {/* Previous Week Button */}
-      <button
-        onClick={handlePrevious}
-        className="p-2.5 rounded-xl hover:bg-muted transition"
-        aria-label="Vorherige Woche"
-        title="Vorherige Woche"
-      >
-        <ChevronLeft size={20} />
-      </button>
+    <div className={`flex flex-wrap items-center gap-2 w-full sm:w-auto ${className}`}>
+      {/* Am Handy füllen Pfeile und Feld genau eine Zeile: die Pfeile bleiben bei jeder
+          Länge der Beschriftung stehen, „Heute“ rutscht darunter, statt überzulaufen. */}
+      <div className="flex items-center space-x-2 w-full sm:w-auto">
+        <button
+          onClick={handlePrevious}
+          className="shrink-0 p-2.5 rounded-xl hover:bg-muted transition"
+          aria-label="Vorherige Woche"
+          title="Vorherige Woche"
+        >
+          <ChevronLeft size={20} />
+        </button>
 
-      {/* Current Week Display */}
-      <div className="flex items-center space-x-2 px-4 py-2 bg-muted rounded-xl min-w-[220px] sm:min-w-[320px] justify-center">
-        <Calendar size={18} className="text-text-secondary" />
-        <span className="font-semibold text-text-primary">{weekLabel(value)}</span>
+        {/* Current Week Display */}
+        <div className="flex flex-1 items-center space-x-2 px-2 sm:px-4 py-2 bg-muted rounded-xl min-w-0 sm:min-w-[320px] justify-center">
+          <Calendar size={18} className="hidden sm:block shrink-0 text-text-secondary" />
+          <span className="font-semibold text-sm sm:text-base text-text-primary">{weekLabel(value)}</span>
+        </div>
+
+        <button
+          onClick={handleNext}
+          className="shrink-0 p-2.5 rounded-xl hover:bg-muted transition"
+          aria-label="Nächste Woche"
+          title="Nächste Woche"
+        >
+          <ChevronRight size={20} />
+        </button>
       </div>
-
-      {/* Next Week Button */}
-      <button
-        onClick={handleNext}
-        className="p-2.5 rounded-xl hover:bg-muted transition"
-        aria-label="Nächste Woche"
-        title="Nächste Woche"
-      >
-        <ChevronRight size={20} />
-      </button>
 
       {/* „Heute“ bleibt immer im Layout und wird nur unsichtbar: sonst verschieben
           sich die Pfeile beim ersten Klick unter dem Mauszeiger weg. Auf dem Handy
-          fehlt der Platz dafür (die Zeile liefe über), dort entfällt der Knopf. */}
+          stünde er sonst als leere Zeile darunter, dort entfällt er. */}
       <button
         onClick={handleToday}
         className={`px-3 py-2 text-sm font-medium text-primary hover:bg-primary-light rounded-xl transition-colors ${

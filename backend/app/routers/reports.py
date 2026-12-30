@@ -1508,6 +1508,9 @@ def get_arbzg_limits(
     ``work_window_service.presence_minutes``) und daneben die angerechnete Zeit;
     ein Tag zählt, wenn eine von beiden 10 h übersteigt. Wochen = ISO-Kalender-
     wochen (Mo–So), die den Zeitraum berühren, mit ALLEN ihren Tagen.
+    ``reason`` = Begründung(en) für mehr als 10 Stunden am Tag; ``reason_missing``
+    nur, wenn die ANGERECHNETE Zeit 10 h übersteigt — nur dafür verlangt
+    ``arbzg_utils.enforce_max_hours`` eine Begründung.
     Pausenausnahmen = Einträge mit ``break_waiver_reason`` (Text wie erfasst).
     Pausen-Fehlbeträge = Tage mit § 4-Fehlbetrag ohne Ausnahme
     (``_break_shortfall_days``).
@@ -1539,7 +1542,11 @@ def get_arbzg_limits(
         presence_by_day: dict = {}
         credited_by_day: dict = {}
         auto_closed_days: set = set()
+        reasons_by_day: dict = {}
         for e in entries:
+            reason = (e.max_hours_exception_reason or "").strip()
+            if reason and reason not in reasons_by_day.setdefault(e.date, []):
+                reasons_by_day[e.date].append(reason)
             presence_by_day[e.date] = presence_by_day.get(e.date, 0) + work_window_service.presence_minutes(e)
             credited_by_day[e.date] = credited_by_day.get(e.date, 0) + e.net_minutes  # #592: Minuten
             if getattr(e, "auto_closed", False):
@@ -1556,6 +1563,8 @@ def get_arbzg_limits(
                     "presence_hours": round(presence / 60.0, 2),
                     "credited_hours": round(credited / 60.0, 2),
                     "auto_closed": d in auto_closed_days,
+                    "reason": " | ".join(reasons_by_day.get(d, [])) or None,
+                    "reason_missing": credited > DAILY_LIMIT_MINUTES and not reasons_by_day.get(d),
                 })
 
         by_week: dict = {}
@@ -1599,6 +1608,8 @@ def get_arbzg_limits(
         "month": month,
         "employees": result,
         "total_days_over_10h": sum(len(r["days_over_10h"]) for r in result),
+        "total_days_over_10h_without_reason": sum(
+            d["reason_missing"] for r in result for d in r["days_over_10h"]),
         "total_weeks_over_48h": sum(len(r["weeks_over_48h"]) for r in result),
         "total_break_exceptions": sum(len(r["break_exceptions"]) for r in result),
         "total_break_shortfalls": sum(len(r["break_shortfalls"]) for r in result),

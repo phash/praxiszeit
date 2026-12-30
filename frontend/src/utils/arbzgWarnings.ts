@@ -110,6 +110,14 @@ export function showArbzgWarnings(
             : 'Pflicht-Pause-Ausnahme zur Genehmigung eingereicht (§4 ArbZG).',
         );
         break;
+      case 'MAX_HOURS_PENDING':
+        // Mehr als 10 h: Eingabe von Mitarbeitenden wurde als Antrag eingereicht (202).
+        toast.warning(
+          detail
+            ? `Zur Genehmigung eingereicht: ${detail}`
+            : 'Mehr als 10 Stunden zur Genehmigung eingereicht (§3 ArbZG).',
+        );
+        break;
       case 'DAILY_HOURS_WARNING':
         toast.warning('Tagesarbeitszeit über 8 Stunden (§3 ArbZG).');
         break;

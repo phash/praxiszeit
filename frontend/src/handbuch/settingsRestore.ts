@@ -6,7 +6,8 @@
  *   break_validation_service (break_exception_allowed True), time_entries
  *   (break_exception_requires_approval False), vacation_requests/absences
  *   (vacation_approval_required False), closure_split_service u. a.
- *   (closure_overtime_after_vacation False), work_window_service (Puffer 15),
+ *   (closure_overtime_after_vacation False), admin_users.self_approval_forbidden
+ *   (admin_self_approval_allowed False), work_window_service (Puffer 15),
  *   main.system_info (onboarding_enabled True), shift_planning (Flag False,
  *   Wochentage Mo–Fr), calculation_service.child_sick_cap (15),
  *   dashboard/reports (Jahresende-Projektion True), calculation_service
@@ -20,6 +21,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, string>> = {
   break_exception_requires_approval: 'false',
   vacation_approval_required: 'false',
   closure_overtime_after_vacation: 'false',
+  admin_self_approval_allowed: 'false',
   work_window_grace_minutes: '15',
   onboarding_enabled: 'true',
   shift_planning_enabled: 'false',

@@ -232,3 +232,14 @@ describe('#538/#540: AUTO_CLOSED und ENTRY_OVERLAP', () => {
     expect(toast.warning.mock.calls.map((c: unknown[]) => c[0])).toEqual([auto, overlap]);
   });
 });
+
+describe('showArbzgWarnings: mehr als 10 Stunden', () => {
+  it('meldet den eingereichten Antrag mit dem Text des Servers', () => {
+    const toast = mockToast();
+    showArbzgWarnings(toast, ['MAX_HOURS_PENDING: Tagesarbeitszeit würde 10:30 h betragen.', 'MAX_HOURS_PENDING']);
+    expect(toast.warning.mock.calls.map((c) => c[0])).toEqual([
+      'Zur Genehmigung eingereicht: Tagesarbeitszeit würde 10:30 h betragen.',
+      'Mehr als 10 Stunden zur Genehmigung eingereicht (§3 ArbZG).',
+    ]);
+  });
+});

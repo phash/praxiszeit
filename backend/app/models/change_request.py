@@ -87,6 +87,11 @@ class ChangeRequest(Base):
     # Anonymisierung geleert wie die uebrige Antragsprosa (#440).
     proposed_sunday_exception_reason = Column(Text, nullable=True)
 
+    # §3/§14 ArbZG (Migration 085): Begründung für mehr als 10 Stunden. Die
+    # Genehmigung überträgt sie auf ``time_entries.max_hours_exception_reason``;
+    # die Kopie hier wird beim Anonymisieren geleert (#440).
+    proposed_max_hours_exception_reason = Column(Text, nullable=True)
+
     # Admin review
     reviewed_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)

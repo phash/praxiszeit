@@ -15,6 +15,7 @@ class JournalTimeEntry(BaseModel):
     raw_start_time: Optional[str] = None
     raw_end_time: Optional[str] = None
     sunday_exception_reason: Optional[str] = None
+    max_hours_exception_reason: Optional[str] = None  # §3/§14 ArbZG
     # Spec 2026-10-08 (13.2, P18, P19): ohne diese Felder filterte das
     # response_model sie still weg (CLAUDE.md #485).
     uncredited_minutes: int = 0

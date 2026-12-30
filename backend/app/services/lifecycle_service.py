@@ -269,7 +269,8 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
       dieselbe Klasse Freitext wie der Slot-Hinweis).
     - ``change_requests``: ``reason`` -> "[anonymisiert]" (NOT NULL),
       ``proposed_note``/``original_note``/``break_waiver_reason``/
-      ``proposed_sunday_exception_reason`` (#485)/``rejection_reason`` -> NULL
+      ``proposed_sunday_exception_reason`` (#485)/
+      ``proposed_max_hours_exception_reason``/``rejection_reason`` -> NULL
       (#440 A).
     - ``vacation_requests``: ``note``/``rejection_reason`` -> NULL (#440 B).
     - ``absences``: ``note`` -> NULL (#440 D). Der Einzel-Nutzer-Pfad
@@ -281,9 +282,10 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
       Art.-5(2)-Nachweis stehen).
 
     **Bewusst NICHT geleert (#440 C):** ``time_entries.note``,
-    ``sunday_exception_reason`` und ``break_waiver_reason`` auf dem Zeiteintrag.
+    ``sunday_exception_reason``, ``break_waiver_reason`` und
+    ``max_hours_exception_reason`` auf dem Zeiteintrag.
     Sie sind der aufzeichnungspflichtige Beleg selbst (§16 ArbZG, §4 zur
-    Pausenabweichung) — anders als ihre Zweitschriften im Antrag und im
+    Pausenabweichung, §3 zu mehr als 10 Stunden) — anders als ihre Zweitschriften im Antrag und im
     Aenderungsprotokoll, die seit 1.18.1 bzw. #440 geleert werden. Diese
     Asymmetrie ist eine Entscheidung, kein Nebeneffekt: die Aufbewahrungspflicht
     haengt am Original, die Kopie traegt sie nicht. ``error_logs`` und
@@ -382,6 +384,7 @@ def anonymize_tenant(db: Session, tenant: Tenant, *, commit: bool = True) -> Non
             ChangeRequest.original_note: None,
             ChangeRequest.break_waiver_reason: None,
             ChangeRequest.proposed_sunday_exception_reason: None,  # #485
+            ChangeRequest.proposed_max_hours_exception_reason: None,
             ChangeRequest.rejection_reason: None,
         },
         synchronize_session=False,
@@ -787,6 +790,9 @@ def _time_entry_dict(te: TimeEntry) -> dict[str, Any]:
         # §10 ArbZG: Begruendung fuer Sonn-/Feiertagsarbeit — Pflichtbestandteil
         # der Arbeitszeitaufzeichnung, gehoert in jeden Auskunfts-Export
         "sunday_exception_reason": getattr(te, "sunday_exception_reason", None),
+        # ebenso die Begründungen zu § 4 (Pause) und § 3 (mehr als 10 Stunden)
+        "break_waiver_reason": getattr(te, "break_waiver_reason", None),
+        "max_hours_exception_reason": getattr(te, "max_hours_exception_reason", None),
         # Spec 2026-10-08 (15.3): nicht angerechnete Lückenminuten, Anerkennung,
         # Auto-Close-Kennzeichen (P18: sonst läse sich raw_end 23:59 als Stempel)
         # und der Puffer der letzten Kappung (E79). Nur int/bool/None.
@@ -1023,7 +1029,7 @@ def _build_art15_meta() -> dict[str, Any]:
         "b_datenkategorien": [
             "Stammdaten (Name, E-Mail, Rolle)",
             "Vertragsdaten (Wochenstunden, Urlaubsanspruch, Arbeitstage)",
-            "Zeiteintraege (Datum, Beginn, Ende, Pausen, Notiz)",
+            "Zeiteintraege (Datum, Beginn, Ende, Pausen, Notiz, Begründungen zu Ausnahmen nach §§ 3, 4 und 10 ArbZG)",
             "Soll-Arbeitszeiten (Arbeitszeit-Blöcke, Pause, Verlauf)",
             "nicht angerechnete Zeit und Anerkennungen",
             "Abwesenheiten (Urlaub, Krank, Sonderurlaub, Ueberstunden)",
@@ -1135,6 +1141,8 @@ def _change_request_dict(c: ChangeRequest) -> dict[str, Any]:
         "proposed_break_minutes": c.proposed_break_minutes,
         "proposed_note": c.proposed_note,
         "proposed_sunday_exception_reason": getattr(c, "proposed_sunday_exception_reason", None),
+        "break_waiver_reason": getattr(c, "break_waiver_reason", None),
+        "proposed_max_hours_exception_reason": getattr(c, "proposed_max_hours_exception_reason", None),
         # Vorgeschlagene Werte (Abwesenheit)
         "proposed_absence_type": c.proposed_absence_type,
         "proposed_absence_hours": (

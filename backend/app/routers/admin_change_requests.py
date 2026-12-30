@@ -24,17 +24,20 @@ from app.schemas.time_entry import TimeEntryResponse
 from app.routers.admin_helpers import (
     _create_audit_log, _enrich_cr_response, _enrich_cr_responses, ensure_vacation_costs, lock_user_row,
 )
-from app.routers.admin_users import _tenant_has_other_active_admin
+from app.routers.admin_users import _tenant_has_other_active_admin, self_approval_forbidden
 from app.routers.absences import CLOSURE_ABSENCE_DELETE_DETAIL
 from app.routers.time_entries import (
     _calculate_daily_net_hours, _calculate_weekly_net_hours,
     MAX_DAILY_HOURS_HARD, MAX_NIGHT_WORKER_DAILY_WARN, MAX_WEEKLY_HOURS_WARN,
-    BREAK_WAIVER_SOURCE, _assert_within_employment_window,
+    _assert_within_employment_window,
 )
 from app.services.break_validation_service import (
     validate_daily_break, is_break_exception_allowed, BREAK_EXCEPTION_DISABLED_HINT,
 )
-from app.services.arbzg_utils import is_night_work
+from app.services.arbzg_utils import (
+    MAX_HOURS_SOURCE, MaxHoursCheck, checked_max_hours_reason, drop_obsolete_max_hours_reasons, enforce_max_hours,
+    is_night_work, max_hours_warning,
+)
 from app.services.calculation_service import (
     get_schedule_for_date, get_daily_target_for_date, get_vacation_account,
     counts_vacation_by_day_only, child_sick_cap, child_sick_days_used, half_special_day_weight,
@@ -306,15 +309,17 @@ def review_change_request(
     # Audit A01: 4-eyes principle for ORDINARY change-requests. An admin who is
     # also a tracked employee must not approve their OWN time-entry/absence CR —
     # but ONLY when independent oversight is actually possible (another active
-    # admin exists). Sole-admin practices may still self-approve (the break-waiver
-    # block above stays unconditional/stricter for §4 waivers). reviewed_by ==
-    # user_id already records the allowed sole-admin self-approval.
-    if cr.user_id == current_user.id and _tenant_has_other_active_admin(db, current_user):
+    # admin exists) and the practice has not allowed it (``self_approval_forbidden``).
+    # The break-waiver block above stays unconditional/stricter for §4 waivers.
+    # reviewed_by == user_id already records an allowed self-approval.
+    if self_approval_forbidden(db, current_user, cr.user_id):
         raise HTTPException(
             status_code=403,
             detail=(
                 "Eigene Änderungsanträge dürfen nicht selbst genehmigt werden, "
-                "wenn ein weiterer Admin vorhanden ist (4-Augen-Prinzip)."
+                "wenn ein weiterer Admin vorhanden ist (4-Augen-Prinzip). "
+                "Eigene Zeiten und Abwesenheiten ändern Sie ohne Antrag unter "
+                "Zeiterfassung → „Journal“; den Antrag lehnen Sie dann ab."
             ),
         )
 
@@ -337,6 +342,7 @@ def review_change_request(
     approval = check_approval(
         db, cr, grant_override=grant_override,
         waiver_reason=waiver_reason, waiver_disabled=waiver_disabled,
+        max_hours_reason=review.max_hours_exception_reason,
     )
     apply_approval(db, approval, current_user)
     db.commit()
@@ -380,6 +386,10 @@ class Approval:
     # P14: ``PRESENCE_BREAK`` nur, wenn die §4-Vorprüfung auf angerechneter Zeit
     # bestanden hat — mit wirksamer Ausnahme nie (Gesamtreview 1.20 B1).
     break_check_passed: bool = False
+    # §3 ArbZG: Ergebnis der 10-h-Prüfung (None: §18-befreit, Abwesenheit, Löschen) und
+    # die Begründung aus Antrag bzw. Genehmigung für „Genehmigen und anerkennen“.
+    max_hours: Optional[MaxHoursCheck] = None
+    grant_max_hours_reason: Optional[str] = None
     entry: Optional[TimeEntry] = None
     # Beantragtes Ende, wie die Genehmigung es liest (P18).
     proposed_end: Optional[time] = None
@@ -408,9 +418,14 @@ def effective_waiver(db: Session, cr: ChangeRequest) -> tuple:
 def check_approval(
     db: Session, cr: ChangeRequest, *, grant_override: bool,
     waiver_reason: Optional[str], waiver_disabled: bool,
+    max_hours_reason: Optional[str] = None,
 ) -> Approval:
-    """Vorprüfungen der Genehmigung — VOR jeder Statusänderung, schreibt nichts."""
+    """Vorprüfungen der Genehmigung — VOR jeder Statusänderung, schreibt nichts.
+    ``max_hours_reason`` = Begründung für mehr als 10 Stunden von der genehmigenden
+    Person; sie zählt nur, wenn der Antrag keine trägt."""
     _break_check_passed = waiver_reason is None
+    max_hours_reason = cr.proposed_max_hours_exception_reason or max_hours_reason
+    _max_hours = None
     _approval_clamp = None
     entry = None
     # Release-Review 1.19.3 (F1): Eingabezeiten fuer clamp. Bei UPDATE unten durch
@@ -619,12 +634,12 @@ def check_approval(
                         exclude_ids=(entry.id if entry is not None else None,),
                     )
 
-        # C-1: Re-validate §3 (daily hard cap) and §4 (breaks) against the
+        # C-1: Re-validate §3 (more than 10 h) and §4 (breaks) against the
         # CURRENT DB state before materialising a CREATE/UPDATE. The CR was
         # validated at creation time, but other same-day entries may have been
         # added in the meantime — without this re-check an approval could push
         # the day over the legal limits. A break-waiver (cr.break_waiver_reason)
-        # excuses §4 only; the §3 10h ceiling is absolute and is NOT waivable.
+        # excuses §4 only; more than 10h (§3) needs its own reason.
         if (
             cr.request_type in (ChangeRequestType.CREATE, ChangeRequestType.UPDATE)
             and cr.proposed_start_time
@@ -684,22 +699,14 @@ def check_approval(
                     entry if cr.request_type == ChangeRequestType.UPDATE else None,
                 )
 
-                daily_hours_revalidate = _calculate_daily_net_hours(
-                    db=db,
-                    user_id=cr.user_id,
-                    entry_date=cr.proposed_date,
-                    start_time=_eff_start,
-                    end_time=_eff_end,
-                    break_minutes=_chk_break,
-                    uncredited_minutes=_r_pre.uncredited_minutes,
-                    exclude_entry_id=exclude_id,
-                    tenant_id=cr.tenant_id,
+                # §3: mehr als 10 h nur mit Begründung aus Antrag oder Genehmigung (422 ohne).
+                _max_hours = enforce_max_hours(
+                    db, cr_user, cr.proposed_date, _eff_start, _eff_end,
+                    break_minutes=_chk_break, uncredited_minutes=_r_pre.uncredited_minutes,
+                    reason=max_hours_reason,
+                    before=entry if cr.request_type == ChangeRequestType.UPDATE else None,
+                    time_relevant=_time_relevant_change,
                 )
-                if daily_hours_revalidate > MAX_DAILY_HOURS_HARD and _time_relevant_change:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours_revalidate)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
-                    )
 
                 # §4 break validation — skipped only when a documented waiver
                 # is attached (waiver excuses §4, never §3). B1: ein unverändert
@@ -780,7 +787,10 @@ def check_approval(
 
     return Approval(
         cr=cr, grant_override=grant_override, waiver_reason=waiver_reason,
-        break_check_passed=_break_check_passed, entry=entry, proposed_end=_proposed_end,
+        break_check_passed=_break_check_passed, max_hours=_max_hours,
+        grant_max_hours_reason=(
+            checked_max_hours_reason(max_hours_reason) if grant_override and _max_hours else None),
+        entry=entry, proposed_end=_proposed_end,
         clamp=_approval_clamp, absence=absence, existing_absence=existing_absence,
     )
 
@@ -792,6 +802,7 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
     absence, existing_absence = approval.absence, approval.existing_absence
     waiver_reason, grant_override = approval.waiver_reason, approval.grant_override
     _approval_clamp, _proposed_end = approval.clamp, approval.proposed_end
+    max_hours = approval.max_hours
 
     # All preconditions met — now mark as approved
     cr.status = ChangeRequestStatus.APPROVED
@@ -830,6 +841,7 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
                 # the entry so the deviation stays auditable after approval.
                 # #499: nur, solange der Mandant die Ausnahme erlaubt.
                 break_waiver_reason=waiver_reason,
+                max_hours_exception_reason=max_hours.reason if max_hours else None,
                 # #485 §10 ArbZG: Ausnahmegrund aus dem Antrag uebernehmen.
                 sunday_exception_reason=cr.proposed_sunday_exception_reason,
             )
@@ -840,12 +852,11 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
             # #144 §4 ArbZG: if this CR materialises a break-waiver, mark the
             # audit source as 'break_waiver' so the waiver origin is traceable
             # consistently with the direct (non-approval) path.
-            _create_audit_log(
-                db, entry.id, cr.user_id, current_user.id,
-                action="create", new_entry=entry,
-                source=BREAK_WAIVER_SOURCE if waiver_reason is not None else "change_request",
-                change_request_id=cr.id,
-                tenant_id=cr_tenant_id,
+            _te.audit_entry_with_exceptions(
+                db, entry, current_user.id, action="create",
+                break_waiver=waiver_reason is not None,
+                max_hours=bool(max_hours and max_hours.documented),
+                source="change_request", change_request_id=cr.id,
             )
 
         elif cr.request_type == ChangeRequestType.UPDATE:
@@ -898,6 +909,8 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
             # #144 §4 ArbZG: carry the documented break-exception onto the entry.
             if waiver_reason is not None:
                 entry.break_waiver_reason = waiver_reason
+            if max_hours is not None:
+                entry.max_hours_exception_reason = max_hours.reason
             # #485 §10 ArbZG: ein mitgebrachter Ausnahmegrund ersetzt den alten;
             # ohne Angabe bleibt der bestehende stehen.
             if cr.proposed_sunday_exception_reason is not None:
@@ -908,12 +921,11 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
             # Vorher-Stand dieser Nachher-Stand ist.
             # #144 §4 ArbZG: mark the audit source as 'break_waiver' when this
             # CR carries a documented break-exception, mirroring the direct path.
-            _create_audit_log(
-                db, entry.id, cr.user_id, current_user.id,
-                action="update", old_entry=_audit_before, new_entry=entry,
-                source=BREAK_WAIVER_SOURCE if waiver_reason is not None else "change_request",
-                change_request_id=cr.id,
-                tenant_id=cr_tenant_id,
+            _te.audit_entry_with_exceptions(
+                db, entry, current_user.id, action="update", old_entry=_audit_before,
+                break_waiver=waiver_reason is not None,
+                max_hours=bool(max_hours and max_hours.documented),
+                source="change_request", change_request_id=cr.id,
             )
             # Spec 13.3 Schritte 2–6 im Genehmigungspfad (P21) — die Ankersperre
             # hält dieser Pfad schon (Anker vor Antrag vor Eintrag, P5).
@@ -926,6 +938,22 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
                 )
                 # Die Kappungswarnung dieser Genehmigung gilt nicht mehr.
                 approval.clamp_result = None
+                # Erst das Anerkennen kann den Tag über 10 h heben — es sperrt nie,
+                # eine mitgegebene Begründung gehört dann aber an den Eintrag.
+                if approval.grant_max_hours_reason and not entry.max_hours_exception_reason:
+                    db.flush()
+                    if _calculate_daily_net_hours(
+                        db=db, user_id=entry.user_id, entry_date=entry.date,
+                        start_time=entry.start_time, end_time=entry.end_time,
+                        break_minutes=entry.break_minutes, uncredited_minutes=entry.uncredited_minutes or 0,
+                        exclude_entry_id=entry.id, tenant_id=cr_tenant_id,
+                    ) > MAX_DAILY_HOURS_HARD:
+                        entry.max_hours_exception_reason = approval.grant_max_hours_reason
+                        _create_audit_log(
+                            db, entry.id, entry.user_id, current_user.id, action="update",
+                            new_entry=entry, source=MAX_HOURS_SOURCE,
+                            change_request_id=cr.id, tenant_id=cr_tenant_id,
+                        )
 
         elif cr.request_type == ChangeRequestType.DELETE:
             # entry already fetched in precondition check above
@@ -946,6 +974,10 @@ def apply_approval(db: Session, approval: Approval, current_user: User) -> None:
             db.query(User).filter(User.id == cr.user_id, User.tenant_id == cr.tenant_id).first(),
             _mixed_days, changed_by=current_user.id, source="change_request",
             change_request_id=cr.id,
+        )
+        drop_obsolete_max_hours_reasons(
+            db, cr.user_id, cr.tenant_id, _mixed_days,
+            changed_by=current_user.id, source="change_request", change_request_id=cr.id,
         )
 
     # Absence CR actions
@@ -1431,6 +1463,10 @@ def approval_warnings(db: Session, approval: Approval, *, for_employee: bool) ->
                 tenant_id=cr.tenant_id,
             )
             daily_hours_cr = _calculate_daily_net_hours(**_w_kwargs)
+
+            # §3 ArbZG: mehr als 10 h (nach „Anerkennen" meldet es ``override_warnings``)
+            if daily_hours_cr > MAX_DAILY_HOURS_HARD and not grant_override:
+                warnings.append(max_hours_warning(daily_hours_cr))
 
             # SS6 Abs. 2: Nachtarbeitnehmer-Tageslimit
             if (

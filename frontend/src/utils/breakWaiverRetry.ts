@@ -67,8 +67,9 @@ export function isWaivableBreakMessage(msg: string): boolean {
  * #499: Hat die Praxis die Ausnahme abgeschaltet (`allowed: false`, Default aus
  * dem systemStore), wird nicht gefragt — der §4-Fehler geht direkt zurück.
  *
- * Erkennung: die §4-Meldung des Backends enthält stets „Pause"; der §3-10h-Cap
- * („Höchstgrenze … §3 ArbZG") NICHT — der harte §3-Block bleibt also bestehen.
+ * Erkennung: die §4-Meldung des Backends enthält stets „Pause"; die §3-Meldung
+ * („Höchstgrenze … §3 ArbZG") NICHT — nach der Begründung für mehr als 10 Stunden
+ * fragt `submitWithMaxHoursReason` (utils/maxHoursReason.ts).
  */
 export async function submitWithBreakWaiver<T = void>(
   submit: (extra: { break_waiver_reason?: string }) => Promise<T>,

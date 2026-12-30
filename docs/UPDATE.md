@@ -30,6 +30,25 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 >   stellt je Tag nur die Hülle der Blöcke (Beginn des ersten bis Ende des letzten
 >   Blocks) als Fenster her – Zeit zwischen den Blöcken würde dann wieder angerechnet.
 
+> ### Update auf 1.30.2
+>
+> Eine Migration läuft beim ersten Start automatisch: `085_max_hours_reason` (zwei neue,
+> leere Spalten für die Begründung bei mehr als 10 Stunden am Tag; bestehende Einträge
+> bleiben unverändert). Das Update geht aus 1.30.1 oder älter ohne Zwischenschritte
+> (Docker mit 1.9.x oder älter: zuerst das PostgreSQL-Upgrade, siehe unten). **Zurück auf
+> 1.30.1 nur über das Backup** von vor dem Update: ein Schema-Downgrade bricht ab, solange
+> Begründungen für mehr als 10 Stunden erfasst sind.
+>
+> **Nach dem Update:**
+> - **Minijobs mit Arbeitszeitkonto:** Es können erstmals Hinweise auf überfällige Stunden
+>   erscheinen. Das ist richtig: PraxisZeit rechnet das Alter der Stunden jetzt ab dem Monat,
+>   in dem sie entstanden sind, auch wenn seither ein Jahresabschluss lief. Prüfen Sie die
+>   genannten Konten. Den Jahresabschluss müssen Sie nicht wiederholen.
+> - **Mehrere Administratoren:** Eigene Anträge genehmigt weiterhin eine andere Person. Soll
+>   das anders sein: Einstellungen → „Eigene Anträge von Administratoren“.
+>
+> Geänderte Hinweise: [Was sich bei Ihren Zahlen ändern kann](#was-sich-bei-ihren-zahlen-ändern-kann).
+
 > ### Update auf 1.30.1
 >
 > Eine Migration läuft beim ersten Start automatisch: `084_vacation_taken_before`
@@ -146,6 +165,13 @@ Datenverlust. Datenbank-Migrationen laufen bei jedem Start automatisch.
 ---
 
 ## Was sich bei Ihren Zahlen ändern kann
+
+**Mit 1.30.2** ändert sich keine Zahl: Zeiteinträge, Salden, Überstundenkonten und Überträge
+bleiben gleich. Anders sind nur die Hinweise zur 12-Monats-Frist bei Minijobs mit
+Arbeitszeitkonto. Nach einem Jahresabschluss galt altes Guthaben bisher als im Dezember
+entstanden; jetzt zählt der Monat, aus dem die Stunden stammen. Für alte Stunden kann deshalb
+erstmals „überfällig“ erscheinen, für junge entfällt ein Dauerhinweis. Weicht ein Übertrag von
+Hand vom berechneten Stand ab, nennt der Hinweis Stunden „mit unbekanntem Entstehungsmonat“.
 
 **Mit 1.30.1** ändern sich gespeicherte Zeiteinträge und Überträge nicht. Mit fester
 Monatsarbeitszeit (Minijob) und „Frei“ am 24. oder 31.12. steigen Dezember-Ist, Monatssaldo

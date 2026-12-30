@@ -163,7 +163,7 @@
     "documented": false,
     "implemented_correctly": true,
     "trigger": "Profil -> Meine Daten exportieren -> JSON herunterladen",
-    "main_flow": "GET /api/me/data-export (5/Tag/IP): build_self_export_payload (Stammdaten, Zeiteintraege, Abwesenheiten, Urlaubs-/Aenderungsantraege, ergänzten Urlaub und Jahresüberträge, Audit-Logs), RFC-5987-Dateiname, Audit-Row source=self_data_export.",
+    "main_flow": "GET /api/me/data-export (5/Tag/IP): build_self_export_payload (Stammdaten, Zeiteintraege inkl. Begründungen nach §§ 3, 4 und 10 ArbZG, Abwesenheiten, Urlaubs-/Aenderungsantraege, ergänzten Urlaub und Jahresüberträge, Audit-Logs), RFC-5987-Dateiname, Audit-Row source=self_data_export.",
     "endpoints": "GET /api/me/data-export",
     "ui": "Profile.tsx (handleDataExport)",
     "doc_location": "Nur in UI-Text; FEHLT im Handbuch/Cheatsheet/DocViewer",
@@ -275,7 +275,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "MA klickt Ausstempeln, trägt Pausenminuten (+ ggf. break_waiver_reason) ein",
-    "main_flow": "Offenen Eintrag mit Lock holen; stale Vortageseintrag auto-schließen + 400; Endzeit auf [Soll-Ende + Puffer] clampen (raw_end_time); end_time/break_minutes setzen, commit; Audit-Log source=clock_out (§16); §4-Pausenwarnung (nicht blockierend; bei waiver_reason dokumentiert source=break_waiver); §3 >10h-Warnung (nicht blockierend), §3 >8h-Warnung, 48h-Wochenwarnung, Sonntag/Feiertag, §6 Nachtarbeit.",
+    "main_flow": "Offenen Eintrag mit Lock holen; stale Vortageseintrag auto-schließen + 400; Endzeit auf [Soll-Ende + Puffer] clampen (raw_end_time); end_time/break_minutes setzen, commit; Audit-Log source=clock_out (§16); §4-Pausenwarnung (nicht blockierend; bei waiver_reason dokumentiert source=break_waiver); §3 >10h-Warnung (nicht blockierend; freiwillige Begründung max_hours_exception_reason, am selben Tag nachtragbar), §3 >8h-Warnung, 48h-Wochenwarnung, Sonntag/Feiertag, §6 Nachtarbeit.",
     "endpoints": "POST /api/time-entries/clock-out",
     "ui": "StampWidget.tsx (Pausenfeld + Waiver-Textarea)",
     "doc_location": "HANDBUCH-MITARBEITER.md §3.1 Z.136-149; DocViewer.tsx 'Pause beim Ausstempeln' Z.298-307, §3-10h Z.475",
@@ -303,11 +303,11 @@
     "documented": true,
     "implemented_correctly": false,
     "trigger": "MA öffnet 'Neuer Eintrag', füllt Datum/Von/Bis/Pause/Notiz",
-    "main_flow": "MA nur für heute (sonst 403 → Änderungsantrag); first/last_work_day; Duplikat-Start-Check (409); clamp (#201); §3 10h harte Sperre (422); §4-Pausenprüfung → ohne Grund 400, mit Grund entweder direkt + Warnung oder (falls Praxis Genehmigung verlangt) ChangeRequest CREATE 202; Warnungen sammeln; Eintrag + ggf. break_waiver-Audit.",
+    "main_flow": "MA nur für heute (sonst 403 → Änderungsantrag); first/last_work_day; Duplikat-Start-Check (409); clamp (#201); §3 über 10 h nur mit Begründung (ohne: 422; mit: Änderungsantrag, 202, siehe MZ-16); §4-Pausenprüfung → ohne Grund 400, mit Grund entweder direkt + Warnung oder (falls Praxis Genehmigung verlangt) ChangeRequest CREATE 202; Warnungen sammeln; Eintrag + ggf. break_waiver-Audit.",
     "endpoints": "POST /api/time-entries/",
     "ui": "TimeTracking.tsx Formular",
     "doc_location": "HANDBUCH-MITARBEITER.md §3.2 Z.155-189; DocViewer.tsx Abschnitt 3 Z.291-293, §7 Pflicht-Pause-Ausnahme Z.327",
-    "rules": "§3 harte 10h-Sperre (manuell), §4 Pause + #144 Waiver/Approval-CR, §201 clamp, F-026, B-L4 409"
+    "rules": "§3 über 10 h nur mit Begründung und Genehmigung, §4 Pause + #144 Waiver/Approval-CR, §201 clamp, F-026, B-L4 409"
    },
    {
     "id": "MZ-05",
@@ -317,7 +317,7 @@
     "documented": true,
     "implemented_correctly": false,
     "trigger": "MA klickt Bearbeiten an einem heutigen Eintrag",
-    "main_flow": "Eintrag tenant-scoped laden (404 bei fremd/unbekannt, #120); MA nur heute (403); end>start; raw-Snapshot; partielles Update; clamp; §3 10h-Sperre (422); §4 → 400/Approval-CR UPDATE (db.rollback dann CR); Audit bei waiver; Warnungen (#252 exclude_entry_id).",
+    "main_flow": "Eintrag tenant-scoped laden (404 bei fremd/unbekannt, #120); MA nur heute (403); end>start; raw-Snapshot; partielles Update; clamp; §3 über 10 h nur mit Begründung (ohne: 422; mit: Änderungsantrag, 202; Notiz- oder reine Begründungsänderung direkt); §4 → 400/Approval-CR UPDATE (db.rollback dann CR); Audit bei waiver; Warnungen (#252 exclude_entry_id).",
     "endpoints": "PUT /api/time-entries/{entry_id}",
     "ui": "TimeTracking.tsx Formular (editingId)",
     "doc_location": "HANDBUCH-MITARBEITER.md §3.3/3.4 Z.214-227; DocViewer.tsx",
@@ -457,11 +457,25 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "MA wechselt auf Tab 'Journal' / Admin öffnet MA-Journal",
-    "main_flow": "MA: /journal/me (eigener Kontext); Admin: /admin/users/{id}/journal tenant-scoped (404 fremd); journal_service.get_journal (voll-Monat, KEIN cutoff → §16-Beleg) liefert Tageszeilen Soll/Ist/Salden.",
+    "main_flow": "MA: /journal/me (eigener Kontext); Admin: /admin/users/{id}/journal tenant-scoped (404 fremd); journal_service.get_journal (voll-Monat, KEIN cutoff → §16-Beleg) liefert Tageszeilen Soll/Ist/Salden. Administratoren bearbeiten ihr eigenes Journal direkt (JNL-03).",
     "endpoints": "GET /api/journal/me, GET /api/admin/users/{user_id}/journal",
     "ui": "Journal.tsx → MonthlyJournal.tsx",
     "doc_location": "HANDBUCH-MITARBEITER.md §3 Journal-Tab Z.101; DocViewer.tsx Admin Monatsjournal Z.408",
     "rules": "voll-Monat = Rechtsbeleg (kein #313-cutoff), F-026, require_admin für Fremd-Journal"
+   },
+   {
+    "id": "MZ-16",
+    "title": "Mehr als 10 Stunden am Tag mit Begründung erfassen (§3 ArbZG)",
+    "actor": "Mitarbeiter",
+    "area": "Mitarbeiter-Zeiterfassung",
+    "documented": true,
+    "implemented_correctly": true,
+    "trigger": "Eintrag, Änderung oder Antrag, mit dem die angerechnete Tagessumme über 10 h liegt",
+    "main_flow": "Ohne Begründung (mindestens 10 Zeichen) 422 mit Hinweis, das Formular blendet das Feld ein. Mitarbeitende: Eintrag für heute wird Änderungsantrag (202, nichts gespeichert), vergangene Tage über den Antrag. Verwaltung: speichert direkt, Dialog „Mehr als 10 Stunden am Tag“. Genehmigung verlangt die Begründung aus dem Antrag oder von der genehmigenden Person. Ausstempeln sperrt nie. Notizänderung und Korrektur eines echten Stempels nach unten brauchen keine; sinkt der Tag auf 10 h oder weniger, entfällt sie.",
+    "endpoints": "POST/PUT /api/time-entries, POST /api/time-entries/clock-out, POST /api/change-requests, POST /api/admin/change-requests/{id}/review, POST /api/admin/users/{user_id}/time-entries, PUT /api/admin/time-entries/{entry_id}",
+    "ui": "TimeTracking.tsx, ChangeRequestForm.tsx, StampWidget.tsx, MonthlyJournal.tsx, admin/ChangeRequests.tsx, admin/EmployeeTimeEntryTable.tsx; utils/maxHoursReason.ts",
+    "doc_location": "HANDBUCH-ADMIN („Ein Tag hatte mehr als 10 Stunden – wie trage ich ihn ein?“); HANDBUCH-MITARBEITER (Hinweise bei Eintragen, Ausstempeln und Antrag)",
+    "rules": "§3/§14 ArbZG: die Begründung dokumentiert, sie macht nicht zulässig; §18 ausgenommen; Migration 085; Audit source max_hours_exception; Anzeige in Journal, Exporten (Bemerkung) und Bericht „Höchstarbeitszeit und Pausenausnahmen“"
    },
    {
     "id": "ADM-AR-02",
@@ -625,7 +639,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "MA stellt Antrag für gesperrten/alten Zeiteintrag (Zeiterfassung 'Antrag')",
-    "main_flow": "POST /api/change-requests entry_kind=time_entry → nur vergangene Tage, Beschäftigungsfenster, Pausen-/§3-10h-Check, §4-Waiver, Duplikat-Check, Snapshot der Originalwerte; §6-Nacht- + 48h-Wochenwarnungen Vor dem Absenden zeigt „Weiter“ die Auswirkung (MA-VAC-05).",
+    "main_flow": "POST /api/change-requests entry_kind=time_entry → nur vergangene Tage, Beschäftigungsfenster, Pausen-Check, §3 über 10 h nur mit Begründung (proposed_max_hours_exception_reason), §4-Waiver, Duplikat-Check, Snapshot der Originalwerte; §6-Nacht- + 48h-Wochenwarnungen. Vor dem Absenden zeigt „Weiter“ die Auswirkung (MA-VAC-05).",
     "endpoints": "POST /api/change-requests/",
     "ui": "frontend/src/components/ChangeRequestForm.tsx, MonthlyJournal.tsx",
     "doc_location": "HANDBUCH-MITARBEITER.md §3.5; CHEATSHEET-MITARBEITER.md",
@@ -1206,6 +1220,20 @@
     "rules": "Eigene Daten; §16-Konsistenz zum Admin-Journal"
    },
    {
+    "id": "JNL-03",
+    "title": "Eigenes Journal der Verwaltung direkt bearbeiten",
+    "actor": "Admin",
+    "area": "Admin-Berichte & Datenaustausch",
+    "documented": true,
+    "implemented_correctly": true,
+    "trigger": "Administrator öffnet Zeiterfassung → Tab Journal",
+    "main_flow": "Eigene Einträge bis einschließlich heute anlegen, ändern, löschen und anerkennen (einzeln und gesammelt), ohne Änderungsantrag. Verlangt die Praxis für Pausenausnahmen eine Genehmigung, wird die eigene Ausnahme zum Antrag (202, nichts gespeichert). Mitarbeitende stellen im selben Journal weiter Anträge.",
+    "endpoints": "GET /api/journal/me, POST/PUT/DELETE /api/time-entries, POST /api/admin/time-entries/{id}/credit-override",
+    "ui": "Journal.tsx → MonthlyJournal.tsx (canEditDirectly)",
+    "doc_location": "HANDBUCH-ADMIN („Wie ändere ich als Administrator meine eigenen Zeiten?“)",
+    "rules": "jede Änderung im Änderungsprotokoll; §3/§4 wie an jedem Schreibweg; künftige Tage nicht"
+   },
+   {
     "id": "RPT-01",
     "title": "Monatsbericht (Team-Tabelle aller MA)",
     "actor": "Admin",
@@ -1423,7 +1451,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin klickt 'Genehmigen' auf einem offenen Änderungsantrag",
-    "main_flow": "Row mit with_for_update sperren (F-028) → Status==PENDING prüfen → 4-Augen-Checks (eigene Pflicht-Pause-Ausnahme nie selbst; eigener CR nur wenn weiterer aktiver Admin existiert) → Preconditions VOR Statuswechsel: Duplikat-/Existenz-Check, §3-10h-Hardcap + §4-Pause auf geclampter Zeit re-validieren (Waiver excused §4, nie §3) → Status=APPROVED → TimeEntry/Absence materialisieren (Soll-Window-Clamp, Audit-Log) → commit → §6/§3-Warnungen post-commit",
+    "main_flow": "Row mit with_for_update sperren (F-028) → Status==PENDING prüfen → 4-Augen-Checks (eigene Pflicht-Pause-Ausnahme nie selbst; eigener CR gesperrt, sobald ein weiterer aktiver Admin existiert, außer admin_self_approval_allowed ist an (AC-21)) → Preconditions VOR Statuswechsel: Duplikat-/Existenz-Check, §3 über 10 h (Begründung aus dem Antrag oder von der genehmigenden Person, sonst 422) + §4-Pause auf geclampter Zeit re-validieren (die Pausenausnahme ersetzt die §3-Begründung nicht) → Status=APPROVED → TimeEntry/Absence materialisieren (Soll-Window-Clamp, Audit-Log) → commit → §6/§3-Warnungen post-commit",
     "endpoints": "POST /api/admin/change-requests/{id}/review (action=approve)",
     "ui": "frontend/src/pages/admin/ChangeRequests.tsx (Genehmigen-Button, actionLock gegen Doppelklick)",
     "doc_location": "docs/handbuch/HANDBUCH-ADMIN.md §Korrekturanträge genehmigen; DocViewer.tsx '4. Korrekturanträge genehmigen'",
@@ -1448,13 +1476,13 @@
     "title": "Korrekturanträge in Sammelbearbeitung genehmigen/ablehnen",
     "actor": "Admin",
     "area": "Admin-Genehmigungen & Kalender",
-    "documented": false,
+    "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin wählt mehrere offene Anträge + 'genehmigen/ablehnen'",
-    "main_flow": "Pro request_id review_change_request aufrufen; jeder Erfolg committet einzeln; bei Fehler rollback nur des betroffenen Items + Fehlertext, Rest läuft weiter; aggregiertes Ergebnis (succeeded/failed/items)",
+    "main_flow": "Pro request_id review_change_request aufrufen; jeder Erfolg committet einzeln; bei Fehler rollback nur des betroffenen Items + Fehlertext, Rest läuft weiter; aggregiertes Ergebnis (succeeded/failed/items), der Grund steht an der Antragskarte; über 10 h ohne Begründung bleibt offen",
     "endpoints": "POST /api/admin/change-requests/bulk-review",
     "ui": "admin/ChangeRequests.tsx (Bulk-Action-Bar, Checkboxen, bulkProcessing-Guard)",
-    "doc_location": "FEHLT (nur Einzel-Genehmigung dokumentiert)",
+    "doc_location": "HANDBUCH-ADMIN („Kann ich mehrere Anträge auf einmal genehmigen?“)",
     "rules": "Per-Item-Preconditions identisch zum Einzelpfad; partielle Persistenz korrekt"
    },
    {
@@ -1479,7 +1507,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Admin klickt 'Genehmigen' auf offenem Antrag",
-    "main_flow": "VR + User mit with_for_update sperren (BUG-3) → PENDING → 4-Augen (eigener VR nur wenn weiterer Admin) → Beschäftigungsfenster-Check → Arbeitstage (Mo-Fr, ohne Feiertage) → bestehende Fremd-Absence blockt (409, jeder Typ) → Urlaubsbudget tagebasiert pro Jahr → bestehende TimeEntries löschen (Audit) → Absence je Arbeitstag mit Tagessoll (nur OVERTIME explizite Stunden, Halbtag 0,5×), half_day persistiert → reviewed_*/APPROVED → commit; Antwort nennt umgewandelte Betriebsferien-Tage (warnings) und einen veralteten Jahresabschluss (warning)",
+    "main_flow": "VR + User mit with_for_update sperren (BUG-3) → PENDING → 4-Augen (eigener VR gesperrt, sobald ein weiterer aktiver Admin existiert, außer admin_self_approval_allowed ist an, AC-21) → Beschäftigungsfenster-Check → Arbeitstage (Mo-Fr, ohne Feiertage) → bestehende Fremd-Absence blockt (409, jeder Typ) → Urlaubsbudget tagebasiert pro Jahr → bestehende TimeEntries löschen (Audit) → Absence je Arbeitstag mit Tagessoll (nur OVERTIME explizite Stunden, Halbtag 0,5×), half_day persistiert → reviewed_*/APPROVED → commit; Antwort nennt umgewandelte Betriebsferien-Tage (warnings) und einen veralteten Jahresabschluss (warning)",
     "endpoints": "POST /api/admin/vacation-requests/{id}/review (approve)",
     "ui": "frontend/src/pages/admin/VacationApprovals.tsx (Genehmigen, per-Antrag pendingIds-Lock)",
     "doc_location": "HANDBUCH-ADMIN.md §7; DocViewer.tsx '5. Urlaubsanträge & Betriebsferien'",
@@ -2039,11 +2067,11 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Zeiteintrag anlegen im Admin-Dashboard",
-    "main_flow": "work_window clamp → §4 Pause (mit Waiver) → §3 10h Hard-Cap (422) → Warnungen 8h/48h/Nacht → TimeEntry + Audit create",
+    "main_flow": "work_window clamp → §4 Pause (mit Waiver) → §3 über 10 h nur mit Begründung (ohne: 422) → Warnungen 8h/48h/Nacht → TimeEntry + Audit create",
     "endpoints": "POST /api/admin/users/{user_id}/time-entries",
     "ui": "AdminDashboard.tsx",
     "doc_location": "HANDBUCH-ADMIN.md (Zeiteinträge/ArbZG-Abschnitte)",
-    "rules": "#201 clamp auf affected_user; exempt_from_arbzg überspringt Checks aber wird geclampt; F-026; raw_start/end persistiert; Audit source manual/break_waiver"
+    "rules": "#201 clamp auf affected_user; exempt_from_arbzg überspringt Checks aber wird geclampt; F-026; raw_start/end persistiert; Audit source manual/break_waiver/max_hours_exception"
    },
    {
     "id": "ADM-10",
@@ -2053,7 +2081,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Zeiteintrag bearbeiten",
-    "main_flow": "with_for_update lock → clamp → ArbZG-Checks → Audit update (old+new) VOR Apply → nur gesetzte Felder schreiben",
+    "main_flow": "with_for_update lock → clamp → ArbZG-Checks (§3 über 10 h nur mit Begründung) → Audit update (old+new) VOR Apply → nur gesetzte Felder schreiben",
     "endpoints": "PUT /api/admin/time-entries/{entry_id}",
     "ui": "AdminDashboard.tsx handleAdminEditEntry",
     "doc_location": "HANDBUCH-ADMIN.md §9 (Audit) / ArbZG",
@@ -2291,7 +2319,7 @@
     "documented": true,
     "implemented_correctly": true,
     "trigger": "Ausstempeln / Erfassen / Korrigieren",
-    "main_flow": "daily_net_hours geprüft: >10h harte Sperre an Pfaden mit frei wählbarer Zeit, beim Ausstempeln nur Warnung (Zeit bereits geleistet, kein 422). Nachtarbeiter (is_night_worker) + is_night_work + >8h -> §6-Warnung.",
+    "main_flow": "daily_net_hours geprüft: >10h nur mit Begründung an Pfaden mit frei wählbarer Zeit (enforce_max_hours, sonst 422; Import überspringt den Tag), beim Ausstempeln nur Warnung (Zeit bereits geleistet, kein 422). Nachtarbeiter (is_night_worker) + is_night_work + >8h -> §6-Warnung.",
     "endpoints": "POST /api/time-entries/clock-out, POST/PUT /api/time-entries",
     "ui": "Stempel-Widget / Eintrag-Dialog",
     "doc_location": "docs/handbuch/HANDBUCH-ADMIN.md (§6 Nachtarbeit, 10h-Grenze)",
@@ -2578,6 +2606,20 @@
     "rules": "Tabelle reduced_days (Migration 074, RLS, F-026); nicht im öffentlichen /api/settings"
    },
    {
+    "id": "AC-21",
+    "title": "Eigene Anträge von Administratoren selbst genehmigen (Einstellung)",
+    "actor": "Admin",
+    "area": "Admin-Genehmigungen & Kalender",
+    "documented": true,
+    "implemented_correctly": true,
+    "trigger": "Einstellungen → „Eigene Anträge von Administratoren“",
+    "main_flow": "Schalter „Administratoren dürfen eigene Anträge selbst genehmigen“ (Standard aus) hebt das 4-Augen-Prinzip für eigene Änderungs- und Urlaubsanträge auf. Aus: 403, sobald ein weiterer aktiver Admin existiert; die Meldung nennt den direkten Weg (eigenes Journal, Abwesenheiten) und bleibt an der Karte stehen. Ein einziger Admin genehmigt immer selbst.",
+    "endpoints": "PUT /api/admin/settings/admin_self_approval_allowed",
+    "ui": "AdminSelfApprovalCard.tsx (Einstellungen)",
+    "doc_location": "HANDBUCH-ADMIN („Darf ich meine eigenen Anträge genehmigen?“); docs/specs/dsgvo/vier-augen-prinzip.md",
+    "rules": "self_approval_forbidden; eigene Pflicht-Pause-Ausnahmen immer gesperrt; Umschalten im Änderungsprotokoll; F-026"
+   },
+   {
     "id": "CS-18",
     "title": "Feiertage für alle Jahre mit Daten nachziehen (Start + 03:05)",
     "actor": "System",
@@ -2595,9 +2637,9 @@
   "findingsActionable": [],
   "findingsLow": [],
   "counts": {
-   "ucs": 185,
-   "documented": 146,
-   "undocumented": 39,
+   "ucs": 188,
+   "documented": 150,
+   "undocumented": 38,
    "impl_issues": 7
   }
  }

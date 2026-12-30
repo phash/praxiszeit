@@ -42,6 +42,7 @@ describe('AUDIT_SOURCE_LABELS (Spec 2026-10-08, 10.3)', () => {
     ['self_service', 'Eigenes Profil'],
     ['self_data_export', 'Datenauskunft'],
     ['vacation_start', 'Urlaub vor dem Start'],
+    ['max_hours_exception', 'Mehr als 10 Stunden begründet'],
   ])('kennt %s', (source, label) => {
     expect(AUDIT_SOURCE_LABELS[source]).toBe(label);
   });
