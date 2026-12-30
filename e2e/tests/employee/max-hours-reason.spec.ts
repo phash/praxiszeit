@@ -141,7 +141,8 @@ test.describe('Mehr als 10 Stunden am Tag', () => {
     const dialog = adminPage.getByRole('dialog', { name: 'Mehr als 10 Stunden am Tag' });
     await dialog.getByLabel(FIELD).fill(reason);
     await dialog.getByRole('button', { name: 'Mit Begründung speichern' }).click();
-    await expect(dialog).toHaveCount(0);
+    // Gespeichert ist erst, was das neu geladene Journal zeigt (Mobilzeile sichtbar, Spalte ausgeblendet).
+    await expect(main.getByText(`Mehr als 10 Stunden: ${reason}`).filter({ visible: true })).toHaveCount(1);
 
     const entries = await adminApi.get(`/time-entries/?user_id=${testEmployee.id}&limit=500`);
     expect(entries[0]).toMatchObject({ end_time: expect.stringMatching(/^19:15/), max_hours_exception_reason: reason });

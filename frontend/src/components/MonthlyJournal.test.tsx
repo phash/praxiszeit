@@ -1444,7 +1444,7 @@ describe('<MonthlyJournal /> am Handy (unterhalb von md)', () => {
     ['Bearbeiten', /bearbeiten$/],
     ['Hinzufügen', 'Weiteren Eintrag hinzufügen'],
   ])('%s: Beginn, Ende und Pause stehen genau einmal da, nicht in einer ausgeblendeten Spalte', async (_n, title) => {
-    mockJournal([validDay]);
+    mockJournal([{ ...validDay, type: 'work' as const, time_entries: [{ id: 'te1', start_time: '09:00', end_time: '17:00', break_minutes: 30, net_hours: 7.5 }] }]);
     render(<MonthlyJournal userId="u1" isAdminView={false} canEditDirectly />);
     fireEvent.click((await screen.findAllByTitle(title))[0]);
     for (const label of ['Beginn', 'Ende', 'Pause (Minuten)']) {
