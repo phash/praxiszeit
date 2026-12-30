@@ -119,4 +119,31 @@ test.describe('Mehr als 10 Stunden am Tag', () => {
     // Von–Bis-Spalte und Mobilzeile tragen den Text; sichtbar ist je nach Breite eine.
     await expect(main.getByText(`Mehr als 10 Stunden: ${reason}`).first()).toBeVisible();
   });
+
+  test('Journal am Handy: Zeiten und Begründung lassen sich eingeben', async ({
+    adminPage, adminApi, testEmployee, createTimeEntry,
+  }) => {
+    const day = weekdayFromNow(-14);
+    const reason = marker();
+    await createTimeEntry(testEmployee.id, {
+      date: day, start_time: '08:00', end_time: '16:30', break_minutes: 30,
+    });
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    await adminPage.goto(`/admin/users/${testEmployee.id}/journal`);
+    if (day.slice(0, 7) !== currentMonth()) {
+      await adminPage.getByRole('button', { name: 'Vorheriger Monat' }).click();
+    }
+    const main = adminPage.locator('main');
+    await main.getByTitle('08:00–16:30 bearbeiten').click();
+    await main.getByLabel('Ende', { exact: true }).fill('19:15');
+    await main.getByLabel('Pause (Minuten)').fill('45');
+    await main.getByTitle('Speichern', { exact: true }).click();
+    const dialog = adminPage.getByRole('dialog', { name: 'Mehr als 10 Stunden am Tag' });
+    await dialog.getByLabel(FIELD).fill(reason);
+    await dialog.getByRole('button', { name: 'Mit Begründung speichern' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const entries = await adminApi.get(`/time-entries/?user_id=${testEmployee.id}&limit=500`);
+    expect(entries[0]).toMatchObject({ end_time: expect.stringMatching(/^19:15/), max_hours_exception_reason: reason });
+  });
 });

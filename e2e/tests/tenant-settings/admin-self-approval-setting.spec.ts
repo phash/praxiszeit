@@ -1,3 +1,4 @@
+import { ADMIN_PASS } from '../../fixtures/auth.fixture';
 import { test, expect } from '../../fixtures/base.fixture';
 import { ApiHelper } from '../../helpers/api.helper';
 import { previousWeekday } from '../../helpers/date.helper';
@@ -17,6 +18,7 @@ test('Eigene Anträge von Administratoren: Schalter gibt die Selbstgenehmigung f
   await createUser({
     username, password, first_name: 'Petra', last_name: 'Schulz', role: 'admin',
     weekly_hours: 40, work_days_per_week: 5, vacation_days: 30, track_hours: true,
+    current_password: ADMIN_PASS,
   });
   const petra = new ApiHelper();
   await petra.login(username, password);

@@ -34,6 +34,7 @@ Zeiteinträge, Salden, Überstundenkonten und Überträge ändern sich nicht. An
 
 - **Monatspfeile im Monatsjournal springen nicht mehr (Nachtrag zu 1.30.0).** In Monaten mit nicht angerechneter Zeit schoben die Knöpfe zum Anerkennen die Pfeile noch zur Seite. Sie stehen jetzt in einer eigenen Zeile unter der Monatsauswahl. Die Monatsauswahl hat eine feste Breite, und eine ein- oder ausgeblendete Bildlaufleiste verschiebt die Seite nicht mehr.
 - **Admin-Dashboard auf dem Handy:** Die Wochenauswahl passt in die Breite des Bildschirms, „Heute“ steht darunter.
+- **Monatsjournal auf dem Handy:** Beim Bearbeiten und Ergänzen fehlten Beginn, Ende und Pause, weil diese Spalten auf schmalen Bildschirmen ausgeblendet sind. Die Felder stehen jetzt in einer eigenen Zeile darunter.
 - **Doppelte Anträge aus der Zeiterfassung:** Wird aus einem Eintrag ein Antrag (Pausenausnahme, mehr als 10 Stunden), lehnt PraxisZeit einen zweiten ab, solange der erste offen ist. Bisher entstanden zwei Anträge für denselben Eintrag, und es galt der zuletzt genehmigte.
 
 ## [1.30.1] - 2026-12-29

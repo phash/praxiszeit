@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { format } from 'date-fns';
 import MonthlyJournal, { isJournalData } from './MonthlyJournal';
@@ -1427,5 +1427,28 @@ describe('MonthlyJournal Download-Knöpfe (#596)', () => {
     await waitFor(() => expect(getMock).toHaveBeenCalledTimes(2));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('button', { name: 'Monatsübersicht als PDF herunterladen' })).toBeNull();
+  });
+});
+
+describe('<MonthlyJournal /> am Handy (unterhalb von md)', () => {
+  const inHiddenCell = (el: HTMLElement) => !!el.closest('td')?.className.includes('hidden md:table-cell');
+  const original = window.matchMedia;
+  beforeEach(() => {
+    (window as unknown as { matchMedia: unknown }).matchMedia = (query: string) => ({
+      matches: query.includes('max-width'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    });
+  });
+  afterEach(() => { window.matchMedia = original; });
+
+  it.each([
+    ['Bearbeiten', /bearbeiten$/],
+    ['Hinzufügen', 'Weiteren Eintrag hinzufügen'],
+  ])('%s: Beginn, Ende und Pause stehen genau einmal da, nicht in einer ausgeblendeten Spalte', async (_n, title) => {
+    mockJournal([validDay]);
+    render(<MonthlyJournal userId="u1" isAdminView={false} canEditDirectly />);
+    fireEvent.click((await screen.findAllByTitle(title))[0]);
+    for (const label of ['Beginn', 'Ende', 'Pause (Minuten)']) {
+      expect(inHiddenCell(screen.getByLabelText(label))).toBe(false);
+    }
   });
 });

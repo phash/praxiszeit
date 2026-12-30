@@ -25,7 +25,7 @@ test.describe('Admin Audit Log', () => {
     await expect(adminPage.getByRole('heading', { name: 'Änderungsprotokoll', exact: true })).toBeVisible();
 
     // Get the MonthSelector display text
-    const monthDisplay = adminPage.locator('.min-w-\\[180px\\]');
+    const monthDisplay = adminPage.locator('button[aria-label="Vorheriger Monat"] + div');
     const initialText = await monthDisplay.textContent();
 
     // Click previous month

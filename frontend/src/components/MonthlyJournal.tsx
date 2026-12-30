@@ -10,6 +10,7 @@ import {
   creditedMinutes, isMaxHoursReasonError, MAX_DAILY_MINUTES, MAX_HOURS_REASON_SHORT_LABEL,
   maxHoursReasonError, optionalMaxHoursReasonError,
 } from '../utils/maxHoursReason';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useMaxHoursReason } from '../hooks/useMaxHoursReason';
 import MaxHoursReasonField from './MaxHoursReasonField';
 import { useSystemStore } from '../stores/systemStore';
@@ -275,6 +276,8 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [addingDate, setAddingDate] = useState<string | null>(null); // separate state for adding new entry
+  // Unterhalb von md sind „Von–Bis" und „Pause" ausgeblendet (renderNarrowFieldsRow).
+  const isNarrow = useMediaQuery('(max-width: 767.98px)');
   const [editState, setEditState] = useState<EditState>({ startTime: '', endTime: '', breakMinutes: '0', entryType: 'work', absenceHours: '8', reasonId: null, sundayReason: '', maxHoursReason: '' });
   const [reasons, setReasons] = useState<AbsenceReason[]>([]); // #312
   useEffect(() => { myReasons().then(setReasons).catch(() => { /* picker omits custom reasons */ }); }, []);
@@ -999,6 +1002,80 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
     />
   );
 
+  // Zeit-, Stunden- und Pausenfeld der Bearbeitung — EINE Quelle für die Spalten
+  // „Von–Bis"/„Pause" und die Zeile darunter, die sie unterhalb von md ersetzt.
+  // ``day`` nur beim Bearbeiten: dort kann ein Abwesenheitsantrag für den ganzen Tag gelten.
+  function renderTimeFields(day?: JournalDay) {
+    if (editState.entryType === 'work') {
+      return (
+        <div className="flex items-center gap-1">
+          <input
+            aria-label="Beginn"
+            type="time"
+            value={editState.startTime}
+            onChange={(e) => setEditState(s => ({ ...s, startTime: e.target.value }))}
+            className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
+          />
+          <span className="text-gray-400">–</span>
+          <input
+            aria-label="Ende"
+            type="time"
+            value={editState.endTime}
+            onChange={(e) => setEditState(s => ({ ...s, endTime: e.target.value }))}
+            className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
+          />
+        </div>
+      );
+    }
+    if (day && mayRequestAbsence(day)) return <span className="text-gray-500">ganzer Tag</span>;
+    return (
+      <input
+        aria-label="Stunden"
+        type="number"
+        step="0.5"
+        min={0}
+        max={24}
+        value={editState.absenceHours}
+        onChange={(e) => setEditState(s => ({ ...s, absenceHours: e.target.value }))}
+        className="w-20 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
+        placeholder="Stunden"
+      />
+    );
+  }
+
+  function renderBreakField() {
+    return (
+      <input
+        aria-label="Pause (Minuten)"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={480}
+        value={editState.breakMinutes}
+        onChange={(e) => setEditState(s => ({ ...s, breakMinutes: e.target.value }))}
+        className="w-16 border border-gray-300 rounded-sm px-1 py-0.5 text-sm text-right"
+      />
+    );
+  }
+
+  // Unterhalb von md fehlen die Spalten „Von–Bis" und „Pause": ohne diese Zeile
+  // ließe sich auf dem Telefon speichern, aber keine Zeit eingeben.
+  function renderNarrowFieldsRow(day: JournalDay, rowClass: string, editing: boolean) {
+    if (!isNarrow) return null;
+    return (
+      <tr key={`${day.date}-fields-narrow`} className={rowClass}>
+        <td colSpan={fixedMode ? 8 : 9} className="px-3 pb-2 pt-0">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700">
+            {renderTimeFields(editing ? day : undefined)}
+            {editState.entryType === 'work' && (
+              <span className="flex items-center gap-1"><span aria-hidden="true">Pause (Min.)</span>{renderBreakField()}</span>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  }
+
   function renderMaxHoursRow(day: JournalDay) {
     if (!offersMaxHoursReason(day)) return null;
     return (
@@ -1285,39 +1362,7 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
                         </td>
                         <td className="px-3 py-2 hidden md:table-cell text-gray-600 whitespace-nowrap">
                           {hideEntries ? '–' : editingDate === day.date ? (
-                            editState.entryType === 'work' ? (
-                              <div className="flex items-center gap-1">
-                                <input
-                                  aria-label="Beginn"
-                                  type="time"
-                                  value={editState.startTime}
-                                  onChange={(e) => setEditState(s => ({ ...s, startTime: e.target.value }))}
-                                  className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
-                                />
-                                <span className="text-gray-400">–</span>
-                                <input
-                                  aria-label="Ende"
-                                  type="time"
-                                  value={editState.endTime}
-                                  onChange={(e) => setEditState(s => ({ ...s, endTime: e.target.value }))}
-                                  className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
-                                />
-                              </div>
-                            ) : mayRequestAbsence(day) ? (
-                              <span className="text-gray-500">ganzer Tag</span>
-                            ) : (
-                              <input
-                                aria-label="Stunden"
-                                type="number"
-                                step="0.5"
-                                min={0}
-                                max={24}
-                                value={editState.absenceHours}
-                                onChange={(e) => setEditState(s => ({ ...s, absenceHours: e.target.value }))}
-                                className="w-20 border border-gray-300 rounded-sm px-1 py-0.5 text-sm"
-                                placeholder="Stunden"
-                              />
-                            )
+                            !isNarrow && renderTimeFields(day)
                           ) : day.time_entries.length > 0 || (labelType === 'mixed' && day.absences.length > 0) ? (
                             <div className="space-y-0.5">
                               {day.time_entries.map((e, i) => (
@@ -1358,16 +1403,7 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
                         </td>
                         <td className="px-3 py-2 hidden md:table-cell text-right text-gray-500">
                           {hideEntries ? '' : editingDate === day.date && editState.entryType === 'work' ? (
-                            <input
-                              aria-label="Pause (Minuten)"
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              max={480}
-                              value={editState.breakMinutes}
-                              onChange={(e) => setEditState(s => ({ ...s, breakMinutes: e.target.value }))}
-                              className="w-16 border border-gray-300 rounded-sm px-1 py-0.5 text-sm text-right"
-                            />
+                            !isNarrow && renderBreakField()
                           ) : editingDate === day.date ? '' : day.time_entries.length > 0 || (labelType === 'mixed' && day.absences.length > 0) ? (
                             <div className="space-y-0.5">
                               {day.time_entries.map((e, i) => (
@@ -1486,6 +1522,7 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
                         </td>
                       </tr>
                       {!hideEntries && editingDate !== day.date && renderMobileCreditRow(day, rowClass)}
+                      {!hideEntries && editingDate === day.date && renderNarrowFieldsRow(day, rowClass, true)}
                       {editingDate === day.date && renderSundayReasonRow(day)}
                       {editingDate === day.date && renderMaxHoursRow(day)}
                       {/* Add-new-entry row */}
@@ -1524,21 +1561,9 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
                               )}
                             </select>
                           </td>
-                          <td className="px-3 py-2 hidden md:table-cell">
-                            {editState.entryType === 'work' ? (
-                              <div className="flex items-center gap-1">
-                                <input aria-label="Beginn" type="time" value={editState.startTime} onChange={(e) => setEditState(s => ({ ...s, startTime: e.target.value }))} className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" />
-                                <span className="text-gray-400">–</span>
-                                <input aria-label="Ende" type="time" value={editState.endTime} onChange={(e) => setEditState(s => ({ ...s, endTime: e.target.value }))} className="w-22 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" />
-                              </div>
-                            ) : (
-                              <input aria-label="Stunden" type="number" step="0.5" min={0} max={24} value={editState.absenceHours} onChange={(e) => setEditState(s => ({ ...s, absenceHours: e.target.value }))} className="w-20 border border-gray-300 rounded-sm px-1 py-0.5 text-sm" placeholder="Stunden" />
-                            )}
-                          </td>
+                          <td className="px-3 py-2 hidden md:table-cell">{!isNarrow && renderTimeFields()}</td>
                           <td className="px-3 py-2 hidden md:table-cell text-right">
-                            {editState.entryType === 'work' && (
-                              <input aria-label="Pause (Minuten)" type="number" min={0} max={480} value={editState.breakMinutes} onChange={(e) => setEditState(s => ({ ...s, breakMinutes: e.target.value }))} className="w-16 border border-gray-300 rounded-sm px-1 py-0.5 text-sm text-right" />
-                            )}
+                            {!isNarrow && editState.entryType === 'work' && renderBreakField()}
                           </td>
                           {/* Release-Review 1.19.0: Ist + Soll + Saldo — im
                               Fix-Modus entfaellt der Saldo, sonst haette diese
@@ -1553,6 +1578,7 @@ export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = 
                           </td>
                         </tr>
                       )}
+                      {addingDate === day.date && editsDirectly && renderNarrowFieldsRow(day, 'bg-green-50', false)}
                       {addingDate === day.date && editsDirectly && renderSundayReasonRow(day)}
                       {addingDate === day.date && editsDirectly && renderMaxHoursRow(day)}
                       {submittingDate === day.date && !editsDirectly && (

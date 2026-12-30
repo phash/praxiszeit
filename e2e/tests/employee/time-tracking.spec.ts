@@ -114,7 +114,7 @@ test.describe('Employee Time Tracking', () => {
 
   test('month navigation', async ({ employeePage }) => {
     // Get current month text from the MonthSelector display
-    const monthDisplay = employeePage.locator('.min-w-\\[180px\\]');
+    const monthDisplay = employeePage.locator('button[aria-label="Vorheriger Monat"] + div');
     const initialText = await monthDisplay.textContent();
 
     // Click previous month

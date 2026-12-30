@@ -123,13 +123,15 @@ test.describe('Monats- und Wochenauswahl: Pfeile bleiben beim Blättern stehen',
     await main.getByRole('group', { name: 'Zeitraum-Ansicht' }).getByRole('button', { name: 'Woche', exact: true }).click();
 
     const previous = main.getByRole('button', { name: 'Vorherige Woche' });
-    const next = main.getByRole('button', { name: 'Nächste Woche' });
     const columns = new Set<string>();
     // Sechs Wochen: darunter ist immer eine mit langer Beschriftung (Monatswechsel).
     for (let week = 0; week < 6; week += 1) {
-      const left = await previous.boundingBox();
-      const right = await next.boundingBox();
-      if (!left || !right) throw new Error('Wochenauswahl ist nicht sichtbar');
+      // Beide Pfeile im selben Bild messen: Die Kacheln darüber ändern beim Laden ihre Höhe.
+      const [left, right] = await previous.evaluate((button, name) => {
+        const other = document.querySelector(`main [aria-label="${name}"]`);
+        if (!other) throw new Error('Wochenauswahl ist nicht sichtbar');
+        return [button, other].map((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+      }, 'Nächste Woche');
       expect(right.x + right.width).toBeLessThanOrEqual(390);
       expect(Math.round(left.y)).toBe(Math.round(right.y));
       columns.add(`${Math.round(left.x)}/${Math.round(right.x)}/${Math.round(left.height)}`);

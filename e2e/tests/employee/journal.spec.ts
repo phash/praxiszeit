@@ -40,7 +40,7 @@ test.describe('Employee Journal', () => {
     await expect(employeePage.locator('main table tbody tr').first()).toBeVisible({ timeout: 15000 });
 
     // Get current month display text
-    const monthDisplay = employeePage.locator('.min-w-\\[180px\\]');
+    const monthDisplay = employeePage.locator('button[aria-label="Vorheriger Monat"] + div');
     const initialText = await monthDisplay.textContent();
 
     // Navigate to previous month
