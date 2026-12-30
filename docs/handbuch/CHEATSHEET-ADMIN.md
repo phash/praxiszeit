@@ -168,6 +168,9 @@ Klick auf Pfeil → Detailansicht des Mitarbeiters
 - **Genehmigen** → Eintrag wird sofort geändert
 - **Ablehnen** → optional Ablehnungsgrund eintragen
 - **„Anrechnung beantragt"** (MA): **„Genehmigen und anerkennen"** (beantragte Zeiten – vorbelegt die Stempel – zählen ungekappt, dauerhaft) oder **„Ohne Anerkennen genehmigen"** (nur die beantragten Zeiten, an den Blöcken gekappt); bei anderen Anträgen zu Einträgen mit nicht angerechneter Zeit neben „Genehmigen" zusätzlich **„Genehmigen und anerkennen"**; Sammel-Genehmigung mit Anrechnungsanträgen fragt nach (**„Alle genehmigen"**)
+- **Mehr als 10 h am Tag (§3):** Begründung steht an der Karte; fehlt sie, fragt „Genehmigen" danach. Sammel-Genehmigung lässt solche Anträge offen → einzeln genehmigen
+- **Ablehnungsgrund** (Regel verletzt, zweite Person nötig …) bleibt an der Karte stehen
+- **Eigener Antrag:** genehmigt ein anderer Admin; Ausnahme: einziger Admin oder Einstellungen → **„Eigene Anträge von Administratoren"**. Einfacher ohne Antrag: Zeiterfassung → **„Journal"** (eigene Einträge bis heute direkt ändern, ergänzen, löschen, anerkennen), eigener Urlaub unter „Abwesenheiten"
 
 ---
 
@@ -208,6 +211,7 @@ Jeder Bereich hat einen eigenen **Speichern**-Button.
 | **Urlaubsgenehmigung** | Genehmigungspflicht an/aus |
 | **Resturlaub aus dem Vorjahr** | Frist, bis zu der PraxisZeit an offenen Vorjahresurlaub erinnert (Standard: keine; frühestens 31. März). Eigenes Datum je Person: „Resturlaub nehmen bis“. PraxisZeit **streicht keinen Urlaub** |
 | **Pflicht-Pause-Ausnahme** | Ausnahme erlauben an/aus (Standard **an**, #499) + Genehmigungspflicht für §4-Ausnahmen (s. o.) |
+| **Eigene Anträge von Administratoren** | „Administratoren dürfen eigene Anträge selbst genehmigen" an/aus (Standard **aus**); eigene Pflicht-Pause-Ausnahmen bleiben ausgenommen |
 | **Soll-Arbeitszeit-Fenster** | Puffer (Min.) an jedem Rand der Arbeitszeit-Blöcke, Default 15; wirkt auf neue Einträge, jeder Eintrag behält seinen Puffer (s. o.) |
 | **Onboarding / Willkommens-Tour** | Erst-Login-Tour für neue Nutzer an/aus (Standard **an**) |
 | **Eigene Abwesenheitsgründe** | Bezeichnung + Farbe + Basis-Verhalten (#312) – s. u. |
@@ -243,7 +247,7 @@ Frei benannte Gründe (z. B. „Schule" für Azubis) mit Farbe + **Basis-Verhalt
 Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:innen als **„abwesend"** maskiert (Datenschutz); nur Admins sehen die Bezeichnung. Deaktivierbar.
 
 **Kind krank (#376):** Ein „unbezahlt frei"-Grund mit gesetztem **Kind-krank-Limit** zählt gegen den §45-SGB-V-Jahresanspruch (Default 15 Tage, pro MA überschreibbar). Überschreitung → **weiche Warnung** beim Buchen (nie blockierend). Verbrauch je MA in der **Benutzerübersicht**.
-**Minijob/MiLoG (#377):** Opt-in „Arbeitszeitkonto (§2 Abs.2 MiLoG)" je MA → weiche Warnungen bei >50 % Monats-Plus + 12-Monats-Ausgleichsfrist. Mindestlohn 13,90 €/h (2026), 14,60 €/h (2027).
+**Minijob/MiLoG (#377):** Opt-in „Arbeitszeitkonto (§2 Abs.2 MiLoG)" je MA → weiche Warnungen bei >50 % Monats-Plus + 12-Monats-Ausgleichsfrist (es zählt der Monat, in dem die Stunden entstanden sind, auch nach einem Jahresabschluss). Mindestlohn 13,90 €/h (2026), 14,60 €/h (2027).
 **Feste Monatsarbeitszeit (#377 Baustein 2b):** zusätzliches Opt-in je MA (nur bei aktivem Arbeitszeitkonto **+** Stundenzählung, „Vereinbarte Monatsarbeitszeit" wird Pflicht) → Monats-Soll fix = vereinbarte Monatszeit (kalendertag-anteilig bei Ein-/Austritt) statt Tagessoll-Summe. Geplante Tagesstunden = reine Gutschrift-Basis: Feiertag/freier 24. oder 31.12./Urlaub/bez. Freistellung auf geplantem Tag → Ist-Gutschrift (Krank/Fortbildung laufen separat, keine Doppelgutschrift); unbezahlt (Sonstiges) → Soll-Minderung. Weiche Warnung bei Ist > vereinbart. Wochenansicht: Summe der Wochen = Monats-Soll. **Grenze:** ganze Fehlmonate bei deutlich unter der Monatszeit liegenden Tagesstunden gleicht die Automatik nur teilweise aus (Rest = manuelle Korrektur); einzelne Fehltage sind korrekt.
 
 ---
@@ -253,16 +257,16 @@ Erscheinen beim Buchen unter „Eigene Gründe". Im Team-Kalender für Kolleg:in
 | Prüfung | Grenze | Verhalten | § |
 |---------|--------|-----------|---|
 | Tagesarbeitszeit Warnung | > 8h Netto | Warnung | §3 |
-| Tagesarbeitszeit 10h | > 10h Netto | **Live-Ausstempeln: nur Warnung (keine Sperre)**; manuelle Eingabe/Antrag: **harte Sperre** | §3 |
+| Tagesarbeitszeit 10h | > 10h Netto | **Live-Ausstempeln: nur Warnung (keine Sperre)**; Eintragen/Bearbeiten/Genehmigen: nur mit **Begründung** (mind. 10 Zeichen), MA per Antrag | §3 |
 | Pausenpflicht | > 6h → 30 Min. / > 9h → 45 Min. über **alle Einträge des Tages**; Lücken < 15 Min. sind keine Pause; **nie > 6 h am Stück** ohne Pause (§4 Satz 3) | **Sperre** an allen Schreibwegen – auch beim Ausstempeln (#499); dokumentierte Ausnahme mit Begründung möglich, sofern erlaubt (s. u.) | §4 |
 | Nachtarbeitnehmer | > 8h täglich | Warnung | §6 |
 | Sonn-/Feiertagsarbeit | Eintrag an So/Feiertag | Warnung; ohne Ausnahmegrund (§10) bittet PraxisZeit darum, mit Grund nur Feststellung, gespeichert wird immer | §9/§10 |
 | Wochenstunden | > 48h | Warnung | §3 |
 | Ruhezeitwarnung | < 11h zum Vortag bzw. zum nächsten Arbeitstag – beim Einstempeln, Eintragen, Bearbeiten (auch Verwaltung), Antrag stellen und genehmigen | Warnung (gespeichert wird trotzdem) | §5 |
 
-> **§3-10h (R2):** Live-Ausstempeln über 10h wird **nicht gesperrt** (Zeit ist geleistet → §16-Doku-Pflicht), nur deutlich gewarnt. Manuelle Eingaben und Anträge bleiben über 10h **gesperrt**.
+> **§3-10h (R2):** Live-Ausstempeln über 10h wird **nicht gesperrt** (Zeit ist geleistet → §16-Doku-Pflicht), nur deutlich gewarnt; Begründung dort freiwillig, am selben Tag nachtragbar. Eintragen, Bearbeiten und Genehmigen gehen über 10h mit **Begründung** (ab 1.30.2). Sie **dokumentiert** die Überschreitung, sie macht sie nicht automatisch zulässig (§14 ArbZG: nur außergewöhnliche Fälle; Jugendliche, Schwangere, Stillende: engere Grenzen, die PraxisZeit nicht prüft).
 
-> **Arbeitszeit-Blöcke (ab 1.20.0):** Die Sperren nach §3/§4 rechnen mit der **angerechneten** Zeit. Damit eine Kappung keinen Verstoß verdeckt, kommen zusätzlich Hinweise **„laut Stempel"** (nie blockierend): über die Lücke zwischen den Blöcken durchgestempelt ohne erfasste Pause (§4), Anwesenheit > 10 h am Tag bzw. > 48 h in der Woche (§3).
+> **Arbeitszeit-Blöcke (ab 1.20.0):** Die Prüfungen nach §3/§4 rechnen mit der **angerechneten** Zeit. Damit eine Kappung keinen Verstoß verdeckt, kommen zusätzlich Hinweise **„laut Stempel"** (nie blockierend): über die Lücke zwischen den Blöcken durchgestempelt ohne erfasste Pause (§4), Anwesenheit > 10 h am Tag bzw. > 48 h in der Woche (§3).
 
 ---
 
@@ -280,11 +284,11 @@ Begründung: **mindestens 10 Zeichen** (überall).
 - **Ein**: Ausnahme erst nach Admin-Genehmigung wirksam
 - **Ausstempeln:** Eintrag wird sofort mit der echten Ausstempelzeit geschlossen (§16), die Ausnahme ist nur **beantragt** (Änderungsantrag mit unveränderten Zeiten) – genehmigen → Ausnahme am Eintrag, ablehnen → Eintrag bleibt ohne Ausnahme. Keine Ausnahme beim Ausstempeln gewünscht → Ausnahme ganz abschalten.
 - **Nur Notiz geändert** (Datum, Zeiten, Pause gleich): keine neue Ausnahme – sofort gespeichert, dokumentierte Begründung bleibt (auch bei Genehmigungspflicht/abgeschalteter Ausnahme)
-> **4-Augen:** Eigene Pflicht-Pause-Ausnahme **nie selbst genehmigen** – muss ein anderer Admin prüfen.
+> **4-Augen:** Eigene Pflicht-Pause-Ausnahme **nie selbst genehmigen** – muss ein anderer Admin prüfen, auch wenn eigene Anträge sonst selbst genehmigt werden dürfen.
 
 **XLS-Import** (Import → Person → .xls → „Datei analysieren" → Vorschau → „Import bestätigen"): höchstens **1000 Zeiteinträge** je Datei (sonst kleinere Zeiträume exportieren), 5 MB. Leere/ungültige Zelle oder Datum außerhalb 01.01.1900–31.12.2100 → Meldung „Zeile N: …", die Datei wird nicht übernommen. Automatikpause je Tag: die kleinste Pause, mit der der Tag die Pausenprüfung besteht (z. B. 08:00–17:15 → 30 Min.); ein Block > 6 h am Stück bekommt zuerst 15 Min., den Rest der Tagespause ergänzt der Import; lässt sich die Pause mit den Zeilen der Datei nicht abziehen → Tag übersprungen („Bitte den Tag von Hand erfassen").
 
-**Überschneidungen** (gleiche Person, gleicher Tag, gestempelte Zeiten) sind an allen Erfassungswegen gesperrt (Hinweis nennt den Eintrag; XLS-Import überspringt die Zeile, Ausstempeln meldet nur). **Ende in der Zukunft** (heute) und Pause ≥ Eintragslänge: gesperrt. **XLS-Import:** Tag über 10 h wird übersprungen (§3). **Keine Dienste über Mitternacht** (Erfassung und Prüfung je Kalendertag).
+**Überschneidungen** (gleiche Person, gleicher Tag, gestempelte Zeiten) sind an allen Erfassungswegen gesperrt (Hinweis nennt den Eintrag; XLS-Import überspringt die Zeile, Ausstempeln meldet nur). **Ende in der Zukunft** (heute) und Pause ≥ Eintragslänge: gesperrt. **XLS-Import:** Tag über 10 h wird übersprungen (§3) → von Hand mit Begründung eintragen. **Keine Dienste über Mitternacht** (Erfassung und Prüfung je Kalendertag).
 
 ---
 
@@ -316,7 +320,7 @@ Begründung: **mindestens 10 Zeichen** (überall).
 | **§11 Sonntagsarbeit** | Sonntage pro MA (Ziel: max. 37/Jahr) | Dienstplanung anpassen |
 | **§11 Ersatzruhetag** | Verstöße mit Datum, laufende Fristen; nur ein sonst gearbeiteter, freier Tag zählt (kein ohnehin freier Samstag), je Einsatz ein Ruhetag, auch über den Jahreswechsel | Ausgleich: Sonntag 2 Wo / Feiertag 8 Wo (Einsatztag zählt mit), als „Sonstiges" eintragen |
 | **§3 24-Wochen-Durchschnitt** | Ø je Werktag (Mo–Sa ohne Feiertage und ohne ganze Tage Urlaub/Krankheit/Fortbildung/Sonstiges/Freistellung; halber Abwesenheitstag = halber Werktag, Abwesenheitstag mit Arbeit mindestens gearbeitete Zeit ÷ 8 h; gilt auch für den Monats-Ø bei §6) | Ø > 8 h |
-| **§3/§4 Höchstarbeitszeit und Pausenausnahmen** | Tage > 10 h, Wochen > 48 h (laut Stempel), Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause oder mehr als 6 h am Stück ohne Pause (Spalte „Am Stück > 6 h") ohne anerkannte Ausnahme | Ursachen klären, dokumentieren |
+| **§3/§4 Höchstarbeitszeit und Pausenausnahmen** | Tage > 10 h mit Begründung („davon ohne Begründung: N"), Wochen > 48 h (laut Stempel), Pausenausnahmen mit Begründung, Tage mit zu kurzer Pause oder mehr als 6 h am Stück ohne Pause (Spalte „Am Stück > 6 h") ohne anerkannte Ausnahme | Ursachen klären, dokumentieren |
 
 Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mit „Ausgeblendete Mitarbeitende einbeziehen".
 
@@ -331,7 +335,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 
 ## Audit-Log & Monitoring
 
-**Änderungsprotokoll:** Änderungen an Einträgen, Abwesenheiten, Überträgen, Jahresabschluss, Einstellungen und Feiertagen → Betriebsprüfungsnachweis · tatsächliche Stempel neben der angerechneten Zeit („gestempelt 06:00 - 18:00") · Arbeitszeit-Änderungen: „Neukappung (Arbeitszeit-Änderung)" je Eintrag + Sammelzeile · Anerkennungen: „Anrechnung anerkannt" · Karte „Prüfung des Änderungsprotokolls": nächtliche Prüfung + „Jetzt prüfen" (Abweichung → Konto-Vorgänge + Fehler-Monitoring)
+**Änderungsprotokoll:** Änderungen an Einträgen, Abwesenheiten, Überträgen, Jahresabschluss, Einstellungen und Feiertagen → Betriebsprüfungsnachweis · tatsächliche Stempel neben der angerechneten Zeit („gestempelt 06:00 - 18:00") · Arbeitszeit-Änderungen: „Neukappung (Arbeitszeit-Änderung)" je Eintrag + Sammelzeile · Anerkennungen: „Anrechnung anerkannt" · mehr als 10 h: „Mehr als 10 Stunden begründet" · Karte „Prüfung des Änderungsprotokolls": nächtliche Prüfung + „Jetzt prüfen" (Abweichung → Konto-Vorgänge + Fehler-Monitoring)
 **Fehler-Monitoring:** Technische Fehler → bei wiederkehrenden Fehlern IT kontaktieren oder GitHub Issue öffnen
 
 ---
@@ -340,7 +344,7 @@ Ausgeschiedene mit Einträgen im Zeitraum erscheinen immer, Ausgeblendete nur mi
 
 | Regel | Wert | § |
 |-------|------|---|
-| Tagesarbeitszeit max. | **10 Stunden** | §3 |
+| Tagesarbeitszeit max. | **10 Stunden** (darüber nur mit Begründung) | §3 |
 | Ruhezeit min. | **11 Stunden** | §5 |
 | Freie Sonntage min. | **15 pro Jahr** | §11 |
 | Ersatzruhetag (Sonntag) | **2 Wochen** einschließlich Einsatztag | §11 |

@@ -2089,12 +2089,24 @@ export const praxisleitung: Handbook = {
         },
         {
           kind: 'task',
+          id: 'eigenes-journal',
+          title: 'Wie ändere ich als Administrator meine eigenen Zeiten?',
+          intro: 'Direkt, ohne Antrag: Klicken Sie auf [[Zeiterfassung]] und dann auf den Tab [[Journal]].',
+          steps: [
+            { text: 'Der Stift in der Zeile des Tages ändert Ihren Eintrag, das **+** fügt einen hinzu, der Papierkorb löscht ihn. Das geht für heute und vergangene Tage.' },
+            { text: 'Nicht angerechnete Zeit rechnen Sie dort mit [[Anerkennen]] an, einzeln oder gesammelt.' },
+            { text: 'Eigenen Urlaub tragen Sie wie bisher unter [[Abwesenheiten]] ein.' },
+            { text: 'Jede Änderung steht im [Änderungsprotokoll](#protokoll-lesen). Verlangt Ihre Praxis für eine fehlende Pflicht-Pause eine Genehmigung, wird Ihre Ausnahme auch hier zum Antrag, den ein weiteres Admin-Konto prüft.' },
+          ],
+        },
+        {
+          kind: 'task',
           id: 'mehrere-anerkennen',
           title: 'Wie erkenne ich mehrere Einträge auf einmal an?',
-          intro: 'Im Monatsjournal einer Person (Buch-Symbol in der Benutzerliste) setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen**.',
+          intro: 'Im Monatsjournal einer Person (Buch-Symbol in der Benutzerliste) setzen Sie bei jedem Eintrag, den Sie anerkennen möchten, das Häkchen **Auswählen**. Für Ihre eigenen Einträge geht es genauso unter [[Zeiterfassung]] → [[Journal]].',
           shot: 'pl-sammel-anerkennen',
           steps: [
-            { n: 1, text: 'Oder klicken Sie auf [[Alle nicht angerechneten auswählen]]: Das wählt alle Einträge des Monats mit nicht angerechneter Zeit.' },
+            { n: 1, text: 'Oder klicken Sie unter der Monatsauswahl auf [[Alle nicht angerechneten auswählen]]: Das wählt alle Einträge des Monats mit nicht angerechneter Zeit.' },
             {
               n: 2,
               text:
@@ -2155,6 +2167,7 @@ export const praxisleitung: Handbook = {
             { text: '**Arbeitstage** auf der Karte: was der Antrag nach der Genehmigung tatsächlich kostet – nur Tage, an denen die Person laut ihrem Arbeitsplan arbeitet; Wochenenden, Feiertage und freie Sondertage zählen nicht, ein halber Tag 0,5.' },
             { n: 2, text: '[[Genehmigen]] trägt die Abwesenheiten für diese Arbeitstage ein und zieht sie vom Urlaubskonto ab.' },
             { text: '**Hinweise nach dem Genehmigen:** PraxisZeit meldet, wenn durch die Genehmigung Betriebsferien-Tage zu Überstundenausgleich werden oder ein abgeschlossenes Jahr betroffen ist. Im zweiten Fall [erstellen Sie den Jahresabschluss](#jahresabschluss-erstellen) erneut; bis dahin ist der Übertrag veraltet.' },
+            { text: 'Lässt sich ein Antrag nicht genehmigen, steht der Grund an der Karte, bis die Genehmigung gelingt.' },
             { text: '**Resturlaub reicht nicht:** Die Meldung nennt das Jahr, die verfügbaren Tage und die Tage, die etwas kosten. Der Rest aus einem noch offenen Vorjahr zählt voraussichtlich mit, siehe [So rechnet PraxisZeit: Urlaubskonto](handbuch:so-rechnet#urlaubskonto).' },
             { text: '[[Bearbeiten]] ändert den Zeitraum vor der Entscheidung, z. B. wenn er über den letzten Arbeitstag hinausgeht.' },
             { text: '[[Ablehnen]] öffnet ein Feld für den Ablehnungsgrund (optional); bestätigen Sie mit [[Ablehnen]]. Die Person sieht den Grund unter „Meine Anträge“.' },
@@ -2190,6 +2203,7 @@ export const praxisleitung: Handbook = {
             { n: 2, text: '**Gewünscht:** die beantragten Werte.' },
             { n: 3, text: 'Lesen Sie die **Begründung** – sie ist Pflicht.' },
             { n: 4, text: '[[Genehmigen]] übernimmt die Werte in den Zeiteintrag. [[Ablehnen]] fragt nach einem optionalen Ablehnungsgrund.' },
+            { text: 'Lässt sich ein Antrag nicht genehmigen, steht der Grund an der Karte, bis Sie es erneut versuchen.' },
           ],
         },
         {
@@ -2199,6 +2213,13 @@ export const praxisleitung: Handbook = {
             'Die Genehmigung prüft dieselben Regeln wie ein direkter Eintrag: Arbeitszeit-Blöcke, Pausen nach § 4 ArbZG und den Beschäftigungszeitraum. ' +
             'Liegt der Tag eines neuen Eintrags – oder das neue Datum eines verschobenen – vor dem ersten oder nach dem inzwischen eingetragenen letzten Arbeitstag, lehnt PraxisZeit die Genehmigung ab – lehnen Sie den Antrag dann ab. ' +
             'Ein Abwesenheits-Antrag für einen vergangenen Tag ersetzt bei Genehmigung die Zeiteinträge dieses Tages.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Mehr als 10 Stunden am Tag (§ 3 ArbZG):** Die Begründung der Person steht an der Antragskarte. Fehlt sie, zum Beispiel weil inzwischen ein weiterer Eintrag am selben Tag dazukam, fragt PraxisZeit Sie beim Genehmigen danach. ' +
+            'Prüfen Sie, ob die Überschreitung zulässig war, siehe [Mehr als 10 Stunden](#mehr-als-10-stunden).',
         },
         {
           kind: 'task',
@@ -2220,7 +2241,7 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             'Auch bei einem gewöhnlichen Änderungsantrag zu einem Eintrag mit nicht angerechneter Zeit bietet die Prüfung neben [[Genehmigen]] zusätzlich [[Genehmigen und anerkennen]] an. ' +
-            'Ihren eigenen Antrag genehmigt eine weitere Admin, sofern es eine gibt.',
+            'Ihren eigenen Antrag genehmigt eine weitere Admin, sofern es eine gibt, siehe [Eigene Anträge](#eigene-antraege).',
         },
         {
           kind: 'task',
@@ -2242,7 +2263,7 @@ export const praxisleitung: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
-            'Einen Anrechnungsantrag ohne Anerkennen zu genehmigen geht nur einzeln. Hinweise wie bei der Einzel-Genehmigung (Kappung, Wochen- oder Nachtarbeitszeit) ' +
+            'Einen Anrechnungsantrag ohne Anerkennen zu genehmigen geht nur einzeln. Ein Antrag über mehr als 10 Stunden am Tag ohne Begründung bleibt offen; genehmigen Sie ihn einzeln und tragen Sie die Begründung dort ein. Hinweise wie bei der Einzel-Genehmigung (Kappung, Wochen- oder Nachtarbeitszeit) ' +
             'erscheinen auch hier, jeweils mit dem Namen der Person. Der Hinweis auf einen veralteten Jahresabschluss gilt der ganzen Praxis und erscheint einmal ohne Namen. Prüfen Sie Anträge zeitnah, damit die Salden aktuell bleiben.',
         },
       ],
@@ -2489,7 +2510,7 @@ export const praxisleitung: Handbook = {
             ['Netto (Std)', 'die angerechnete Arbeitszeit der Zeiteinträge'],
             ['Soll (Std)', 'das Tagessoll'],
             ['Differenz', 'Netto plus Gutschrift für Krankheit und Fortbildung minus Soll – ein Krank- oder Fortbildungstag ist ±0; die Summe ist der „Saldo Monat“'],
-            ['Abwesenheit, Bemerkung', 'Art der Abwesenheit und Notizen'],
+            ['Abwesenheit, Bemerkung', 'Art der Abwesenheit und Notizen, bei mehr als 10 Stunden am Tag auch „Mehr als 10 Stunden: …“ mit der Begründung'],
             ['Unterbrechung (Min), Zeiteinträge', 'nur Excel und ODS: Zeit zwischen den Einträgen eines Tages und die Einträge einzeln, z. B. „07:45–12:00, 14:15–17:00“'],
             ['Nicht angerechnet (Min)', 'gestempelte, aber nicht angerechnete Zeit vor, nach und zwischen den Arbeitszeit-Blöcken'],
             ['Gestempelt (Von–Bis), Anwesenheit laut Stempel (Std), Pausenausnahme (§4 ArbZG)', 'die tatsächlichen Stempel, die Anwesenheit abzüglich Pausen (über 10 h hervorgehoben) und die Begründung einer Pausenausnahme; im PDF als Spalte „Gestempelt (Anwesenheit)“ und in der Bemerkung'],
@@ -2552,7 +2573,7 @@ export const praxisleitung: Handbook = {
             ['Nachtarbeit §6 ArbZG', 'Nachtarbeitstage und Nachtarbeitnehmer, mit Monatsdurchschnitt je Werktag (Werktage zählen wie beim 24-Wochen-Durchschnitt)'],
             ['Ersatzruhetage §11 ArbZG', 'Ersatzruhetag innerhalb von 2 Wochen nach Sonntags- und 8 Wochen nach Feiertagsarbeit; der Einsatztag zählt mit (Dienst am 25.12.2026: Frist bis 18.02.2027). Ein Ruhetag gleicht genau einen Einsatz aus, auch über den Jahreswechsel'],
             ['24-Wochen-Durchschnitt §3 ArbZG', 'höchstens 8 Stunden je Werktag im Schnitt über 24 Wochen'],
-            ['Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG', 'Tage über 10 Stunden, Wochen über 48 Stunden, Pausenausnahmen und zu kurze Pausen'],
+            ['Höchstarbeitszeit und Pausenausnahmen §3/§4 ArbZG', 'Tage über 10 Stunden mit Begründung, Wochen über 48 Stunden, Pausenausnahmen und zu kurze Pausen'],
           ],
         },
         {
@@ -2603,8 +2624,8 @@ export const praxisleitung: Handbook = {
           shot: 'pl-arbzg-hoechstarbeitszeit',
           steps: [
             { n: 1, text: 'Wählen Sie das **Jahr**, optional einen **Monat**, und klicken Sie auf [[Prüfen]].' },
-            { n: 2, text: 'Die Zähler: Tage > 10 h, Wochen > 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.' },
-            { n: 3, text: 'Ein Klick auf die Person klappt die Einzelheiten auf.' },
+            { n: 2, text: 'Die Zähler: Tage > 10 h (darunter „davon ohne Begründung“), Wochen > 48 h, Pausenausnahmen und Pause zu kurz. Es erscheinen nur Personen mit mindestens einem Befund.' },
+            { n: 3, text: 'Ein Klick auf die Person klappt die Einzelheiten auf. Bei Tagen über 10 Stunden steht in der Spalte **Begründung** der Text oder „fehlt“; „–“ heißt, dass nur die gestempelte Zeit über 10 Stunden liegt, nicht die angerechnete.' },
             { n: 4, text: '**Pausenausnahmen:** jeder Eintrag mit dokumentierter Ausnahme mit Zeit, erfasster Pause und Begründung. **Pause zu kurz** zeigt Tage, an denen die Pause nicht reicht oder länger als 6 Stunden am Stück ohne Pause gearbeitet wurde (Spalte „Am Stück > 6 h“) und keine Ausnahme anerkannt ist – etwa weil die beantragte Ausnahme noch offen ist oder abgelehnt wurde.' },
           ],
         },
@@ -2619,6 +2640,26 @@ export const praxisleitung: Handbook = {
             { n: 2, text: 'Unter **Pause zu kurz** steht jeder Tag mit Arbeitszeit, Pause und dem, was fehlt.' },
             { n: 3, text: 'Die Spalte **Am Stück > 6 h** nennt den Abschnitt, der länger als 6 Stunden ohne Pause dauerte. Eine Lücke zwischen zwei Zeiteinträgen zählt erst ab 15 Minuten als Pause.' },
           ],
+        },
+        {
+          kind: 'task',
+          id: 'mehr-als-10-stunden',
+          title: 'Ein Tag hatte mehr als 10 Stunden – wie trage ich ihn ein?',
+          intro: 'Mit einer Begründung. Das gilt für neue Einträge, für Änderungen und für Anträge, sobald alle Einträge des Tages zusammen mehr als 10 Stunden ergeben.',
+          steps: [
+            { text: 'Tragen Sie die geleistete Zeit im Admin-Dashboard oder im Monatsjournal ein und klicken Sie auf [[Speichern]].' },
+            { text: 'PraxisZeit öffnet das Fenster „Mehr als 10 Stunden am Tag“. Schreiben Sie dort, warum es so war, zum Beispiel „Notfall kurz vor Praxisschluss“ (mindestens 10 Zeichen, keine Gesundheitsangaben).' },
+            { text: 'Klicken Sie auf [[Mit Begründung speichern]].' },
+            { text: '**Nachtragen:** Liegt ein Tag schon über 10 Stunden, steht das Feld direkt im Formular, wenn Sie den Eintrag bearbeiten. Sinkt der Tag auf 10 Stunden oder weniger, weil Sie einen Eintrag kürzen, verschieben oder löschen, entfällt die Begründung, auch an den anderen Einträgen des Tages.' },
+            { text: '**Mitarbeitende** tragen einen solchen Tag nicht selbst ein: Aus dem Eintrag wird ein Antrag, den Sie unter [[Änderungsanträge]] prüfen. Ausstempeln können sie auch über 10 Stunden; die Begründung ist dort freiwillig und lässt sich am selben Tag nachtragen. Eine schon gespeicherte Begründung ändern sie nur per Antrag.' },
+          ],
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Die Begründung dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig.** Mehr als 10 Stunden erlaubt das Gesetz in der Regel nur in außergewöhnlichen Fällen wie einem Notfall (§ 14 ArbZG); ob ein solcher vorlag, beurteilen Sie. ' +
+            'Für Jugendliche, Schwangere und Stillende gelten engere Grenzen, die PraxisZeit nicht prüft. Eine Ausnahme von der Pflicht-Pause wird getrennt begründet.',
         },
         {
           kind: 'task',
@@ -2661,13 +2702,13 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             '**Beantragte Ausnahme entscheiden:** Den Antrag finden Sie unter [[Änderungsanträge]]. Genehmigt, steht die Ausnahme am Eintrag; abgelehnt, bleibt der Eintrag ohne Ausnahme und erscheint unter „Pause zu kurz“. ' +
-            'Ihre **eigene** Ausnahme genehmigt ein weiteres Admin-Konto. Gibt es nur eines, lässt sie sich nur ablehnen – brauchen Sie dann selbst Ausnahmen, schalten Sie „Genehmigung erforderlich“ aus.',
+            'Ihre **eigene** Ausnahme genehmigt immer ein weiteres Admin-Konto, auch wenn Administratoren [eigene Anträge](#eigene-antraege) sonst selbst genehmigen dürfen. Gibt es nur eines, lässt sie sich nur ablehnen – brauchen Sie dann selbst Ausnahmen, schalten Sie „Genehmigung erforderlich“ aus.',
         },
         {
           kind: 'table',
           head: ['Automatische Prüfung', 'Verhalten'],
           rows: [
-            ['§ 3: mehr als 10 Stunden am Tag', 'beim Ausstempeln Warnung (die Zeit ist geleistet), bei manueller Eingabe und im Antrag Sperre'],
+            ['§ 3: mehr als 10 Stunden am Tag', 'beim Ausstempeln Warnung (die Zeit ist geleistet), beim Eintragen, Bearbeiten und Genehmigen nur mit Begründung; Mitarbeitende stellen dafür einen Antrag'],
             ['§ 3: mehr als 8 Stunden am Tag, mehr als 48 Stunden in der Woche', 'Warnung'],
             ['§ 4: Pause fehlt oder mehr als 6 Stunden am Stück ohne Pause', 'Sperre, auch beim Ausstempeln; Ausnahme mit Begründung, sofern erlaubt'],
             ['§ 5: weniger als 11 Stunden Ruhezeit (zum Vortag oder zum nächsten Arbeitstag)', 'Warnung beim Einstempeln, beim Eintragen und Bearbeiten (auch durch die Verwaltung) und beim Antrag (Stellen und Genehmigen)'],
@@ -2794,7 +2835,7 @@ export const praxisleitung: Handbook = {
           head: ['Hinweis', 'Regel', 'Wo erscheint er?'],
           rows: [
             ['50-%-Regel', 'Die auf das Konto eingestellten Plusstunden dürfen pro Monat 50 % der vereinbarten Arbeitszeit nicht übersteigen. Beispiel 10 h/Woche: Monatszeit etwa 43,33 h, Grenze 21,67 h', 'beim Buchen und Ausstempeln, im eigenen Überstundenkonto, in der Benutzerverwaltung (Kennzeichen „MiLoG“)'],
-            ['12-Monats-Ausgleichsfrist', 'Zeitguthaben auf dem Konto muss binnen 12 Kalendermonaten ausgeglichen werden; bei Überfälligkeit erscheint ein Hinweis', 'wie oben'],
+            ['12-Monats-Ausgleichsfrist', 'Zeitguthaben auf dem Konto muss binnen 12 Kalendermonaten ausgeglichen werden; bei Überfälligkeit erscheint ein Hinweis mit dem Monat, aus dem die Stunden stammen. Ein Jahresabschluss macht alte Stunden nicht jünger', 'wie oben'],
             ['Monatszeit überschritten', 'Nur bei fester Monatsarbeitszeit: das Monats-Ist inklusive Gutschriften übersteigt die vereinbarte Monatsarbeitszeit', 'wie oben'],
           ],
         },
@@ -2811,6 +2852,14 @@ export const praxisleitung: Handbook = {
           text:
             '**Wozu die vereinbarte Monatsarbeitszeit dient:** Sie ist die Bezugsgröße der 50-%-Prüfung. Die 12-Monats-Frist rechnet dagegen bewusst gegen das tatsächliche Monats-Soll, ' +
             'damit Urlaub und Feiertage das Konto nicht belasten.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
+            '**Alter der Stunden:** Für die 12-Monats-Frist zählt der Monat, in dem die Stunden entstanden sind, auch nach einem [Jahresabschluss](#jahresabschluss-erstellen). Der Hinweis nennt ihn, z. B. „Konto-Stunden aus 01/2025 (6:00 h) überfällig“. ' +
+            'Minusstunden gleichen die ältesten Stunden zuerst aus; ausgezahlte Stunden mindern erst das Plus ihres Monats, dann die ältesten. Haben Sie einen Übertrag von Hand eingetragen, der vom berechneten Stand abweicht, steht dort „mit unbekanntem Entstehungsmonat“: Prüfen Sie diese Stunden selbst. ' +
+            'Die Frist gilt für Stunden, die nicht schon mit dem laufenden Lohn bezahlt sind.',
         },
         {
           kind: 'tip',
@@ -2885,6 +2934,7 @@ export const praxisleitung: Handbook = {
             ['Verkürzte Tage', 'einzelne Tage mit Höchststunden', '[Verkürzte Tage](#verkuerzte-tage)'],
             ['Urlaubsgenehmigung', 'Genehmigungspflicht für Urlaub, Fortbildung, Überstundenausgleich und Sonstiges', '[Urlaubsgenehmigung](#urlaubsgenehmigung)'],
             ['Pflicht-Pause-Ausnahme', 'Ausnahme bei fehlender Pause erlauben', '[Pflicht-Pause-Ausnahme](#pflicht-pause-ausnahme)'],
+            ['Eigene Anträge von Administratoren', 'ob Administratoren eigene Anträge selbst genehmigen dürfen', '[Eigene Anträge](#eigene-antraege)'],
             ['Onboarding / Willkommens-Tour', 'Tour beim ersten Login', '[Tour und Schichtplanung](#tour-schichtplanung)'],
             ['Schichtplanung', 'Planungswerkzeug ein- oder ausschalten', '[Tour und Schichtplanung](#tour-schichtplanung), [Wochentage](#schicht-wochentage)'],
             ['Resturlaub aus dem Vorjahr', 'Frist, bis zu der PraxisZeit an offenen Vorjahresurlaub erinnert', '[Frist einstellen](#resturlaub-frist)'],
@@ -2946,6 +2996,20 @@ export const praxisleitung: Handbook = {
           tone: 'info',
           text:
             'Denselben Schalter finden Sie oben auf der Seite „Abwesenheitsanträge“, siehe [Urlaubsantrag genehmigen](#urlaubsantrag-genehmigen).',
+        },
+        {
+          kind: 'task',
+          id: 'eigene-antraege',
+          title: 'Darf ich meine eigenen Anträge genehmigen?',
+          intro:
+            'Gibt es mehrere Administratoren, genehmigt eigene Änderungs- und Urlaubsanträge eine andere Person (4-Augen-Prinzip). Sind Sie der einzige Administrator, genehmigen Sie selbst. ' +
+            'Ändern können Sie das im Bereich **Eigene Anträge von Administratoren** unter [[Einstellungen]].',
+          steps: [
+            { text: 'Schalten Sie [[Administratoren dürfen eigene Anträge selbst genehmigen]] ein (Standard: aus).' },
+            { text: 'Klicken Sie auf [[Speichern]]. Das Umschalten steht im Änderungsprotokoll.' },
+            { text: '**Immer ausgenommen:** Eine eigene Ausnahme von der Pflicht-Pause (§ 4 ArbZG) genehmigt nur ein weiteres Admin-Konto.' },
+            { text: '**Meist geht es ohne Antrag:** Eigene Zeiten ändern Sie direkt im [eigenen Journal](#eigenes-journal), eigenen Urlaub tragen Sie unter [[Abwesenheiten]] ein. Einen schon gestellten Antrag lehnen Sie danach ab.' },
+          ],
         },
         {
           kind: 'task',
@@ -3224,7 +3288,7 @@ export const praxisleitung: Handbook = {
           head: ['Der Import überspringt …', 'Text in der Vorschau'],
           rows: [
             ['einen ganzen Tag, an dem sich die Pause nach § 4 ArbZG nicht abziehen lässt', '„Wird übersprungen — die Pause nach § 4 ArbZG lässt sich mit den Zeilen dieses Tages nicht abziehen (es fehlen 10 Min). Bitte den Tag von Hand erfassen.“'],
-            ['einen Tag mit mehr als 10 Stunden angerechneter Arbeitszeit', '„Wird übersprungen — die Tagesarbeitszeit beträgt 11:15 h und überschreitet die Höchstgrenze von 10 h nach § 3 ArbZG. Bitte den Tag von Hand erfassen.“'],
+            ['einen Tag mit mehr als 10 Stunden angerechneter Arbeitszeit', '„Wird übersprungen — die Tagesarbeitszeit beträgt 11:15 h und überschreitet die Höchstgrenze von 10 h nach § 3 ArbZG. Bitte den Tag von Hand erfassen.“ Von Hand geht es mit einer [Begründung](#mehr-als-10-stunden)'],
             ['eine Zeile, die sich mit einem vorhandenen Eintrag oder einer früheren Zeile des Tages überschneidet', '„Wird übersprungen — die Zeile überschneidet sich mit dem Eintrag 08:00–12:00 (Zeiteinträge einer Person dürfen sich nicht überschneiden).“'],
             ['Zeilen vor dem ersten oder nach dem letzten Arbeitstag der Person', '„Wird übersprungen — Datum liegt nach dem letzten Arbeitstag (25.09.2026).“'],
             ['Zeilen mit einem Datum nach heute', '„Wird übersprungen — Datum liegt in der Zukunft.“'],
@@ -3301,7 +3365,8 @@ export const praxisleitung: Handbook = {
             ['Abwesenheiten', 'neue Abwesenheiten, Stornierungen; an einem Tag mit Arbeit und Abwesenheit auch die angeglichene Gutschrift („… an die geänderte Arbeitszeit des Tages angeglichen“); nach einer Feiertags- oder Sondertagsänderung entfernte Betriebsferien-Buchungen als Sammelzeile bei der handelnden Person („… generierte Abwesenheit(en) gelöscht — Feiertag geändert, wird neu gebucht“; neu hinzugekommene Schließtage stehen dort nicht)'],
             ['Anträge', 'die Änderung durch einen genehmigten Korrekturantrag (Quelle „Antrag“), bearbeitete Abwesenheitsanträge und die Stornierung genehmigter; das Stellen und Ablehnen steht nur am Antrag selbst'],
             ['Arbeitszeit-Änderungen und Anerkennungen', 'je Änderung eine Sammelzeile (Wirkungsdatum, neu berechnete Einträge, Grund), dazu eine Zeile je neu berechnetem Eintrag; Quelle „Stundenänderung“, „Neukappung (Arbeitszeit-Änderung)“ oder „Anrechnung anerkannt“'],
-            ['Pflicht-Pause-Ausnahmen', 'die erfasste § 4-Ausnahme samt Begründung (Quelle „Pausen-Verzicht“)'],
+            ['Pflicht-Pause-Ausnahmen', 'dass eine § 4-Ausnahme erfasst wurde (Quelle „Pausen-Verzicht“); die Begründung selbst steht am Eintrag'],
+            ['Mehr als 10 Stunden am Tag', 'dass eine Begründung erfasst oder geändert wurde (Quelle „Mehr als 10 Stunden begründet“) oder mit einem anderen Eintrag des Tages entfallen ist; der Text selbst steht am Eintrag'],
             ['Überträge und Jahresabschluss', 'manuell gesetzte Überträge und je Person der Übertrag beim Anlegen oder Löschen eines Jahresabschlusses'],
             ['Ausgezahlte Stunden', '„Stunden ausgezahlt“ und „Auszahlung entfernt“ mit Monat, Stunden, Grund und Notiz (Quelle „Stunden ausgezahlt“)'],
             ['Ergänzter Urlaub', '„Urlaub ergänzt“ und „Ergänzter Urlaub entfernt“ mit Jahr, Tagen und Notiz (Quelle „Urlaub ergänzt“)'],

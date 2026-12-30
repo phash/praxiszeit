@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AdminChangeRequests from './ChangeRequests';
+import { httpError, MAX_HOURS_FIELD, MAX_HOURS_MISSING, REASON } from '../../test/maxHours';
 
 const getMock = vi.fn();
 const postMock = vi.fn();
@@ -429,6 +430,39 @@ describe('<AdminChangeRequests /> Sperre der Genehmigung (Audit 2026-11-07)', ()
     expect(await screen.findByRole('alert')).toHaveTextContent(detail);
     expect(toast.error).toHaveBeenCalledWith(detail);
   });
+
+  // 1.30.2: Vier-Augen-Regel — der Grund samt direktem Weg bleibt am Antrag stehen.
+  const selfApproval = 'Eigene Änderungsanträge dürfen nicht selbst genehmigt werden, wenn ein weiterer Admin vorhanden ist (4-Augen-Prinzip).';
+
+  it('zeigt auch eine Vorprüfung mit 400 am Antrag', async () => {
+    mockApi([pendingCr]);
+    postMock.mockRejectedValue({ response: { status: 400, data: { detail: 'Datum liegt vor dem ersten Arbeitstag' } } });
+    render(<AdminChangeRequests />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Datum liegt vor dem ersten Arbeitstag');
+  });
+
+  it('zeigt die Vier-Augen-Sperre (403) am Antrag', async () => {
+    mockApi([pendingCr]);
+    postMock.mockRejectedValue({ response: { status: 403, data: { detail: selfApproval } } });
+    render(<AdminChangeRequests />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(selfApproval);
+  });
+
+  it('nennt nach der Sammelgenehmigung den Grund am gescheiterten Antrag', async () => {
+    mockApi([pendingCr, { ...pendingCr, id: 'cr2' }]);
+    postMock.mockResolvedValue({ data: { succeeded: 1, failed: 1, items: [
+      { request_id: 'cr1', status: 'failed', error: selfApproval },
+      { request_id: 'cr2', status: 'approved', error: null },
+    ] } });
+    render(<AdminChangeRequests />);
+    fireEvent.click(await screen.findByText('Alle 2 auswählen'));
+    fireEvent.click(screen.getByRole('button', { name: '2 genehmigen' }));
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(selfApproval);
+  });
 });
 
 // Review 2026-11-11 (antrag-01/08/10/11/16/18)
@@ -515,5 +549,40 @@ describe('<AdminChangeRequests /> Beschriftungen', () => {
     expect(screen.getByRole('combobox', { name: 'Mitarbeitende filtern' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /Ablehnen/ }));
     expect(screen.getByRole('textbox', { name: 'Ablehnungsgrund' })).toBeInTheDocument();
+  });
+});
+
+describe('<AdminChangeRequests /> mehr als 10 Stunden', () => {
+  it('zeigt die Begründung vor dem Genehmigen, auch als Hinweis der Sammelgenehmigung', async () => {
+    mockApi([{ ...pendingCr, proposed_max_hours_exception_reason: REASON }]);
+    render(<AdminChangeRequests />);
+    expect(await screen.findByText('Mehr als 10 Stunden (§ 3 ArbZG):')).toBeInTheDocument();
+    expect(screen.getByText(REASON)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Antrag von Anna Meier auswählen'));
+    expect(screen.getByText(/1 der ausgewählten Anträge liegen über 10 Stunden/)).toBeInTheDocument();
+  });
+
+  it('fehlt sie, gibt die genehmigende Person sie ein', async () => {
+    mockApi([pendingCr]);
+    postMock.mockRejectedValueOnce(httpError(422, MAX_HOURS_MISSING)).mockResolvedValue({ data: { warnings: [] } });
+    render(<AdminChangeRequests />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    fireEvent.change(await screen.findByLabelText(MAX_HOURS_FIELD), { target: { value: REASON } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mit Begründung genehmigen' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Antrag genehmigt'));
+    expect(postMock).toHaveBeenLastCalledWith('/admin/change-requests/cr1/review', {
+      action: 'approve', max_hours_exception_reason: REASON,
+    });
+  });
+
+  it('Abbrechen lässt den Antrag offen und den Grund am Antrag stehen', async () => {
+    mockApi([pendingCr]);
+    postMock.mockRejectedValue(httpError(422, MAX_HOURS_MISSING));
+    render(<AdminChangeRequests />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Genehmigen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(MAX_HOURS_MISSING);
+    expect(postMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Genehmigen' })).toBeEnabled();
   });
 });

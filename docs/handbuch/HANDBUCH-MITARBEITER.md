@@ -2,7 +2,7 @@
 
 # Handbuch für Mitarbeitende
 
-**Stand:** PraxisZeit 1.30.1
+**Stand:** PraxisZeit 1.30.2
 
 So erfassen Sie Ihre Arbeitszeit, behalten Saldo und Urlaub im Blick und tragen Abwesenheiten ein. Jede Aufgabe beginnt mit einer Frage – suchen Sie sich die passende heraus.
 
@@ -141,6 +141,8 @@ Klicken Sie auf der Stempelkarte auf `Ausstempeln`. Daneben erscheint das Pausen
 
 > **Achtung:** **Pflicht-Pause (§ 4 ArbZG):** Bei mehr als 6 Stunden am Tag mindestens 30 Minuten, bei mehr als 9 Stunden mindestens 45 Minuten. Es zählen alle Einträge des Tages zusammen; eine Unterbrechung gilt erst ab 15 Minuten als Pause. Außerdem dürfen Sie nicht länger als 6 Stunden am Stück ohne Pause arbeiten: Wer z. B. 7 Stunden durcharbeitet und erst danach Pause macht, verstößt dagegen – die Pause muss spätestens nach 6 Stunden beginnen. Tragen Sie sie im betroffenen Eintrag ein (eine eingetragene Pause zählt nur für ihren eigenen Eintrag). Reicht die Pause nicht, tragen Sie sie nach – oder begründen, warum sie nicht möglich war (mindestens 10 Zeichen), sofern Ihre Praxis diese Ausnahme erlaubt. Verlangt Ihre Praxis dafür eine Genehmigung, geht die Ausnahme als Antrag an die Verwaltung: Beim Ausstempeln wird der Eintrag trotzdem mit Ihrem Ende geschlossen; ein Eintrag von Hand gilt erst nach der Freigabe.
 
+> **Gut zu wissen:** **Mehr als 10 Stunden?** Ausstempeln können Sie trotzdem. Läuft Ihr Eintrag schon länger als 10 Stunden, bietet die Karte ein Feld für eine Begründung an (freiwillig, z. B. „Notfall kurz vor Praxisschluss“, keine Gesundheitsangaben). Sie können sie am selben Tag noch in der `Zeiterfassung` am Eintrag nachtragen.
+
 > **Gut zu wissen:** **Vergessen auszustempeln?** PraxisZeit schließt einen offenen Eintrag eines früheren Tages automatisch. Die Stempelkarte bietet dann `Arbeitsende per Antrag nachtragen` an – tragen Sie dort Ihr tatsächliches Ende ein. **Bis** ist leer und Pflicht, eine Begründung ist schon eingetragen.
 
 > **Gut zu wissen:** **Automatisch geschlossen:** Das 23:59, das PraxisZeit dabei setzt, ist kein Stempel; angerechnet wird nur bis zum Ende Ihres letzten Blocks plus Puffer. Stellen Sie den Änderungsantrag stattdessen aus der Liste der Einträge, steht dort zunächst das angerechnete Ende (z. B. 18:15) – ersetzen Sie es durch Ihr tatsächliches. Auch ein tatsächliches Ende um **23:59**, z. B. nach einem Notdienst, können Sie eintragen: Es gilt dann als echter Stempel und wird wie jedes Ende an Ihren Blöcken gekürzt; bis 23:59 angerechnet wird es, wenn die Verwaltung den Eintrag anerkennt. **Ausnahmen:** Hat das automatische Schließen bei Ihnen nichts gekappt (keine Arbeitszeit-Blöcke, Wochenende oder Feiertag, keine Stundenzählung), steht als Ende schon 23:59; ein erneut gespeichertes 23:59 lässt sich dann nicht vom automatischen Wert unterscheiden, und die Kennzeichnung bleibt. An einem Werktag ohne Block zählt der automatisch geschlossene Eintrag 0 h. Ebenso bleibt die Kennzeichnung, wenn Sie genau das angerechnete Ende (z. B. 18:15) eintragen – dann fehlt weiter das tatsächliche Ende. Über die Stempelkarte und bei `Anrechnung beantragen` lehnt das Formular ein solches unverändertes Ende gleich ab. Anerkennen kann die Verwaltung einen solchen Eintrag erst, wenn das tatsächliche Ende eingetragen ist.
@@ -171,6 +173,8 @@ Haben Sie heute nicht gestempelt, klicken Sie oben rechts auf `Neuer Eintrag`. D
 4. Klicken Sie auf `Speichern`.
 
 > **Gut zu wissen:** Einträge desselben Tages dürfen sich nicht überschneiden; aneinanderstoßende Zeiten wie 08:00–12:00 und 12:00–13:00 sind erlaubt. Fehlt die Pflicht-Pause, speichert das Formular nicht und nennt die Regel. Tragen Sie die Pause ein – oder setzen Sie, wenn Ihre Praxis das erlaubt, den Haken bei `Pflicht-Pause war nicht möglich` und begründen Sie es.
+
+> **Achtung:** **Mehr als 10 Stunden am Tag** muss die Verwaltung genehmigen. Das Formular fragt nach einer Begründung (mindestens 10 Zeichen); beim Speichern wird daraus ein Antrag. Der Eintrag gilt erst mit der Genehmigung, den Stand sehen Sie im Tab `Anträge`. Auch eine schon gespeicherte Begründung ändern Sie nur per Antrag. Die Begründung dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig.
 
 <a id="vergangenen-tag-nachtragen"></a>
 ### Ich habe vergessen zu stempeln – wie trage ich einen vergangenen Tag nach?
@@ -212,7 +216,8 @@ Das Journal zeigt jeden Tag des Monats – Arbeitstage, Wochenenden, Feiertage u
 1. Klicken Sie in der Zeiterfassung auf den Tab `Journal`.
 2. Je Tag stehen Art, Von–Bis, Pause, Ist und Soll; **Saldo** ist die Differenz des Tages.
 3. Mit den Pfeilen neben dem Monatsnamen blättern Sie zwischen den Monaten.
-4. Neben **Herunterladen:** laden Sie den angezeigten Monat als `PDF`, `Excel` oder `ODS` herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann ohne Stunden in den Tageszeilen).
+4. Administratoren ändern ihre eigenen Einträge hier direkt, siehe [Eigene Zeiten ändern](HANDBUCH-ADMIN.md#eigenes-journal).
+5. Neben **Herunterladen:** laden Sie den angezeigten Monat als `PDF`, `Excel` oder `ODS` herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann ohne Stunden in den Tageszeilen).
 
 <a id="urlaub-und-abwesenheit"></a>
 ## Urlaub & Abwesenheit: Kalender, Antrag, Halbtag
@@ -360,6 +365,8 @@ Klicken Sie in der Zeile des Eintrags auf **Änderungsantrag stellen**. Es öffn
 4. Klicken Sie auf `Weiter`, [prüfen Sie die Auswirkung](#pruefen-und-absenden) und klicken Sie auf `Antrag absenden`. Der Eintrag bleibt unverändert, bis die Verwaltung den Antrag genehmigt.
 
 > **Achtung:** **Pflicht-Pause nicht möglich? (§ 4 ArbZG)** Erfüllen die neuen Zeiten die Pausenregel nicht, erscheint das Feld `Pflicht-Pause war nicht möglich – Begründung`. Begründen Sie dort (mindestens 10 Zeichen) und klicken Sie erneut auf `Weiter`. Hat Ihre Praxis diese Ausnahme abgeschaltet, fehlt das Feld – tragen Sie dann die Pause ein.
+
+> **Achtung:** **Mehr als 10 Stunden am Tag? (§ 3 ArbZG)** Dann erscheint nach `Weiter` das Feld `Begründung für mehr als 10 Stunden`. Schreiben Sie, warum es so war (mindestens 10 Zeichen, z. B. „Notfall kurz vor Praxisschluss“, keine Gesundheitsangaben), und klicken Sie erneut auf `Weiter`. Ob die Zeit so übernommen wird, entscheidet die Verwaltung.
 
 > **Gut zu wissen:** **Sonn- oder Feiertag (§ 10 ArbZG):** Liegt das Datum auf einem Sonntag oder Feiertag, fragt der Antrag zusätzlich nach dem `Ausnahmegrund (§10 ArbZG)`, z. B. „Notdienst“. Er wird mit der Genehmigung am Eintrag gespeichert.
 
@@ -587,7 +594,7 @@ Auf dem Dashboard, sobald Sie heute eingeteilt sind.
 PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:
 
 1. **Mehr als 8 Stunden netto:** Hinweis – zulässig, wenn es ausgeglichen wird (§ 3 ArbZG).
-2. **Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.
+2. **Mehr als 10 Stunden netto:** beim Eintragen von Hand nur mit Begründung und Genehmigung der Verwaltung; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.
 3. **Zu kurze Pause oder mehr als 6 Stunden am Stück ohne Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.
 4. **Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.
 5. **Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, Eintragen, Bearbeiten und beim Antrag, gesperrt wird nichts.

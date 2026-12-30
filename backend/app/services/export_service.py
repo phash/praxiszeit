@@ -157,6 +157,14 @@ class DayStamps(NamedTuple):
     break_waiver: str                 # Begründung(en) der Pausenausnahme, " | "-verbunden
 
 
+def max_hours_remarks(day_entries) -> List[str]:
+    """„Bemerkung“ der Tageszeile (XLSX, ODS, PDF): Begründungen für mehr als 10
+    Stunden (§ 3, § 14 ArbZG). Steht auch neben der Notiz einer Abwesenheit am
+    selben Tag. Nutzertext → Aufrufer neutralisiert."""
+    reasons = [(e.max_hours_exception_reason or "").strip() for e in day_entries]
+    return [f"Mehr als 10 Stunden: {r}" for r in dict.fromkeys(reasons) if r]
+
+
 def _stamp_span(entry) -> str:
     """Tatsächliche Stempelzeit eines Eintrags: Rohbeginn bis Anwesenheitsende
     (``work_window_service.presence_end`` — DIE Regel, auch für § 5). Beim
@@ -1062,8 +1070,8 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
             month_not_credited += _credit.not_credited
             # A2-4: Spalten 14–16 — Rohstempel, Anwesenheit (> 10 h rot), § 4-Ausnahme.
             _write_stamp_columns(sheet, row, day_stamps(day_entries))
-            # Bemerkung (col 10): §10-Ausnahmegrund hat Vorrang, dann entry.note
-            bemerkung_parts = []
+            # Bemerkung (col 10): Begründung für mehr als 10 h, §10-Ausnahmegrund, entry.note
+            bemerkung_parts = max_hours_remarks(day_entries)
             for e in day_entries:
                 if e.sunday_exception_reason and (is_sunday or is_holiday):
                     bemerkung_parts.append(f"§10-Ausnahmegrund: {e.sunday_exception_reason}")
@@ -1133,7 +1141,8 @@ def _create_employee_sheet(wb: Workbook, db: Session, user: User, year: int, mon
                 abw_parts.append(f"{type_name} ({absence_hours_text(absence)})")
             sheet.cell(row=row, column=9).value = neutralize_spreadsheet_formula(" | ".join(abw_parts))  # custom-reason label = user text → neutralisieren
             if note_parts:
-                sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(" | ".join(note_parts))
+                sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(
+                    " | ".join(max_hours_remarks(day_entries) + note_parts))
         else:
             # Regulärer Arbeitstag
             target = daily_target
@@ -1747,8 +1756,8 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
             year_not_credited += _credit.not_credited
             # A2-4: Spalten 14–16 — Rohstempel, Anwesenheit (> 10 h rot), § 4-Ausnahme.
             _write_stamp_columns(sheet, row, day_stamps(day_entries))
-            # Bemerkung (col 10): §10-Ausnahmegrund hat Vorrang, dann entry.note
-            bemerkung_parts = []
+            # Bemerkung (col 10): Begründung für mehr als 10 h, §10-Ausnahmegrund, entry.note
+            bemerkung_parts = max_hours_remarks(day_entries)
             for e in day_entries:
                 if e.sunday_exception_reason and (is_sunday or is_holiday):
                     bemerkung_parts.append(f"§10-Ausnahmegrund: {e.sunday_exception_reason}")
@@ -1813,7 +1822,8 @@ def _create_employee_yearly_sheet(wb: Workbook, db: Session, user: User, year: i
                 abw_parts.append(f"{type_name} ({absence_hours_text(absence)})")
             sheet.cell(row=row, column=9).value = neutralize_spreadsheet_formula(" | ".join(abw_parts))  # custom-reason label = user text → neutralisieren
             if note_parts:
-                sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(" | ".join(note_parts))
+                sheet.cell(row=row, column=10).value = neutralize_spreadsheet_formula(
+                    " | ".join(max_hours_remarks(day_entries) + note_parts))
         else:
             target = daily_target
             if is_night_wrk:
@@ -2564,7 +2574,9 @@ def generate_monthly_report_pdf(db: Session, year: int, month: int, include_heal
                 bem = " | ".join(bem_parts)
                 # A2-4: Rohstempel + Anwesenheit (13. Spalte), § 4-Ausnahme in „Bemerkung".
                 _stamps = day_stamps(day_entries)
-                waiver_bem = f"\u00a74-Ausnahme: {_stamps.break_waiver}" if _stamps.break_waiver else ''
+                waiver_bem = " | ".join(
+                    ([f"\u00a74-Ausnahme: {_stamps.break_waiver}"] if _stamps.break_waiver else [])
+                    + max_hours_remarks(day_entries))
                 bem = " | ".join(p for p in (waiver_bem, bem) if p)
                 _presence = f"= {_hm_minutes(_stamps.presence_minutes)} h"
                 if _stamps.over_limit:

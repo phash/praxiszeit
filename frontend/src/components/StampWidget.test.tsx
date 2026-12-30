@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import StampWidget from './StampWidget';
 import { useSystemStore } from '../stores/systemStore';
+import { MAX_HOURS_FIELD, REASON } from '../test/maxHours';
 
 // ---------------------------------------------------------------------------
 // #499 (Kundenmeldung): 08:49–13:59 + 13:59–18:00 wurde ohne Pause und ohne
@@ -361,5 +362,43 @@ describe('<StampWidget /> Review 2026-11-11', () => {
     vi.advanceTimersByTime(0);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await screen.findByText('3h 01min')).toBeInTheDocument();
+  });
+});
+
+describe('<StampWidget /> mehr als 10 Stunden', () => {
+  const HARD = 'DAILY_HOURS_HARD: Tagesarbeitszeit beträgt 11:15 h und überschreitet die gesetzliche Höchstgrenze von 10h (§3 ArbZG).';
+
+  it('bietet die Begründung freiwillig an und schickt sie beim Ausstempeln mit', async () => {
+    clockedInSince(startedAgo(12 * 60));
+    postMock.mockResolvedValue({ data: { warnings: [HARD] } });
+    await openBreakDialog();
+    fireEvent.change(screen.getByLabelText('Pause (Min.):'), { target: { value: '45' } });
+    const field = screen.getByLabelText(MAX_HOURS_FIELD);
+    expect(field).toHaveAccessibleName(/freiwillig/);
+    fireEvent.change(field, { target: { value: REASON } });
+    fireEvent.click(screen.getByRole('button', { name: /Jetzt ausstempeln/ }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/time-entries/clock-out',
+      expect.objectContaining({ max_hours_exception_reason: REASON })));
+  });
+
+  it('sperrt nie: ohne oder mit zu kurzer Begründung wird ausgestempelt, der Hinweis nennt den Ort', async () => {
+    clockedInSince(startedAgo(12 * 60));
+    postMock.mockResolvedValue({ data: {
+      warnings: [`${HARD} Bitte eine Begründung für mehr als 10 Stunden nachtragen.`], max_hours_exception_reason: null,
+    } });
+    await openBreakDialog();
+    fireEvent.change(screen.getByLabelText('Pause (Min.):'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText(MAX_HOURS_FIELD), { target: { value: 'kurz' } });
+    fireEvent.click(screen.getByRole('button', { name: /Jetzt ausstempeln/ }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Erfolgreich ausgestempelt'));
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('11:15 h'));
+    expect(await screen.findByText(/heute noch unter „Zeiterfassung“/)).toBeInTheDocument();
+  });
+
+  it('bis 10 Stunden kein Feld', async () => {
+    clockedInSince(startedAgo(10 * 60 + 45));
+    await openBreakDialog();
+    fireEvent.change(screen.getByLabelText('Pause (Min.):'), { target: { value: '45' } });
+    expect(screen.queryByLabelText(MAX_HOURS_FIELD)).not.toBeInTheDocument();
   });
 });

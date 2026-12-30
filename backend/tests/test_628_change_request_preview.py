@@ -18,7 +18,9 @@ from app.models import (
     Absence, AbsenceReason, AbsenceType, ChangeRequest, PublicHoliday, TimeEntry, User, UserRole, YearCarryover,
 )
 from app.models.system_setting import SystemSetting
+from app.routers import change_requests
 from app.services import calculation_service as cs
+from app.services import timezone_service
 from app.services.timezone_service import LOCAL_TZ
 from tests.conftest import DEFAULT_TENANT_ID
 from tests.test_endpoints import (  # noqa: F401 — Fixtures
@@ -38,6 +40,8 @@ def _clock(monkeypatch):
     freeze(monkeypatch, TODAY, time(20, 0))
     monkeypatch.setattr(te, "_today_local", lambda: TODAY)
     monkeypatch.setattr(te, "_now_local", lambda: datetime.combine(TODAY, time(20, 0), tzinfo=LOCAL_TZ))
+    # Eigener Name im Router: ohne ihn galt dort die echte Uhr (vor 12 Uhr rot).
+    monkeypatch.setattr(change_requests, "now_local", timezone_service.now_local)
 
 
 class World:

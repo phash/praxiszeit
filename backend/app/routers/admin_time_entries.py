@@ -24,14 +24,16 @@ from app.services.break_validation_service import validate_daily_break, break_wa
 from app.routers.time_entries import (
     _calculate_daily_net_hours, _calculate_weekly_net_hours,
     MAX_DAILY_HOURS_HARD, MAX_DAILY_HOURS_WARN, MAX_NIGHT_WORKER_DAILY_WARN, MAX_WEEKLY_HOURS_WARN,
-    BREAK_WAIVER_SOURCE, _assert_within_employment_window,
+    audit_entry_with_exceptions, _assert_within_employment_window,
     auto_close_findings, stale_carryover_hint, uncorrected_auto_closed, ENTRY_NOT_FOUND,
 )
 from app.routers import time_entries as _te
 from app.schemas.time_entry import AutoClosedEntryResponse
 from app.services import entry_guard_service, mixed_day_service
 from app.services.holiday_service import is_holiday
-from app.services.arbzg_utils import is_night_work
+from app.services.arbzg_utils import (
+    drop_obsolete_max_hours_reasons, enforce_max_hours, is_night_work, max_hours_warning,
+)
 from app.services import credit_override_service, presence_service, rest_time_service, work_window_service
 from app.routers.absences import _MASKED_ABSENCE_TYPES
 from app.services.export_service import ABSENCE_TYPE_LABELS_DE
@@ -215,6 +217,7 @@ def admin_create_time_entry(
         admin_create_warnings.append(_clamp_warn)
     waiver_reason = (entry_data.break_waiver_reason or "").strip()
     break_waiver_active = False
+    max_hours = None
     if not user.exempt_from_arbzg:
         # Break validation (§4 ArbZG) — use clamped times
         break_error = validate_daily_break(
@@ -227,9 +230,8 @@ def admin_create_time_entry(
         if break_error:
             # M-ARB3: parity with the employee path (#144) — a documented break
             # waiver lets the admin record the §4 deviation instead of being
-            # hard-blocked. §3 (10h hard cap, below) is checked afterwards and
-            # is NOT waivable. #499: gilt nur, solange der Mandant die Ausnahme
-            # nicht abgeschaltet hat — dann auch für Admins nicht.
+            # hard-blocked. §3 (10 h, below) braucht eine eigene Begründung.
+            # #499: gilt nur, solange der Mandant die Ausnahme nicht abgeschaltet hat — dann auch für Admins nicht.
             rejection = break_waiver_rejection(
                 db, current_user.tenant_id, break_error, waiver_reason,
             )
@@ -238,22 +240,18 @@ def admin_create_time_entry(
             break_waiver_active = True
             admin_create_warnings.append(f"BREAK_WAIVER: {break_error}")
 
-        # SS3 ArbZG: daily hours hard limit — use clamped times
-        daily_hours = _calculate_daily_net_hours(
-            db=db, user_id=user.id, entry_date=entry_data.date,
-            start_time=eff_start, end_time=eff_end,
-            break_minutes=entry_data.break_minutes,
-            uncredited_minutes=_r.uncredited_minutes,
-            tenant_id=current_user.tenant_id,
+        # §3 ArbZG: mehr als 10 h nur mit Begründung (422 ohne) — use clamped times
+        max_hours = enforce_max_hours(
+            db, user, entry_data.date, eff_start, eff_end,
+            break_minutes=entry_data.break_minutes, uncredited_minutes=_r.uncredited_minutes,
+            reason=entry_data.max_hours_exception_reason,
         )
-        if daily_hours > MAX_DAILY_HOURS_HARD:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
-            )
+        daily_hours = max_hours.hours
 
-        # §3 ArbZG: Warnung bei Überschreitung der Regelgrenze (8h)
-        if daily_hours > MAX_DAILY_HOURS_WARN:
+        # §3 ArbZG: Warnung über 10 h bzw. über der Regelgrenze (8h)
+        if daily_hours > MAX_DAILY_HOURS_HARD:
+            admin_create_warnings.append(max_hours_warning(daily_hours))
+        elif daily_hours > MAX_DAILY_HOURS_WARN:
             admin_create_warnings.append(f"DAILY_HOURS_WARNING: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h (> {MAX_DAILY_HOURS_WARN:.0f} h)")
 
         # §3 ArbZG: Warnung bei Überschreitung der 48h-Wochengrenze
@@ -295,6 +293,7 @@ def admin_create_time_entry(
         # #485 §10 ArbZG: bis 1.19.2 nahm das Schema den Grund an, hier fiel er weg.
         sunday_exception_reason=entry_data.sunday_exception_reason,
         break_waiver_reason=waiver_reason if break_waiver_active else None,
+        max_hours_exception_reason=max_hours.reason if max_hours else None,
         raw_start_time=raw_start,
         raw_end_time=raw_end,
         # Spec 7.1 Nr. 5 (E11): Lückenminuten immer serverseitig aus clamp().
@@ -305,11 +304,9 @@ def admin_create_time_entry(
     db.add(entry)
     db.flush()
 
-    _create_audit_log(
-        db, entry.id, user.id, current_user.id,
-        action="create", new_entry=entry,
-        source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
-        tenant_id=current_user.tenant_id,
+    audit_entry_with_exceptions(
+        db, entry, current_user.id, action="create", break_waiver=break_waiver_active,
+        max_hours=bool(max_hours and max_hours.documented),
     )
     # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit am Tag neu klemmen.
     mixed_day_service.reclamp_days(db, user, [entry.date], changed_by=current_user.id, source="manual")
@@ -619,6 +616,7 @@ def admin_update_time_entry(
         ),
     )
     break_error = None
+    max_hours = None
     # Gesamtreview 1.20 (B1, Nachzug): §4, §3 (hart und weich), 48 h und §6
     # rechnen mit einem Ende — ein laufender Eintrag (Ende fehlt im Payload)
     # wird wie in ``update_time_entry`` nicht geprüft. Sonst endete schon eine
@@ -634,8 +632,8 @@ def admin_update_time_entry(
         )
         if break_error and (_time_relevant_change or _new_waiver):
             # M-ARB3: parity with the employee path (#144) — documented waiver
-            # records the §4 deviation instead of a hard 400. §3 (below) stays
-            # a hard cap. #499: Mandanten-Schalter beachten.
+            # records the §4 deviation instead of a hard 400. §3 (below) braucht
+            # eine eigene Begründung. #499: Mandanten-Schalter beachten.
             rejection = break_waiver_rejection(
                 db, current_user.tenant_id, break_error, waiver_reason,
             )
@@ -644,23 +642,19 @@ def admin_update_time_entry(
             break_waiver_active = True
             admin_update_warnings.append(f"BREAK_WAIVER: {break_error}")
 
-        # SS3 ArbZG: daily hours hard limit — use clamped times
-        daily_hours = _calculate_daily_net_hours(
-            db=db, user_id=entry.user_id, entry_date=update_date,
-            start_time=eff_start, end_time=eff_end,
-            break_minutes=update_break_minutes,
-            uncredited_minutes=_r.uncredited_minutes,
-            exclude_entry_id=entry.id,
-            tenant_id=current_user.tenant_id,
+        # §3 ArbZG: mehr als 10 h nur mit Begründung (422 ohne) — use clamped times
+        max_hours = enforce_max_hours(
+            db, affected_user, update_date, eff_start, eff_end,
+            break_minutes=update_break_minutes, uncredited_minutes=_r.uncredited_minutes,
+            reason=entry_data.max_hours_exception_reason,
+            before=entry, time_relevant=_time_relevant_change,
         )
-        if daily_hours > MAX_DAILY_HOURS_HARD and _time_relevant_change:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
-            )
+        daily_hours = max_hours.hours
 
-        # §3 ArbZG: Warnung bei Überschreitung der Regelgrenze (8h)
-        if daily_hours > MAX_DAILY_HOURS_WARN:
+        # §3 ArbZG: Warnung über 10 h bzw. über der Regelgrenze (8h)
+        if daily_hours > MAX_DAILY_HOURS_HARD:
+            admin_update_warnings.append(max_hours_warning(daily_hours))
+        elif daily_hours > MAX_DAILY_HOURS_WARN:
             admin_update_warnings.append(f"DAILY_HOURS_WARNING: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h (> {MAX_DAILY_HOURS_WARN:.0f} h)")
 
         # §3 ArbZG: Warnung bei Überschreitung der 48h-Wochengrenze
@@ -733,6 +727,8 @@ def admin_update_time_entry(
     # M-ARB3: persist the documented §4 break waiver when one was supplied.
     if break_waiver_active:
         entry.break_waiver_reason = waiver_reason
+    if max_hours is not None:
+        entry.max_hours_exception_reason = max_hours.reason
     # #201: raw_* — reset to None when not capped, set when capped.
     # Only update raw_* when start_time or end_time was explicitly provided in the request.
     if _any_time:
@@ -752,15 +748,15 @@ def admin_update_time_entry(
     # Nachher-Stands beim Hinzufügen der Zeile vom Eintrag. Davor protokolliert,
     # standen dort die alten Stempel, und eine reine Notizänderung konnte neu
     # gekappte Zeiten nennen, die nie gespeichert wurden.
-    _create_audit_log(
-        db, entry.id, entry.user_id, current_user.id,
-        action="update", old_entry=_audit_before, new_entry=entry,
-        source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
-        tenant_id=current_user.tenant_id,
+    audit_entry_with_exceptions(
+        db, entry, current_user.id, action="update", old_entry=_audit_before,
+        break_waiver=break_waiver_active, max_hours=bool(max_hours and max_hours.documented),
     )
     # R1-B2-E2: Misch-Tag — alter und neuer Tag (Datumswechsel) neu klemmen.
     mixed_day_service.reclamp_days(db, affected_user, [_prev_date, entry.date],
                                    changed_by=current_user.id, source="manual")
+    drop_obsolete_max_hours_reasons(db, entry.user_id, current_user.tenant_id, [_prev_date, entry.date],
+                                    changed_by=current_user.id, source="manual")
 
     db.commit()
     db.refresh(entry)
@@ -939,6 +935,8 @@ def admin_delete_time_entry(
                                   User.tenant_id == current_user.tenant_id).first()  # F-026
     mixed_day_service.reclamp_days(db, owner, [deleted_date], changed_by=current_user.id,
                                    source="manual")
+    drop_obsolete_max_hours_reasons(db, owner_id, current_user.tenant_id, [deleted_date],
+                                    changed_by=current_user.id, source="manual")
     db.commit()
     # R2-F-04: wie delete_closure — abgeschlossenes Jahr → 200 + {"warning"}.
     _closed_warn = mixed_day_service.closed_year_warning(db, current_user.tenant_id, [deleted_date])

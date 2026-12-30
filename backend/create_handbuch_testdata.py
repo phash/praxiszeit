@@ -247,6 +247,7 @@ SETTING_DEFAULTS = {
     "vacation_approval_required": "false",
     "vacation_carryover_deadline_default": "",
     "closure_overtime_after_vacation": "false",
+    "admin_self_approval_allowed": "false",
     "work_window_grace_minutes": "15",
     "onboarding_enabled": "true",
     "shift_planning_enabled": "false",

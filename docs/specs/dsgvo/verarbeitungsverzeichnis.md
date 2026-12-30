@@ -1,7 +1,7 @@
 # Verarbeitungsverzeichnis nach Art. 30 DSGVO
 
 **Verantwortlicher:** [Name der Praxis / des Unternehmens]
-**Stand:** 2026-12 (PraxisZeit 1.30.1)
+**Stand:** 2026-12 (PraxisZeit 1.30.2)
 **Erstellt mit:** PraxisZeit-Zeiterfassungssystem
 
 ---
@@ -59,6 +59,7 @@
 |----------------|--------|-----------------|
 | Arbeitszeitdaten | Datum, Startzeit, Endzeit, Pausenminuten, Notiztxt | Art. 6 Abs. 1 lit. c DSGVO (§16 ArbZG) |
 | Sonn-/Feiertagsarbeit | Ausnahmegrund-Dokumentation (§10 ArbZG) | Art. 6 Abs. 1 lit. c DSGVO |
+| Begründungen zu Abweichungen (§§ 3, 4 ArbZG) | Pflicht-Pause nicht möglich (`break_waiver_reason`), mehr als 10 Stunden am Tag (`max_hours_exception_reason`, seit 1.30.2); Freitext, keine Gesundheitsangaben (Hinweis am Eingabefeld für mehr als 10 Stunden) | Art. 6 Abs. 1 lit. c DSGVO (§ 16 Abs. 2 ArbZG), lit. f (Nachweis gegenüber der Aufsichtsbehörde) |
 | Anrechnung der Arbeitszeit | nicht angerechnete Minuten (`uncredited_minutes`), Anerkennung (`credit_override`), automatisch geschlossen (`auto_closed`), angewandter Puffer (`clamp_grace_minutes`), Rohstempel (`raw_start_time`/`raw_end_time`) | Art. 6 Abs. 1 lit. b DSGVO (Anrechnung), lit. c (§ 16 Abs. 2 ArbZG, § 17 MiLoG) |
 
 ### 4.3 Abwesenheitsdaten
@@ -126,7 +127,7 @@ Gespeichert in `signup_audit_logs`. IP-Adresse gilt nach Art. 4 Nr. 1 DSGVO als 
    - Freitexte von Änderungs-/Urlaubsanträgen, Vertragshistorie und Änderungsprotokoll werden geleert, die Zeilen bleiben
    - Notiz des ergänzten Urlaubs wird geleert, Jahr und Tage bleiben, auch die Tage vor dem Start (Urlaubskonto)
    - Notiz der ausgezahlten Stunden wird geleert; Monat, Minuten und Grund bleiben (Überstundenkonto)
-   - Zeiterfassungsdaten bleiben (ArbZG-Pflicht), aber ohne Personenbezug
+   - Zeiterfassungsdaten bleiben (ArbZG-Pflicht) samt Notiz und den Begründungen nach §§ 3, 4 und 10 ArbZG am Eintrag, aber ohne Personenbezug; die Zweitschriften im Antrag werden geleert
 3. **Endgültige Löschung (Purge):** Erst nach Ablauf der 2-Jahres-Frist (§16 ArbZG) möglich:
    - Alle verbleibenden Daten werden gelöscht
    - Audit-Log-Eintrag bleibt als Nachweis erhalten
@@ -175,7 +176,7 @@ Mitarbeitende haben folgende Rechte gem. DSGVO:
 
 | Recht | Grundlage | Umsetzung |
 |-------|-----------|-----------|
-| Auskunft | Art. 15 DSGVO | GET /api/me/data-export (vollständig: Stammdaten inkl. ArbZG-Status und Arbeitszeit-Blöcken samt Verlauf, Zeit + §10-Begründung + nicht angerechnete Minuten/Anerkennung, Abwesenheiten, ergänzter Urlaub, Urlaub vor dem Start, Jahresüberträge und ausgezahlte Stunden, Urlaubs- und Änderungsanträge inkl. Begründung + proposed/original + Antrag auf Anrechnung, Audit-Logs mit old/new-Werten); zusätzlich `art15_meta`-Block mit Pflichtangaben Art. 15 (1)(a-h). Profile-Button "Meine Daten exportieren". Self-Export wird selbst als Audit-Eintrag (source=self_data_export) festgehalten. Diese Audit-Rows bleiben auch nach Anonymisierung erhalten (Rechenschaftspflicht Art. 5 Abs. 2). |
+| Auskunft | Art. 15 DSGVO | GET /api/me/data-export (vollständig: Stammdaten inkl. ArbZG-Status und Arbeitszeit-Blöcken samt Verlauf, Zeit + Begründungen nach §§ 3, 4 und 10 ArbZG + nicht angerechnete Minuten/Anerkennung, Abwesenheiten, ergänzter Urlaub, Urlaub vor dem Start, Jahresüberträge und ausgezahlte Stunden, Urlaubs- und Änderungsanträge inkl. Begründung + proposed/original + Antrag auf Anrechnung, Audit-Logs mit old/new-Werten); zusätzlich `art15_meta`-Block mit Pflichtangaben Art. 15 (1)(a-h). Profile-Button "Meine Daten exportieren". Self-Export wird selbst als Audit-Eintrag (source=self_data_export) festgehalten. Diese Audit-Rows bleiben auch nach Anonymisierung erhalten (Rechenschaftspflicht Art. 5 Abs. 2). |
 | Berichtigung | Art. 16 DSGVO | PUT /api/auth/profile: Name und E-Mail direkt änderbar; Änderungsantrag für Zeiteinträge |
 | Löschung | Art. 17 DSGVO | Anonymisierung + Purge-Prozess (s. Abschnitt 5); POST /anonymize, DELETE /purge |
 | Einschränkung | Art. 18 DSGVO | Deaktivierung des Kontos auf Anfrage (is_active = False) |
@@ -222,6 +223,7 @@ Wahrnehmung der Rechte").
 | 2026-12 | 1.5 | PraxisZeit 1.29.0: Kategorie ergänzter Urlaub (`vacation_supplements`); Datenauszug mit ergänztem Urlaub und Jahresüberträgen; Passwortregel 10–128 Zeichen mit Liste gängiger Passwörter; Sitzung endet nach 12 h ohne Nutzung; `Cache-Control: no-store` für API-Antworten | Claude Opus 5.5 |
 | 2026-12 | 1.6 | PraxisZeit 1.30.0: Kategorie ausgezahlte Stunden (`overtime_payouts`: Monat, Minuten, Grund, Notiz), auch im Datenauszug | Claude Opus 5.6 |
 | 2026-12 | 1.7 | PraxisZeit 1.30.1: Kategorie Urlaub vor dem Start (`taken_before_days`: Zahl der Tage je Jahr), auch im Datenauszug; Datenkategorien der Auskunft (`art15_meta`) um ausgezahlte Stunden, Jahresüberträge, ergänzten Urlaub und Urlaub vor dem Start ergänzt | Claude Opus 5.6 |
+| 2026-12 | 1.8 | PraxisZeit 1.30.2: Begründung für mehr als 10 Stunden am Tag (`max_hours_exception_reason`, im Antrag `proposed_max_hours_exception_reason`); Begründungen nach §§ 3, 4 und 10 ArbZG vollständig in Datenauszug (Art. 15) und Datenexport (Art. 20) | Claude Opus 5.6 |
 
 ---
 

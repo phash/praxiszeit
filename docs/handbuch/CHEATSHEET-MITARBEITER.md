@@ -74,7 +74,7 @@ Außerdem **nie mehr als 6 Stunden am Stück** ohne Pause von mind. 15 Min. (Pau
 
 ### Tagesgrenze (§3 ArbZG)
 - Warnung ab **8 Stunden** Nettoarbeitszeit
-- Ab **10 Stunden** netto: manuelle Eingabe gesperrt; Live-Ausstempeln nur Warnung (Zeit ist bereits geleistet)
+- Über **10 Stunden** netto: Eintragen nur mit Begründung (mind. 10 Zeichen) → wird ein **Antrag**, gilt erst nach der Genehmigung; Live-Ausstempeln nur Warnung (Zeit ist bereits geleistet), Begründung dort freiwillig; eine gespeicherte Begründung ändern Sie nur per Antrag
 
 ### Arbeitszeit-Blöcke
 *Nur aktiv, wenn die Praxis für Sie Arbeitszeit-Blöcke hinterlegt hat (Profil → „Meine Arbeitszeit") – sonst zählt alles wie gewohnt. Ein aus früheren Versionen übernommenes Arbeitszeit-Fenster wirkt genauso, ändert aber Ihr Tagessoll nicht.*
@@ -105,6 +105,8 @@ Wenn ein Eintrag gesperrt / zu alt ist:
 Für Löschung: **Löschantrag**-Button → Begründung → **Weiter** → **Antrag absenden**
 
 **Pflicht-Pause nicht möglich?** Erfüllen die korrigierten Zeiten die Pausenregel nicht, wird der Antrag nicht abgelehnt: Zusatzfeld **„Begründung"** ausfüllen (z. B. „Notfall, keine Vertretung") → erneut **Weiter** → **Antrag absenden**. Die Abweichung geht zur Genehmigung an den Admin.
+
+**Mehr als 10 Stunden am Tag?** Nach **Weiter** erscheint das Feld **„Begründung für mehr als 10 Stunden"** (mind. 10 Zeichen, keine Gesundheitsangaben) → erneut **Weiter** → **Antrag absenden**.
 
 ---
 
@@ -216,7 +218,7 @@ Zusätzlicher Schutz per Einmal-Code aus einer Authenticator-App (z. B. Google A
 | Problem | Lösung |
 |---------|--------|
 | Pause zu kurz beim Ausstempeln | Pause nachtragen **oder** kurz begründen (dokumentierte Ausnahme, falls die Praxis sie erlaubt) |
-| Zeiteintrag zu lang | Max. 10h netto (§3 ArbZG) |
+| Mehr als 10h netto (§3 ArbZG) | Begründung angeben → Antrag an die Verwaltung |
 | Eintrag lässt sich nicht bearbeiten | Zu alt → Änderungsantrag stellen |
 | „angerechnet ab HH:MM" beim Eintrag | Arbeitszeit-Blöcke: nur bis Puffer angerechnet (echte Zeit bleibt) |
 | „… zwischen den Blöcken nicht angerechnet" | Über die Pause zwischen zwei Blöcken gestempelt; gearbeitet? → **„Anrechnung beantragen"** |

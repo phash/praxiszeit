@@ -486,24 +486,33 @@ describe('<TimeTracking /> Anrechnung beantragen und anerkannte Einträge (Spec 
     expect(screen.queryByRole('button', { name: 'Anrechnung beantragen' })).not.toBeInTheDocument();
   });
 
-  // Spec 6.2/13.1: die Aktion hängt an der eigenen Ansicht, nicht an der Rolle.
-  // Die Lückentexte der Mitarbeiterpfade (clock_out, create_time_entry) weisen
-  // auch Admins, die selbst Zeit erfassen, auf „Zeiterfassung → Eintrag →
-  // „Anrechnung beantragen"" hin — wie das Monatsjournal (isAdminView=false).
-  it('Admins sehen die Aktion an eigenen vergangenen Einträgen (Spec 6.2, 13.1)', async () => {
-    mockRole = 'admin';
-    mockEntries([{ ...past, is_editable: true }]);
-    renderPage();
-    const [button] = await screen.findAllByRole('button', { name: 'Anrechnung beantragen' });
-    fireEvent.click(button);
-    expect(await screen.findByRole('heading', { name: 'Änderungsantrag: Anrechnung beantragen' })).toBeInTheDocument();
-  });
+  // 1.30.2: Admins erkennen eigene Zeit direkt an — ein eigener Antrag liefe bei
+  // mehreren Admins in die Vier-Augen-Sperre. Vergangene Tage wie heute.
+  it.each([['vergangen', '2026-06-01'], ['heute', today]])(
+    'Admins erkennen eigene Einträge direkt an statt zu beantragen (%s)',
+    async (_label, date) => {
+      mockRole = 'admin';
+      mockEntries([{ ...past, date, is_editable: true }]);
+      postMock.mockResolvedValue({ data: { warnings: [] } });
+      renderPage();
+      const buttons = await screen.findAllByRole('button', { name: 'Anerkennen' });
+      expect(buttons).toHaveLength(2); // Tabelle und Mobilkarte
+      expect(screen.queryByRole('button', { name: 'Anrechnung beantragen' })).not.toBeInTheDocument();
 
-  it('Admins: an eigenen heutigen, geschlossenen Einträgen ebenso (Fund 1)', async () => {
-    mockRole = 'admin';
-    mockEntries([{ ...past, date: today, is_editable: true }]);
+      const loads = () => getMock.mock.calls.filter((c) => String(c[0]).startsWith('/time-entries?')).length;
+      const before = loads();
+      fireEvent.click(buttons[0]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Zeit anerkennen' }));
+      await waitFor(() => expect(postMock).toHaveBeenCalledWith('/admin/time-entries/te-past/credit-override'));
+      await waitFor(() => expect(loads()).toBeGreaterThan(before));
+    },
+  );
+
+  it('Mitarbeitende sehen „Anerkennen“ nie', async () => {
+    mockEntries([past]);
     renderPage();
-    expect((await screen.findAllByRole('button', { name: 'Anrechnung beantragen' })).length).toBeGreaterThan(0);
+    await screen.findAllByRole('button', { name: 'Anrechnung beantragen' });
+    expect(screen.queryByRole('button', { name: 'Anerkennen' })).not.toBeInTheDocument();
   });
 
   it('anerkannter Eintrag eines vergangenen Tages: kein direktes Bearbeiten, nur Antrag', async () => {

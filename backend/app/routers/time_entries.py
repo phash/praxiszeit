@@ -22,7 +22,10 @@ from app.schemas.time_entry import (
 from app.schemas.time_entry import assert_date_change_not_future
 from app.services.holiday_service import is_holiday
 from app.services.break_validation_service import validate_daily_break, break_waiver_rejection
-from app.services.arbzg_utils import is_night_work
+from app.services.arbzg_utils import (
+    MAX_DAILY_HOURS_HARD, MAX_HOURS_REASON_TOO_SHORT_HINT, MAX_HOURS_SOURCE,
+    drop_obsolete_max_hours_reasons, enforce_max_hours, is_night_work, max_hours_reason_too_short, max_hours_warning,
+)
 from app.routers.admin_helpers import _create_audit_log, lock_user_row
 from uuid import UUID as UUIDType
 
@@ -47,6 +50,50 @@ ENTRY_NOT_FOUND = "Zeiteintrag nicht gefunden"
 CREDIT_OVERRIDE_EMPLOYEE_DETAIL = "Anerkannter Eintrag – Änderung bitte per Änderungsantrag."
 
 
+def audit_entry_with_exceptions(
+    db: Session, entry: TimeEntry, changed_by_id, *, action: str, old_entry=None,
+    break_waiver: bool, max_hours: bool, source: str = "manual", change_request_id=None,
+) -> None:
+    """Protokollzeile eines gespeicherten Eintrags. Eine dokumentierte Ausnahme steht als
+    Quelle: §4-Pause ``break_waiver``, mehr als 10 Stunden ``max_hours_exception``.
+    Kommen beide zusammen, folgt für die zweite eine eigene Zeile (wie beim Ausstempeln)."""
+    sources = ([BREAK_WAIVER_SOURCE] if break_waiver else []) + ([MAX_HOURS_SOURCE] if max_hours else [])
+    common = dict(change_request_id=change_request_id, tenant_id=entry.tenant_id)
+    _create_audit_log(
+        db, entry.id, entry.user_id, changed_by_id, action=action, old_entry=old_entry,
+        new_entry=entry, source=sources[0] if sources else source, **common,
+    )
+    for extra in sources[1:]:
+        _create_audit_log(
+            db, entry.id, entry.user_id, changed_by_id, action="update",
+            new_entry=entry, source=extra, **common,
+        )
+
+
+def _pending_approval_response(cr: ChangeRequest, *, change: bool, break_error: Optional[str],
+                               max_hours: Optional[float]) -> JSONResponse:
+    """202: die Eingabe wurde als Antrag eingereicht (§4-Ausnahme und/oder mehr als 10 h)."""
+    what = "Die Änderung" if change else "Der Eintrag"
+    if max_hours is None:
+        detail = ("Pflicht-Pause-Ausnahme zur Genehmigung eingereicht. "
+                  f"{what} wird nach Admin-Freigabe wirksam.")
+    else:
+        detail = ("Mehr als 10 Stunden am Tag muss die Verwaltung genehmigen. Der Antrag ist "
+                  f"eingereicht; {what[0].lower()}{what[1:]} wird mit der Genehmigung wirksam.")
+    warnings = [f"BREAK_WAIVER_PENDING: {break_error}"] if break_error else []
+    if max_hours is not None:
+        warnings.append(
+            f"MAX_HOURS_PENDING: Tagesarbeitszeit würde {format_hours_hm(max_hours)} h betragen und "
+            f"überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
+        )
+    return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content={
+        "status": "pending_approval",
+        "change_request_id": str(cr.id),
+        "detail": detail,
+        "warnings": warnings,
+    })
+
+
 def _break_exception_requires_approval(db: Session, tenant_id) -> bool:
     """Read the per-practice toggle whether break-waivers need admin approval."""
     return settings_service.get_bool_setting(
@@ -54,7 +101,6 @@ def _break_exception_requires_approval(db: Session, tenant_id) -> bool:
     )
 
 
-MAX_DAILY_HOURS_HARD = 10.0         # §3 ArbZG: absolute Obergrenze
 MAX_DAILY_HOURS_WARN = 8.0          # §3 ArbZG: Regelgrenze (Warnung)
 MAX_WEEKLY_HOURS_WARN = 48.0        # §3 ArbZG: 6 Werktage × 8h Durchschnitt = 48h/Woche
 MAX_NIGHT_WORKER_DAILY_WARN = 8.0   # §6 Abs. 2 ArbZG: Tageslimit für Nachtarbeitnehmer
@@ -822,7 +868,7 @@ def clock_in(
         # Spec 6.2: Einstempeln zwischen zwei Bloecken (K2) — derselbe Text wie
         # ueberall, angerechnet wird erst ab dem Ende der Luecke.
         _gap_warn = work_window_service.clamp_warning(
-            db, current_user, now.date(), _r, for_employee=True,
+            db, current_user, now.date(), _r, for_employee=current_user.role != UserRole.ADMIN,
         )
         if _gap_warn:
             clock_in_warnings.append(_gap_warn)
@@ -933,8 +979,8 @@ def clock_out(
     # wahrheitsgemäß geschlossen (§16-Nachweis) und der §3-Verstoß weiter unten
     # als deutliche Warnung ausgegeben — analog zur nicht-blockierenden
     # §4-Pausen-Prüfung. Die harte 422-Sperre bleibt an den Pfaden mit frei
-    # wählbaren Zeiten (manueller Eintrag, Antrag) bestehen, wo der Nutzer
-    # die Zeiten vor dem Speichern korrigieren kann.
+    # wählbaren Zeiten (manueller Eintrag, Antrag) bestehen, solange dort keine
+    # Begründung mitkommt (``enforce_max_hours``).
 
     # #499 (Kundenmeldung): §4 ArbZG wird über den ganzen TAG geprüft — und
     # anders als §3 BLOCKIERT ein Verstoß das Ausstempeln jetzt (400), solange
@@ -981,6 +1027,14 @@ def clock_out(
     # ohne Angabe bleibt ein vorhandener Grund stehen.
     if body.sunday_exception_reason:
         open_entry.sunday_exception_reason = body.sunday_exception_reason
+    # §3/§14 ArbZG: Begründung für mehr als 10 Stunden — hier freiwillig und nie ein
+    # Grund, nicht auszustempeln (auch nicht, wenn sie zu kurz ist: dann nur Hinweis).
+    _over_max_hours = not exempt and daily_hours > MAX_DAILY_HOURS_HARD
+    _max_hours_too_short = _over_max_hours and max_hours_reason_too_short(body.max_hours_exception_reason)
+    _max_hours_reason = (body.max_hours_exception_reason or "").strip()
+    _max_hours_documented = _over_max_hours and bool(_max_hours_reason) and not _max_hours_too_short
+    if _max_hours_documented:
+        open_entry.max_hours_exception_reason = _max_hours_reason
     # R1-B2-E2: Misch-Tag — erst mit dem Ende hat der Eintrag Arbeitszeit.
     mixed_day_service.reclamp_days(db, current_user, [open_entry.date], changed_by=current_user.id,
                                    source="clock_out")
@@ -1002,6 +1056,11 @@ def clock_out(
         source="clock_out",
         tenant_id=current_user.tenant_id,
     )
+    if _max_hours_documented:
+        _create_audit_log(
+            db, open_entry.id, open_entry.user_id, current_user.id, action="update",
+            new_entry=open_entry, source=MAX_HOURS_SOURCE, tenant_id=current_user.tenant_id,
+        )
     db.commit()
     db.refresh(open_entry)
 
@@ -1016,7 +1075,8 @@ def clock_out(
     # hinter der Hüllkante).
     _clamp_warn = work_window_service.clamp_warning(
         db, current_user, open_entry.date,
-        _r._replace(eff_start=open_entry.start_time, raw_start=None), for_employee=True,
+        _r._replace(eff_start=open_entry.start_time, raw_start=None),
+        for_employee=current_user.role != UserRole.ADMIN,
     )
     if _clamp_warn:
         clock_out_warnings.append(_clamp_warn)
@@ -1080,10 +1140,12 @@ def clock_out(
             # Review R2-b: §3-Höchstgrenze überschritten — der Eintrag wurde
             # geschlossen (nicht blockiert), der Verstoß wird hier deutlich
             # gemeldet, damit er sichtbar/auditierbar bleibt.
-            clock_out_warnings.append(
-                f"DAILY_HOURS_HARD: Tagesarbeitszeit beträgt {format_hours_hm(daily_hours)} h und "
-                f"überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f}h (§3 ArbZG)."
-            )
+            _hard = max_hours_warning(daily_hours)
+            if _max_hours_too_short:
+                _hard = f"{_hard} {MAX_HOURS_REASON_TOO_SHORT_HINT}"
+            elif not open_entry.max_hours_exception_reason:
+                _hard = f"{_hard} Bitte eine Begründung für mehr als 10 Stunden nachtragen."
+            clock_out_warnings.append(_hard)
         elif daily_hours > MAX_DAILY_HOURS_WARN:
             clock_out_warnings.append("DAILY_HOURS_WARNING")
         weekly_hours_out = _calculate_weekly_net_hours(
@@ -1312,31 +1374,24 @@ def create_time_entry(
         today=_now.date(), now=_now.time(),
     )
 
-    # §3 ArbZG: daily hours hard cap – skipped for exempt users.
-    # MUST run BEFORE the §4 break-waiver / approval branch below: a >10h day is
-    # an absolute legal ceiling that no break waiver (and no approval workflow)
-    # can lift. Computing + raising here ensures the entry is rejected regardless
-    # of whether the practice requires approval for break exceptions (#144 fix).
-    daily_hours = _calculate_daily_net_hours(
-        db=db,
-        user_id=current_user.id,
-        entry_date=entry_data.date,
-        start_time=eff_start,
-        end_time=eff_end,
-        break_minutes=entry_data.break_minutes,
-        uncredited_minutes=_r.uncredited_minutes,
-        tenant_id=current_user.tenant_id,
+    # §3 ArbZG: mehr als 10 h nur mit Begründung (422 ohne) — skipped for exempt
+    # users. VOR dem §4-Zweig: eine Pausenausnahme hebt die 10-h-Prüfung nie auf.
+    max_hours = None if exempt else enforce_max_hours(
+        db, current_user, entry_data.date, eff_start, eff_end,
+        break_minutes=entry_data.break_minutes, uncredited_minutes=_r.uncredited_minutes,
+        reason=entry_data.max_hours_exception_reason,
     )
-    if not exempt and daily_hours > MAX_DAILY_HOURS_HARD:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
-        )
+    daily_hours = max_hours.hours if max_hours else 0.0
+    # Mitarbeitende beantragen einen solchen Tag, die Verwaltung speichert direkt.
+    max_hours_request = bool(
+        max_hours and max_hours.required and current_user.role != UserRole.ADMIN
+    )
 
     # #144 §4 ArbZG: a documented exception when the mandatory break was not
     # possible. Only for non-exempt users (exempt skip §4 entirely, #141).
     waiver_reason = (entry_data.break_waiver_reason or "").strip()
     break_waiver_active = False  # set True once a valid waiver overrides §4
+    break_error = None
 
     # Break validation (ArbZG §4) – skipped for exempt users
     if not exempt:
@@ -1360,56 +1415,55 @@ def create_time_entry(
             if rejection:
                 raise HTTPException(status_code=400, detail=rejection)
 
-            # A valid waiver was supplied. If the practice requires approval,
-            # do NOT write the entry — file a ChangeRequest (request_type=CREATE)
-            # that materialises the entry (with break_waiver_reason) on approval.
-            # §16/#201: store the employee's RAW (un-clamped) times in the CR.
-            # The clamp is applied once, at approval (admin_change_requests), which
-            # derives entry.raw_start/raw_end from these raw values. Storing the
-            # already-clamped time here would make the approval-time clamp a no-op
-            # (raw_* = None) and permanently lose the original stamp (§16 ArbZG).
-            if _break_exception_requires_approval(db, current_user.tenant_id):
-                cr = ChangeRequest(
-                    user_id=current_user.id,
-                    tenant_id=current_user.tenant_id,
-                    request_type=ChangeRequestType.CREATE,
-                    entry_kind="time_entry",
-                    status=ChangeRequestStatus.PENDING,
-                    proposed_date=entry_data.date,
-                    proposed_start_time=entry_data.start_time,
-                    proposed_end_time=entry_data.end_time,
-                    proposed_break_minutes=entry_data.break_minutes,
-                    proposed_note=entry_data.note,
-                    reason=waiver_reason,
-                    break_waiver_reason=waiver_reason,
-                    # Release-Review 1.19.3 (F3): §10-Grund mitnehmen (#485).
-                    proposed_sunday_exception_reason=entry_data.sunday_exception_reason,
-                )
-                db.add(cr)
-                db.commit()
-                db.refresh(cr)
-                return JSONResponse(
-                    status_code=status.HTTP_202_ACCEPTED,
-                    content={
-                        "status": "pending_approval",
-                        "change_request_id": str(cr.id),
-                        "detail": (
-                            "Pflicht-Pause-Ausnahme zur Genehmigung eingereicht. "
-                            "Der Eintrag wird nach Admin-Freigabe wirksam."
-                        ),
-                        "warnings": [f"BREAK_WAIVER_PENDING: {break_error}"],
-                    },
-                )
-
-            # No approval required → persist the entry with the waiver reason
-            # and surface the §4 deviation as a warning.
+            # Valid waiver → persist it with the entry and surface the §4
+            # deviation as a warning — unless the entry becomes a request (below).
             break_waiver_active = True
+
+    # Genehmigungspflicht (§4-Ausnahme je nach Einstellung der Praxis, mehr als 10 h
+    # bei Mitarbeitenden immer): do NOT write the entry — file a ChangeRequest
+    # (request_type=CREATE) that materialises the entry on approval.
+    # §16/#201: store the employee's RAW (un-clamped) times in the CR.
+    # The clamp is applied once, at approval (admin_change_requests), which
+    # derives entry.raw_start/raw_end from these raw values. Storing the
+    # already-clamped time here would make the approval-time clamp a no-op
+    # (raw_* = None) and permanently lose the original stamp (§16 ArbZG).
+    if max_hours_request or (
+        break_waiver_active and _break_exception_requires_approval(db, current_user.tenant_id)
+    ):
+        entry_guard_service.assert_no_open_request(
+            db, tenant_id=current_user.tenant_id, user_id=current_user.id,
+            day=entry_data.date, start=entry_data.start_time,
+        )
+        cr = ChangeRequest(
+            user_id=current_user.id,
+            tenant_id=current_user.tenant_id,
+            request_type=ChangeRequestType.CREATE,
+            entry_kind="time_entry",
+            status=ChangeRequestStatus.PENDING,
+            proposed_date=entry_data.date,
+            proposed_start_time=entry_data.start_time,
+            proposed_end_time=entry_data.end_time,
+            proposed_break_minutes=entry_data.break_minutes,
+            proposed_note=entry_data.note,
+            reason=waiver_reason if break_waiver_active else max_hours.reason,
+            break_waiver_reason=waiver_reason if break_waiver_active else None,
+            # Release-Review 1.19.3 (F3): §10-Grund mitnehmen (#485).
+            proposed_sunday_exception_reason=entry_data.sunday_exception_reason,
+            proposed_max_hours_exception_reason=max_hours.reason if max_hours else None,
+        )
+        db.add(cr)
+        db.commit()
+        db.refresh(cr)
+        return _pending_approval_response(
+            cr, change=False, break_error=break_error,
+            max_hours=max_hours.hours if max_hours_request else None,
+        )
 
     # Collect warnings (also skipped for exempt users)
     warnings: list[str] = []
     # #462: Kappung melden (manuelles Anlegen durch die MA selbst).
     _clamp_warn = work_window_service.clamp_warning(
-        db, current_user, entry_data.date, _r, for_employee=True,
+        db, current_user, entry_data.date, _r, for_employee=current_user.role != UserRole.ADMIN,
     )
     if _clamp_warn:
         warnings.append(_clamp_warn)
@@ -1427,7 +1481,9 @@ def create_time_entry(
         )
         warnings.append(f"BREAK_WAIVER: {waiver_detail}")
     if not exempt:
-        if daily_hours > MAX_DAILY_HOURS_WARN:
+        if daily_hours > MAX_DAILY_HOURS_HARD:
+            warnings.append(max_hours_warning(daily_hours))
+        elif daily_hours > MAX_DAILY_HOURS_WARN:
             warnings.append("DAILY_HOURS_WARNING")
         weekly_hours = _calculate_weekly_net_hours(
             db=db,
@@ -1475,6 +1531,7 @@ def create_time_entry(
         note=entry_data.note,
         sunday_exception_reason=entry_data.sunday_exception_reason,
         break_waiver_reason=waiver_reason if break_waiver_active else None,
+        max_hours_exception_reason=max_hours.reason if max_hours else None,
     )
 
     db.add(entry)
@@ -1484,16 +1541,10 @@ def create_time_entry(
     # ``admin_create_time_entry`` (Gesamtreview 1.20, Fund 3; bis dahin nur bei
     # einer §4-Ausnahme, und Admins legen über die Zeiterfassung Einträge für
     # jeden Tag an). #144: Quelle ``break_waiver`` bei einer dokumentierten
-    # §4-Ausnahme (< 40 Zeichen), sonst ``manual``.
-    _create_audit_log(
-        db,
-        entry.id,
-        entry.user_id,
-        current_user.id,
-        action="create",
-        new_entry=entry,
-        source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
-        tenant_id=current_user.tenant_id,
+    # §4-Ausnahme (< 40 Zeichen), ``max_hours_exception`` bei mehr als 10 h, sonst ``manual``.
+    audit_entry_with_exceptions(
+        db, entry, current_user.id, action="create", break_waiver=break_waiver_active,
+        max_hours=bool(max_hours and max_hours.documented),
     )
     # R1-B2-E2: Misch-Tag — die Gutschrift einer Abwesenheit am Tag neu klemmen.
     mixed_day_service.reclamp_days(db, current_user, [entry.date], changed_by=current_user.id,
@@ -1617,6 +1668,7 @@ def update_time_entry(
     # R1-D-01: Anwesenheit vor der Änderung — §5 meldet nur, wenn sie sich ändert.
     _orig_presence = rest_time_service.presence_key(entry)
     orig_snapshot = {
+        "id": entry.id,
         "date": entry.date,
         "start_time": entry.start_time,
         "end_time": entry.end_time,
@@ -1634,6 +1686,7 @@ def update_time_entry(
         # Gesamtreview 1.20 (B1): schon dokumentierte §4-Ausnahme — die
         # setattr-Schleife unten überschreibt das Feld mit dem Payload.
         "break_waiver_reason": entry.break_waiver_reason,
+        "max_hours_exception_reason": entry.max_hours_exception_reason,
     }
     # #538 (A1-02): Anwesenheit VOR der Bearbeitung — unverändert bleibt eine
     # (Bestands-)Überschneidung bearbeitbar (Notiz, Pause).
@@ -1673,6 +1726,8 @@ def update_time_entry(
 
     # Update fields
     update_data = entry_data.model_dump(exclude_unset=True)
+    # Über die Begründung für mehr als 10 h entscheidet ``enforce_max_hours`` unten.
+    update_data.pop("max_hours_exception_reason", None)
     for field, value in update_data.items():
         setattr(entry, field, value)
 
@@ -1892,28 +1947,23 @@ def update_time_entry(
         uncredited_minutes=entry.uncredited_minutes,
     )
 
-    # §3 ArbZG: daily hours hard cap – skipped for exempt users.
-    # MUST run BEFORE the §4 break-waiver / approval branch below: a >10h day is
-    # an absolute legal ceiling that no break waiver (and no approval workflow)
-    # can lift. Computing + raising here ensures the edit is rejected regardless
-    # of whether the practice requires approval for break exceptions (#144 fix).
-    if not exempt and entry.end_time is not None and _time_relevant_change:
-        daily_hours = _calculate_daily_net_hours(
-            db=db,
-            user_id=entry.user_id,
-            entry_date=entry.date,
-            start_time=entry.start_time,
-            end_time=entry.end_time,
-            break_minutes=entry.break_minutes,
-            uncredited_minutes=entry.uncredited_minutes,
-            exclude_entry_id=entry.id,
-            tenant_id=entry.tenant_id,
+    # §3 ArbZG: mehr als 10 h nur mit Begründung (422 ohne), Person des Eintrags.
+    # VOR dem §4-Zweig: eine Pausenausnahme hebt die 10-h-Prüfung nie auf.
+    max_hours = None
+    if not exempt and entry.end_time is not None:
+        max_hours = enforce_max_hours(
+            db, _entry_owner, entry.date, entry.start_time, entry.end_time,
+            break_minutes=entry.break_minutes, uncredited_minutes=entry.uncredited_minutes,
+            reason=entry_data.max_hours_exception_reason,
+            before=orig_snapshot, time_relevant=_time_relevant_change,
         )
-        if daily_hours > MAX_DAILY_HOURS_HARD:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG)."
-            )
+        entry.max_hours_exception_reason = max_hours.reason
+    # Mitarbeitende beantragen einen solchen Tag, die Verwaltung speichert direkt.
+    # Auch einen anderen Text für eine gespeicherte (womöglich genehmigte) Begründung;
+    # in ein leeres Feld tragen sie direkt nach.
+    max_hours_request = bool(
+        max_hours and (max_hours.required or max_hours.replaces) and current_user.role != UserRole.ADMIN
+    )
 
     # #144 §4 ArbZG: documented break-exception (only non-exempt users).
     waiver_reason = (entry_data.break_waiver_reason or "").strip()
@@ -1960,55 +2010,53 @@ def update_time_entry(
             if rejection:
                 raise HTTPException(status_code=400, detail=rejection)
 
-            if _break_exception_requires_approval(db, current_user.tenant_id):
-                # Do not persist the edit — file an UPDATE ChangeRequest with the
-                # employee's RAW (un-clamped) proposed times (§16, see snapshot
-                # above) and revert the in-memory mutation. Clamping is applied
-                # once, at approval, so raw_start/raw_end are preserved.
-                cr = ChangeRequest(
-                    user_id=entry.user_id,
-                    tenant_id=current_user.tenant_id,
-                    request_type=ChangeRequestType.UPDATE,
-                    entry_kind="time_entry",
-                    status=ChangeRequestStatus.PENDING,
-                    time_entry_id=entry.id,
-                    proposed_date=entry.date,
-                    proposed_start_time=_intended_start,
-                    proposed_end_time=_intended_end,
-                    proposed_break_minutes=entry.break_minutes,
-                    proposed_note=entry.note,
-                    original_date=orig_snapshot["date"],
-                    original_start_time=orig_snapshot["start_time"],
-                    original_end_time=orig_snapshot["end_time"],
-                    original_break_minutes=orig_snapshot["break_minutes"],
-                    original_note=orig_snapshot["note"],
-                    original_uncredited_minutes=orig_snapshot["uncredited_minutes"],  # P28
-                    reason=waiver_reason,
-                    break_waiver_reason=waiver_reason,
-                    # Release-Review 1.19.3 (F3): §10-Grund vor dem Rollback sichern
-                    # (neuer Wert, falls mitgeschickt, sonst der bestehende — die
-                    # Genehmigung schreibt beides korrekt zurueck).
-                    proposed_sunday_exception_reason=entry.sunday_exception_reason,
-                )
-                db.rollback()  # discard the in-memory edit on `entry`
-                db.add(cr)
-                db.commit()
-                db.refresh(cr)
-                return JSONResponse(
-                    status_code=status.HTTP_202_ACCEPTED,
-                    content={
-                        "status": "pending_approval",
-                        "change_request_id": str(cr.id),
-                        "detail": (
-                            "Pflicht-Pause-Ausnahme zur Genehmigung eingereicht. "
-                            "Die Änderung wird nach Admin-Freigabe wirksam."
-                        ),
-                        "warnings": [f"BREAK_WAIVER_PENDING: {break_error}"],
-                    },
-                )
-
             break_waiver_active = True
             entry.break_waiver_reason = waiver_reason
+
+    if max_hours_request or (
+        break_waiver_active and _break_exception_requires_approval(db, current_user.tenant_id)
+    ):
+        entry_guard_service.assert_no_open_request(
+            db, tenant_id=current_user.tenant_id, user_id=entry.user_id, entry_id=entry.id,
+        )
+        # Do not persist the edit — file an UPDATE ChangeRequest with the
+        # employee's RAW (un-clamped) proposed times (§16, see snapshot
+        # above) and revert the in-memory mutation. Clamping is applied
+        # once, at approval, so raw_start/raw_end are preserved.
+        cr = ChangeRequest(
+            user_id=entry.user_id,
+            tenant_id=current_user.tenant_id,
+            request_type=ChangeRequestType.UPDATE,
+            entry_kind="time_entry",
+            status=ChangeRequestStatus.PENDING,
+            time_entry_id=entry.id,
+            proposed_date=entry.date,
+            proposed_start_time=_intended_start,
+            proposed_end_time=_intended_end,
+            proposed_break_minutes=entry.break_minutes,
+            proposed_note=entry.note,
+            original_date=orig_snapshot["date"],
+            original_start_time=orig_snapshot["start_time"],
+            original_end_time=orig_snapshot["end_time"],
+            original_break_minutes=orig_snapshot["break_minutes"],
+            original_note=orig_snapshot["note"],
+            original_uncredited_minutes=orig_snapshot["uncredited_minutes"],  # P28
+            reason=waiver_reason if break_waiver_active else max_hours.reason,
+            break_waiver_reason=waiver_reason if break_waiver_active else None,
+            # Release-Review 1.19.3 (F3): §10-Grund vor dem Rollback sichern
+            # (neuer Wert, falls mitgeschickt, sonst der bestehende — die
+            # Genehmigung schreibt beides korrekt zurueck).
+            proposed_sunday_exception_reason=entry.sunday_exception_reason,
+            proposed_max_hours_exception_reason=max_hours.reason if max_hours else None,
+        )
+        db.rollback()  # discard the in-memory edit on `entry`
+        db.add(cr)
+        db.commit()
+        db.refresh(cr)
+        return _pending_approval_response(
+            cr, change=True, break_error=break_error if break_waiver_active else None,
+            max_hours=max_hours.hours if max_hours_request else None,
+        )
 
     # §16 ArbZG: jede gespeicherte Bearbeitung hinterlässt eine Protokollzeile —
     # wie ``admin_update_time_entry`` und wie Löschen/Ausstempeln auf dieser
@@ -2019,20 +2067,17 @@ def update_time_entry(
     # Neukappung (E39) — blieb ohne Spur. Quelle ``break_waiver`` bei einer
     # dokumentierten §4-Ausnahme (#144), sonst ``manual``. Der 202-Antrag oben
     # ist schon zurückgekehrt (nichts gespeichert, die Genehmigung protokolliert).
-    _create_audit_log(
-        db,
-        entry.id,
-        entry.user_id,
-        current_user.id,
-        action="update",
-        old_entry=orig_snapshot,
-        new_entry=entry,
-        source=BREAK_WAIVER_SOURCE if break_waiver_active else "manual",
-        tenant_id=current_user.tenant_id,
+    audit_entry_with_exceptions(
+        db, entry, current_user.id, action="update", old_entry=orig_snapshot,
+        break_waiver=break_waiver_active, max_hours=bool(max_hours and max_hours.documented),
     )
     # R1-B2-E2: Misch-Tag — alter und neuer Tag (Datumswechsel) neu klemmen.
     mixed_day_service.reclamp_days(db, _entry_owner, [orig_snapshot["date"], entry.date],
                                    changed_by=current_user.id, source="manual")
+    drop_obsolete_max_hours_reasons(
+        db, entry.user_id, entry.tenant_id, [orig_snapshot["date"], entry.date],
+        changed_by=current_user.id, source="manual",
+    )
 
     db.commit()
     db.refresh(entry)
@@ -2064,12 +2109,11 @@ def update_time_entry(
     )
     if _times_written and (not _resubmitted_unchanged or _credit_changed):
         # Spec 6.2: der Hinweis „Anrechnung beantragen" gilt der Person des
-        # Eintrags. Eine Admin, die hier einen fremden Eintrag bearbeitet, ist
-        # die Verwaltung (P3, siehe oben) und erkennt selbst an — wie bei der
-        # MiLoG-Warnung weiter unten entscheidet die Selbst-Bearbeitung.
+        # Eintrags. Die Verwaltung (P3, siehe oben) erkennt selbst an, seit
+        # 1.30.2 auch am eigenen Eintrag (Zeiterfassung und eigenes Journal).
         _clamp_warn = work_window_service.clamp_warning(
             db, _entry_owner, entry.date, _r,
-            for_employee=(entry.user_id == current_user.id),
+            for_employee=current_user.role != UserRole.ADMIN,
         )
         if _clamp_warn:
             update_warnings.append(_clamp_warn)
@@ -2104,7 +2148,9 @@ def update_time_entry(
             exclude_entry_id=entry.id,
             tenant_id=entry.tenant_id,
         )
-        if saved_hours > MAX_DAILY_HOURS_WARN:
+        if saved_hours > MAX_DAILY_HOURS_HARD:
+            update_warnings.append(max_hours_warning(saved_hours))
+        elif saved_hours > MAX_DAILY_HOURS_WARN:
             update_warnings.append("DAILY_HOURS_WARNING")
         weekly = _calculate_weekly_net_hours(
             db=db,
@@ -2251,6 +2297,8 @@ def delete_time_entry(
                                   User.tenant_id == current_user.tenant_id).first()  # F-026
     mixed_day_service.reclamp_days(db, owner, [deleted_date], changed_by=current_user.id,
                                    source="manual")
+    drop_obsolete_max_hours_reasons(db, _owner_id, current_user.tenant_id, [deleted_date],
+                                    changed_by=current_user.id, source="manual")
     db.commit()
 
     return None

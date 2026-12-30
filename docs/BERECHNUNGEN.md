@@ -1,6 +1,6 @@
 # Stunden- und Urlaubsberechnung – PraxisZeit
 
-> **Stand: Dezember 2026 · App-Version 1.30.1** (Blockmodell seit App-Version 1.20.0)
+> **Stand: Dezember 2026 · App-Version 1.30.2** (Blockmodell seit App-Version 1.20.0)
 > Diese Doku beschreibt **exakt**, wie PraxisZeit Soll-, Ist-, Überstunden- und
 > Urlaubswerte berechnet. Alle Formeln sind aus
 > [`backend/app/services/calculation_service.py`](../backend/app/services/calculation_service.py)
@@ -558,7 +558,8 @@ Monat und Jahres-Mitarbeiterblatt die Spalten 14 „Gestempelt (Von–Bis)" (je 
 wirksame Ende mit „(automatisch geschlossen)"), 15 „Anwesenheit laut Stempel (Std)"
 (Σ `presence_minutes`, über 10 h markiert: XLSX rot, ODS fett) und 16 „Pausenausnahme (§4 ArbZG)"
 (`break_waiver_reason`) an; das PDF die 13. Spalte „Gestempelt (Anwesenheit)" und
-„§4-Ausnahme: …" in der Bemerkung. Von/Bis bleiben die angerechneten Zeiten.
+„§4-Ausnahme: …" in der Bemerkung. Eine Begründung für mehr als 10 Stunden (§ 3) steht in allen drei
+Formaten in der Spalte „Bemerkung" als „Mehr als 10 Stunden: …" (`max_hours_remarks`). Von/Bis bleiben die angerechneten Zeiten.
 
 **Maskierung in den Datei-Exporten (A2-11/S2-12):** ohne „Krankheitsdaten einschließen" zeigen alle
 drei Exporter `SICK` und jede Abwesenheit mit eigenem Grund (`reason_id`) als „Abwesenheit"
@@ -1526,7 +1527,9 @@ Warnung MILOG_ACCOUNT_50, wenn Konto-Plusstunden > agreed_monthly / 2
 
 ### 10.3 Baustein 1/3 — 12-Monats-Ausgleichsfrist (`MILOG_SETTLEMENT_DUE`)
 
-§ 2 Abs. 2 S. 2 MiLoG verlangt einen Ausgleich von Zeitguthaben binnen 12 Kalendermonaten.
+§ 2 Abs. 2 Satz 1 MiLoG verlangt einen Ausgleich von Zeitguthaben binnen 12 Kalendermonaten nach
+der monatlichen Erfassung, soweit der Mindestlohn nicht schon mit dem verstetigten Entgelt bezahlt
+ist. Maßgeblich ist der **Entstehungsmonat**; ein Jahresabschluss ändert daran nichts.
 `milog_service.settlement_aging()` führt dafür ein **FIFO** über die **Soll-basierten**
 Monats-Deltas (`Ist − Soll`, aus `get_overtime_history_detailed`, mit dem #313-Saldo-Stichtag
 gefüttert):
@@ -1541,8 +1544,39 @@ für jeden Monat (chronologisch):
 älteste offene Einlage 11–12 Monate alt  → „bald fällig"
 ```
 
-Der letzte `YearCarryover` wird als ältester offener Posten geseedet, damit Alt-Guthaben aus
-Vorjahren nicht unsichtbar bleibt.
+**Übertrag (`YearCarryover`) im Januar:** Alle erfassten Monate laufen durch, auch die vor dem
+letzten Übertrag. Der Übertrag ist nur **Kontrollsumme** und wird nie zusätzlich gebucht:
+
+```
+source = year_closing (Jahresabschluss):
+    die Einlagen behalten ihren Entstehungsmonat
+    Übertrag höher als die offenen Einlagen    → nur die Differenz als Posten „Alter unbekannt"
+    Übertrag niedriger als die offenen Einlagen → JÜNGSTE Einlagen zuerst kürzen
+    Unterschied bis 0,12 h (12 Monate × 0,01 h Rundung) → still ausgleichen
+
+source = manual (von Hand eingetragen):
+    Wert = errechnetes Konto zum 31.12. (Unterschied bis 0,12 h) → wie Jahresabschluss
+    sonst (auch: Vorjahr nicht erfasst) → Neuanfang: alle Einlagen weg, der ganze Wert
+                                          als Posten „Alter unbekannt"
+```
+
+„Alter unbekannt" entsteht also nur aus Zeiten vor PraxisZeit, Monaten ohne Arbeitszeitkonto,
+abweichenden Handeinträgen oder einem Abschluss, der nach späteren Änderungen nicht erneut lief. Ein solcher Posten steht auf Dezember des Vorjahres, seinem **jüngsten**
+möglichen Entstehungsmonat:
+
+- bis dieser 12 Monate alt ist: „nicht vollständig prüfbar", mit der **Summe** aller Posten
+  unbekannten Alters;
+- danach ist er in jedem Fall überfällig: „Konto-Stunden aus 12/JJJJ oder früher … überfällig".
+
+Ist eine Einlage mit feststehender Frist fällig oder überfällig, nennt der Hinweis die älteste davon
+zuerst und hängt die Summe der ungeklärten Stunden an.
+
+**Beispiel:** +6 h aus 01/2025, Jahresabschluss 2025 (Übertrag 2026 = 6 h): am 15.01.2026 „01/2025,
+bald fällig" (12 Monate), am 15.02.2026 „01/2025, überfällig" (13 Monate), mit und ohne Abschluss gleich.
+Stehen im Übertrag 10 h, kommen 4 h „Alter unbekannt" dazu.
+
+Wird nach dem Abschluss noch eine Auszahlung für das abgeschlossene Jahr eingetragen, zählt sie wie im
+Überstundenkonto erst, wenn der Abschluss erneut ausgeführt ist.
 
 > ⚠️ **Bewusst Soll-basiert, NICHT gegen die flache `agreed_monthly` gerechnet:** Das
 > tatsächliche Monats-Soll (`target`) ist bereits um Feiertage, soll-mindernde
@@ -1551,8 +1585,9 @@ Vorjahren nicht unsichtbar bleibt.
 > konto nicht belasten. Die flache `agreed_monthly` ist ausschließlich die vertragliche
 > Bezugsgröße für die **50-%-Prüfung** (§10.2), nicht für dieses Aging.
 
-Beide Warnungen tragen den Hinweis „sofern die Stunden zur Mindestlohnhöhe vergütet werden"
-— ohne gespeicherte Lohndaten kann PraxisZeit den tatsächlichen Mindestlohnbezug nicht prüfen.
+Beide Warnungen (§10.2, §10.3) sind weich: Ohne gespeicherte Lohndaten kann PraxisZeit den
+tatsächlichen Mindestlohnbezug nicht prüfen. Die 50-%-Warnung sagt das im Text („sofern zur
+Mindestlohnhöhe vergütet").
 
 ### 10.4 Baustein 2a — Vereinbarte Monatszeit direkt hinterlegen
 

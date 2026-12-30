@@ -8,10 +8,10 @@ Modellentscheidungen (Spec § 7):
 - Vereinbarte Monatszeit ohne Baustein 2 aus den Wochenstunden abgeleitet
   (× 13/3). BEIDE Seiten des 50-%-Vergleichs nutzen diese FLACHE Größe, nicht den
   werktags-/absenz-schwankenden Tages-Soll.
-- FIFO-Aging seedet den letzten Jahresabschluss-Carryover als ältesten (noch
-  offenen) Posten; ein Konto-Defizit wird als laufender Überhang mitgeführt (ein
-  net-negatives Konto hat keine gebankten Stunden); ein nur durch den Carryover-
-  Seed getragener Posten wird als "unvollständig prüfbar" markiert (§ 7.3).
+- FIFO-Aging über alle erfassten Monate; der Übertrag ist nur Kontrollsumme und
+  verjüngt nichts (BERECHNUNGEN §10.3). Ein Konto-Defizit wird als laufender
+  Überhang mitgeführt (ein net-negatives Konto hat keine gebankten Stunden). Nur
+  Stunden, die kein erfasster Monat erklärt, gelten als "nicht vollständig prüfbar".
 
 Perf: die Router-Hot-Loops (users-overview, dashboard) reichen bereits berechnete
 Werte (`monthly_actual`, `detailed`) rein, damit pro MA nur EIN Overtime-Pass läuft.
@@ -25,6 +25,9 @@ from app.models import YearCarryover
 from app.services import calculation_service
 
 AGREED_MONTHLY_FACTOR = Decimal(13) / Decimal(3)  # 52 Wochen / 12 Monate = 4,333…
+
+# Übertrag gegen Monatswerte: bis hier nur Rundung (12 Monate × 0,01 h).
+_CARRYOVER_ROUNDING = Decimal("0.12")
 
 # Der § 2 Abs. 2 MiLoG-Deckel bindet nur die MINDESTLOHNWIRKSAMEN Stunden; da
 # PraxisZeit keine Lohndaten hält, ist die reine Stundenprüfung eine WEICHE
@@ -166,15 +169,66 @@ def monthly_exceeded_warning_text(chk: dict) -> str:
             + "Bitte prüfen (sofern zur Mindestlohnhöhe vergütet).")
 
 
+class _AgingAccount:
+    """Offene Kontostunden je Entstehungsmonat (FIFO, BERECHNUNGEN §10.3)."""
+
+    def __init__(self):
+        self.posts = []  # [Jahr, Monat, offene Stunden, Alter unbekannt], älteste zuerst
+        self.deficit = Decimal("0")
+        self.has_months = False
+
+    def deposit(self, year: int, month: int, hours: Decimal):
+        used = min(self.deficit, hours)  # erst ein mitgeführtes Defizit auffüllen
+        self.deficit -= used
+        if hours > used:
+            self.posts.append([year, month, hours - used, False])
+
+    def withdraw(self, hours: Decimal, newest_first: bool = False):
+        index = -1 if newest_first else 0
+        while hours > 0 and self.posts:
+            post = self.posts[index]
+            used = min(hours, post[2])
+            post[2] -= used
+            hours -= used
+            if post[2] == 0:
+                self.posts.pop(index)
+        self.deficit += hours
+
+    def apply_carryover(self, carryover, computed):
+        """Übertrag als Kontrollsumme: Einlagen behalten ihren Entstehungsmonat, nur eine
+        Differenz nach oben ist ungeklärt; nach unten jüngste zuerst (eine Warnung bleibt eher
+        stehen als dass sie verschwindet). ``computed`` = errechnetes Konto zum 31.12. davor."""
+        opening = Decimal(str(carryover.overtime_hours))
+        if carryover.source != "year_closing" and (
+                computed is None or abs(opening - computed) > _CARRYOVER_ROUNDING):
+            # abweichender Handeintrag = Neuanfang
+            self.posts, self.deficit, self.has_months = [], Decimal("0"), False
+        diff = opening - (sum((p[2] for p in self.posts), Decimal("0")) - self.deficit)
+        if diff < 0:
+            self.withdraw(-diff, newest_first=True)
+            return
+        used = min(self.deficit, diff)
+        self.deficit -= used
+        diff -= used
+        if self.has_months and diff <= _CARRYOVER_ROUNDING:
+            if self.posts:
+                self.posts[-1][2] += diff
+        elif diff > 0:
+            # Dezember = JÜNGSTER möglicher Entstehungsmonat, das wahre Alter ist unbekannt.
+            self.posts.append([carryover.year - 1, 12, diff, True])
+
+
 def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
-    """12-Monats-Ausgleichsfrist (§ 2 Abs. 2 S. 2 MiLoG). FIFO über die Monats-
+    """12-Monats-Ausgleichsfrist (§ 2 Abs. 2 Satz 1 MiLoG). FIFO über die Monats-
     Deltas (Ist − Soll) des Kontos: Plus = Einzahlung (monatsstamped), Minus =
     Ausgleich (verbraucht älteste zuerst; ein Über-Defizit wird als laufender
     Überhang mitgeführt, damit ein net-negatives Konto keine gebankten Stunden
-    zeigt). Der letzte Jahresabschluss-Carryover wird als ÄLTESTER offener Posten
-    geseedet; trägt am Ende NUR dieser Seed den offenen Bestand und ist er (nach
-    konservativem Alter) nicht überfällig, wird `incomplete=True` gesetzt (das
-    wahre Alter der gefalteten Vor-Carryover-Historie ist unbekannt, § 7.3).
+    zeigt). Überträge sind Kontrollsumme (``_AgingAccount.apply_carryover``).
+
+    Ergebnis = älteste Einlage mit feststehender Frist, wenn sie fällig/überfällig
+    ist, sonst die älteste. ``incomplete``/``unknown_hours``: Stunden unbekannten
+    Alters, deren Frist noch offen ist. ``or_earlier``: der Monat ist nur der
+    jüngste mögliche Entstehungsmonat (dann nach 12 Monaten sicher überfällig).
 
     None, wenn Flag aus / kein Stundentracking / kein offener Posten. `detailed`
     (falls vorberechnet) spart den get_overtime_history_detailed-Pass.
@@ -207,25 +261,18 @@ def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
     if not detailed:
         return None
 
-    deposits = []  # [[year, month, remaining_hours, is_seed]] FIFO
-    carried_deficit = Decimal("0")
-
-    # letzter Carryover ≤ as_of-Jahr = letzte Konto-Fortschreibung; sein Saldo ist
-    # der Öffnungssaldo (Alt-Stunden), gestempelt auf Dez des Vorjahres → maximales
-    # (konservatives) Alter. F-026: tenant-scoped Query.
-    carryovers = [c for c in db.query(YearCarryover).filter(
+    account = _AgingAccount()
+    # F-026: tenant-scoped Query.
+    carryovers = sorted((c for c in db.query(YearCarryover).filter(
         YearCarryover.user_id == user.id,
         YearCarryover.tenant_id == user.tenant_id,
-    ).all() if c.year <= as_of.year]
-    start_ym = None
-    if carryovers:
-        latest = max(carryovers, key=lambda c: c.year)
-        start_ym = (latest.year, 1)
-        opening = Decimal(str(latest.overtime_hours))
-        if opening > 0:
-            deposits.append([latest.year - 1, 12, opening, True])
-        elif opening < 0:
-            carried_deficit = -opening
+    ).all() if c.year <= as_of.year), key=lambda c: c.year)
+
+    def _apply_carryovers(until: tuple):
+        while carryovers and (carryovers[0].year, 1) <= until:
+            carryover = carryovers.pop(0)
+            december = detailed.get((carryover.year - 1, 12))
+            account.apply_carryover(carryover, december.cumulative if december is not None else None)
 
     # #377 Baustein 2a bewusst SOLL-basiert (Review-Entscheid): das 12-Monats-
     # Aging akkumuliert die pro Monat gebankten Plusstunden = Ist − das TATSÄCHLICHE
@@ -236,8 +283,8 @@ def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
     # hours) ist die vertragliche Bezugsgröße für die 50-%-PRÜFUNG, nicht die
     # Monats-Duty für die Akkumulation — daher fließt sie hier bewusst NICHT ein.
     for (y, m) in sorted(detailed.keys()):
-        if start_ym is not None and (y, m) < start_ym:
-            continue
+        _apply_carryovers((y, m))
+        account.has_months = True
         if not _account_month(y, m):  # Teil A: Monat ohne Arbeitszeitkonto
             continue
         mo = detailed[(y, m)]
@@ -255,46 +302,41 @@ def settlement_aging(db, user, as_of: date, detailed=None, wh_changes=None):
                 balance = Decimal("0")
         delta = balance.quantize(Decimal("0.01"))
         if delta > 0:
-            # zuerst ein mitgeführtes Defizit auffüllen (Konto klettert erst auf 0)
-            if carried_deficit > 0:
-                use = min(carried_deficit, delta)
-                carried_deficit -= use
-                delta -= use
-            if delta > 0:
-                deposits.append([y, m, delta, False])
+            account.deposit(y, m, delta)
         elif delta < 0:
-            owe = -delta
-            while owe > 0 and deposits:
-                if deposits[0][2] <= owe:
-                    owe -= deposits[0][2]
-                    deposits.pop(0)
-                else:
-                    deposits[0][2] -= owe
-                    owe = Decimal("0")
-            if owe > 0:
-                carried_deficit += owe
+            account.withdraw(-delta)
+    _apply_carryovers((as_of.year, as_of.month))
 
-    if not deposits:
+    if not account.posts:
         return None
-    oy, om, rem, is_seed = deposits[0]
+
+    def _age(post) -> int:
+        return (as_of.year - post[0]) * 12 + (as_of.month - post[1])
+
+    # "binnen zwölf Kalendermonaten" → überfällig erst ab M+13
+    unresolved = [p for p in account.posts if p[3] and _age(p) <= 12]
+    due = next((p for p in account.posts if p not in unresolved and _age(p) >= 11), None)
+    oy, om, rem, unknown = due or account.posts[0]
     age = (as_of.year - oy) * 12 + (as_of.month - om)
-    overdue = age > 12  # "binnen zwölf Kalendermonaten" → überfällig erst ab M+13
-    # Nur-Seed-getragener, (noch) nicht überfälliger Bestand: wahres Alter unbekannt.
-    incomplete = bool(is_seed and not overdue)
     return {"oldest_year": oy, "oldest_month": om, "age_months": age,
-            "hours": float(rem), "overdue": overdue, "due_soon": 11 <= age <= 12,
-            "incomplete": incomplete}
+            "hours": float(rem), "overdue": age > 12, "due_soon": due is not None and age <= 12,
+            "or_earlier": unknown, "incomplete": bool(unresolved),
+            "unknown_hours": float(sum((p[2] for p in unresolved), Decimal("0")))}
 
 
 def settlement_warning_text(aging: dict) -> str:
-    if aging.get("incomplete"):
+    unknown = format_hours_hm(aging.get("unknown_hours", 0))
+    if not (aging["overdue"] or aging["due_soon"]):
         return (
-            f"MILOG_SETTLEMENT_DUE: Konto-Stunden aus einem abgeschlossenen Jahr "
-            f"({format_hours_hm(aging['hours'])} h) — Konto kann nicht vollständig auf die 12-Monats-"
-            f"Ausgleichsfrist geprüft werden (§ 2 Abs. 2 MiLoG), bitte manuell prüfen."
+            f"MILOG_SETTLEMENT_DUE: Konto-Stunden aus dem Übertrag ({unknown} h) mit unbekanntem "
+            f"Entstehungsmonat — Konto kann nicht vollständig auf die 12-Monats-Ausgleichsfrist geprüft "
+            f"werden (§ 2 Abs. 2 MiLoG), bitte manuell prüfen."
         )
     when = "überfällig" if aging["overdue"] else "bald fällig"
+    earlier = " oder früher" if aging.get("or_earlier") else ""
+    rest = (f" Dazu {unknown} h aus dem Übertrag mit unbekanntem Entstehungsmonat, bitte manuell prüfen."
+            if aging.get("incomplete") else "")
     return (
-        f"MILOG_SETTLEMENT_DUE: Konto-Stunden aus {aging['oldest_month']:02d}/{aging['oldest_year']} "
-        f"({format_hours_hm(aging['hours'])} h) {when} — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG)."
+        f"MILOG_SETTLEMENT_DUE: Konto-Stunden aus {aging['oldest_month']:02d}/{aging['oldest_year']}{earlier} "
+        f"({format_hours_hm(aging['hours'])} h) {when} — Ausgleich binnen 12 Monaten (§ 2 Abs. 2 MiLoG).{rest}"
     )

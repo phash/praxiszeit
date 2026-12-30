@@ -8,12 +8,16 @@ import { getErrorMessage } from '../utils/errorMessage';
 import { formatClockTime } from '../utils/formatters';
 import { useSundayOrHoliday } from '../hooks/useSundayOrHoliday';
 import { breakWaiverReasonError, isWaivableBreakMessage } from '../utils/breakWaiverRetry';
+import {
+  isMaxHoursReasonError, MAX_DAILY_MINUTES, maxHoursReasonError, optionalMaxHoursReasonError,
+} from '../utils/maxHoursReason';
 import { useSystemStore } from '../stores/systemStore';
 import { todayBerlin } from '../utils/absenceRules';
-import { editableEnd } from '../utils/workBlocks';
+import { editableEnd, hhmmToMinutes } from '../utils/workBlocks';
 import { previewChangeRequest } from '../api/requestPreview';
 import { useFormFocus, useRequestImpact } from '../hooks/useRequestImpact';
 import RequestImpactStep from './RequestImpactStep';
+import MaxHoursReasonField from './MaxHoursReasonField';
 
 interface TimeEntry {
   id: string;
@@ -109,6 +113,26 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
   // Eintrag" ab, die das Formular allein nicht vorab erkennen kann).
   const [showWaiver, setShowWaiver] = useState(false);
   const [breakWaiverReason, setBreakWaiverReason] = useState('');
+  // Mehr als 10 Stunden (§3 ArbZG): das Feld erscheint, sobald der Server für DIESE
+  // Zeiten eine Begründung verlangt, und verschwindet nach einer Änderung wieder.
+  const [maxHoursReason, setMaxHoursReason] = useState('');
+  const [maxHoursFor, setMaxHoursFor] = useState<string | null>(null);
+  const [maxHoursError, setMaxHoursError] = useState<string | null>(null);
+  const [maxHoursFocus, setMaxHoursFocus] = useState(0);
+  const timesKey = [
+    formData.proposed_date, formData.proposed_start_time, formData.proposed_end_time, formData.proposed_break_minutes,
+  ].join('|');
+  const maxHoursRequired = maxHoursFor === timesKey;
+  // „Anrechnung beantragen“: erst das Anerkennen hebt den Tag über 10 h — der Server
+  // verlangt nichts, eine Begründung lässt sich aber gleich mitgeben.
+  const maxHoursOptional = requestCredit && !maxHoursRequired
+    && hhmmToMinutes(formData.proposed_end_time) - hhmmToMinutes(formData.proposed_start_time)
+      - (parseInt(formData.proposed_break_minutes, 10) || 0) > MAX_DAILY_MINUTES;
+  const showMaxHours = maxHoursRequired || maxHoursOptional;
+  const failMaxHours = (message: string) => {
+    setMaxHoursError(message);
+    setMaxHoursFocus((k) => k + 1);
+  };
   // #491 F4: §10-ArbZG-Ausnahmegrund für Sonn- und Feiertage. Ohne dieses Feld
   // kamen Anträge über den Button „Antrag" ohne Grund an, während das
   // Monatsjournal danach fragt.
@@ -144,6 +168,14 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
     }
 
     setError('');
+    const reasonError = maxHoursRequired
+      ? maxHoursReasonError(maxHoursReason)
+      : maxHoursOptional ? optionalMaxHoursReasonError(maxHoursReason) : null;
+    if (reasonError) {
+      failMaxHours(reasonError);
+      return;
+    }
+    setMaxHoursError(null);
 
     const body = {
       request_type: requestType,
@@ -161,6 +193,7 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
       reason: formData.reason,
       break_waiver_reason: showWaiver && breakWaiverReason.trim() ? breakWaiverReason.trim() : null,
       proposed_sunday_exception_reason: showSundayReason && sundayReason.trim() ? sundayReason.trim() : null,
+      ...(showMaxHours && maxHoursReason.trim() ? { proposed_max_hours_exception_reason: maxHoursReason.trim() } : {}),
       ...(requestCredit ? { request_credit_override: true } : {}),
     };
     void impact.start({
@@ -175,6 +208,11 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
 
   const showRejection = (err: unknown) => {
     const msg = getErrorMessage(err, 'Fehler beim Erstellen des Antrags');
+    if (isMaxHoursReasonError(err)) {
+      setMaxHoursFor(timesKey);
+      failMaxHours(msg);
+      return;
+    }
     // §4-Pausenfehler enthält stets „Pause" (§3-10h-Cap nicht) → Ausnahme anbieten,
     // sofern die Praxis sie erlaubt (#499).
     if (
@@ -412,6 +450,16 @@ export default function ChangeRequestForm({ entry, requestType, requestCredit = 
               />
               <p className="text-xs text-amber-700">Die Abweichung von §4 ArbZG wird dokumentiert.</p>
             </div>
+          )}
+
+          {showMaxHours && (
+            <MaxHoursReasonField
+              value={maxHoursReason}
+              onChange={setMaxHoursReason}
+              error={maxHoursError}
+              focusKey={maxHoursFocus}
+              optional={maxHoursOptional}
+            />
           )}
 
           {/* Actions */}

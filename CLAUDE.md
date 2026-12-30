@@ -3,7 +3,7 @@
 **Repo:** https://github.com/phash/praxiszeit
 **Stack:** React 19 + TypeScript + Tailwind 4 / FastAPI (Python 3.12) + PostgreSQL 18
 **Deployment:** Docker Compose (Entwicklung/Prod) ODER Native Installer (Kundenserver)
-**Aktuelle Version:** 1.30.1 (Stand 2026-12-29)
+**Aktuelle Version:** 1.30.2 (Stand 2026-12-30)
 **Lizenz/Updates:** ausgeliefert über [pzweb](https://github.com/phash/pzweb) — `praxiszeit.mr-development.de` (Shop) + `updates.mr-development.de` (Update-Server)
 
 > Regeln in Kurzform (Regel · Helfer/Datei · Test · Grund). Hintergrund, Fallgeschichten und ausführlicher Wortlaut: [docs/CLAUDE-HISTORIE.md](docs/CLAUDE-HISTORIE.md).
@@ -47,7 +47,7 @@ rm -f backend/test.db backend/test.db-wal backend/test.db-shm; docker run --rm -
   python -m pytest tests/ -q -p no:cacheprovider --ignore=tests/test_tenant_rls.py --ignore=tests/test_073_migration_pg.py \
   --ignore=tests/test_net_hours_parity_pg.py --ignore=tests/test_reclamp_concurrency.py --ignore=tests/test_handbuch_seed_pg.py \
   --ignore=tests/test_year_closing_lock_pg.py --ignore=tests/test_credit_override_bulk_pg.py --ignore=tests/test_concurrency.py --ignore=tests/test_074_reduced_days_pg.py --ignore=tests/test_075_contract_history_pg.py \
-  --ignore=tests/test_076_audit_chain_pg.py --ignore=tests/test_077_legacy_half_day_pg.py --ignore=tests/test_078_exact_soll_pg.py --ignore=tests/test_generator_overtime_savepoint_pg.py --ignore=tests/test_pg_log_privacy_pg.py --ignore=tests/test_shift_rotation_pg.py --ignore=tests/test_080_rotation_pg.py --ignore=tests/test_081_vacation_supplements_pg.py --ignore=tests/test_holiday_sync_data_years_pg.py --ignore=tests/test_082_last_seen_notice_pg.py --ignore=tests/test_083_overtime_payouts_pg.py --ignore=tests/test_084_vacation_taken_before_pg.py
+  --ignore=tests/test_076_audit_chain_pg.py --ignore=tests/test_077_legacy_half_day_pg.py --ignore=tests/test_078_exact_soll_pg.py --ignore=tests/test_generator_overtime_savepoint_pg.py --ignore=tests/test_pg_log_privacy_pg.py --ignore=tests/test_shift_rotation_pg.py --ignore=tests/test_080_rotation_pg.py --ignore=tests/test_081_vacation_supplements_pg.py --ignore=tests/test_holiday_sync_data_years_pg.py --ignore=tests/test_082_last_seen_notice_pg.py --ignore=tests/test_083_overtime_payouts_pg.py --ignore=tests/test_084_vacation_taken_before_pg.py --ignore=tests/test_085_max_hours_reason_pg.py
 docker compose exec backend pytest tests/test_tenant_rls.py -v   # RLS Integration (22 Tests, gegen Dev-PG)
 docker compose exec backend pytest tests/test_cross_tenant_api.py -v  # App-Layer Tenant-Filter (F-026)
 docker compose exec backend pytest tests/test_concurrency.py     # Postgres-only Race-Tests
@@ -203,7 +203,7 @@ Claude Code lädt eine Regeldatei erst, wenn eine passende Datei gelesen wird (`
 |-------|-------|
 | **Hintergrund zu diesen Regeln (Fallgeschichten, Review-/Audit-Funde, Wortlaut vor der Verdichtung)** | [docs/CLAUDE-HISTORIE.md](docs/CLAUDE-HISTORIE.md) |
 | **Glossar (Stunden vs. Tage, Soll/Ist/Urlaub/Überstunden — verbindliche Begriffe)** | [docs/GLOSSAR.md](docs/GLOSSAR.md) |
-| **Use-Case-Verzeichnis (185 UCs, durchsuchbar, Doku-/Impl-Status)** | [docs/uc/index.html](docs/uc/index.html) ([README](docs/uc/README.md)) |
+| **Use-Case-Verzeichnis (188 UCs, durchsuchbar, Doku-/Impl-Status)** | [docs/uc/index.html](docs/uc/index.html) ([README](docs/uc/README.md)) |
 | Deployment & Prod | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Infrastruktur (Docker, nginx, Caddy, Mail, Monitoring) | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) |
 | Backend-Architektur (Router, Services, Patterns) | [docs/BACKEND-ARCHITEKTUR.md](docs/BACKEND-ARCHITEKTUR.md) |

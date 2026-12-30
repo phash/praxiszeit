@@ -30,6 +30,8 @@ class ChangeRequestCreate(BaseModel):
     # SEC-D: cap length to prevent storage DoS via unbounded free text.
     break_waiver_reason: Optional[str] = Field(None, max_length=2000)  # #144 §4 ArbZG
     proposed_sunday_exception_reason: Optional[str] = Field(None, max_length=2000)  # #485 §10 ArbZG
+    # §3/§14 ArbZG: Begründung für mehr als 10 Stunden (``arbzg_utils.enforce_max_hours``).
+    proposed_max_hours_exception_reason: Optional[str] = Field(None, max_length=2000)
     # Spec 2026-10-08 P21: „Anrechnung beantragen" — die Genehmigung erkennt
     # standardmäßig an; die Verwaltung kann auch ohne Anerkennen genehmigen.
     request_credit_override: bool = False
@@ -41,6 +43,9 @@ class ChangeRequestReview(BaseModel):
     # Spec 2026-10-08 P21 / 13.3: None = Wert des Antrags (request_credit_override);
     # True auch für „genehmigen und anerkennen" eines gewöhnlichen UPDATE-Antrags.
     grant_credit_override: Optional[bool] = None
+    # §3/§14 ArbZG: Begründung für mehr als 10 Stunden, falls der Antrag keine
+    # trägt (z. B. seither ein weiterer Eintrag am selben Tag); sonst gilt die des Antrags.
+    max_hours_exception_reason: Optional[str] = Field(None, max_length=2000)
 
 
 class ChangeRequestBulkReview(BaseModel):
@@ -128,6 +133,7 @@ class ChangeRequestResponse(BaseModel):
     reason: str
     break_waiver_reason: Optional[str] = None  # #144 §4 ArbZG
     proposed_sunday_exception_reason: Optional[str] = None  # #485 §10 ArbZG
+    proposed_max_hours_exception_reason: Optional[str] = None  # §3/§14 ArbZG
     reviewed_by: Optional[UUID] = None
     reviewed_at: Optional[datetime] = None
     rejection_reason: Optional[str] = None

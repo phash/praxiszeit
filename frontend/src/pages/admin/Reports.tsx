@@ -118,7 +118,12 @@ interface LimitsEmployee {
   user_id: string;
   first_name: string;
   last_name: string;
-  days_over_10h: { date: string; presence_hours: number; credited_hours: number; auto_closed: boolean }[];
+  days_over_10h: {
+    date: string; presence_hours: number; credited_hours: number; auto_closed: boolean;
+    reason?: string | null;
+    /** Nur bei ANGERECHNET über 10 h; nur laut Stempel darüber braucht keine Begründung. */
+    reason_missing?: boolean;
+  }[];
   weeks_over_48h: { iso_week: string; presence_hours: number }[];
   break_exceptions: { date: string; start_time: string; end_time: string | null; break_minutes: number; reason: string }[];
   // § 4-Fehlbetrag ohne anerkannte Ausnahme (Ausnahme beantragt/abgelehnt, automatisch geschlossen, anerkannt).
@@ -136,6 +141,7 @@ interface LimitsReport extends HiddenCount {
   month: number | null;
   employees: LimitsEmployee[];
   total_days_over_10h: number;
+  total_days_over_10h_without_reason?: number;
   total_weeks_over_48h: number;
   total_break_exceptions: number;
   total_break_shortfalls: number;
@@ -529,6 +535,7 @@ export default function Reports() {
               <li>Tägliche Zeiteinträge (Datum, Von, Bis, Pause, Netto)</li>
               <li>Spalte „Nicht angerechnet (Min)": gestempelte, nicht angerechnete Zeit (vor, nach und zwischen den Arbeitszeit-Blöcken)</li>
               <li>Angehängt „Gestempelt (Von–Bis)" und „Anwesenheit laut Stempel (Std)" (über 10 h hervorgehoben) sowie die Begründung einer Pausenausnahme (§ 4 ArbZG); im PDF als Spalte „Gestempelt" und in der Bemerkung</li>
+              <li>Die Begründung für mehr als 10 Stunden am Tag (§ 3 ArbZG) steht in der Bemerkung</li>
               <li>Soll-Stunden pro Tag</li>
               <li>Markierung von Wochenenden, Feiertagen und Abwesenheiten</li>
               <li>Monatszusammenfassung (Soll, Ist, Saldo, Überstunden kumuliert, Urlaub)</li>
@@ -1217,7 +1224,8 @@ export default function Reports() {
         <p className="text-sm text-gray-600 mb-4">
           Nachträgliche Auswertung: Tage mit mehr als <strong>10 Stunden</strong>, Kalenderwochen mit mehr als{' '}
           <strong>48 Stunden</strong> (jeweils Anwesenheit laut Stempel abzüglich Pausen, daneben die angerechnete Zeit)
-          und alle dokumentierten <strong>Pausenausnahmen</strong> mit ihrer Begründung.
+          und alle dokumentierten <strong>Pausenausnahmen</strong>, jeweils mit ihrer Begründung. Eine Begründung für mehr als
+          10 Stunden dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig (§ 14 ArbZG).
         </p>
         <div className="flex flex-wrap items-end gap-4 mb-4">
           <div>
@@ -1245,6 +1253,7 @@ export default function Reports() {
             <HiddenHint report={limitsReport} />
             <div className="mb-3 flex flex-wrap gap-3 text-sm text-gray-600">
               <span>Tage &gt; 10 h: <strong>{limitsReport.total_days_over_10h}</strong></span>
+              <span>davon ohne Begründung: <strong>{limitsReport.total_days_over_10h_without_reason ?? 0}</strong></span>
               <span>Wochen &gt; 48 h: <strong>{limitsReport.total_weeks_over_48h}</strong></span>
               <span>Pausenausnahmen: <strong>{limitsReport.total_break_exceptions}</strong></span>
               <span>Pause zu kurz: <strong>{limitsReport.total_break_shortfalls}</strong></span>
@@ -1275,6 +1284,7 @@ export default function Reports() {
                                 <th className="px-3 py-1 text-left text-xs text-gray-500 uppercase">Tag</th>
                                 <th className="px-3 py-1 text-right text-xs text-gray-500 uppercase">Laut Stempel</th>
                                 <th className="px-3 py-1 text-right text-xs text-gray-500 uppercase">Angerechnet</th>
+                                <th className="px-3 py-1 text-left text-xs text-gray-500 uppercase">Begründung</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
@@ -1283,6 +1293,9 @@ export default function Reports() {
                                   <td className="px-3 py-1">{isoDateDe(d.date)}{d.auto_closed ? ' (automatisch geschlossen)' : ''}</td>
                                   <td className="px-3 py-1 text-right text-red-700 font-medium">{formatHoursHM(d.presence_hours)} h</td>
                                   <td className="px-3 py-1 text-right">{formatHoursHM(d.credited_hours)} h</td>
+                                  <td className={`px-3 py-1 wrap-anywhere ${d.reason_missing ? 'text-red-700 font-medium' : 'text-gray-700'}`}>
+                                    {d.reason || (d.reason_missing ? 'fehlt' : '–')}
+                                  </td>
                                 </tr>
                               ))}
                             </tbody>

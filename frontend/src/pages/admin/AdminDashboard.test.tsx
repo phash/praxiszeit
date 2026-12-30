@@ -2,6 +2,7 @@ import { act, render, screen, within, fireEvent, waitFor } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import AdminDashboard from './AdminDashboard';
+import { httpError, MAX_HOURS_FIELD, MAX_HOURS_MISSING, REASON } from '../../test/maxHours';
 
 const getMock = vi.fn();
 const postMock = vi.fn();
@@ -360,6 +361,38 @@ describe('AdminDashboard Anerkennen im Detail-Modal (Spec 13.3)', () => {
     await waitFor(() => expect(putMock).toHaveBeenCalledWith(
       '/admin/time-entries/e1', expect.objectContaining({ start_time: '08:00', end_time: '18:15' }),
     ));
+  });
+
+  it('mehr als 10 Stunden: fragt nach und speichert mit Begründung', async () => {
+    const dialog = await openDetail();
+    putMock.mockReset();
+    putMock.mockRejectedValueOnce(httpError(422, MAX_HOURS_MISSING)).mockResolvedValue({ data: { warnings: [] } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Eintrag vom 05.10.2026 bearbeiten' }));
+    expect(screen.queryByLabelText(MAX_HOURS_FIELD)).not.toBeInTheDocument(); // Tag: 8 h angerechnet
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    fireEvent.change(await screen.findByLabelText(MAX_HOURS_FIELD), { target: { value: REASON } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mit Begründung speichern' }));
+    await waitFor(() => expect(putMock).toHaveBeenLastCalledWith('/admin/time-entries/e1',
+      expect.objectContaining({ max_hours_exception_reason: REASON })));
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('Tag über 10 Stunden: Begründung im Bearbeiten-Formular nachtragen', async () => {
+    const dialog = await openDetail();
+    await credit(dialog); // 12 h angerechnet
+    await waitFor(() => expect(card(dialog, 'Ist')).toBe('164:00'));
+    putMock.mockReset();
+    putMock.mockResolvedValue({ data: { warnings: [] } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Eintrag vom 05.10.2026 bearbeiten' }));
+    const field = await within(dialog).findByLabelText(MAX_HOURS_FIELD);
+    fireEvent.change(field, { target: { value: 'kurz' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(field).toHaveAccessibleDescription(/zu kurz/);
+    expect(putMock).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: REASON } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith('/admin/time-entries/e1',
+      expect.objectContaining({ max_hours_exception_reason: REASON })));
   });
 
   it('Löschen aktualisiert die Detail-Kacheln ebenfalls (gleicher Pfad wie Anerkennen)', async () => {

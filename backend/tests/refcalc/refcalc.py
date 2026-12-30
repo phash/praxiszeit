@@ -1632,25 +1632,82 @@ def milog_account_50(month_ist: F, agreed: F) -> Tuple[F, F, bool]:
     return plus, agreed / 2, plus > agreed / 2
 
 
-def settlement_aging(deltas: List[Tuple[Tuple[int, int], F]], seed: Optional[Tuple[Tuple[int, int], F]] = None,
-                     now: Tuple[int, int] = (2026, 12)):
-    """BER §10.3: FIFO über Monats-Deltas; älteste offene Einlage > 12 Monate = überfällig, 11–12 bald fällig."""
-    queue: List[List] = []
-    if seed and seed[1] > 0:
-        queue.append([seed[0], seed[1]])
-    for ym, dlt in deltas:
-        if dlt > 0:
-            queue.append([ym, dlt])
-        elif dlt < 0:
-            rest = -dlt
-            while rest > 0 and queue:
-                take = min(rest, queue[0][1])
-                queue[0][1] -= take
-                rest -= take
-                if queue[0][1] == 0:
-                    queue.pop(0)
-    if not queue:
-        return None, "none"
-    (y, m), _ = queue[0]
-    age = (now[0] - y) * 12 + (now[1] - m)
-    return age, ("overdue" if age > 12 else "soon" if age >= 11 else "ok")
+AGING_ROUNDING = F(12, 100)  # BER §10.3: 12 Monate × 0,01 h
+
+
+def settlement_aging(deltas: List[Tuple[Tuple[int, int], F]], now: Tuple[int, int] = (2026, 12),
+                     carryovers: Optional[Dict[int, Tuple[F, str]]] = None,
+                     year_end: Optional[Dict[int, F]] = None):
+    """BER §10.3: FIFO über Monats-Deltas mit Übertrag als Kontrollsumme.
+
+    ``carryovers`` = {Jahr: (Stunden, source)}, ``year_end`` = {Jahr: errechnetes Konto zum 31.12.}.
+    Liefert (Entstehungsmonat, Alter, Zustand, Summe ungeklärter Stunden); Zustand: „overdue"/„soon"
+    für die älteste Einlage mit feststehender Frist, sonst „unknown", „ok" oder „none"."""
+    known: Dict[Tuple[int, int], F] = {}      # Entstehungsmonat → offene Stunden
+    unknown: Dict[Tuple[int, int], F] = {}    # Dezember des Vorjahres → offene Stunden, Alter unbekannt
+    debt = ZERO
+
+    def posts(newest_first=False):
+        # Gleicher Monat: die erfasste Einlage steht vor dem unbekannten Posten.
+        rows = [(ym, 0, known) for ym in known] + [(ym, 1, unknown) for ym in unknown]
+        return sorted(rows, key=lambda r: r[:2], reverse=newest_first)
+
+    def take(hours: F, newest_first=False) -> F:
+        for ym, _, pot in posts(newest_first):
+            part = min(hours, pot[ym])
+            pot[ym] -= part
+            hours -= part
+            if pot[ym] == 0:
+                del pot[ym]
+        return hours
+
+    def carry(year: int, value: F, source: str):
+        nonlocal debt
+        computed = (year_end or {}).get(year - 1)
+        if source == "manual" and (computed is None or abs(value - computed) > AGING_ROUNDING):
+            known.clear()
+            unknown.clear()
+            debt = ZERO
+            fresh = True
+        else:
+            fresh = not any(ym < (year, 1) for ym, _ in deltas)
+        gap = value - (sum(known.values(), ZERO) + sum(unknown.values(), ZERO) - debt)
+        if gap < 0:
+            debt += take(-gap, newest_first=True)
+            return
+        filled = min(gap, debt)
+        debt -= filled
+        gap -= filled
+        if gap > AGING_ROUNDING or (fresh and gap > 0):
+            unknown[(year - 1, 12)] = gap
+        elif gap > 0 and posts():
+            ym, _, pot = posts(newest_first=True)[0]
+            pot[ym] += gap
+
+    open_carry = {y: c for y, c in sorted((carryovers or {}).items()) if y <= now[0]}
+    for ym, dlt in sorted(deltas):
+        for y in [y for y in open_carry if (y, 1) <= ym]:
+            carry(y, *open_carry.pop(y))
+        if dlt < 0:
+            debt += take(-dlt)
+        elif dlt > 0:
+            filled = min(dlt, debt)
+            debt -= filled
+            if dlt > filled:
+                known[ym] = dlt - filled
+    for y, c in open_carry.items():
+        carry(y, *c)
+
+    def age(ym):
+        return (now[0] - ym[0]) * 12 + (now[1] - ym[1])
+
+    unresolved = sum((h for ym, h in unknown.items() if age(ym) <= 12), ZERO)
+    if not posts():
+        return None, None, "none", ZERO
+    for ym, _, pot in posts():
+        if age(ym) > 12:
+            return ym, age(ym), "overdue", unresolved
+        if age(ym) >= 11 and pot is known:
+            return ym, age(ym), "soon", unresolved
+    oldest = posts()[0][0]
+    return oldest, age(oldest), ("unknown" if unresolved else "ok"), unresolved

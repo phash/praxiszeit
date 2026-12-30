@@ -16,6 +16,7 @@ import {
 } from '../../utils/specialDays';
 import ReducedDaysCard from '../../components/ReducedDaysCard';
 import HandbookHint from '../../components/HandbookHint';
+import AdminSelfApprovalCard from '../../components/AdminSelfApprovalCard';
 import CarryoverDeadlineCard, { CARRYOVER_DEADLINE_KEY } from '../../components/CarryoverDeadlineCard';
 
 // #371: Wochentag-Labels (Index 0=Mo … 6=So) für den Schichtplaner-Wochentag-Picker.
@@ -159,6 +160,8 @@ export default function Settings() {
 
   // #627 Frist für Resturlaub ('' = keine, sonst 'MM-TT')
   const [carryoverDeadline, setCarryoverDeadline] = useState('');
+  // Vier-Augen-Regel für eigene Anträge der Verwaltung (Default aus = Regel gilt)
+  const [adminSelfApproval, setAdminSelfApproval] = useState(false);
 
   // #376 Kind-krank-Standardanspruch (child_sick_days_default)
   const [childSickDefault, setChildSickDefault] = useState('15');
@@ -291,6 +294,10 @@ export default function Settings() {
 
       // #627 Frist für Resturlaub (Default leer = keine Frist)
       setCarryoverDeadline(settingsRes.data.find((s) => s.key === CARRYOVER_DEADLINE_KEY)?.value ?? '');
+
+      setAdminSelfApproval(
+        settingsRes.data.find((s) => s.key === 'admin_self_approval_allowed')?.value?.toLowerCase() === 'true',
+      );
 
       // #376 Kind-krank-Standardanspruch
       const childSickSetting = settingsRes.data.find((s) => s.key === 'child_sick_days_default');
@@ -1207,6 +1214,8 @@ const saveYearEndProjection = async () => {
           </button>
         </div>
       </div>
+
+      <AdminSelfApprovalCard initialValue={adminSelfApproval} />
 
       {/* Onboarding / Willkommens-Tour */}
       <div className="bg-white rounded-xl shadow-sm p-6">

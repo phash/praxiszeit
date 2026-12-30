@@ -15,7 +15,9 @@ import WeekSelector, { isoWeekMonday, weekLabel } from '../../components/WeekSel
 import { getErrorMessage } from '../../utils/errorMessage';
 import { deHoursExact, formatHoursHM, parseHours, formatClockTime, formatWeeklyHoursChanges, formatDayCount, formatMonthYearDe, formatFixedDe, formatIsoDateDe } from '../../utils/formatters';
 import type { WeeklyHoursChangeInPeriod } from '../../utils/formatters';
-import { submitWithBreakWaiver } from '../../utils/breakWaiverRetry';
+import { creditedMinutes, MAX_DAILY_MINUTES, optionalMaxHoursReasonError } from '../../utils/maxHoursReason';
+import { useMaxHoursReason } from '../../hooks/useMaxHoursReason';
+import MaxHoursReasonField from '../../components/MaxHoursReasonField';
 import { showArbzgWarnings, showResponseWarning } from '../../utils/arbzgWarnings';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import UpdateBanner from '../../components/UpdateBanner';
@@ -211,7 +213,16 @@ export default function AdminDashboard() {
     note: '',
     entry_type: 'work' as 'work' | 'sick' | 'training' | 'overtime' | 'other',
     absence_hours: 8,
+    max_hours_reason: '',
   });
+  const [maxHoursError, setMaxHoursError] = useState<string | null>(null);
+  const [maxHoursFocus, setMaxHoursFocus] = useState(0);
+  const { submitWithReasons, maxHoursDialog } = useMaxHoursReason();
+  // Liegt der angezeigte Tag schon über 10 h (z. B. gestempelt), lässt sich die Begründung
+  // im Formular nachtragen; bringt erst die Eingabe ihn darüber, fragt ein Dialog danach.
+  const showMaxHoursReason = !!selectedEmployee && !selectedEmployee.exempt_from_arbzg
+    && (!!editingEntryId || entryForm.entry_type === 'work')
+    && creditedMinutes(employeeTimeEntries.filter((e) => e.date === entryForm.date)) > MAX_DAILY_MINUTES;
   const [auditLog, setAuditLog] = useState<any[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
 
@@ -538,11 +549,20 @@ export default function AdminDashboard() {
       note: entry.note || '',
       entry_type: 'work',
       absence_hours: 8,
+      max_hours_reason: entry.max_hours_exception_reason ?? '',
     });
+    setMaxHoursError(null);
   };
 
   const handleAdminSaveEntry = async () => {
     if (!selectedEmployee) return;
+    const maxHoursReason = showMaxHoursReason ? entryForm.max_hours_reason.trim() : '';
+    const reasonError = optionalMaxHoursReasonError(maxHoursReason);
+    setMaxHoursError(reasonError);
+    if (reasonError) {
+      setMaxHoursFocus((k) => k + 1);
+      return;
+    }
     try {
       if (entryForm.entry_type === 'work') {
         // Normal time entry — #200: §4-Pausen-Ausnahme per Retry mit Begründung.
@@ -552,6 +572,7 @@ export default function AdminDashboard() {
           end_time: entryForm.end_time,
           break_minutes: entryForm.break_minutes,
           note: entryForm.note,
+          ...(maxHoursReason ? { max_hours_exception_reason: maxHoursReason } : {}),
         };
         // Release-Review 1.19.1: die Antwort BINDEN. Der Callback gab bisher
         // nichts zurück, und der äußere Aufruf wertete nichts aus — die weichen
@@ -559,7 +580,7 @@ export default function AdminDashboard() {
         // dokumentierte §4-Ausnahme und seit #462 die Fenster-Kappung) wurden
         // erzeugt, ausgeliefert und im Browser weggeworfen. Genau auf dieser
         // Fläche hatte der Melder die stille Änderung bemerkt.
-        const res = await submitWithBreakWaiver(async (extra) => {
+        const res = await submitWithReasons(async (extra) => {
           if (editingEntryId) {
             return apiClient.put(`/admin/time-entries/${editingEntryId}`, { ...base, ...extra });
           }
@@ -713,6 +734,7 @@ export default function AdminDashboard() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
+      {maxHoursDialog}
       <h1 className="text-3xl font-bold text-gray-900 mb-8">Admin-Dashboard</h1>
 
       <UpdateBanner />
@@ -1748,7 +1770,9 @@ export default function AdminDashboard() {
                             note: '',
                             entry_type: 'work',
                             absence_hours: 8,
+                            max_hours_reason: '',
                           });
+                          setMaxHoursError(null);
                         }}
                         className="text-sm bg-primary hover:bg-primary-dark text-white px-3 py-1 rounded-lg flex items-center space-x-1 transition"
                       >
@@ -1830,6 +1854,16 @@ export default function AdminDashboard() {
                             className="px-2 py-1 border border-gray-300 rounded-sm text-sm"
                           />
                         </div>
+                        {showMaxHoursReason && (
+                          <div className="mt-2">
+                            <MaxHoursReasonField
+                              value={entryForm.max_hours_reason}
+                              onChange={(v) => setEntryForm({ ...entryForm, max_hours_reason: v })}
+                              error={maxHoursError}
+                              focusKey={maxHoursFocus}
+                            />
+                          </div>
+                        )}
                         <div className="flex space-x-2 mt-2">
                           <button
                             onClick={handleAdminSaveEntry}

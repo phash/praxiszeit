@@ -853,7 +853,7 @@ export default function AbsenceCalendarPage() {
       )}
 
       {/* View Mode Toggle and Selector */}
-      <div className="mb-4 flex items-center space-x-4">
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex rounded-lg border border-gray-200 overflow-hidden text-sm">
           <button
             onClick={() => setViewMode('month')}

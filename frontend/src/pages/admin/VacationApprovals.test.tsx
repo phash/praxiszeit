@@ -99,3 +99,23 @@ describe('<VacationApprovals /> Hinweise der Genehmigung (#628)', () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Das Überstundenkonto geht ins Minus.'));
   });
 });
+
+describe('<VacationApprovals /> gescheiterte Genehmigung', () => {
+  it('der Grund bleibt an der Karte stehen, bis die Genehmigung gelingt', async () => {
+    mockApi([
+      { ...base, id: 'vr1', date: '2099-11-02', days: 1 },
+      { ...base, id: 'vr2', date: '2099-11-03', days: 1 },
+    ]);
+    const detail = 'Eigene Urlaubsanträge dürfen nicht selbst genehmigt werden';
+    postMock.mockRejectedValueOnce({ response: { status: 403, data: { detail } } });
+    render(<VacationApprovals />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Genehmigen' }))[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail);
+    expect(toast.error).toHaveBeenCalledWith(detail);
+
+    postMock.mockResolvedValueOnce({ data: {} });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Genehmigen' })[0]);
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+});

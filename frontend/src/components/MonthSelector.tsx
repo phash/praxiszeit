@@ -39,9 +39,11 @@ export default function MonthSelector({ value, onChange, className = '' }: Month
         <ChevronLeft size={20} />
       </button>
 
-      {/* Current Month/Year Display */}
-      <div className="flex items-center space-x-2 px-4 py-2 bg-muted rounded-xl min-w-[180px] justify-center">
-        <Calendar size={18} className="text-text-secondary" />
+      {/* Feste Breite für jeden Monatsnamen, ohne Umbruch: sonst wandern die Pfeile
+          beim Blättern. Breiter als 188 px passt die Auswahl bei 1024 px nicht mehr
+          neben den Titel des Monatsjournals. */}
+      <div className="flex items-center space-x-2 px-2 sm:px-4 py-2 bg-muted rounded-xl min-w-[150px] sm:min-w-[188px] whitespace-nowrap justify-center">
+        <Calendar size={18} className="hidden sm:block shrink-0 text-text-secondary" />
         <span className="font-semibold text-text-primary">
           {format(currentDate, 'MMMM yyyy', { locale: de })}
         </span>

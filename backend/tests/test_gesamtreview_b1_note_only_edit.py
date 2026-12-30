@@ -80,10 +80,16 @@ def test_changed_times_are_still_checked_hard(_db_session, employee_user, admin_
 
 @pytest.mark.parametrize("route", ROUTES, ids=IDS)
 def test_changed_break_is_still_checked_hard(_db_session, employee_user, admin_client, route):
-    """Kontrolle: eine Pausenänderung ist eine Zeitänderung (§3 bleibt > 10 h)."""
-    e = _recognized(_db_session, employee_user)
+    """Kontrolle: eine Pausenänderung ist eine Zeitänderung (§3 bleibt > 10 h). Nach unten
+    ohne Begründung nur bei einem echten Stempel (Migration 085)."""
+    e = _recognized(_db_session, employee_user, auto_closed=True)
     r = admin_client.put(f"{route}/{e.id}", json={"break_minutes": 45})
     assert r.status_code == 422, r.text
+    _db_session.rollback()
+    e.auto_closed = False
+    _db_session.commit()
+    r = admin_client.put(f"{route}/{e.id}", json={"break_minutes": 45})
+    assert r.status_code == 200, r.text
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=IDS)

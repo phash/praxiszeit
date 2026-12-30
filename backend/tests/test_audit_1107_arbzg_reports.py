@@ -283,7 +283,9 @@ def test_arbzg_limits_lists_days_weeks_and_break_exceptions(db, test_user, test_
     rep = reports.get_arbzg_limits(year=2026, month=10, db=db, current_user=test_admin)
     row = _row(rep, test_user)
     assert row["days_over_10h"] == [
-        {"date": "2026-10-05", "presence_hours": 12.0, "credited_hours": 8.0, "auto_closed": False}]
+        {"date": "2026-10-05", "presence_hours": 12.0, "credited_hours": 8.0, "auto_closed": False,
+         # Angerechnet unter 10 h: eine Begründung wird nicht verlangt (Migration 085).
+         "reason": None, "reason_missing": False}]
     assert row["weeks_over_48h"] == [{"iso_week": "2026-W41", "presence_hours": 56.0}]
     assert row["break_exceptions"] == [{
         "date": "2026-10-13", "start_time": "07:00", "end_time": "14:00", "break_minutes": 0,

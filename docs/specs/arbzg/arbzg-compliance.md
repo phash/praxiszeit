@@ -1,7 +1,7 @@
 # ArbZG-Compliance – Vollständiger Abgleich für PraxisZeit
 
 > Ist-Analyse des Arbeitszeitgesetzes (ArbZG) gegenüber dem aktuellen Implementierungsstand von PraxisZeit.
-> Stand: **25.12.2026** (zuletzt: 1.29.0 – § 4 Satz 3, § 5 an allen Schreibwegen, XLS-Import) | Gesetz: https://www.gesetze-im-internet.de/arbzg/BJNR117100994.html
+> Stand: **30.12.2026** (zuletzt: 1.30.2 – § 3 über 10 h nur mit Begründung, § 14, § 18) | Gesetz: https://www.gesetze-im-internet.de/arbzg/BJNR117100994.html
 
 ---
 
@@ -10,13 +10,13 @@
 | § | Thema | Status | Hinweis |
 |---|-------|--------|---------|
 | **§ 2** | Begriffsbestimmungen (Nachtarbeit) | ✅ Korrekt | `_is_night_work()` prüft minutengenau >2h Nachtzeit; `is_night_worker`-Flag auf User |
-| **§ 3** | Tages-Höchstarbeitszeit (8h/10h + 48h/Woche) | ✅ Vollständig | 6-Monats-Ausgleichszeitraum nicht getrackt; Code-Kommentar „§14" irreführend (korrekt: §3) |
+| **§ 3** | Tages-Höchstarbeitszeit (8h/10h + 48h/Woche) | ✅ Vollständig | Über 10 h nur mit Begründung (1.30.2); 24-Wochen-Durchschnitt als Bericht |
 | **§ 4** | Pflichtpausen | ✅ Weitgehend | Mindestdauer vollständig; Pausen-Timing (6h-Kontinuität) systemisch nicht prüfbar |
 | **§ 5** | Mindestruhezeit (11h) | ✅ Korrekt | Split-Schicht-Bug behoben (Commit `a488985`): Datumsgruppierung statt Paarvergleich |
 | **§ 6** | Nacht- und Schichtarbeit | ⚠️ Teilweise | 8h-Limit ✅; §18-Bypass jetzt in allen Pfaden korrekt; Abs. 3/5 UI-Hinweise in Reports ✅; Abs. 4/6 außerhalb System |
 | **§§ 9/10** | Sonn-/Feiertagsruhe | ✅ Vollständig | – |
 | **§ 11** | Ausgleich Sonn-/Feiertagsarbeit | ✅ Vollständig | – |
-| **§ 14** | Außergewöhnliche Fälle | ℹ️ Nicht anwendbar | Notfall-Ausnahme; 48h-Wochenwarnung kommt aus §3, nicht §14 |
+| **§ 14** | Außergewöhnliche Fälle | ℹ️ Dokumentation | Begründung für mehr als 10 h am Tag wird festgehalten (1.30.2); ob ein Fall des § 14 vorliegt, beurteilt der Arbeitgeber. 48h-Wochenwarnung kommt aus §3 |
 | **§ 16** | Aufzeichnung & Aufbewahrung | ✅ Vollständig | PraxisZeit zeichnet ALLE Stunden auf (übertrifft §16-Mindestanforderung); gut positioniert für EuGH-Reform |
 | **§ 18** | Ausnahmen leitende Angestellte | ✅ Vollständig | Bypass in allen 3 Pfaden korrekt (Commit `a488985`); `exempt_from_arbzg` jetzt in admin.py + change_requests.py geprüft |
 | **XLS-Import** | §3/§4/§5/§6 im Import-Pfad | ✅ | §4 je Tag: Automatikpause zuerst für Satz 3 (nie > 6 h am Stück), dann die kleinste Pause, mit der die Tagesprüfung besteht (1.29.0); bleibt ein Fehlbetrag oder liegt die angerechnete Tageszeit über 10 h (§3), wird der Tag nicht übernommen; §5/§6 Hinweise ✅; `exempt_from_arbzg` (§18) und `is_night_worker` (§6 Abs. 2, 8 h) werden ausgewertet (Stand 1.29.0, `xls_import_service`) |
@@ -57,14 +57,16 @@
 | Anforderung | Status | Details |
 |-------------|--------|---------|
 | Warnung bei > 8h/Tag | ✅ | `DAILY_HOURS_WARNING` Flag + Frontend-Toast bei create / update / clock_out |
-| Hard-Stop bei > 10h/Tag | ✅ | HTTP 422 bei Mitarbeiter-Pfad (create/update/clock_out) |
+| > 10h/Tag nur mit Begründung | ✅ | Seit 1.30.2 `arbzg_utils.enforce_max_hours` auf der angerechneten Tagessumme: ohne Begründung (mind. 10 Zeichen) HTTP 422; Mitarbeitende mit Begründung → Änderungsantrag (202), Verwaltung speichert direkt. Ausstempeln und Anerkennen sperren nie (Zeit ist geleistet, Aufzeichnungspflicht § 16); `DAILY_HOURS_HARD`-Warnung. Bis 1.30.1 feste Sperre |
 | §3-Check bei Admin-Direkteintrag | ✅ | `admin.py: admin_create_time_entry / admin_update_time_entry` – §3 nach §4-Prüfung |
-| §3-Check bei Änderungsanträgen | ✅ | `change_requests.py` prüft §3 nach Genehmigung |
+| §3-Check bei Änderungsanträgen | ✅ | Beim Stellen und erneut beim Genehmigen; fehlt die Begründung, gibt sie die genehmigende Person ein |
+| Auswertung der Tage > 10h | ✅ | Bericht „Höchstarbeitszeit und Pausenausnahmen" mit Begründung je Tag und Zahl der Tage ohne Begründung; Exporte (Bemerkung), Änderungsprotokoll (`max_hours_exception`) |
+| Jugendliche, Schwangere, Stillende | ❌ | Engere Grenzen (§ 8 JArbSchG, § 4 MuSchG) prüft PraxisZeit nicht |
 | Warnung bei > 48h/Woche | ✅ | `WEEKLY_HOURS_WARNING` + Frontend-Toast bei allen Eingabepfaden |
 | §18-Ausnahme im Mitarbeiter-Pfad | ✅ | `exempt_from_arbzg` korrekt geprüft in `time_entries.py` |
 | §18-Ausnahme im Admin-Pfad | ✅ | `exempt_from_arbzg` jetzt korrekt geprüft in `admin.py` (`admin_create/update_time_entry`) – Commit `a488985` |
 | §18-Ausnahme im Änderungsantrags-Pfad | ✅ | `exempt_from_arbzg` jetzt korrekt geprüft in `change_requests.py` – Commit `a488985` |
-| 6-Monats-Ausgleichszeitraum | ❌ | Kein gleitender Durchschnitt; manuelle Dokumentationsaufgabe des Arbeitgebers |
+| Ausgleichszeitraum | ✅ | Bericht „24-Wochen-Durchschnitt §3 ArbZG" (168 Tage bis zum Stichtag); keine laufende Sperre |
 
 **Bußgeldrisiko:** bis **30.000 €** (§ 22 ArbZG)
 
@@ -215,7 +217,8 @@
 
 | Anforderung | Status | Details |
 |-------------|--------|---------|
-| Notfall-Ausnahmen nach §14 | ℹ️ Nicht anwendbar | §14-Ausnahmen erfordern außergewöhnliche Notfälle; Zeiterfassungssystem nicht betroffen |
+| Überschreitung der 10 Stunden (§3) dokumentieren | ✅ | Seit 1.30.2: Begründung je Zeiteintrag (`max_hours_exception_reason`). Sie dokumentiert, sie macht die Überschreitung nicht zulässig; das steht so an jedem Eingabefeld |
+| Prüfung, ob ein Fall des §14 vorliegt | ℹ️ Arbeitgeber | PraxisZeit bewertet den Grund nicht |
 | 48h/Woche-Warnung (aus §3) | ✅ | `WEEKLY_HOURS_WARNING` – korrekt implementiert |
 
 ---
@@ -254,7 +257,8 @@
 - **§18 Abs. 1 Nr. 1:** Leitende Angestellte i.S. § 5 Abs. 3 BetrVG sowie **Chefärzte** sind vollständig vom ArbZG ausgenommen
 - **§18 Abs. 1 Nr. 2:** Leiter von öffentlichen Behörden (für Arztpraxen nicht relevant)
 - **§18 Abs. 1 Nr. 3:** Arbeitnehmer in häuslicher Gemeinschaft mit betreuten Personen (Pflegepersonen im Haushalt – selten in Praxen)
-- Praxisinhaber fallen als „leitende Angestellte" unter Nr. 1
+- **Selbständige Praxisinhaber** sind keine Arbeitnehmer (§ 2 Abs. 2 ArbZG); das Gesetz gilt für sie von vornherein nicht, § 18 braucht es dafür nicht. Angestellte Ärztinnen und Ärzte sowie Praxismanager:innen fallen nur unter Nr. 1, wenn sie die Merkmale des § 5 Abs. 3 BetrVG tatsächlich erfüllen (z. B. selbständige Einstellung und Entlassung)
+- § 18 hat nichts mit dem Schalter „Stundenzählung aktiv" zu tun: Mitarbeitende ohne Stundenzählung unterliegen weiter dem ArbZG
 
 ### Implementierungsstand
 

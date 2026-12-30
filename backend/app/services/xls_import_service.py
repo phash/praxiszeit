@@ -17,7 +17,7 @@ from app.core.hours_format import format_hours_hm, format_rest_hm
 from app.core.input_guard import DATE_MAX, DATE_MIN
 from app.models import TimeEntry, TimeEntryAuditLog, User
 from app.schemas.validators import MinuteTime, PlausibleDate
-from app.services.arbzg_utils import is_night_work
+from app.services.arbzg_utils import drop_obsolete_max_hours_reasons, is_night_work
 from app.services import entry_guard_service, mixed_day_service, presence_service, work_window_service
 from app.services.timezone_service import hours_between, now_local, today_local
 from app.services.break_validation_service import (
@@ -339,9 +339,9 @@ def break_shortfall_skip_reason(missing_minutes: int) -> str:
 def daily_limit_skip_reason(net_minutes: int) -> str:
     """#540 (A1-07): Grund, warum der Import einen Tag nicht übernimmt — die
     angerechnete Tagesarbeitszeit (nach der Automatik-Pause, mit dem stehenden
-    Bestand) überschreitet die Höchstgrenze des § 3 ArbZG. Alle anderen
-    Schreibwege sperren dort hart (422); der Import übernimmt den Tag deshalb
-    nicht, statt nur zu warnen. Ohne Schlusspunkt."""
+    Bestand) überschreitet die Höchstgrenze des § 3 ArbZG. Von Hand
+    verlangt jeder Schreibweg dafür eine Begründung (422, ``enforce_max_hours``);
+    die Datei kennt keine, der Import übernimmt den Tag deshalb nicht. Ohne Schlusspunkt."""
     return (
         f"die Tagesarbeitszeit beträgt {net_minutes // 60}:{net_minutes % 60:02d} h und "
         f"überschreitet die Höchstgrenze von 10 h nach § 3 ArbZG. Bitte den Tag von Hand erfassen"
@@ -1547,6 +1547,8 @@ def _execute_import_inner(
     # übernommenen Tagen neu klemmen (eine Zeile je angepasster Abwesenheit).
     mixed_day_service.reclamp_days(db, target_user, written_days, changed_by=changed_by_id,
                                    source="import")
+    drop_obsolete_max_hours_reasons(db, user_id, tenant_id, written_days,
+                                    changed_by=changed_by_id, source="import")
 
     # Zusammenfassungs-Eintrag im Audit-Log (action="import", time_entry_id=None)
     username = f"{target_user.first_name} {target_user.last_name}" if target_user else str(user_id)

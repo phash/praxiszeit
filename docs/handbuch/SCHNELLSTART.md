@@ -70,7 +70,7 @@
 ## 5. Pflichten nicht vergessen (§16 ArbZG)
 
 - **Zeitaufzeichnungen 2 Jahre aufbewahren** – sorgen Sie für **Backups**: Admin → *Datensicherung* (*Jetzt sichern*; unter Docker dort die tägliche Sicherung einschalten, nativ sichert das Betriebssystem täglich). Aufbewahrung für § 16 mindestens 730 Tage (*Datensicherung → Aufbewahrung*; nativ zusätzlich `retention_days` im Abschnitt [backup] der Datei config/praxiszeit.conf, Standard 31) oder Jahresarchive außerhalb des Servers.
-- Über **10 h** Nettoarbeitszeit ist das Eintragen gesperrt (Ausstempeln geht mit Warnung), über **8 h** kommt eine Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.), nie mehr als 6 h am Stück ohne Pause.
+- Über **10 h** Nettoarbeitszeit geht das Eintragen nur mit Begründung (Ausstempeln geht mit Warnung), über **8 h** kommt eine Warnung; Pflichtpausen bei mehr als 6 h (30 Min.) und mehr als 9 h (45 Min.), nie mehr als 6 h am Stück ohne Pause.
 
 ---
 

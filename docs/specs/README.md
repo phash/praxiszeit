@@ -45,7 +45,7 @@ specs/
 │   ├── dsgvo-report.html   # DSGVO-Prüfbericht (alle Findings behoben)
 │   ├── dsfa.md             # Datenschutz-Folgenabschätzung (Art. 35)
 │   ├── verarbeitungsverzeichnis.md  # Verarbeitungsverzeichnis (Art. 30)
-│   └── vier-augen-prinzip.md        # 4-Augen-Prinzip Richtlinie
+│   └── vier-augen-prinzip.md        # 4-Augen-Prinzip: technische Regel und Empfehlungen
 ├── arbzg/                  # Arbeitszeitgesetz-Compliance
 │   ├── arbzg-compliance.html  # ArbZG-Prüfbericht
 │   └── arbzg-compliance.md   # ArbZG-Implementierungsdokumentation

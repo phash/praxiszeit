@@ -204,6 +204,19 @@ def test_pdf_shows_stamps_and_waiver(db, stamps, monkeypatch):
     assert f"§4-Ausnahme: {WAIVER}" in rows[SPLIT_DAY][10]
 
 
+@pytest.mark.parametrize("absence", [False, True])
+def test_pdf_shows_the_reason_for_more_than_ten_hours(db, test_user, monkeypatch, absence):
+    """Migration 085, Parität zu XLSX/ODS (``test_max_hours_reason.py``)."""
+    _te(db, test_user, PLAIN_DAY, time(7), time(18), note="Übergabe",
+        max_hours_exception_reason="Notfall <spät>")
+    if absence:
+        db.add(Absence(user_id=test_user.id, tenant_id=DEFAULT_TENANT_ID, date=PLAIN_DAY,
+                       type=AbsenceType.OTHER, hours=1.5, note="Behörde"))
+    db.commit()
+    _, rows = _pdf_main_table(db, monkeypatch)
+    assert "Mehr als 10 Stunden: Notfall &lt;spät&gt; | " in rows[PLAIN_DAY][10]
+
+
 def test_pdf_keeps_waiver_on_a_day_with_an_absence(db, test_user, monkeypatch):
     _te(db, test_user, PLAIN_DAY, time(7), time(13, 30), break_waiver_reason=WAIVER)
     db.add(Absence(user_id=test_user.id, tenant_id=DEFAULT_TENANT_ID, date=PLAIN_DAY,

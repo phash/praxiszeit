@@ -534,7 +534,7 @@ def purge_blocker(db: Session, tenant_id, user, *, now=None) -> str | None:
 
 # Quellen, deren Zeilen eine Antrags-id tragen (Genehmigung eines
 # Aenderungsantrags; ``admin_change_requests``).
-_CR_SOURCES = ("change_request", "break_waiver", "credit_override")
+_CR_SOURCES = ("change_request", "break_waiver", "max_hours_exception", "credit_override")
 
 
 def _is_legacy_entry_row(row) -> bool:

@@ -2,7 +2,7 @@
 
 # So rechnet PraxisZeit
 
-**Stand:** PraxisZeit 1.30.1
+**Stand:** PraxisZeit 1.30.2
 
 Wie aus Stempelzeiten, Verträgen und Abwesenheiten Soll, Ist, Saldo und Urlaubskonto werden. Jedes Thema beginnt mit einem Satz, zeigt ein Bild und rechnet ein Beispiel vor; die Rechenbeispiele sind mit der echten Berechnung geprüft. PraxisZeit rechnet, was eingestellt und vereinbart ist; ob etwas rechtlich zulässig ist, regeln Gesetz, Arbeitsvertrag und Betriebsvereinbarung. Das Handbuch ersetzt keine Rechtsberatung.
 
@@ -387,7 +387,7 @@ Bei „Verkürzt auf X Stunden“ gilt das Tagessoll als Höchstgrenze: Wer an d
 <a id="minijob"></a>
 ## Minijob und Mindestlohn
 
-Für Minijobs mit Arbeitszeitkonto warnt PraxisZeit nur, ohne zu sperren, wenn die Plusstunden eines Monats die Hälfte der vereinbarten Monatszeit übersteigen oder Guthaben älter als zwölf Monate wird.
+Für Minijobs mit Arbeitszeitkonto warnt PraxisZeit nur, ohne zu sperren, wenn die Plusstunden eines Monats die Hälfte der vereinbarten Monatszeit übersteigen oder Guthaben älter als zwölf Monate wird. Es zählt der Monat, in dem die Stunden entstanden sind; ein Jahresabschluss macht sie nicht jünger.
 
 | Fall | Rechnung | Ergebnis |
 | --- | --- | --- |

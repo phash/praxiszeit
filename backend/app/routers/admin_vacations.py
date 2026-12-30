@@ -22,7 +22,7 @@ from app.routers.admin_helpers import (
     lock_user_row,
     zero_hours_absence_detail,
 )
-from app.routers.admin_users import _tenant_has_other_active_admin
+from app.routers.admin_users import self_approval_forbidden
 from app.routers.vacation_requests import (
     cancel_approved_vacation_request,
     apply_vacation_request_patch,
@@ -127,15 +127,17 @@ def review_vacation_request(
     #
     # Audit A01: 4-eyes principle. An admin must not approve their OWN vacation
     # request — but ONLY when independent oversight is actually possible (another
-    # active admin exists in the tenant). A sole-admin practice may still
-    # self-approve (reviewed_by == user_id records it). Raised before any state
-    # change / absence materialisation.
-    if vr.user_id == current_user.id and _tenant_has_other_active_admin(db, current_user):
+    # active admin exists in the tenant) and the practice has not allowed it
+    # (``self_approval_forbidden``). reviewed_by == user_id records an allowed
+    # self-approval. Raised before any state change / absence materialisation.
+    if self_approval_forbidden(db, current_user, vr.user_id):
         raise HTTPException(
             status_code=403,
             detail=(
                 "Eigene Urlaubsanträge dürfen nicht selbst genehmigt werden, "
-                "wenn ein weiterer Admin vorhanden ist (4-Augen-Prinzip)."
+                "wenn ein weiterer Admin vorhanden ist (4-Augen-Prinzip). "
+                "Eigenen Urlaub tragen Sie ohne Antrag unter „Abwesenheiten“ ein; "
+                "den Antrag lehnen Sie dann ab."
             ),
         )
 

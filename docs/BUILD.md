@@ -195,4 +195,4 @@ for f in praxiszeit-X.Y.Z-*.{tar.gz,zip,exe}; do sha256sum "$f" > "checksum_$f";
 - Prüfsummen **pro Datei** (`checksum_<datei>`), nicht gemeinsam.
 
 ---
-*Stand: 1.30.1 (PostgreSQL 18.6 Linux, 18.7 Windows; macOS nicht mehr ausgeliefert).*
+*Stand: 1.30.2 (PostgreSQL 18.6 Linux, 18.7 Windows; macOS nicht mehr ausgeliefert).*

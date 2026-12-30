@@ -1286,6 +1286,18 @@ describe('<MonthlyJournal /> Sammel-Anerkennen (Plan 2026-11-21 Task 10)', () =>
     expect(screen.queryAllByRole('checkbox', { name: /05\.06\./ })).toHaveLength(0);
   });
 
+  // Nachtrag zu Meldung 6: neben der Monatsauswahl schob die Gruppe die Pfeile weg.
+  // jsdom misst kein Layout — die Lage prüft e2e/tests/admin/month-arrows-stay.spec.ts.
+  it('die Anerkennen-Gruppe steht in einer eigenen Zeile der festen Leiste', async () => {
+    mockJournal(days);
+    render(<MonthlyJournal userId="u1" isAdminView headerSlot={<span>X</span>} />);
+    await screen.findByText('01.06.');
+    const group = screen.getByRole('button', { name: 'Alle nicht angerechneten auswählen' }).parentElement as HTMLElement;
+    expect(group).toHaveClass('basis-full');
+    expect(group.parentElement).toHaveClass('sticky', 'flex-wrap');
+    expect(within(group).queryByRole('button', { name: 'Vorheriger Monat' })).toBeNull();
+  });
+
   it('„Alle … auswählen" zählt nur erlaubte; Bestätigen sendet die IDs', async () => {
     mockJournal(days);
     postMock.mockResolvedValue({ data: { recognized: 2, already: 0, warnings: ['W1'] } });

@@ -5,8 +5,15 @@ import { Pencil, Plus, Trash2, Check, X } from 'lucide-react';
 import apiClient from '../api/client';
 import { getErrorMessage } from '../utils/errorMessage';
 import { formatHoursHM, formatHoursHMText, formatIsoDateDe, parseHours } from '../utils/formatters';
-import { submitWithBreakWaiver, isWaivableBreakMessage, breakWaiverReasonError } from '../utils/breakWaiverRetry';
+import { isWaivableBreakMessage, breakWaiverReasonError } from '../utils/breakWaiverRetry';
+import {
+  creditedMinutes, isMaxHoursReasonError, MAX_DAILY_MINUTES, MAX_HOURS_REASON_SHORT_LABEL,
+  maxHoursReasonError, optionalMaxHoursReasonError,
+} from '../utils/maxHoursReason';
+import { useMaxHoursReason } from '../hooks/useMaxHoursReason';
+import MaxHoursReasonField from './MaxHoursReasonField';
 import { useSystemStore } from '../stores/systemStore';
+import { useUIStore } from '../stores/uiStore';
 import { showArbzgWarnings, showResponseWarning, collectAbsenceWarnings } from '../utils/arbzgWarnings';
 import { useToast } from '../contexts/ToastContext';
 import { useConfirm } from '../hooks/useConfirm';
@@ -40,6 +47,7 @@ interface TimeEntryItem {
   raw_start_time?: string | null;
   raw_end_time?: string | null;
   sunday_exception_reason?: string | null; // #485 §10 ArbZG
+  max_hours_exception_reason?: string | null; // §3 ArbZG, mehr als 10 h
   // Spec 2026-10-08 (13.2): nicht angerechnete Zeit, Anerkennung, Auto-Close.
   uncredited_minutes?: number;
   not_credited_minutes?: number;
@@ -127,6 +135,7 @@ interface EditState {
   absenceHours: string;
   reasonId?: string | null; // #312: selected custom absence reason
   sundayReason: string; // #485: §10-ArbZG-Ausnahmegrund (nur Sonn-/Feiertag)
+  maxHoursReason: string; // §3 ArbZG: Begründung für mehr als 10 Stunden am Tag
 }
 
 // ---- Helper functions -----------------------------------------------------
@@ -231,12 +240,19 @@ function isFutureDay(dateStr: unknown): boolean {
 interface MonthlyJournalProps {
   userId: string;
   isAdminView: boolean;
+  /** Eigenes Journal eines Administrators: Speichern, Löschen, Hinzufügen und
+   *  Anerkennen wirken direkt statt per Antrag. Alles andere bleibt die eigene
+   *  Ansicht (Daten aus /journal/me, eigener Monatsexport). */
+  canEditDirectly?: boolean;
+  /** § 18 ArbZG: keine Begründung für mehr als 10 Stunden am Tag. */
+  exemptFromArbzg?: boolean;
   // Task 7: Inhalt links neben der Monatsnavigation in der festen Leiste
   // (Admin-Journal: Zurück-Knopf und Name der Person).
   headerSlot?: React.ReactNode;
 }
 
-export default function MonthlyJournal({ userId, isAdminView, headerSlot }: MonthlyJournalProps) {
+export default function MonthlyJournal({ userId, isAdminView, canEditDirectly = false, exemptFromArbzg = false, headerSlot }: MonthlyJournalProps) {
+  const editsDirectly = isAdminView || canEditDirectly;
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState(format(now, 'yyyy-MM'));
   const [data, setData] = useState<JournalData | null>(null);
@@ -259,7 +275,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [addingDate, setAddingDate] = useState<string | null>(null); // separate state for adding new entry
-  const [editState, setEditState] = useState<EditState>({ startTime: '', endTime: '', breakMinutes: '0', entryType: 'work', absenceHours: '8', reasonId: null, sundayReason: '' });
+  const [editState, setEditState] = useState<EditState>({ startTime: '', endTime: '', breakMinutes: '0', entryType: 'work', absenceHours: '8', reasonId: null, sundayReason: '', maxHoursReason: '' });
   const [reasons, setReasons] = useState<AbsenceReason[]>([]); // #312
   useEffect(() => { myReasons().then(setReasons).catch(() => { /* picker omits custom reasons */ }); }, []);
   const [saving, setSaving] = useState(false);
@@ -270,10 +286,26 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   const [breakWaiverMsg, setBreakWaiverMsg] = useState<string | null>(null);
   const [breakWaiverReason, setBreakWaiverReason] = useState('');
   const breakExceptionAllowed = useSystemStore((st) => st.isBreakExceptionAllowed());
+  // Mehr als 10 Stunden am Tag: im Antrag erscheint das Feld, sobald der Server die
+  // Begründung verlangt; beim direkten Speichern fragt ein Dialog danach.
+  // Gilt nur für die gemeldeten Zeiten: eine Änderung daran nimmt das Feld zurück.
+  const [maxHoursFor, setMaxHoursFor] = useState<string | null>(null);
+  const timesKey = [editState.startTime, editState.endTime, editState.breakMinutes].join('|');
+  const maxHoursDemanded = maxHoursFor === timesKey;
+  const [maxHoursError, setMaxHoursError] = useState<string | null>(null);
+  const [maxHoursFocus, setMaxHoursFocus] = useState(0);
+  const { submitWithReasons, maxHoursDialog } = useMaxHoursReason();
   // #628: „Weiter“ zeigt die Auswirkung, erst „Antrag absenden“ schickt den Antrag.
   const impact = useRequestImpact();
   const [impactRecap, setImpactRecap] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const notifyStampChange = useUIStore((s) => s.notifyStampChange);
+  /** Nach einer direkten Änderung neu laden; am eigenen Journal auch den Reiter
+   *  „Einträge“ und die Stempelanzeige, die sonst den alten Stand zeigen. */
+  function reloadAfterChange() {
+    setReloadKey((k) => k + 1);
+    if (!isAdminView) notifyStampChange();
+  }
   // Spec P21: „Anrechnung beantragen" aus der Mitarbeiter-Ansicht.
   // antrag-06: Lösch-Antrag für einen Zeiteintrag — über das Antragsformular mit
   // Pflicht-Begründung (keine erfundene Begründung).
@@ -345,10 +377,10 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   // Anerkennbare Einträge des Monats in Journal-Reihenfolge; die Auswahl zählt
   // nur, was nach dem letzten Laden noch anerkennbar ist.
   const recognizableEntries = useMemo(
-    () => (isAdminView && data && journalFresh
+    () => (editsDirectly && data && journalFresh
       ? data.days.flatMap((d) => d.time_entries.filter(canRecognizeNow))
       : []),
-    [data, isAdminView, journalFresh],
+    [data, editsDirectly, journalFresh],
   );
   const selectedEntries = recognizableEntries.filter((e) => selectedIds.has(e.id));
 
@@ -381,7 +413,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       toast.error(getErrorMessage(err, 'Anerkennen fehlgeschlagen'));
     } finally {
       setBulkBusy(false);
-      setReloadKey((k) => k + 1);
+      reloadAfterChange();
     }
   }
 
@@ -419,10 +451,12 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       // Vertrag bucht die Genehmigung genau ihn, sonst das Tagessoll.
       absenceHours: hasAbsence
         ? String(absence.hours)
-        : isAdminView ? '8' : String(day.target_hours),
+        : editsDirectly ? '8' : String(day.target_hours),
       reasonId: hasAbsence ? absence.reason_id ?? null : null, // #312
       sundayReason: entry?.sunday_exception_reason ?? '', // #485
+      maxHoursReason: entry?.max_hours_exception_reason ?? '',
     });
+    setMaxHoursError(null);
   }
 
   function startAdd(day: JournalDay) {
@@ -436,7 +470,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       absenceHours: '8',
       reasonId: null, // #312
       sundayReason: '', // #485
+      maxHoursReason: '',
     });
+    setMaxHoursError(null);
   }
 
   function noteSaveError(err: unknown) {
@@ -453,6 +489,55 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
     setSubmittingDate(null);
     setBreakWaiverMsg(null);
     setBreakWaiverReason('');
+    setMaxHoursFor(null);
+    setMaxHoursError(null);
+  }
+
+  function failMaxHours(message: string) {
+    setMaxHoursError(message);
+    setMaxHoursFocus((k) => k + 1);
+  }
+
+  /** Direkte Bearbeitung an einem Tag, der schon über 10 h liegt (z. B. gestempelt):
+   *  die Begründung lässt sich gleich nachtragen. Bringt erst die Eingabe den Tag
+   *  darüber, verlangt sie der Server und der Dialog fragt danach. */
+  function offersMaxHoursReason(day: JournalDay): boolean {
+    return editsDirectly && !exemptFromArbzg && editState.entryType === 'work'
+      && creditedMinutes(day.time_entries) > MAX_DAILY_MINUTES;
+  }
+
+  function maxHoursPayload(day: JournalDay | undefined) {
+    const reason = editState.maxHoursReason.trim();
+    return day && offersMaxHoursReason(day) && reason ? { max_hours_exception_reason: reason } : {};
+  }
+
+  /** Zu kurze Begründung: Fehler am Feld, bevor etwas gespeichert wird. */
+  function maxHoursReasonInvalid(day: JournalDay | undefined): boolean {
+    if (!day || !offersMaxHoursReason(day)) return false;
+    const invalid = optionalMaxHoursReasonError(editState.maxHoursReason);
+    if (invalid) failMaxHours(invalid);
+    return !!invalid;
+  }
+
+  /** Zeiteintrag direkt schreiben. Am eigenen Journal über die eigene Route: dort
+   *  gilt „Genehmigung erforderlich“ für Pausenausnahmen auch für die Verwaltung. */
+  function writeEntry(entryId: string | null, payload: Record<string, unknown>) {
+    return submitWithReasons(async (extra) => {
+      const body = { ...payload, ...extra };
+      if (entryId) return apiClient.put(`${isAdminView ? '/admin' : ''}/time-entries/${entryId}`, body);
+      return apiClient.post(isAdminView ? `/admin/users/${userId}/time-entries` : '/time-entries', body);
+    });
+  }
+
+  /** 202: Der Server hat einen Antrag angelegt und nichts gespeichert. */
+  function handledAsRequest(res: { status?: number; data?: { detail?: string; warnings?: string[] } }): boolean {
+    if (res.status !== 202) return false;
+    showArbzgWarnings(toast, res.data?.warnings);
+    toast.info(res.data?.detail ?? 'Der Antrag ist zur Genehmigung eingereicht.');
+    setSaveError(null);
+    cancelEdit();
+    setReloadKey((k) => k + 1);
+    return true;
   }
 
   async function handleAdminAdd(dateStr: string, day?: JournalDay) {
@@ -460,6 +545,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       toast.error(NON_WORK_DAY_ABSENCE_MSG);
       return;
     }
+    if (maxHoursReasonInvalid(day)) return;
     setSaving(true);
     try {
       if (editState.entryType === 'work') {
@@ -480,10 +566,10 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
           end_time: editState.endTime,
           break_minutes: Math.min(parseInt(editState.breakMinutes, 10) || 0, 480),
           ...(day && needsSundayReason(day) ? { sunday_exception_reason: editState.sundayReason.trim() } : {}),
+          ...maxHoursPayload(day),
         };
-        const res = await submitWithBreakWaiver(async (extra) =>
-          apiClient.post(`/admin/users/${userId}/time-entries`, { ...payload, ...extra }),
-        );
+        const res = await writeEntry(null, payload);
+        if (handledAsRequest(res)) return;
         showArbzgWarnings(toast, res.data?.warnings);
       } else {
         const hasExistingEntries = day && day.time_entries.length > 0;
@@ -501,7 +587,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       toast.success('Eintrag hinzugefügt');
       setSaveError(null);
       cancelEdit();
-      setReloadKey(k => k + 1);
+      reloadAfterChange();
     } catch (err) {
       noteSaveError(err);
     } finally {
@@ -566,6 +652,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         return;
       }
     }
+    if (maxHoursReasonInvalid(day)) return;
 
     setSaving(true);
     try {
@@ -577,14 +664,19 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
           // #485: Leer gesendet loescht der Server den Grund — deshalb belegt
           // startEdit das Feld mit dem gespeicherten Wert vor.
           ...(needsSundayReason(day) ? { sunday_exception_reason: editState.sundayReason.trim() } : {}),
+          ...maxHoursPayload(day),
         };
         const existing = !switchingToWork ? editedEntry : null;
         // #200: §4-Pausen-Ausnahme per Retry mit dokumentierter Begründung.
-        const res = await submitWithBreakWaiver(async (extra) =>
-          existing
-            ? apiClient.put(`/admin/time-entries/${existing.id}`, { ...payload, ...extra })
-            : apiClient.post(`/admin/users/${userId}/time-entries`, { date: day.date, ...payload, ...extra }),
-        );
+        const res = existing
+          ? await writeEntry(existing.id, payload)
+          : await writeEntry(null, { date: day.date, ...payload });
+        // Als Antrag eingereicht: die ersetzte Abwesenheit bleibt stehen, sonst
+        // stünde der Tag bis zur Genehmigung (oder nach einer Ablehnung) leer da.
+        if (handledAsRequest(res)) {
+          if (switchingToWork) toast.info('Die Abwesenheit an diesem Tag bleibt eingetragen. Löschen Sie sie, sobald der Antrag genehmigt ist.');
+          return;
+        }
         // (2) Die Abwesenheit ERST nach erfolgreichem Schreiben entfernen.
         if (switchingToWork && day.absences[0]) {
           const delRes = await apiClient.delete(`/absences/${day.absences[0].id}`);
@@ -632,13 +724,13 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       toast.success('Gespeichert');
       setSaveError(null);
       cancelEdit();
-      setReloadKey(k => k + 1);
+      reloadAfterChange();
     } catch (err) {
       noteSaveError(err);
       // (3) Wahrheitsstand herstellen: der Bildschirm darf nach einem
       // Fehlschlag keinen Stand mehr zeigen, den es so nicht (mehr) gibt.
       cancelEdit();
-      setReloadKey(k => k + 1);
+      reloadAfterChange();
     } finally {
       setSaving(false);
     }
@@ -666,7 +758,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
           }
           toast.success('Eintrag gelöscht');
           cancelEdit();
-          setReloadKey(k => k + 1);
+          reloadAfterChange();
         } catch (err: unknown) {
           toast.error(getErrorMessage(err, 'Fehler beim Löschen'));
         } finally {
@@ -687,6 +779,8 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
     setSubmitReason('');
     setBreakWaiverMsg(null);
     setBreakWaiverReason('');
+    setMaxHoursFor(null);
+    setMaxHoursError(null);
   }
 
   function confirmEmployeeSubmit(day: JournalDay) {
@@ -700,6 +794,14 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         toast.error(waiverError);
         return;
       }
+    }
+    if (maxHoursDemanded) {
+      const invalid = maxHoursReasonError(editState.maxHoursReason);
+      if (invalid) {
+        failMaxHours(invalid);
+        return;
+      }
+      setMaxHoursError(null);
     }
     let payload: Record<string, unknown>;
 
@@ -722,6 +824,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       if (breakWaiverMsg && breakWaiverReason.trim()) {
         payload.break_waiver_reason = breakWaiverReason.trim();
       }
+      if (maxHoursDemanded) payload.proposed_max_hours_exception_reason = editState.maxHoursReason.trim();
     } else {
       // Absence CR
       payload = {
@@ -753,7 +856,10 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       },
       onRejected: (err) => {
         const msg = getErrorMessage(err, 'Fehler beim Einreichen');
-        if (editState.entryType === 'work' && !breakWaiverMsg && breakExceptionAllowed && isWaivableBreakMessage(msg)) {
+        if (isMaxHoursReasonError(err)) {
+          setMaxHoursFor(timesKey);
+          failMaxHours(msg);
+        } else if (editState.entryType === 'work' && !breakWaiverMsg && breakExceptionAllowed && isWaivableBreakMessage(msg)) {
           setBreakWaiverMsg(msg);
         } else {
           toast.error(msg);
@@ -790,7 +896,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   // Direktweg antwortet dort 409 PAST_DAY_ABSENCE_DETAIL). Bestehende Tage
   // bearbeiten sie wie bisher — ein CREATE-Antrag liefe dort in einen Konflikt.
   function mayRequestAbsence(day: JournalDay): boolean {
-    return !mayBookAbsenceDirectly(isAdminView, day.date, todayBerlin())
+    return !mayBookAbsenceDirectly(editsDirectly, day.date, todayBerlin())
       && day.time_entries.length === 0 && day.absences.length === 0;
   }
 
@@ -806,7 +912,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   // Bildschirmen Platz hat (die Zeitspalten sind dort ausgeblendet). Steht
   // unter der Zeile, in der gerade bearbeitet bzw. hinzugefuegt wird.
   // Spec 13.1/13.3/14: Eintragszeile (RawStampNote) samt „Anrechnung
-  // beantragen" (eigene Ansicht) bzw. „Anerkennen" (Admin-Ansicht) — EINE
+  // beantragen" (Antragsweg) bzw. „Anerkennen" (direkte Bearbeitung) — EINE
   // Quelle für die Von–Bis-Spalte und die Mobilzeile darunter.
   function renderCreditNote(day: JournalDay, e: TimeEntryItem) {
     return (
@@ -818,12 +924,12 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
             // Vergangene Tage und heute (Gesamtreview PR2, Fund 1: der
             // Lückentext beim Ausstempeln verweist hierher); Admins
             // erkennen selbst an.
-            !isAdminView && !isFutureDay(day.date) && e.end_time && !e.credit_override
+            !editsDirectly && !isFutureDay(day.date) && e.end_time && !e.credit_override
               ? () => setCreditRequest({ day, entry: e })
               : undefined
           }
         />
-        {isAdminView && canRecognizeNow(e) && (
+        {editsDirectly && canRecognizeNow(e) && (
           // Task 10: Häkchen fürs Sammel-Anerkennen; Desktop-Spalte und
           // Mobilzeile teilen denselben Auswahlzustand.
           <label className="mr-2 inline-flex items-center gap-1 text-xs text-gray-600">
@@ -838,8 +944,8 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
             <span aria-hidden="true">Auswählen</span>
           </label>
         )}
-        {isAdminView && (
-          <CreditOverrideButton entry={e} onDone={() => setReloadKey((k) => k + 1)} />
+        {editsDirectly && (
+          <CreditOverrideButton entry={e} onDone={reloadAfterChange} />
         )}
       </>
     );
@@ -853,7 +959,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
   function renderMobileCreditRow(day: JournalDay, rowClass: string) {
     const shown = day.time_entries.filter((e) => {
       const p = stampNoteProps(e);
-      return p.creditOverride || p.autoClosed || p.notCreditedMinutes > 0;
+      return p.creditOverride || p.autoClosed || p.notCreditedMinutes > 0 || !!e.max_hours_exception_reason;
     });
     if (shown.length === 0) return null;
     return (
@@ -866,10 +972,38 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                   {e.start_time && e.end_time ? `${e.start_time.substring(0, 5)}–${e.end_time.substring(0, 5)}` : e.start_time?.substring(0, 5)}
                 </span>
                 {renderCreditNote(day, e)}
+                {renderMaxHoursNote(e)}
               </div>
             ))}
           </div>
         </td>
+      </tr>
+    );
+  }
+
+  function renderMaxHoursNote(e: TimeEntryItem) {
+    if (!e.max_hours_exception_reason) return null;
+    return (
+      <div className="text-xs text-amber-700 whitespace-normal wrap-anywhere">
+        {MAX_HOURS_REASON_SHORT_LABEL}: {e.max_hours_exception_reason}
+      </div>
+    );
+  }
+
+  const maxHoursField = (
+    <MaxHoursReasonField
+      value={editState.maxHoursReason}
+      onChange={(v) => setEditState((s) => ({ ...s, maxHoursReason: v }))}
+      error={maxHoursError}
+      focusKey={maxHoursFocus}
+    />
+  );
+
+  function renderMaxHoursRow(day: JournalDay) {
+    if (!offersMaxHoursReason(day)) return null;
+    return (
+      <tr key={`${day.date}-max-hours`}>
+        <td colSpan={fixedMode ? 8 : 9} className="px-3 py-2">{maxHoursField}</td>
       </tr>
     );
   }
@@ -908,6 +1042,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         onCancel={handleCancel}
       />
       <RequestImpactDialog impact={impact} recap={impactRecap} />
+      {maxHoursDialog}
       {deleteRequest && (
         <ChangeRequestForm
           entry={{
@@ -966,9 +1101,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
       )}
       {/* Task 7: Monatsnavigation (und ggf. wen das Journal zeigt) bleibt beim
           Scrollen im Scroll-Container <main> oben stehen. Der headerSlot hat eine
-          Grundbreite von 20rem: reicht die Zeile nicht, rutschen Monatsauswahl und
-          Sammel-Anerkennen in die nächste Zeile, statt den Namen auf null zu
-          quetschen (mit `flex-1` blieb bei 375 px nur „M“ stehen). */}
+          Grundbreite von 20rem: reicht die Zeile nicht, rutscht die Monatsauswahl in
+          die nächste Zeile, statt den Namen auf null zu quetschen (mit `flex-1` blieb
+          bei 375 px nur „M“ stehen). */}
       <div className="sticky top-0 z-20 bg-background py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         {headerSlot && <div className="min-w-0 flex-[1_1_20rem]">{headerSlot}</div>}
         <MonthSelector
@@ -980,9 +1115,11 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
         />
         {!isAdminView && <MyMonthExportButtons month={selectedMonth} />}
         {/* Task 10: Sammel-Anerkennen — nur, wenn der Monat anerkennbare Einträge hat.
-            Der Knopf steht bei (0) gesperrt da, damit die Leiste nicht springt. */}
-        {isAdminView && recognizableEntries.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+            Immer in eigener Zeile (basis-full): neben der Monatsauswahl schöbe die
+            Gruppe deren Pfeile beim Blättern unter dem Mauszeiger weg. Der Knopf steht
+            bei (0) gesperrt da, damit sich die Gruppe beim Auswählen nicht verändert. */}
+        {editsDirectly && recognizableEntries.length > 0 && (
+          <div className="basis-full flex flex-wrap items-center gap-2 sm:justify-end">
             <button
               type="button"
               onClick={() => setSelectedIds(new Set(recognizableEntries.map((e) => e.id)))}
@@ -1093,7 +1230,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           {dateObj ? format(dateObj, 'EEE', { locale: de }) : ''}
                         </td>
                         <td className={`px-3 py-2 ${TYPE_COLORS[day.type]}`}>
-                          {editingDate === day.date && (isAdminView || mayRequestAbsence(day)) ? (
+                          {editingDate === day.date && (editsDirectly || mayRequestAbsence(day)) ? (
                             <select
                               aria-label="Art des Eintrags"
                               value={editState.reasonId ? `reason:${editState.reasonId}` : editState.entryType}
@@ -1102,6 +1239,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 // Eine §4-Rückfrage gilt nur der Arbeitszeit, nicht der neu gewählten Art.
                                 setBreakWaiverMsg(null);
                                 setBreakWaiverReason('');
+                                setMaxHoursFor(null);
                                 if (v.startsWith('reason:')) {
                                   // a custom reason is always an absence — force the absence path
                                   setEditState(s => ({ ...s, reasonId: v.slice('reason:'.length), entryType: s.entryType === 'work' ? 'other' : s.entryType }));
@@ -1194,6 +1332,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                     {e.sunday_exception_reason && (
                                       <div className="text-xs text-amber-700">§10: {e.sunday_exception_reason}</div>
                                     )}
+                                    {renderMaxHoursNote(e)}
                                   </div>
                                 </div>
                               ))}
@@ -1257,7 +1396,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           {editingDate === day.date ? (
                             <div className="flex items-center justify-end gap-1">
                               <button
-                                onClick={() => isAdminView ? void handleAdminSave(day) : startEmployeeSubmit(day)}
+                                onClick={() => editsDirectly ? void handleAdminSave(day) : startEmployeeSubmit(day)}
                                 disabled={saving}
                                 className="p-2.5 text-green-700 hover:text-green-800 disabled:opacity-50"
                                 title="Speichern"
@@ -1273,9 +1412,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 <X size={15} />
                               </button>
                               {(day.time_entries.length > 0
-                                || (isAdminView ? day.absences.length > 0 : employeeDeletableAbsences(day).length === 1)) && (
+                                || (editsDirectly ? day.absences.length > 0 : employeeDeletableAbsences(day).length === 1)) && (
                                 <button
-                                  onClick={() => isAdminView ? void handleAdminDelete(day) : handleEmployeeDelete(day)}
+                                  onClick={() => editsDirectly ? void handleAdminDelete(day) : handleEmployeeDelete(day)}
                                   disabled={saving}
                                   className="p-2.5 text-red-600 hover:text-red-800 disabled:opacity-50"
                                   title="Löschen"
@@ -1284,7 +1423,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 </button>
                               )}
                             </div>
-                          ) : (isAdminView ? !isFutureDay(day.date) : isPastDay(day.date)) ? (
+                          ) : (editsDirectly ? !isFutureDay(day.date) : isPastDay(day.date)) ? (
                             // Auch an Wochenend-/Feiertagen: KV-Dienst, Samstagssprechstunde (#479).
                             <div className="flex flex-col items-end">
                               {(day.time_entries.length > 0 || day.absences.length > 0) ? (
@@ -1310,7 +1449,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                         <Pencil size={13} />
                                       </button>
                                       {/* P1.1: eigene Abwesenheit eines vergangenen Tages — Löschung per Antrag. */}
-                                      {!isAdminView && mayRequestAbsenceDeletion(day, a) && (
+                                      {!editsDirectly && mayRequestAbsenceDeletion(day, a) && (
                                         <button
                                           onClick={() => requestAbsenceDeletion(day, a)}
                                           className="p-1.5 text-red-600 hover:text-red-800"
@@ -1324,7 +1463,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                   ))}
                                 </div>
                               ) : null}
-                              {isAdminView && (
+                              {editsDirectly && (
                                 <button
                                   onClick={() => startAdd(day)}
                                   className="p-1.5 text-blue-600 hover:text-blue-800"
@@ -1333,7 +1472,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                   <Plus size={13} />
                                 </button>
                               )}
-                              {!isAdminView && day.time_entries.length === 0 && day.absences.length === 0 && (
+                              {!editsDirectly && day.time_entries.length === 0 && day.absences.length === 0 && (
                                 <button
                                   onClick={() => startEdit(day)}
                                   className="p-2 text-blue-600 hover:text-blue-800"
@@ -1348,8 +1487,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                       </tr>
                       {!hideEntries && editingDate !== day.date && renderMobileCreditRow(day, rowClass)}
                       {editingDate === day.date && renderSundayReasonRow(day)}
+                      {editingDate === day.date && renderMaxHoursRow(day)}
                       {/* Add-new-entry row */}
-                      {addingDate === day.date && isAdminView && (
+                      {addingDate === day.date && editsDirectly && (
                         <tr key={`${day.date}-add`} className="bg-green-50">
                           <td className="px-3 py-2"></td>
                           <td className="px-3 py-2 hidden sm:table-cell"></td>
@@ -1413,8 +1553,9 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                           </td>
                         </tr>
                       )}
-                      {addingDate === day.date && isAdminView && renderSundayReasonRow(day)}
-                      {submittingDate === day.date && !isAdminView && (
+                      {addingDate === day.date && editsDirectly && renderSundayReasonRow(day)}
+                      {addingDate === day.date && editsDirectly && renderMaxHoursRow(day)}
+                      {submittingDate === day.date && !editsDirectly && (
                         <tr key={`${day.date}-reason`} className="bg-blue-50">
                           <td colSpan={fixedMode ? 8 : 9} className="px-3 py-2">
                             {breakWaiverMsg && (
@@ -1430,6 +1571,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
                                 />
                               </div>
                             )}
+                            {maxHoursDemanded && <div className="mb-2">{maxHoursField}</div>}
                             <div className="flex flex-wrap gap-2 items-center">
                               <input
                                 aria-label="Begründung"
@@ -1507,7 +1649,7 @@ export default function MonthlyJournal({ userId, isAdminView, headerSlot }: Mont
               <p className="text-sm text-gray-600">
                 {`Anwesenheit nicht angerechnet: ${formatHoursHM((data.monthly_summary.not_credited_minutes_total ?? 0) / 60)} h`}
               </p>
-              {!isAdminView && <HandbookHint hintId="not-credited" />}
+              {!editsDirectly && <HandbookHint hintId="not-credited" />}
             </div>
           )}
         </>

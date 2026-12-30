@@ -9,6 +9,8 @@ import { showArbzgWarnings } from '../../utils/arbzgWarnings';
 import { formatHoursHM, formatDateDE, formatAbsenceHoursHM } from '../../utils/formatters';
 import { useUIStore } from '../../stores/uiStore';
 import { useConfirm } from '../../hooks/useConfirm';
+import { useMaxHoursReason } from '../../hooks/useMaxHoursReason';
+import { MAX_HOURS_REASON_SHORT_LABEL } from '../../utils/maxHoursReason';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
 interface ChangeRequest {
@@ -27,6 +29,7 @@ interface ChangeRequest {
   proposed_note?: string;
   proposed_sunday_exception_reason?: string | null; // #485 §10 ArbZG
   break_waiver_reason?: string | null; // #144 §4 ArbZG — antrag-01: Verwaltung muss den Grund vor dem Genehmigen sehen
+  proposed_max_hours_exception_reason?: string | null; // §3 ArbZG, mehr als 10 h
   proposed_reason_label?: string | null; // antrag-18: eigener Abwesenheitsgrund (z. B. Kind krank)
   proposed_absence_type?: string;
   proposed_absence_hours?: number;
@@ -282,18 +285,30 @@ export default function AdminChangeRequests() {
   // Bulk-Pfad ist via bulkProcessing bereits geschützt).
   const actionLock = useRef(false);
   // #538 (A1-02): eine Sperre der Genehmigung (z. B. Überschneidung mit einem
-  // inzwischen angelegten Eintrag) bleibt am Antrag stehen, nicht nur als Toast.
+  // inzwischen angelegten Eintrag, Vier-Augen-Regel) bleibt am Antrag stehen,
+  // nicht nur als Toast; nach der Sammelgenehmigung ebenso.
   const [approveErrors, setApproveErrors] = useState<Record<string, string>>({});
+  // Mehr als 10 Stunden ohne Begründung im Antrag (z. B. kam inzwischen ein Eintrag am
+  // selben Tag dazu): die genehmigende Person gibt sie ein.
+  const { submitWithReason, maxHoursDialog } = useMaxHoursReason('Mit Begründung genehmigen');
 
   const handleApprove = async (id: string, grant?: boolean) => {
     if (actionLock.current) return;
     actionLock.current = true;
-    setBusyId(id);
     try {
-      // Spec P21: ohne `grant` gilt der Antragswert (request_credit_override).
-      const response = await apiClient.post(`/admin/change-requests/${id}/review`, {
-        action: 'approve',
-        ...(grant === undefined ? {} : { grant_credit_override: grant }),
+      const response = await submitWithReason(async (extra) => {
+        // Gesperrt nur während des Aufrufs: nach der Rückfrage bekommt der Knopf den Fokus zurück.
+        setBusyId(id);
+        try {
+          // Spec P21: ohne `grant` gilt der Antragswert (request_credit_override).
+          return await apiClient.post(`/admin/change-requests/${id}/review`, {
+            action: 'approve',
+            ...(grant === undefined ? {} : { grant_credit_override: grant }),
+            ...extra,
+          });
+        } finally {
+          setBusyId(null);
+        }
       });
       toast.success('Antrag genehmigt');
       // ArbZG-Warnungen der Genehmigung anzeigen (§3 >48h/Woche, §6 Nacht) —
@@ -304,11 +319,10 @@ export default function AdminChangeRequests() {
       fetchRequests();
     } catch (error: any) {
       const msg = getErrorMessage(error, 'Fehler beim Genehmigen');
-      if (error?.response?.status === 409) setApproveErrors((prev) => ({ ...prev, [id]: msg }));
+      if (error?.response) setApproveErrors((prev) => ({ ...prev, [id]: msg }));
       toast.error(msg);
     } finally {
       actionLock.current = false;
-      setBusyId(null);
     }
   };
 
@@ -349,6 +363,10 @@ export default function AdminChangeRequests() {
   // Sammel-Genehmigung schreibt sie an die Einträge fest.
   const waiverSelectedCount = requests.filter(
     (r) => r.status === 'pending' && selectedIds.has(r.id) && !!r.break_waiver_reason,
+  ).length;
+
+  const maxHoursSelectedCount = requests.filter(
+    (r) => r.status === 'pending' && selectedIds.has(r.id) && !!r.proposed_max_hours_exception_reason,
   ).length;
 
   const startBulkApprove = () => {
@@ -397,7 +415,7 @@ export default function AdminChangeRequests() {
       const { succeeded, failed, items } = response.data as {
         succeeded: number;
         failed: number;
-        items?: { request_id: string; status: string; warnings?: string[] }[];
+        items?: { request_id: string; status: string; error?: string | null; warnings?: string[] }[];
       };
       if (failed === 0) {
         toast.success(`${succeeded} Anträge ${action === 'approve' ? 'genehmigt' : 'abgelehnt'}`);
@@ -405,6 +423,10 @@ export default function AdminChangeRequests() {
         toast.error(`Alle ${failed} Anträge konnten nicht bearbeitet werden`);
       } else {
         toast.warning(`${succeeded} bearbeitet, ${failed} fehlgeschlagen`);
+      }
+      if (action === 'approve') {
+        const errors = (items ?? []).filter((i) => i.error).map((i) => [i.request_id, i.error as string]);
+        setApproveErrors((prev) => ({ ...prev, ...Object.fromEntries(errors) }));
       }
       // #486: Die Sammel-Route liefert je Antrag dieselben Warnungen wie die
       // Einzel-Genehmigung (Kappung, §3/§6, Kind krank). Mit dem Namen davor,
@@ -447,6 +469,7 @@ export default function AdminChangeRequests() {
         onConfirm={handleConfirm}
         onCancel={handleCancel}
       />
+      {maxHoursDialog}
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Änderungsanträge</h1>
@@ -586,6 +609,11 @@ export default function AdminChangeRequests() {
           {waiverSelectedCount > 0 && !bulkRejectMode && (
             <p role="status" className="mt-3 text-sm text-amber-800">
               {waiverSelectedCount} der ausgewählten Anträge tragen eine Pausenausnahme (§ 4 ArbZG) – Grund in der Antragskarte prüfen.
+            </p>
+          )}
+          {maxHoursSelectedCount > 0 && !bulkRejectMode && (
+            <p role="status" className="mt-3 text-sm text-amber-800">
+              {maxHoursSelectedCount} der ausgewählten Anträge liegen über 10 Stunden am Tag (§ 3 ArbZG) – Begründung in der Antragskarte prüfen.
             </p>
           )}
           {bulkRejectMode && (
@@ -764,6 +792,12 @@ export default function AdminChangeRequests() {
                   <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-900">
                     <span className="font-semibold">Pausenausnahme (§ 4 ArbZG): </span>
                     {cr.break_waiver_reason}
+                  </div>
+                )}
+                {cr.proposed_max_hours_exception_reason && (
+                  <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-900 wrap-anywhere">
+                    <span className="font-semibold">{`${MAX_HOURS_REASON_SHORT_LABEL} (§ 3 ArbZG): `}</span>
+                    <span>{cr.proposed_max_hours_exception_reason}</span>
                   </div>
                 )}
                 {cr.entry_kind === 'absence' && cr.proposed_sunday_exception_reason && (

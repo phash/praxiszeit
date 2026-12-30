@@ -35,6 +35,8 @@ class TimeEntryBase(BaseModel):
     # non-exempt users. Backend enforces non-empty when actually used.
     # SEC-D: cap length to prevent storage DoS via unbounded free text.
     break_waiver_reason: Optional[str] = Field(None, max_length=2000)
+    # §3/§14 ArbZG: Begründung für mehr als 10 Stunden (``arbzg_utils.enforce_max_hours``).
+    max_hours_exception_reason: Optional[str] = Field(None, max_length=2000)
 
     @field_validator('end_time')
     @classmethod
@@ -68,6 +70,7 @@ class TimeEntryUpdate(BaseModel):
     note: Optional[str] = Field(None, max_length=2000)  # S2-2
     sunday_exception_reason: Optional[str] = Field(None, max_length=2000)  # §10 ArbZG (#485: begrenzt)
     break_waiver_reason: Optional[str] = Field(None, max_length=2000)  # #144 §4 ArbZG (SEC-D: bounded)
+    max_hours_exception_reason: Optional[str] = Field(None, max_length=2000)  # §3/§14 ArbZG
 
     # Gesamtreview 1.20 (B1): ``Optional`` heißt hier „darf fehlen", nicht „darf
     # null sein". Die MA-Route übernahm ein mitgeschicktes ``null`` per
@@ -145,6 +148,7 @@ class TimeEntryResponse(BaseModel):
     is_night_work: bool = False
     sunday_exception_reason: Optional[str] = None  # §10 ArbZG
     break_waiver_reason: Optional[str] = None  # #144 §4 ArbZG
+    max_hours_exception_reason: Optional[str] = None  # §3/§14 ArbZG
     raw_start_time: Optional[time] = None  # #201: unklammerter Stempelzeitpunkt
     raw_end_time: Optional[time] = None    # #201: unklammerter Stempelzeitpunkt
     # Spec 2026-10-08 (7.1, E79, P18): nur lesend — kein Eingabeschema kennt
@@ -228,6 +232,8 @@ class ClockOutRequest(BaseModel):
     # #540 (A1-11): §10-Ausnahmegrund beim Ausstempeln an Sonn-/Feiertagen —
     # bis dahin forderte der Hinweis einen Grund, für den es hier kein Feld gab.
     sunday_exception_reason: Optional[str] = Field(None, max_length=2000)
+    # §3/§14 ArbZG: freiwillig, das Ausstempeln sperrt wegen der 10 h nie.
+    max_hours_exception_reason: Optional[str] = Field(None, max_length=2000)
 
     @field_validator('sunday_exception_reason')
     @classmethod

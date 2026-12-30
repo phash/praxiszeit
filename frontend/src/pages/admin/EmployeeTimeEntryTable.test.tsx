@@ -32,3 +32,11 @@ describe('<EmployeeTimeEntryTable /> Anerkennen', () => {
     expect(screen.getByRole('button', { name: 'Anerkennen' })).toBeInTheDocument();
   });
 });
+
+describe('<EmployeeTimeEntryTable /> mehr als 10 Stunden', () => {
+  it('zeigt die Begründung neben der Notiz', () => {
+    render(<EmployeeTimeEntryTable entries={[{ ...K7_ENTRY, max_hours_exception_reason: 'Notfall in der Praxis' }]}
+      onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByText('Mehr als 10 Stunden: Notfall in der Praxis')).toBeInTheDocument();
+  });
+});

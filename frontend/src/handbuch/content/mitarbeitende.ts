@@ -871,6 +871,13 @@ export const mitarbeitende: Handbook = {
           kind: 'tip',
           tone: 'info',
           text:
+            '**Mehr als 10 Stunden?** Ausstempeln können Sie trotzdem. Läuft Ihr Eintrag schon länger als 10 Stunden, bietet die Karte ein Feld für eine Begründung an (freiwillig, z. B. „Notfall kurz vor Praxisschluss“, keine Gesundheitsangaben). ' +
+            'Sie können sie am selben Tag noch in der [[Zeiterfassung]] am Eintrag nachtragen.',
+        },
+        {
+          kind: 'tip',
+          tone: 'info',
+          text:
             '**Vergessen auszustempeln?** PraxisZeit schließt einen offenen Eintrag eines früheren Tages automatisch. ' +
             'Die Stempelkarte bietet dann [[Arbeitsende per Antrag nachtragen]] an – tragen Sie dort Ihr tatsächliches Ende ein. **Bis** ist leer und Pflicht, eine Begründung ist schon eingetragen.',
         },
@@ -920,6 +927,13 @@ export const mitarbeitende: Handbook = {
           text:
             'Einträge desselben Tages dürfen sich nicht überschneiden; aneinanderstoßende Zeiten wie 08:00–12:00 und 12:00–13:00 sind erlaubt. ' +
             'Fehlt die Pflicht-Pause, speichert das Formular nicht und nennt die Regel. Tragen Sie die Pause ein – oder setzen Sie, wenn Ihre Praxis das erlaubt, den Haken bei [[Pflicht-Pause war nicht möglich]] und begründen Sie es.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Mehr als 10 Stunden am Tag** muss die Verwaltung genehmigen. Das Formular fragt nach einer Begründung (mindestens 10 Zeichen); beim Speichern wird daraus ein Antrag. ' +
+            'Der Eintrag gilt erst mit der Genehmigung, den Stand sehen Sie im Tab [[Anträge]]. Auch eine schon gespeicherte Begründung ändern Sie nur per Antrag. Die Begründung dokumentiert die Überschreitung, sie macht sie nicht automatisch zulässig.',
         },
         {
           kind: 'task',
@@ -992,6 +1006,7 @@ export const mitarbeitende: Handbook = {
             { n: 1, text: 'Klicken Sie in der Zeiterfassung auf den Tab [[Journal]].' },
             { n: 2, text: 'Je Tag stehen Art, Von–Bis, Pause, Ist und Soll; **Saldo** ist die Differenz des Tages.' },
             { text: 'Mit den Pfeilen neben dem Monatsnamen blättern Sie zwischen den Monaten.' },
+            { text: 'Administratoren ändern ihre eigenen Einträge hier direkt, siehe [Eigene Zeiten ändern](handbuch:praxisleitung#eigenes-journal).' },
             { n: 3, text: 'Neben **Herunterladen:** laden Sie den angezeigten Monat als [[PDF]], [[Excel]] oder [[ODS]] herunter – dasselbe Monatsblatt, das auch die Praxisleitung exportiert: immer der volle Monat, Ihre Krankheitstage im Klartext. Die Datei gibt es auch für Monate ohne Einträge und für Monate außerhalb Ihres Beschäftigungszeitraums (dann ohne Stunden in den Tageszeilen).' },
           ],
         },
@@ -1263,6 +1278,13 @@ export const mitarbeitende: Handbook = {
             '**Pflicht-Pause nicht möglich? (§ 4 ArbZG)** Erfüllen die neuen Zeiten die Pausenregel nicht, erscheint das Feld ' +
             '[[Pflicht-Pause war nicht möglich – Begründung]]. Begründen Sie dort (mindestens 10 Zeichen) und klicken Sie erneut auf ' +
             '[[Weiter]]. Hat Ihre Praxis diese Ausnahme abgeschaltet, fehlt das Feld – tragen Sie dann die Pause ein.',
+        },
+        {
+          kind: 'tip',
+          tone: 'warn',
+          text:
+            '**Mehr als 10 Stunden am Tag? (§ 3 ArbZG)** Dann erscheint nach [[Weiter]] das Feld [[Begründung für mehr als 10 Stunden]]. ' +
+            'Schreiben Sie, warum es so war (mindestens 10 Zeichen, z. B. „Notfall kurz vor Praxisschluss“, keine Gesundheitsangaben), und klicken Sie erneut auf [[Weiter]]. Ob die Zeit so übernommen wird, entscheidet die Verwaltung.',
         },
         {
           kind: 'tip',
@@ -1629,7 +1651,7 @@ export const mitarbeitende: Handbook = {
           intro: 'PraxisZeit prüft die Grenzen des Arbeitszeitgesetzes:',
           steps: [
             { text: '**Mehr als 8 Stunden netto:** Hinweis – zulässig, wenn es ausgeglichen wird (§ 3 ArbZG).' },
-            { text: '**Mehr als 10 Stunden netto:** beim Eintragen von Hand gesperrt; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.' },
+            { text: '**Mehr als 10 Stunden netto:** beim Eintragen von Hand nur mit Begründung und Genehmigung der Verwaltung; beim Ausstempeln nur eine Warnung, weil die Zeit schon geleistet ist.' },
             { text: '**Zu kurze Pause oder mehr als 6 Stunden am Stück ohne Pause (§ 4 ArbZG):** Speichern und Ausstempeln erst mit ausreichender Pause oder – wenn Ihre Praxis das erlaubt – mit Begründung.' },
             { text: '**Überschneidung** mit einem anderen Eintrag desselben Tages: Speichern und Einstempeln sind gesperrt; der Hinweis nennt den Eintrag.' },
             { text: '**Weniger als 11 Stunden Ruhezeit** seit dem letzten Arbeitsende oder bis zum nächsten Arbeitsbeginn (§ 5 ArbZG): Warnung beim Einstempeln, Eintragen, Bearbeiten und beim Antrag, gesperrt wird nichts.' },

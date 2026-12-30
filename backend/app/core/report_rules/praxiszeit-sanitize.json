@@ -28,7 +28,7 @@
       "flags": [
         "i"
       ],
-      "pattern": "([\"\\'](?:note|notes|comment|description|input|input_value|reason|break_waiver_reason|sunday_exception_reason|rejection_reason|proposed_note|original_note|name|full_name|display_name|first_name|last_name|title)[\"\\'][ \\t]*:[ \\t]*)(\"(?:[^\"\\\\\\n]|\\\\.)*\"|\\'(?:[^\\'\\\\\\n]|\\\\.)*\\')",
+      "pattern": "([\"\\'](?:note|notes|comment|description|input|input_value|reason|break_waiver_reason|(?:proposed_)?sunday_exception_reason|(?:proposed_)?max_hours_exception_reason|rejection_reason|proposed_note|original_note|name|full_name|display_name|first_name|last_name|title)[\"\\'][ \\t]*:[ \\t]*)(\"(?:[^\"\\\\\\n]|\\\\.)*\"|\\'(?:[^\\'\\\\\\n]|\\\\.)*\\')",
       "replacement": "{1}<text>",
       "description": "Quoted free-text fields in JSON and Python dict dumps (note, reason, input, ...)."
     },
@@ -38,7 +38,7 @@
       "flags": [
         "i"
       ],
-      "pattern": "\\b(input_value|note|notes|comment|break_waiver_reason|sunday_exception_reason)([ \\t]*=[ \\t]*)(\"(?:[^\"\\\\\\n]|\\\\.)*\"|\\'(?:[^\\'\\\\\\n]|\\\\.)*\\')",
+      "pattern": "\\b(input_value|note|notes|comment|break_waiver_reason|(?:proposed_)?sunday_exception_reason|(?:proposed_)?max_hours_exception_reason)([ \\t]*=[ \\t]*)(\"(?:[^\"\\\\\\n]|\\\\.)*\"|\\'(?:[^\\'\\\\\\n]|\\\\.)*\\')",
       "replacement": "{1}{2}<text>",
       "description": "Quoted free-text assignments (input_value='...' in Pydantic errors)."
     },
@@ -122,6 +122,12 @@
       "id": "pz-json-note",
       "input": "{\"date\": \"2026-11-18\", \"start_time\": \"08:00\", \"note\": \"Arzttermin Dr. Weber\", \"break_waiver_reason\": \"Notfallpatient\"}",
       "expected": "{\"date\": \"2026-11-18\", \"start_time\": \"08:00\", \"note\": <text>, \"break_waiver_reason\": <text>}",
+      "patient_data": false
+    },
+    {
+      "id": "pz-json-exception-reasons",
+      "input": "{\"max_hours_exception_reason\": \"Notfall Frau Weber\", \"proposed_max_hours_exception_reason\": \"Notfall\", \"proposed_sunday_exception_reason\": \"Notdienst\"} max_hours_exception_reason='Kind krank' proposed_max_hours_exception_reason='Notfall'",
+      "expected": "{\"max_hours_exception_reason\": <text>, \"proposed_max_hours_exception_reason\": <text>, \"proposed_sunday_exception_reason\": <text>} max_hours_exception_reason=<text> proposed_max_hours_exception_reason=<text>",
       "patient_data": false
     },
     {

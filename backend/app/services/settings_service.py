@@ -80,6 +80,11 @@ def get_carryover_deadline_default(db: Session, tenant_id) -> Optional[Tuple[int
         return None
 
 
+# Dürfen Administratoren eigene Anträge selbst genehmigen, obwohl es weitere gibt?
+# Fehlt der Schlüssel, gilt die Vier-Augen-Regel (Standard aus).
+ADMIN_SELF_APPROVAL_ALLOWED = "admin_self_approval_allowed"
+
+
 SHOW_YEAR_END_OVERTIME_EMPLOYEE_DASHBOARD = (
     "show_year_end_overtime_employee_dashboard"
 )

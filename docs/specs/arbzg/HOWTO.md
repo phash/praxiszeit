@@ -18,7 +18,7 @@
 Führe einen vollständigen ArbZG-Compliance-Audit des PraxisZeit-Projekts durch.
 Prüfe für jeden relevanten Paragraphen, ob die Implementierung korrekt und vollständig ist:
 
-- §3 ArbZG: Tägliche Höchstarbeitszeit (8h Warnung, 10h Hard-Limit)
+- §3 ArbZG: Tägliche Höchstarbeitszeit (8h Warnung, über 10h nur mit Begründung)
 - §4 ArbZG: Ruhepausen (>6h → 30 min, >9h → 45 min)
 - §5 ArbZG: Ruhezeit (11h Mindestruhezeit zwischen Arbeitstagen)
 - §6 ArbZG: Nachtarbeit (23–6 Uhr, is_night_worker, 8h-Limit für Nachtarbeitnehmer)

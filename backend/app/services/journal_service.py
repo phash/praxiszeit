@@ -330,6 +330,7 @@ def get_journal(
                     "raw_start_time": e.raw_start_time.strftime("%H:%M") if e.raw_start_time else None,
                     "raw_end_time": e.raw_end_time.strftime("%H:%M") if e.raw_end_time else None,
                     "sunday_exception_reason": e.sunday_exception_reason,
+                    "max_hours_exception_reason": e.max_hours_exception_reason,
                     "uncredited_minutes": int(e.uncredited_minutes or 0),
                     "not_credited_minutes": work_window_service.not_credited_minutes(e),
                     "credit_override": bool(e.credit_override),

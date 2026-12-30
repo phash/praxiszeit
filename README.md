@@ -49,7 +49,7 @@ Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 - ⚙️ Hinter dem Tenant-Setting `shift_planning_enabled` (Default **aus**), vollständig von ArbZG/Soll-Ist entkoppelt (#305)
 
 ### ArbZG-Compliance (§3–§18)
-- ⚖️ **§3**: 8h-Warnung überall; 10h-Hard-Stop bei manuellen Eingaben (Admin-Direkteintrag, Änderungsanträge) — Live-Ausstempeln erzeugt nur eine Warnung (die Zeit ist bereits geleistet und §16-aufzeichnungspflichtig)
+- ⚖️ **§3**: 8h-Warnung überall; über 10 h nur mit Begründung (Eintragen, Bearbeiten, Antrag, Genehmigen; Mitarbeitende per Antrag; der Import überspringt den Tag) — Live-Ausstempeln erzeugt nur eine Warnung (die Zeit ist bereits geleistet und §16-aufzeichnungspflichtig)
 - ⚖️ **§4**: Pflichtpause je Tag (>6h→30min, >9h→45min), nie mehr als 6 h am Stück ohne Pause (Satz 3), Mindestdauer-Warnung (<15min, §4 Satz 2)
 - ⚖️ **§5**: 11h-Mindestruhezeit — Warnung an allen Erfassungswegen (Stempeln, Eintragen, Bearbeiten, Antrag, Import) + Admin-Report
 - ⚖️ **§6**: Nachtarbeit-Erkennung (23–6 Uhr), Badge im Frontend, Admin-Report mit Nachtarbeitnehmer-Schwellwert (≥48 Tage/Jahr)
@@ -57,7 +57,7 @@ Installierbar als **Progressive Web App (PWA)** auf Smartphone und Desktop.
 - ⚖️ **§11**: 15-freie-Sonntage-Report + Ersatzruhetag-Tracking (2/8 Wochen)
 - ⚖️ **§3**: 48h-Wochenarbeitszeit-Warnung (Durchschnitt aus 6 Werktagen × 8 h)
 - ⚖️ **§16**: Excel-Export, 2-Jahres-Retention-Dokumentation, Link zum Gesetzestext
-- ⚖️ **§18**: `exempt_from_arbzg`-Flag für leitende Angestellte (Chefärzte, Praxisinhaber)
+- ⚖️ **§18**: `exempt_from_arbzg`-Flag für leitende Angestellte i. S. § 5 Abs. 3 BetrVG und Chefärzte (selbständige Praxisinhaber sind keine Arbeitnehmer, für sie gilt das ArbZG nicht)
 
 ### Weitere Features
 - 📱 **PWA** - Installierbar als App auf Smartphone und Desktop
@@ -265,6 +265,8 @@ docker compose exec backend alembic revision --autogenerate -m "description"
 - `081` - vacation_supplements („Urlaub ergänzen“; Downgrade bricht ab, solange ergänzter Urlaub eingetragen ist)
 - `082` - users.last_seen_notice (einmaliger Hinweis für die Verwaltung)
 - `083` - overtime_payouts („Stunden auszahlen“; Downgrade bricht ab, solange Auszahlungen eingetragen sind)
+- `084` - vacation_supplements.taken_before_days („Urlaub vor dem Start“, #627; Downgrade bricht ab, solange Tage eingetragen sind)
+- `085` - Begründung für mehr als 10 Stunden: time_entries.max_hours_exception_reason, change_requests.proposed_max_hours_exception_reason (Downgrade bricht ab, solange Begründungen erfasst sind)
 
 ## Entwicklung
 

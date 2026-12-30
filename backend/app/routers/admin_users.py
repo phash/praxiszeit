@@ -653,6 +653,19 @@ def _tenant_has_other_active_admin(db: Session, current_user: User) -> bool:
     )
 
 
+def self_approval_forbidden(db: Session, current_user: User, owner_id) -> bool:
+    """Vier-Augen-Regel (A01) für gewöhnliche Änderungs- und Urlaubsanträge: der eigene
+    Antrag ist gesperrt, solange es einen weiteren aktiven Admin gibt — außer die Praxis
+    erlaubt es (``admin_self_approval_allowed``). Eigene Pausenausnahmen (§ 4 ArbZG)
+    sperrt ``review_change_request`` davor und unabhängig von dieser Einstellung."""
+    return (
+        owner_id == current_user.id
+        and _tenant_has_other_active_admin(db, current_user)
+        and not settings_service.get_bool_setting(
+            db, settings_service.ADMIN_SELF_APPROVAL_ALLOWED, current_user.tenant_id, False)
+    )
+
+
 # ── #489: Schutz vor Aussperrung + Protokoll der Kontovorgaenge ────────────
 # Realfall: eine Praxis kam nicht mehr in ihre Verwaltung — das Admin-Konto war
 # deaktiviert, wer das getan hatte, stand nirgends.
@@ -1270,6 +1283,7 @@ def anonymize_user(
             ChangeRequest.original_note: None,
             ChangeRequest.break_waiver_reason: None,
             ChangeRequest.proposed_sunday_exception_reason: None,  # #485
+            ChangeRequest.proposed_max_hours_exception_reason: None,
             ChangeRequest.rejection_reason: None,
             # B-2: dasselbe Grund-Label wie an der Abwesenheit (Art. 9).
             ChangeRequest.proposed_reason_id: None,

@@ -19,7 +19,9 @@ from app.routers.time_entries import (
     MAX_DAILY_HOURS_HARD, MAX_NIGHT_WORKER_DAILY_WARN, MAX_WEEKLY_HOURS_WARN,
     _assert_within_employment_window,
 )
-from app.services.arbzg_utils import is_night_work
+from app.services.arbzg_utils import (
+    checked_max_hours_reason, enforce_max_hours, is_night_work, max_hours_warning,
+)
 from app.services import (
     change_request_preview_service, credit_override_service, entry_guard_service, rest_time_service,
     work_window_service,
@@ -399,6 +401,8 @@ def build_change_request(db: Session, data: ChangeRequestCreate, current_user: U
     # ``if waiver_reason is None``) — ein inzwischen entstandener Tagesverstoß
     # wäre dann ungeprüft als 'break_waiver' gebucht worden.
     waiver_needed = False
+    # §3/§14 ArbZG: ebenso nur gespeichert, wenn der Tag über 10 h liegt.
+    max_hours_reason = None
 
     # E40 (Spec 2026-10-08): der Antrag prüft §3/§4/§6/48 h auf der
     # ANGERECHNETEN Zeit — wie die Genehmigung. Gespeichert werden weiter die
@@ -518,8 +522,8 @@ def build_change_request(db: Session, data: ChangeRequestCreate, current_user: U
         )
         # #200: §4-Pausen-Ausnahme — bei dokumentierter Begründung den §4-Block
         # NICHT hart werfen, sondern den Antrag mit break_waiver_reason anlegen
-        # (admin_change_requests honoriert ihn beim Genehmigen). Der §3-10h-Cap
-        # unten bleibt unabhängig davon hart. #499: ist die Ausnahme im
+        # (admin_change_requests honoriert ihn beim Genehmigen). Mehr als 10 h
+        # (unten) brauchen eine eigene Begründung. #499: ist die Ausnahme im
         # Mandanten abgeschaltet, bleibt der §4-Block auch mit Begründung.
         # B1: ein unverändert bestehender §4-Befund sperrt nicht (siehe oben).
         if break_error and (_time_relevant_change or (data.break_waiver_reason or "").strip()):
@@ -530,54 +534,22 @@ def build_change_request(db: Session, data: ChangeRequestCreate, current_user: U
                 raise HTTPException(status_code=400, detail=rejection)
             waiver_needed = True
 
-        # §3 ArbZG: daily hours hard limit
-        daily_hours = _calculate_daily_net_hours(
-            db=db,
-            user_id=current_user.id,
-            entry_date=data.proposed_date,
-            start_time=_chk_start,
-            end_time=_chk_end,
-            break_minutes=_chk_break,
-            uncredited_minutes=_chk_unc,
-            exclude_entry_id=entry.id if entry else None,
-            tenant_id=current_user.tenant_id,
+        # §3 ArbZG: mehr als 10 h nur mit Begründung (422 ohne)
+        max_hours = enforce_max_hours(
+            db, current_user, data.proposed_date, _chk_start, _chk_end,
+            break_minutes=_chk_break, uncredited_minutes=_chk_unc,
+            reason=data.proposed_max_hours_exception_reason,
+            before=entry, time_relevant=_time_relevant_change,
         )
-        if daily_hours > MAX_DAILY_HOURS_HARD and _time_relevant_change:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Tagesarbeitszeit würde {format_hours_hm(daily_hours)} h betragen und überschreitet die gesetzliche Höchstgrenze von {MAX_DAILY_HOURS_HARD:.0f} h (§3 ArbZG).",
-            )
+        if max_hours.reason is not None or data.request_credit_override:
+            # „Anrechnung beantragen“: erst das Anerkennen hebt den Tag über 10 h.
+            max_hours_reason = checked_max_hours_reason(data.proposed_max_hours_exception_reason)
 
-    # Check for duplicate pending requests
-    existing_pending = db.query(ChangeRequest).filter(
-        ChangeRequest.tenant_id == current_user.tenant_id,
-        ChangeRequest.user_id == current_user.id,
-        ChangeRequest.status == ChangeRequestStatus.PENDING,
-        # antrag-03: nur Zeiteintrags-Anträge — ein offener Abwesenheitsantrag
-        # desselben Tages blockiert keinen Nachtrag.
-        ChangeRequest.entry_kind == "time_entry",
+    entry_guard_service.assert_no_open_request(
+        db, tenant_id=current_user.tenant_id, user_id=current_user.id,
+        entry_id=entry.id if entry is not None else None,
+        day=data.proposed_date, start=data.proposed_start_time,
     )
-    if entry is not None:
-        existing_pending = existing_pending.filter(
-            ChangeRequest.time_entry_id == entry.id
-        )
-    if data.request_type == "create" and data.proposed_date:
-        existing_pending = existing_pending.filter(
-            ChangeRequest.request_type == ChangeRequestType.CREATE,
-            ChangeRequest.proposed_date == data.proposed_date,
-            # antrag-03: zwei Schichten am selben Tag sind zwei Nachträge.
-            ChangeRequest.proposed_start_time == data.proposed_start_time,
-        )
-    existing = existing_pending.first()
-    if existing:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Es existiert bereits ein offener Antrag für dieses Datum und diese Uhrzeit"
-                if entry is None
-                else "Es existiert bereits ein offener Antrag für diesen Eintrag"
-            ),
-        )
 
     # Create the change request
     cr = ChangeRequest(
@@ -604,6 +576,7 @@ def build_change_request(db: Session, data: ChangeRequestCreate, current_user: U
         proposed_sunday_exception_reason=(
             (data.proposed_sunday_exception_reason or "").strip() or None
         ),
+        proposed_max_hours_exception_reason=max_hours_reason,
         request_credit_override=bool(data.request_credit_override),  # P21
     )
 
@@ -676,6 +649,8 @@ def _submission_warnings(
             exclude_entry_id=entry.id if entry else None,
             tenant_id=current_user.tenant_id,
         )
+        if daily_hours_check > MAX_DAILY_HOURS_HARD:
+            warnings.append(max_hours_warning(daily_hours_check))
         if weekly_hours_check > MAX_WEEKLY_HOURS_WARN:
             warnings.append("WEEKLY_HOURS_WARNING")
 

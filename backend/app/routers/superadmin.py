@@ -143,6 +143,8 @@ def _time_entry_dict(te: TimeEntry) -> dict:
         "break_minutes": te.break_minutes,
         "note": te.note,
         "sunday_exception_reason": te.sunday_exception_reason,
+        "break_waiver_reason": te.break_waiver_reason,
+        "max_hours_exception_reason": te.max_hours_exception_reason,
         # Spec 2026-10-08 (15.3): ohne auto_closed läse sich raw_end_time 23:59 als
         # echter Stempel (P18). Nur int/bool/None — rohes json.dumps.
         "uncredited_minutes": int(te.uncredited_minutes or 0),
